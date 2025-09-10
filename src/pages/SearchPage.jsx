@@ -1,135 +1,127 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Search, Star, Film } from "lucide-react";
-import { searchMovies, getImageUrl } from "../utils/api";
+// src/pages/SearchPage.jsx
+import { useState, useEffect } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { Star, Film, Tv, User } from "lucide-react";
+import { searchMulti, getImageUrl } from "../utils/api";
 import "./SearchPage.css";
 
 const SearchPage = () => {
-  const [query, setQuery] = useState("");
-  const [movies, setMovies] = useState([]);
+  const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!query.trim()) return;
+  // Read query from URL (?q=Batman)
+  const params = new URLSearchParams(location.search);
+  const query = params.get("q") || "";
 
-    setLoading(true);
-    setHasSearched(true);
+  useEffect(() => {
+    if (!query) return;
 
-    try {
-      const data = await searchMovies(query);
-      setMovies(data.results || []);
-    } catch (error) {
-      console.error("Error searching movies:", error);
-      setMovies([]);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const fetchResults = async () => {
+      setLoading(true);
+      setHasSearched(true);
+      try {
+        const data = await searchMulti(query);
 
-  const handleMovieClick = (movieId) => {
-    navigate(`/movie/${movieId}`);
+        // Filter: keep only movie/tv/person with name/title
+        const filtered = (data.results || []).filter(
+          (item) =>
+            item.media_type === "movie" ||
+            item.media_type === "tv" ||
+            item.media_type === "person"
+        );
+
+        setResults(filtered);
+      } catch (err) {
+        console.error("Error fetching search:", err);
+        setResults([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchResults();
+  }, [query]);
+
+  const handleClick = (item) => {
+    if (item.media_type === "movie") navigate(`/movie/${item.id}`);
+    else if (item.media_type === "tv") navigate(`/tv/${item.id}`);
+    else if (item.media_type === "person") navigate(`/person/${item.id}`);
   };
 
   return (
     <div className="page">
       <div className="container">
-        {/* Header */}
-        <div className="header">
-          <div className="logo-container">
-            <Film className="icon-large blue" />
-            <h1 className="title">Movie Loom</h1>
-          </div>
-          <p className="subtitle">
-            Discover amazing movies, explore detailed information, and watch
-            trailers
-          </p>
-        </div>
-
-        {/* Search Form */}
-        <form onSubmit={handleSearch} className="search-form">
-          <div className="search-wrapper">
-            <div className="search-input-wrapper">
-              <Search className="icon-small search-icon" />
-              <input
-                type="text"
-                placeholder="Search for movies..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="input"
-              />
-            </div>
-            <button type="submit" disabled={loading} className="button">
-              {loading ? "Searching..." : "Search"}
-            </button>
-          </div>
-        </form>
-
-        {/* Loading State */}
         {loading && (
           <div className="loading-state">
             <div className="spinner"></div>
-            <p>Searching movies...</p>
+            <p>Searching...</p>
           </div>
         )}
 
-        {/* No Results */}
-        {hasSearched && !loading && movies.length === 0 && (
+        {hasSearched && !loading && results.length === 0 && (
           <div className="no-results">
             <Film className="icon-large gray" />
-            <h3>No movies found</h3>
-            <p>Try searching with different keywords</p>
+            <h3>No results found</h3>
+            <p>Try another keyword</p>
           </div>
         )}
 
-        {/* Movie Results */}
-        {movies.length > 0 && (
+        {results.length > 0 && (
           <>
             <div className="results-header">
-              <h2>Search Results ({movies.length} movies)</h2>
+              <h2>Search Results ({results.length})</h2>
               <div className="underline"></div>
             </div>
 
             <div className="grid-movies">
-              {movies.map((movie) => (
+              {results.map((item) => (
                 <div
-                  key={movie.id}
+                  key={`${item.media_type}-${item.id}`}
                   className="card"
-                  onClick={() => handleMovieClick(movie.id)}
+                  onClick={() => handleClick(item)}
                 >
                   <div className="card-image-wrapper">
-                    {movie.poster_path ? (
+                    {item.poster_path || item.profile_path ? (
                       <img
-                        src={getImageUrl(movie.poster_path)}
-                        alt={movie.title}
+                        src={getImageUrl(item.poster_path || item.profile_path)}
+                        alt={item.title || item.name}
                         className="card-image"
                       />
                     ) : (
                       <div className="card-placeholder">
-                        <Film className="icon-large gray" />
+                        {item.media_type === "movie" && <Film className="icon-large gray" />}
+                        {item.media_type === "tv" && <Tv className="icon-large gray" />}
+                        {item.media_type === "person" && <User className="icon-large gray" />}
                       </div>
                     )}
-                    <div className="overlay">
-                      <button className="button small">View Details</button>
-                    </div>
                   </div>
 
                   <div className="card-content">
-                    <h3 className="movie-title">{movie.title}</h3>
-                    <div className="movie-meta">
-                      <span>
-                        {new Date(movie.release_date).getFullYear() || "TBA"}
-                      </span>
-                      <div className="rating">
-                        <Star className="icon-small yellow" />
-                        <span>{movie.vote_average?.toFixed(1) || "N/A"}</span>
+                    <h3 className="movie-title">{item.title || item.name}</h3>
+                    {item.media_type === "movie" && (
+                      <div className="movie-meta">
+                        <span>{new Date(item.release_date).getFullYear() || "TBA"}</span>
+                        <div className="rating">
+                          <Star className="icon-small yellow" />
+                          <span>{item.vote_average?.toFixed(1) || "N/A"}</span>
+                        </div>
                       </div>
-                    </div>
-                    <p className="movie-overview">
-                      {movie.overview || "No description available."}
-                    </p>
+                    )}
+                    {item.media_type === "tv" && (
+                      <div className="movie-meta">
+                        <span>{new Date(item.first_air_date).getFullYear() || "TBA"}</span>
+                        <span className="badge">TV Show</span>
+                      </div>
+                    )}
+                    {item.media_type === "person" && (
+                      <div className="movie-meta">
+                        <span className="badge">Person</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}
