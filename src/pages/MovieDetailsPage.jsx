@@ -101,26 +101,8 @@ const MovieDetailsPage = () => {
 
   return (
     <div className="page">
-      {/* Header */}
-      <div className="header">
-        <button className="btn back-btn" onClick={() => navigate("/")}>
-          <ArrowLeft className="icon" />
-          Back to Search
-        </button>
-      </div>
-
       {/* Hero */}
-      <div className="hero">
-        {movie.backdrop_path && (
-          <>
-            <img
-              className="hero-backdrop"
-              src={getImageUrl(movie.backdrop_path, "original")}
-              alt={movie.title}
-            />
-            <div className="hero-gradient" />
-          </>
-        )}
+      <div className="details-hero">
 
         <div className="container">
           <div className="hero-row">
