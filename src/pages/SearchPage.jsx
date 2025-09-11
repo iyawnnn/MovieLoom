@@ -46,6 +46,16 @@ const SearchPage = () => {
     fetchResults();
   }, [query]);
 
+  useEffect(() => {
+    if (!query) {
+      document.title = "MovieLoom"; 
+    } else if (results.length === 0 && hasSearched) {
+      document.title = `No results - '${query}' | MovieLoom`;
+    } else if (results.length > 0) {
+      document.title = `Search results - '${query}' | MovieLoom`;
+    }
+  }, [query, results, hasSearched]);
+
   const handleClick = (item) => {
     if (item.media_type === "movie") navigate(`/movie/${item.id}`);
     else if (item.media_type === "tv") navigate(`/tv/${item.id}`);
@@ -93,9 +103,15 @@ const SearchPage = () => {
                       />
                     ) : (
                       <div className="card-placeholder">
-                        {item.media_type === "movie" && <Film className="icon-large gray" />}
-                        {item.media_type === "tv" && <Tv className="icon-large gray" />}
-                        {item.media_type === "person" && <User className="icon-large gray" />}
+                        {item.media_type === "movie" && (
+                          <Film className="icon-large gray" />
+                        )}
+                        {item.media_type === "tv" && (
+                          <Tv className="icon-large gray" />
+                        )}
+                        {item.media_type === "person" && (
+                          <User className="icon-large gray" />
+                        )}
                       </div>
                     )}
                     <div className="overlay" />
@@ -103,21 +119,35 @@ const SearchPage = () => {
 
                   <div className="card-content">
                     <h3 className="movie-title">{item.title || item.name}</h3>
+
+                    {/* spacer to push meta to bottom */}
+                    <div className="card-spacer"></div>
+
                     {item.media_type === "movie" && (
                       <div className="movie-meta">
-                        <span>{new Date(item.release_date).getFullYear() || "TBA"}</span>
+                        <span>
+                          {item.release_date
+                            ? new Date(item.release_date).getFullYear()
+                            : "TBA"}
+                        </span>
                         <div className="rating">
                           <Star className="icon-small yellow" />
                           <span>{item.vote_average?.toFixed(1) || "N/A"}</span>
                         </div>
                       </div>
                     )}
+
                     {item.media_type === "tv" && (
                       <div className="movie-meta">
-                        <span>{new Date(item.first_air_date).getFullYear() || "TBA"}</span>
+                        <span>
+                          {item.first_air_date
+                            ? new Date(item.first_air_date).getFullYear()
+                            : "TBA"}
+                        </span>
                         <span className="badge">TV Show</span>
                       </div>
                     )}
+
                     {item.media_type === "person" && (
                       <div className="movie-meta">
                         <span className="badge">Person</span>

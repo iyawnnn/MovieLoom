@@ -4,6 +4,35 @@
   color: #e6eef8;
 }
 
+/* Loading / Error */
+.loading-screen {
+  min-height: 80vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+}
+
+.loader-box {
+  text-align: center;
+}
+
+.loader {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.06);
+  border-top-color: #ec1b1b;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 12px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* --------- HERO: full-bleed backdrop with overlay grid --------- */
 .hero {
   position: relative;

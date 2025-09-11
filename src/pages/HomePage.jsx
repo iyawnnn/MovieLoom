@@ -27,6 +27,11 @@ const HomePage = () => {
   const topRatedScrollerRef = useRef(null);
   const [upcoming, setUpcoming] = useState([]);
   const upcomingScrollerRef = useRef(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    document.title = "Home | MovieLoom";
+  }, []);
 
   useEffect(() => {
     const fetch = async () => {
@@ -37,22 +42,23 @@ const HomePage = () => {
         }
       } catch (err) {
         console.error("Could not load popular movies:", err);
+      } finally {
+        setLoading(false); 
       }
     };
     fetch();
   }, []);
 
-  // 🔥 Auto-advance Hero Section with Fade
   useEffect(() => {
     if (!movies.length) return;
 
     const interval = setInterval(() => {
-      setFade(true); // start fade-out
+      setFade(true); 
 
       setTimeout(() => {
         setCurrentIndex((prev) => (prev === movies.length - 1 ? 0 : prev + 1));
-        setFade(false); // fade back in after movie changes
-      }, 600); // match CSS fade duration
+        setFade(false); 
+      }, 600); 
     }, 7000);
 
     return () => clearInterval(interval);
@@ -103,7 +109,7 @@ const HomePage = () => {
         };
         const curated = (data?.results || [])
           .filter((m) => m.release_date && withinDays(m.release_date, 45))
-          .filter((m) => m.vote_count > 5) // avoid barely-tracked items
+          .filter((m) => m.vote_count > 5) 
           .sort((a, b) => new Date(b.release_date) - new Date(a.release_date));
         setNowPlaying(curated);
         setNpIndex(0);
@@ -202,10 +208,13 @@ const HomePage = () => {
     if (nowPlaying.length) scrollToNpIndex(npIndex);
   }, [nowPlaying]);
 
-  if (!movies.length) {
+  if (!movies.length || loading) {
     return (
-      <div className="page homepage">
-        <div className="loading-center">Loading featured movies…</div>
+      <div className="page loading-screen">
+        <div className="loader-box">
+          <div className="loader" />
+          <p className="muted">Loading featured movies…</p>
+        </div>
       </div>
     );
   }
