@@ -11,20 +11,18 @@ const Header = () => {
   const handleSearch = (e) => {
     e.preventDefault();
     if (!query.trim()) return;
-
-    // Navigate to /search with query param
     navigate(`/search?q=${encodeURIComponent(query)}`);
     setQuery("");
   };
 
   return (
     <header className="header-bar">
-      {/* Left: Logo */}
       <div className="logo">
-        <Link to="/">🎬 MovieExplorer</Link>
+        <Link to="/">
+          <img src="/LOGO.svg" alt="MovieExplorer" className="logo-image" />
+        </Link>
       </div>
 
-      {/* Middle: Navigation links */}
       <nav className="nav-links">
         <Link to="/">Movies</Link>
         <Link to="/tv">TV Shows</Link>
@@ -32,7 +30,6 @@ const Header = () => {
         <Link to="/people">People</Link>
       </nav>
 
-      {/* Right: Search bar */}
       <form onSubmit={handleSearch} className="search-box">
         <input
           type="text"
@@ -41,7 +38,7 @@ const Header = () => {
           onChange={(e) => setQuery(e.target.value)}
         />
         <button type="submit">
-          <Search size={18} />
+          <Search size={16} />
         </button>
       </form>
     </header>

@@ -98,6 +98,7 @@ const SearchPage = () => {
                         {item.media_type === "person" && <User className="icon-large gray" />}
                       </div>
                     )}
+                    <div className="overlay" />
                   </div>
 
                   <div className="card-content">

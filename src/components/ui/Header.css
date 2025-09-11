@@ -3,7 +3,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 14px 28px;
-  background: #0a0a0a;
+  background: #0a0a0a; /* solid header always */
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   position: sticky;
   top: 0;
@@ -11,57 +11,77 @@
 }
 
 .logo a {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: #fff;
+  display: flex;
+  align-items: center;
   text-decoration: none;
   width: 225px;
 }
 
+.logo-image {
+  height: 50px;
+  width: auto;
+}
+
 .nav-links {
   display: flex;
-  gap: 24px;
+  gap: 35px;
+  font-size: 1.1rem;
 }
 
 .nav-links a {
-  color: #d1d5db;
-  font-weight: 500;
+  color: #fff;
+  font-weight: 600;
   text-decoration: none;
-  transition: color 0.2s;
+  transition: color 0.5s ease;
 }
 
 .nav-links a:hover {
-  color: #fff;
+  color: #c60505;
 }
 
 .search-box {
   display: flex;
   align-items: center;
-  background: #111;
+  background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
+  border-radius: 20px;
   overflow: hidden;
-  width: 225px;
+  width: 280px;
+  transition: all 0.3s ease;
+}
+
+.search-box:focus-within {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
 }
 
 .search-box input {
-  padding: 8px 12px;
+  padding: 10px 16px;
   border: none;
   outline: none;
   background: transparent;
   color: #fff;
-  width: 180px;
+  width: 220px;
+  font-size: 14px;
+}
+
+.search-box input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
 }
 
 .search-box button {
-  background: #ef4444;
+  background: transparent;
   border: none;
-  color: #fff;
-  padding: 8px 12px;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 10px 16px;
   cursor: pointer;
-  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.3s ease;
 }
 
 .search-box button:hover {
-  background: #dc2626;
+  color: #fff;
 }

@@ -1,5 +1,5 @@
 .homepage {
-  min-height: 100vh;
+  min-height: 200vh; /* temporarily to test scrolling */
   background: linear-gradient(180deg, #070708, #0a0a0a);
   color: #e6eef8;
 }
