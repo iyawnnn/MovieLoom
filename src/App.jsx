@@ -1,9 +1,13 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import Header from "./components/ui/Header";
 import HomePage from "./pages/HomePage";
-import SearchPage from "./pages/SearchPage";
+import TVPage from "./pages/TVPage";
 import MovieDetailsPage from "./pages/MovieDetailsPage";
 import TVDetailsPage from "./pages/TVDetailsPage";
-import Header from "./components/ui/Header";
+import SearchPage from "./pages/SearchPage";
+import GenresPage from "./pages/GenresPage";
+import PeoplePage from "./pages/PeoplePage";
+import PersonDetailPage from "./pages/PersonDetailPage";
 
 function App() {
   return (
@@ -15,14 +19,14 @@ function App() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/movie/:id" element={<MovieDetailsPage />} />
           <Route path="/tv/:id" element={<TVDetailsPage />} />
-          {/* Example extra pages */}
-          <Route path="/popular" element={<div>Popular Movies</div>} />
-          <Route path="/top-rated" element={<div>Top Rated</div>} />
-          <Route path="/upcoming" element={<div>Upcoming Movies</div>} />
+          <Route path="/tv" element={<TVPage />} />
+          <Route path="/genres" element={<GenresPage />} /> 
+          <Route path="/people" element={<PeoplePage />} />
+          <Route path="/people/:id" element={<PersonDetailPage />} />
         </Routes>
       </div>
     </Router>
   );
 }
- 
+
 export default App;

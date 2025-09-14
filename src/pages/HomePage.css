@@ -1,5 +1,5 @@
 .homepage {
-  min-height: 200vh; /* temporarily to test scrolling */
+  min-height: 200vh; 
   background: linear-gradient(180deg, #070708, #0a0a0a);
   color: #e6eef8;
 }
@@ -305,7 +305,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 1rem;
 }
 
 .np-title {

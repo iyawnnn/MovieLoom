@@ -5,12 +5,10 @@
   }
 }
 
-/* Reserve scrollbar space on the right only to prevent layout shift */
 html {
   scrollbar-gutter: stable;
 }
 
-/* Remove default margins that can create visible white edges */
 html, body {
   margin: 0;
 }

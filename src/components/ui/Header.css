@@ -3,7 +3,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 14px 28px;
-  background: #0a0a0a; /* solid header always */
+  background: #0a0a0a;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   position: sticky;
   top: 0;

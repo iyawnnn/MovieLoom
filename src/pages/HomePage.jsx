@@ -17,8 +17,6 @@ const HomePage = () => {
   const [details, setDetails] = useState(null);
   const [fade, setFade] = useState(false);
   const mountedRef = useRef(false);
-
-  // Now Playing state (single page, scroll by 1)
   const [nowPlaying, setNowPlaying] = useState([]);
   const [npIndex, setNpIndex] = useState(0);
   const npScrollerRef = useRef(null);
@@ -43,7 +41,7 @@ const HomePage = () => {
       } catch (err) {
         console.error("Could not load popular movies:", err);
       } finally {
-        setLoading(false); 
+        setLoading(false);
       }
     };
     fetch();
@@ -53,12 +51,12 @@ const HomePage = () => {
     if (!movies.length) return;
 
     const interval = setInterval(() => {
-      setFade(true); 
+      setFade(true);
 
       setTimeout(() => {
         setCurrentIndex((prev) => (prev === movies.length - 1 ? 0 : prev + 1));
-        setFade(false); 
-      }, 600); 
+        setFade(false);
+      }, 600);
     }, 7000);
 
     return () => clearInterval(interval);
@@ -109,7 +107,7 @@ const HomePage = () => {
         };
         const curated = (data?.results || [])
           .filter((m) => m.release_date && withinDays(m.release_date, 45))
-          .filter((m) => m.vote_count > 5) 
+          .filter((m) => m.vote_count > 5)
           .sort((a, b) => new Date(b.release_date) - new Date(a.release_date));
         setNowPlaying(curated);
         setNpIndex(0);
@@ -141,7 +139,7 @@ const HomePage = () => {
     const fetchUpcoming = async () => {
       try {
         const data = await getUpcomingMovies(1, {
-          /* region: '', */ language: "en-US",
+          language: "en-US",
           daysAhead: 365,
         });
         if (data?.results?.length) {
@@ -303,15 +301,28 @@ const HomePage = () => {
             <Link to={`/movie/${movie.id}`} className="action-btn details">
               Details
             </Link>
-            <a href="#features" className="action-btn scroll">
-              Scroll
+            <a
+              href="#nowplaying"
+              className="action-btn scroll"
+              onClick={(e) => {
+                e.preventDefault();
+                const el = document.querySelector("#nowplaying");
+                if (el) {
+                  const offset = 100; 
+                  const top =
+                    el.getBoundingClientRect().top + window.scrollY - offset;
+                  window.scrollTo({ top, behavior: "smooth" });
+                }
+              }}
+            >
+              Showing
             </a>
           </div>
         </div>
       </div>
 
       {/* Now Playing */}
-      <section className="nowplaying-section">
+      <section className="nowplaying-section" id="nowplaying">
         <div className="np-header">
           <h2 className="np-title">Now Playing</h2>
           <div className="np-controls">

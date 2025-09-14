@@ -1,4 +1,3 @@
-// src/pages/SearchPage.jsx
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Star, Film, Tv, User } from "lucide-react";
@@ -13,7 +12,7 @@ const SearchPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Read query from URL (?q=Batman)
+  // Read query from URL
   const params = new URLSearchParams(location.search);
   const query = params.get("q") || "";
 
@@ -26,13 +25,33 @@ const SearchPage = () => {
       try {
         const data = await searchMulti(query);
 
-        // Filter: keep only movie/tv/person with name/title
-        const filtered = (data.results || []).filter(
-          (item) =>
-            item.media_type === "movie" ||
-            item.media_type === "tv" ||
-            item.media_type === "person"
-        );
+        const filtered = (data.results || []).filter((item) => {
+          if (item.media_type === "movie") {
+            return (
+              item.title && 
+              item.poster_path && 
+              item.overview && 
+              item.vote_average !== undefined 
+            );
+          } else if (item.media_type === "tv") {
+            return (
+              item.name && 
+              item.poster_path && 
+              item.overview 
+            );
+          } else if (item.media_type === "person") {
+            return (
+              item.name &&
+              item.profile_path &&
+              Array.isArray(item.known_for) &&
+              item.known_for.length > 0 &&
+              item.known_for.some(
+                (credit) => (credit.title || credit.name) && credit.overview 
+              )
+            );
+          }
+          return false;
+        });
 
         setResults(filtered);
       } catch (err) {
@@ -48,7 +67,7 @@ const SearchPage = () => {
 
   useEffect(() => {
     if (!query) {
-      document.title = "MovieLoom"; 
+      document.title = "MovieLoom";
     } else if (results.length === 0 && hasSearched) {
       document.title = `No results - '${query}' | MovieLoom`;
     } else if (results.length > 0) {
@@ -59,16 +78,18 @@ const SearchPage = () => {
   const handleClick = (item) => {
     if (item.media_type === "movie") navigate(`/movie/${item.id}`);
     else if (item.media_type === "tv") navigate(`/tv/${item.id}`);
-    else if (item.media_type === "person") navigate(`/person/${item.id}`);
+    else if (item.media_type === "person") navigate(`/people/${item.id}`);
   };
 
   return (
     <div className="page">
       <div className="container">
         {loading && (
-          <div className="loading-state">
-            <div className="spinner"></div>
-            <p>Searching...</p>
+          <div className="loading-screen">
+            <div className="loader-box">
+              <div className="loader" />
+              <p className="muted">Searching...</p>
+            </div>
           </div>
         )}
 
@@ -120,7 +141,6 @@ const SearchPage = () => {
                   <div className="card-content">
                     <h3 className="movie-title">{item.title || item.name}</h3>
 
-                    {/* spacer to push meta to bottom */}
                     <div className="card-spacer"></div>
 
                     {item.media_type === "movie" && (

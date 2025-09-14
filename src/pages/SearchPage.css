@@ -120,6 +120,35 @@ html {
   padding: 3rem 0;
 }
 
+.loading-screen {
+  min-height: 80vh; 
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.loader-box {
+  text-align: center;
+}
+
+.loader {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  border: 6px solid rgba(255, 255, 255, 0.06);
+  border-top-color: #ec1b1b; 
+  animation: spin 1s linear infinite;
+  margin: 0 auto 12px;
+}
+
+.muted {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+}
+
+
 .spinner {
   width: 64px;
   height: 64px;
@@ -180,7 +209,6 @@ html {
 .card {
   position: relative;
   background: linear-gradient(180deg, rgba(26,26,26,1) 0%, rgba(18,18,18,1) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.35);
   border-radius: 0.75rem;
   overflow: hidden;
   cursor: pointer;

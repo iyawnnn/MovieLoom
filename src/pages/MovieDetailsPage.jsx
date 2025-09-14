@@ -26,6 +26,15 @@ const MovieDetailsPage = () => {
   const [selectedIndex, setSelectedIndex] = useState(null);
 
   useEffect(() => {
+    const shouldLock = photoModalOpen || videoModalOpen;
+    document.body.style.overflow = shouldLock ? "hidden" : "auto";
+
+    return () => {
+      document.body.style.overflow = "auto";
+    };
+  }, [photoModalOpen, videoModalOpen]);
+
+  useEffect(() => {
     const fetchMovieDetails = async () => {
       try {
         setLoading(true);
@@ -76,24 +85,30 @@ const MovieDetailsPage = () => {
     );
   }
 
-  // robust trailer pick: prefer Trailer, then Teaser, then any YouTube
+  // prefer Trailer, then Teaser, then any YouTube, then fallback
   const findYouTube = (pred) =>
     movie.videos?.results?.find(
       (v) => String(v.site || "").toLowerCase() === "youtube" && pred(v)
     );
 
+  // default fallback video
+  const FALLBACK_VIDEO = {
+    key: "otHnRgZUs2I", // YouTube ID
+    name: "No Trailer Available",
+  };
+
   const trailer =
-    findYouTube((v) => String(v.type || "").toLowerCase() === "trailer") ||
-    findYouTube((v) => String(v.type || "").toLowerCase() === "teaser") ||
+    findYouTube((v) => String(v.type || "").toLowerCase() === "trailer") || // prefer Trailer
+    findYouTube((v) => String(v.type || "").toLowerCase() === "teaser") || // then Teaser
     findYouTube(() =>
       /trailer|teaser/i.test(
         String((movie?.name || "") + " " + (movie?.type || ""))
       )
-    ) ||
+    ) || // fallback by name/type match
     movie.videos?.results?.find(
       (v) => String(v.site || "").toLowerCase() === "youtube"
     ) ||
-    null;
+    FALLBACK_VIDEO;
 
   const directors =
     movie.credits?.crew?.filter((person) => person.job === "Director") || [];
@@ -147,7 +162,7 @@ const MovieDetailsPage = () => {
             </div>
           </div>
 
-          {/* Poster + Actions - KEEPING YOUR ORIGINAL STRUCTURE */}
+          {/* Poster + Actions */}
           <div className="poster-row">
             {/* Poster */}
             <div className="poster-area">
@@ -164,7 +179,7 @@ const MovieDetailsPage = () => {
               )}
             </div>
 
-            {/* Trailer + Media - KEEPING YOUR ORIGINAL STRUCTURE */}
+            {/* Trailer + Media */}
             <div className="trailer-media-area">
               {/* Trailer */}
               {trailer && (
@@ -180,24 +195,33 @@ const MovieDetailsPage = () => {
 
               {/* Media buttons */}
               <div className="media-row-vertical">
-                {backdrops.length > 0 && (
-                  <div
-                    className="media-box"
-                    onClick={() => setPhotoModalOpen(true)} // open grid modal first
-                  >
-                    <ImageIcon className="media-icon" />
-                    <p className="media-count">{backdrops.length} PHOTOS</p>
-                  </div>
-                )}
-                {videos.length > 0 && (
-                  <div
-                    className="media-box"
-                    onClick={() => setVideoModalOpen(true)} // open grid modal first
-                  >
-                    <Play className="media-icon" />
-                    <p className="media-count">{videos.length} VIDEOS</p>
-                  </div>
-                )}
+                {/* Photos Media Box */}
+                <div
+                  className="media-box"
+                  onClick={() =>
+                    backdrops.length > 0 && setPhotoModalOpen(true)
+                  }
+                >
+                  <ImageIcon className="media-icon" />
+                  <p className="media-count">
+                    {backdrops.length > 0
+                      ? `${backdrops.length} PHOTOS`
+                      : "No Photos"}
+                  </p>
+                </div>
+
+                {/* Videos Media Box */}
+                <div
+                  className="media-box"
+                  onClick={() => videos.length > 0 && setVideoModalOpen(true)}
+                >
+                  <Play className="media-icon" />
+                  <p className="media-count">
+                    {videos.length > 0
+                      ? `${videos.length} VIDEOS`
+                      : "No Videos"}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -205,12 +229,19 @@ const MovieDetailsPage = () => {
           <div className="info-content">
             <div className="main-details">
               {/* Overview */}
-              {movie.overview && <p className="overview">{movie.overview}</p>}
+              <div className="overview-block">
+                <h3>Overview</h3>
+                {movie.overview ? (
+                  <p className="overview">{movie.overview}</p>
+                ) : (
+                  <p className="muted">No overview available.</p>
+                )}
+              </div>
 
               {/* Directors */}
-              {directors.length > 0 && (
-                <div className="crew-section">
-                  <h3>Directed by</h3>
+              <div className="crew-section">
+                <h3>Directed by</h3>
+                {directors.length > 0 ? (
                   <div className="crew-list">
                     {directors.map((director) => (
                       <span key={director.id} className="crew-name">
@@ -218,27 +249,31 @@ const MovieDetailsPage = () => {
                       </span>
                     ))}
                   </div>
-                </div>
-              )}
+                ) : (
+                  <p className="muted">No director information available.</p>
+                )}
+              </div>
 
-              {/* Writers (limit 3) */}
-              {writers.length > 0 && (
-                <div className="crew-section">
-                  <h3>Written by</h3>
+              {/* Writers */}
+              <div className="crew-section">
+                <h3>Written by</h3>
+                {writers.length > 0 ? (
                   <div className="crew-list">
-                    {writers.slice(0, 3).map((writer) => (
+                    {writers.map((writer) => (
                       <span key={writer.id} className="crew-name">
                         {writer.name}
                       </span>
                     ))}
                   </div>
-                </div>
-              )}
+                ) : (
+                  <p className="muted">No writer information available.</p>
+                )}
+              </div>
 
-              {/* Top Cast (mini version) */}
-              {topCast.length > 0 && (
-                <div className="crew-section">
-                  <h3>Top Cast</h3>
+              {/* Top Cast */}
+              <div className="crew-section">
+                <h3>Top Cast</h3>
+                {topCast.length > 0 ? (
                   <div className="cast-inline">
                     {topCast.slice(0, 4).map((actor) => (
                       <div key={actor.id} className="cast-mini">
@@ -265,76 +300,84 @@ const MovieDetailsPage = () => {
                       </div>
                     ))}
                   </div>
-                </div>
-              )}
+                ) : (
+                  <p className="muted">No cast information available.</p>
+                )}
+              </div>
             </div>
 
             {/* Media Sidebar */}
             <aside className="media-sidebar">
               {/* Photos Preview */}
-              {backdrops.length > 0 && (
-                <div className="sidebar-section">
-                  <h3 className="sidebar-title">PHOTOS</h3>
-                  <div className="media-preview-grid">
-                    {backdrops.slice(0, 4).map((image, idx) => (
-                      <div
-                        key={idx}
-                        className="media-preview"
-                        onClick={() =>
-                          setSelectedImage(
-                            getImageUrl(image.file_path, "original")
-                          )
-                        }
-                      >
-                        <img
-                          src={getImageUrl(image.file_path, "w300")}
-                          alt={`Backdrop ${idx}`}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  {backdrops.length > 4 && (
+              <div className="sidebar-section">
+                <h3 className="sidebar-title">PHOTOS</h3>
+                {backdrops.length > 0 ? (
+                  <>
+                    <div className="media-preview-grid">
+                      {backdrops.slice(0, 4).map((image, idx) => (
+                        <div
+                          key={idx}
+                          className="media-preview"
+                          onClick={() =>
+                            setSelectedImage(
+                              getImageUrl(image.file_path, "original")
+                            )
+                          }
+                        >
+                          <img
+                            src={getImageUrl(image.file_path, "w300")}
+                            alt={`Backdrop ${idx}`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+
                     <div
                       className="view-all-link"
                       onClick={() => setPhotoModalOpen(true)}
                     >
                       View all {backdrops.length} photos
                     </div>
-                  )}
-                </div>
-              )}
+                  </>
+                ) : (
+                  <p className="muted">No photos available.</p>
+                )}
+              </div>
 
               {/* Videos Preview */}
-              {videos.length > 1 && (
-                <div className="sidebar-section">
-                  <h3 className="sidebar-title">VIDEOS</h3>
-                  <div className="media-preview-grid">
-                    {videos.slice(0, 4).map((video) => (
-                      <div
-                        key={video.id}
-                        className="media-preview"
-                        onClick={() => setSelectedVideo(video)}
-                      >
-                        <img
-                          src={`https://img.youtube.com/vi/${video.key}/mqdefault.jpg`}
-                          alt={video.name}
-                        />
-                        <div className="video-overlay">
-                          <Play className="play-icon" />
+              <div className="sidebar-section">
+                <h3 className="sidebar-title">VIDEOS</h3>
+                {videos.length > 0 ? (
+                  <>
+                    <div className="media-preview-grid">
+                      {videos.slice(0, 4).map((video) => (
+                        <div
+                          key={video.id}
+                          className="media-preview"
+                          onClick={() => setSelectedVideo(video)}
+                        >
+                          <img
+                            src={`https://img.youtube.com/vi/${video.key}/mqdefault.jpg`}
+                            alt={video.name}
+                          />
+                          <div className="video-overlay">
+                            <Play className="play-icon" />
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </div>
-                  {videos.length > 4 && (
+                      ))}
+                    </div>
+
                     <div
                       className="view-all-link"
                       onClick={() => setVideoModalOpen(true)}
                     >
                       View all {videos.length} videos
                     </div>
-                  )}
-                </div>
-              )}
+                  </>
+                ) : (
+                  <p className="muted">No videos available.</p>
+                )}
+              </div>
             </aside>
           </div>
         </div>
@@ -344,15 +387,14 @@ const MovieDetailsPage = () => {
       {photoModalOpen && (
         <div className="modal" onClick={() => setPhotoModalOpen(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h2>PHOTOS</h2>
             <div className="gallery-grid">
               {backdrops.map((image, idx) => (
                 <div
                   key={idx}
                   className="gallery-item"
                   onClick={() => {
-                    setSelectedIndex(idx); // start fullscreen at this photo
-                    setPhotoModalOpen(false); // close grid modal
+                    setSelectedIndex(idx); 
+                    setPhotoModalOpen(false); 
                   }}
                 >
                   <img
@@ -371,15 +413,14 @@ const MovieDetailsPage = () => {
       {videoModalOpen && (
         <div className="modal" onClick={() => setVideoModalOpen(false)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-            <h2>VIDEOS</h2>
             <div className="gallery-grid">
               {videos.map((video) => (
                 <div
                   key={video.id}
                   className="gallery-item"
                   onClick={() => {
-                    setSelectedVideo(video); // open fullscreen video
-                    setVideoModalOpen(false); // close grid modal
+                    setSelectedVideo(video); 
+                    setVideoModalOpen(false); 
                   }}
                 >
                   <img
