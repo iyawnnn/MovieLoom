@@ -331,10 +331,10 @@ const HomePage = () => {
               onClick={prevNp}
               aria-label="Previous movie"
             >
-              <ArrowLeft size={18} />
+              <ArrowLeft className="arrow-icon" />
             </button>
             <button className="np-btn" onClick={nextNp} aria-label="Next movie">
-              <ArrowRight size={18} />
+              <ArrowRight className="arrow-icon" />
             </button>
           </div>
         </div>

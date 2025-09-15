@@ -345,6 +345,11 @@
   transition: background 0.2s, transform 0.15s ease;
 }
 
+.np-btn .arrow-icon {
+  width: 18px;
+  height: 18px;
+}
+
 /* Default desktop */
 .np-btn svg {
   width: 18px;
@@ -708,7 +713,7 @@
     gap: 4px;
   }
 
-  .np-btn svg {
+  .np-btn .arrow-icon {
     width: 22px;
     height: 22px;
   }
@@ -845,15 +850,15 @@
   }
 
   .np-btn {
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
   }
 
   .np-header {
     margin-bottom: 0.75rem;
   }
 
-  .np-btn svg {
+  .np-btn .arrow-icon {
     width: 26px;
     height: 26px;
   }
