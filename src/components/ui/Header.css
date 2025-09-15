@@ -97,7 +97,7 @@
   outline: none;
   background: transparent;
   color: #fff;
-  font-size: 14px;
+  font-size: 16px;
 }
 .search-box input::placeholder {
   color: rgba(255, 255, 255, 0.5);
