@@ -24,6 +24,10 @@ const PersonDetailPage = () => {
       const data = await res.json();
       setPerson(data);
 
+      if (data.name) {
+        document.title = `${data.name} | MovieLoom`;
+      }
+
       const creditsRes = await fetch(
         `${BASE_URL}/person/${id}/combined_credits?api_key=${API_KEY}`
       );
@@ -119,8 +123,8 @@ const PersonDetailPage = () => {
       <h2 className="person-detail__credits-title">Movies & TV Shows</h2>
       <div className="person-detail__credits">
         {credits
-          .filter((item) => item.poster_path) 
-          .slice(0, visibleCount) 
+          .filter((item) => item.poster_path)
+          .slice(0, visibleCount)
           .map((item) => (
             <Link
               key={item.id}
