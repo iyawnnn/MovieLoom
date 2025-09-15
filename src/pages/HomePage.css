@@ -345,6 +345,12 @@
   transition: background 0.2s, transform 0.15s ease;
 }
 
+/* Default desktop */
+.np-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
 .np-btn:hover {
   background: rgba(255, 255, 255, 0.12);
   transform: translateY(-2px);
@@ -587,10 +593,10 @@
   .hero-footer {
     bottom: 20px;
     padding: 0 20px;
-    flex-direction: row; 
+    flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    gap: 0; 
+    gap: 0;
   }
 
   .hero-nav-left {
@@ -700,6 +706,11 @@
 
   .np-controls {
     gap: 4px;
+  }
+
+  .np-btn svg {
+    width: 22px;
+    height: 22px;
   }
 }
 
@@ -840,6 +851,11 @@
 
   .np-header {
     margin-bottom: 0.75rem;
+  }
+
+  .np-btn svg {
+    width: 26px;
+    height: 26px;
   }
 }
 
