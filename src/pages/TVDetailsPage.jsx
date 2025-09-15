@@ -10,7 +10,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { getTVDetails, getImageUrl, getYouTubeUrl } from "../utils/api";
-import "./MovieDetailsPage.css"; 
+import "./MovieDetailsPage.css";
 
 export default function TVDetailsPage() {
   const { id } = useParams();
@@ -51,9 +51,9 @@ export default function TVDetailsPage() {
 
   useEffect(() => {
     if (tv?.name) {
-      document.title = `${tv.name} | MovieLoom`; 
+      document.title = `${tv.name} | MovieLoom`;
     } else {
-      document.title = "MovieLoom"; 
+      document.title = "MovieLoom";
     }
   }, [tv]);
 
@@ -113,10 +113,10 @@ export default function TVDetailsPage() {
     <div className="movie-details-page">
       {/* Hero */}
       <div className="details-hero">
-        <div className="container">
+        <div className="container-movie-details">
           {/* Title + Meta */}
           <div className="header-row">
-            <h1 className="title">{tv.name}</h1>
+            <h1 className="movie-title">{tv.name}</h1>
             <div className="meta-row">
               {tv.first_air_date && (
                 <div className="meta-item">
@@ -142,63 +142,61 @@ export default function TVDetailsPage() {
           {/* Poster + Actions */}
           <div className="poster-row">
             {/* Poster */}
-            <div className="poster-area">
-              {tv.poster_path ? (
-                <img
-                  src={getImageUrl(tv.poster_path, "w500")}
-                  alt={tv.name}
-                  className="poster-img"
-                />
-              ) : (
-                <div className="poster-placeholder">
-                  <ImageIcon className="large-icon" />
-                </div>
-              )}
+            <div className="poster-trailer-container">
+              <div className="poster-area">
+                {tv.poster_path ? (
+                  <img
+                    src={getImageUrl(tv.poster_path, "w500")}
+                    alt={tv.name}
+                    className="poster-img"
+                  />
+                ) : (
+                  <div className="poster-placeholder">
+                    <ImageIcon className="large-icon" />
+                  </div>
+                )}
+              </div>
+
+              {/* Trailer + Media */}
+              <div className="trailer-area">
+                {/* Trailer */}
+                {trailer && (
+                  <div className="trailer-embed">
+                    <iframe
+                      src={`https://www.youtube.com/embed/${trailer.key}`}
+                      title={trailer.name}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                    />
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Trailer + Media */}
-            <div className="trailer-media-area">
-              {/* Trailer */}
-              {trailer && (
-                <div className="trailer-embed">
-                  <iframe
-                    src={`https://www.youtube.com/embed/${trailer.key}`}
-                    title={trailer.name}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              )}
+            {/* Media buttons */}
+            <div className="media-row-vertical">
+              {/* Photos Media Box */}
+              <div
+                className="media-box"
+                onClick={() => backdrops.length > 0 && setPhotoModalOpen(true)}
+              >
+                <ImageIcon className="media-icon" />
+                <p className="media-count">
+                  {backdrops.length > 0
+                    ? `${backdrops.length} PHOTOS`
+                    : "No Photos"}
+                </p>
+              </div>
 
-              {/* Media buttons */}
-              <div className="media-row-vertical">
-                {/* Photos Media Box */}
-                <div
-                  className="media-box"
-                  onClick={() =>
-                    backdrops.length > 0 && setPhotoModalOpen(true)
-                  }
-                >
-                  <ImageIcon className="media-icon" />
-                  <p className="media-count">
-                    {backdrops.length > 0
-                      ? `${backdrops.length} PHOTOS`
-                      : "No Photos"}
-                  </p>
-                </div>
-
-                {/* Videos Media Box */}
-                <div
-                  className="media-box"
-                  onClick={() => videos.length > 0 && setVideoModalOpen(true)}
-                >
-                  <Play className="media-icon" />
-                  <p className="media-count">
-                    {videos.length > 0
-                      ? `${videos.length} VIDEOS`
-                      : "No Videos"}
-                  </p>
-                </div>
+              {/* Videos Media Box */}
+              <div
+                className="media-box"
+                onClick={() => videos.length > 0 && setVideoModalOpen(true)}
+              >
+                <Play className="media-icon" />
+                <p className="media-count">
+                  {videos.length > 0 ? `${videos.length} VIDEOS` : "No Videos"}
+                </p>
               </div>
             </div>
           </div>
@@ -210,14 +208,22 @@ export default function TVDetailsPage() {
                 className="modal-content"
                 onClick={(e) => e.stopPropagation()}
               >
+                {/* Close Button */}
+                <button
+                  className="modal-close-btn"
+                  onClick={() => setPhotoModalOpen(false)}
+                >
+                  &times;
+                </button>
+
                 <div className="gallery-grid">
                   {backdrops.map((image, idx) => (
                     <div
                       key={idx}
                       className="gallery-item"
                       onClick={() => {
-                        setSelectedIndex(idx); 
-                        setPhotoModalOpen(false); 
+                        setSelectedIndex(idx);
+                        setPhotoModalOpen(false);
                       }}
                     >
                       <img
@@ -239,14 +245,22 @@ export default function TVDetailsPage() {
                 className="modal-content"
                 onClick={(e) => e.stopPropagation()}
               >
+                {/* Close Button */}
+                <button
+                  className="modal-close-btn"
+                  onClick={() => setVideoModalOpen(false)}
+                >
+                  &times;
+                </button>
+
                 <div className="gallery-grid">
                   {videos.map((video) => (
                     <div
                       key={video.id}
                       className="gallery-item"
                       onClick={() => {
-                        setSelectedVideo(video); 
-                        setVideoModalOpen(false); 
+                        setSelectedVideo(video);
+                        setVideoModalOpen(false);
                       }}
                     >
                       <img

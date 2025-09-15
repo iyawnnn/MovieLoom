@@ -1,3 +1,6 @@
+/* ==============================
+   Loading Screen
+============================== */
 .loading-screen {
   min-height: 80vh;
   display: flex;
@@ -31,19 +34,33 @@
   }
 }
 
+/* ==============================
+   Page Layout
+============================== */
 .people-page {
   background: linear-gradient(180deg, #070708, #0a0a0a);
   color: #e6eef8;
+  padding: 2rem 24px 3rem;
   padding-bottom: 3rem;
-  padding-top: 2rem;
+  padding-top: 0;
+  display: flex;
+  justify-content: center;
 }
 
+.page-container-people {
+  max-width: 1400px;
+  width: 100%;
+  padding-bottom: 0;
+}
+
+/* ==============================
+   Featured Person
+============================== */
 .featured-person-info {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
-
 
 .featured-person-name {
   font-size: 4rem;
@@ -108,7 +125,9 @@
   );
 }
 
-/* People Scroller */
+/* ==============================
+   People Scroller / Cards
+============================== */
 .people-scroller {
   grid-auto-columns: 200px;
   gap: 18px;
@@ -121,6 +140,15 @@
   color: inherit;
   transition: transform 0.3s ease;
   scroll-snap-align: start;
+  animation: fadeInUp 0.6s ease forwards;
+}
+
+.person-card:nth-child(even) {
+  animation-delay: 0.1s;
+}
+
+.person-card:nth-child(3n) {
+  animation-delay: 0.2s;
 }
 
 .person-image {
@@ -251,25 +279,27 @@
   font-weight: 600;
 }
 
-
 .np-title {
   display: flex;
   align-items: center;
   color: #fff !important;
 }
 
+/* ==============================
+   Responsive
+============================== */
 @media (max-width: 1024px) {
   .featured-person-content {
     grid-template-columns: 1fr;
     gap: 40px;
     text-align: center;
   }
-  
+
   .featured-person-image {
     max-width: 300px;
     margin: 0 auto;
   }
-  
+
   .featured-person-name {
     font-size: 3rem;
   }
@@ -279,24 +309,24 @@
   .featured-person-section {
     padding: 40px 20px;
   }
-  
+
   .featured-person-name {
     font-size: 2.5rem;
   }
-  
+
   .featured-person-dept {
     font-size: 1.2rem;
   }
-  
+
   .people-scroller {
     grid-auto-columns: 160px;
     gap: 12px;
   }
-  
+
   .person-name {
     font-size: 14px;
   }
-  
+
   .person-dept {
     font-size: 12px;
   }
@@ -306,27 +336,12 @@
   .featured-person-name {
     font-size: 2rem;
   }
-  
+
   .people-scroller {
     grid-auto-columns: 140px;
   }
-  
+
   .known-for-list {
     justify-content: center;
   }
 }
-
-.person-card {
-  animation: fadeInUp 0.6s ease forwards;
-}
-
-.person-card:nth-child(even) {
-  animation-delay: 0.1s;
-}
-
-.person-card:nth-child(3n) {
-  animation-delay: 0.2s;
-}
-
-
-

@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import ScrollToTop from "./components/ScrollToTop";
 import Header from "./components/ui/Header";
 import HomePage from "./pages/HomePage";
 import TVPage from "./pages/TVPage";
@@ -12,6 +13,7 @@ import PersonDetailPage from "./pages/PersonDetailPage";
 function App() {
   return (
     <Router>
+      <ScrollToTop />
       <div className="app">
         <Header />
         <Routes>

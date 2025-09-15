@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Star, TrendingUp, Award } from "lucide-react";
 import { getImageUrl } from "../utils/api";
-import "./HomePage.css";
 import "./PeoplePage.css";
 
 const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
@@ -44,7 +43,9 @@ const PeoplePage = () => {
         `${BASE_URL}/trending/person/day?api_key=${API_KEY}`
       );
       const trendingData = await trendingRes.json();
-      setTrendingPeople(filterTrending(trendingData.results?.slice(0, 20) || []));
+      setTrendingPeople(
+        filterTrending(trendingData.results?.slice(0, 20) || [])
+      );
 
       // Top actors (popular people filtered)
       const popularRes = await fetch(
@@ -153,153 +154,157 @@ const PeoplePage = () => {
   }
 
   return (
-    <div className="page people-page">
-      {/* Trending People */}
-      <section className="nowplaying-section">
-        <div className="np-header">
-          <h2 className="np-title">
-            <TrendingUp size={24} style={{ marginRight: "10px" }} />
-            Trending People
-          </h2>
-          <div className="np-controls">
-            <button className="np-btn" onClick={() => scrollPrev("trending")}>
-              <ArrowLeft size={18} />
-            </button>
-            <button className="np-btn" onClick={() => scrollNext("trending")}>
-              <ArrowRight size={18} />
-            </button>
+    <div className="people-page">
+      <div className="page-container-people">
+        {/* Trending People */}
+        <section className="nowplaying-section">
+          <div className="np-header">
+            <h2 className="np-title">
+              <TrendingUp size={24} style={{ marginRight: "10px" }} />
+              Trending People
+            </h2>
+            <div className="np-controls">
+              <button className="np-btn" onClick={() => scrollPrev("trending")}>
+                <ArrowLeft size={18} />
+              </button>
+              <button className="np-btn" onClick={() => scrollNext("trending")}>
+                <ArrowRight size={18} />
+              </button>
+            </div>
           </div>
-        </div>
-        <div
-          className="np-scroller people-scroller"
-          ref={(el) => (scrollerRefs.current["trending"] = el)}
-        >
-          {trendingPeople.map((person) => (
-            <Link
-              key={person.id}
-              to={`/people/${person.id}`}
-              className="person-card"
-            >
-              <div className="person-image">
-                {person.profile_path ? (
-                  <img
-                    src={getImageUrl(person.profile_path, "w300")}
-                    alt={person.name}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="person-placeholder">No Image</div>
-                )}
-              </div>
-              <div className="person-info">
-                <h3 className="person-name">{person.name}</h3>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Top Actors */}
-      <section className="nowplaying-section">
-        <div className="np-header">
-          <h2 className="np-title">
-            <Star size={24} style={{ marginRight: "10px" }} />
-            Popular Actors
-          </h2>
-          <div className="np-controls">
-            <button className="np-btn" onClick={() => scrollPrev("actors")}>
-              <ArrowLeft size={18} />
-            </button>
-            <button className="np-btn" onClick={() => scrollNext("actors")}>
-              <ArrowRight size={18} />
-            </button>
-          </div>
-        </div>
-        <div
-          className="np-scroller people-scroller"
-          ref={(el) => (scrollerRefs.current["actors"] = el)}
-        >
-          {topActors.map((person) => (
-            <Link
-              key={person.id}
-              to={`/people/${person.id}`}
-              className="person-card"
-            >
-              <div className="person-image">
-                {person.profile_path ? (
-                  <img
-                    src={getImageUrl(person.profile_path, "w300")}
-                    alt={person.name}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="person-placeholder">No Image</div>
-                )}
-              </div>
-              <div className="person-info">
-                <h3 className="person-name">{person.name}</h3>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Award-Winning Actors */}
-      <section className="nowplaying-section">
-        <div className="np-header">
-          <h2 className="np-title">
-            <Award size={24} style={{ marginRight: "10px" }} />
-            Award-Winning Actors
-          </h2>
-          <div className="np-controls">
-            <button
-              className="np-btn"
-              onClick={() => scrollPrev("awardwinning")}
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <button
-              className="np-btn"
-              onClick={() => scrollNext("awardwinning")}
-            >
-              <ArrowRight size={18} />
-            </button>
-          </div>
-        </div>
-        <div
-          className="np-scroller people-scroller"
-          ref={(el) => (scrollerRefs.current["awardwinning"] = el)}
-        >
-          {awardWinningActors.map((person) => (
-            <Link
-              key={person.id}
-              to={`/people/${person.id}`}
-              className="person-card"
-            >
-              <div className="person-image">
-                {person.profile_path ? (
-                  <img
-                    src={getImageUrl(person.profile_path, "w300")}
-                    alt={person.name}
-                    loading="lazy"
-                  />
-                ) : (
-                  <div className="person-placeholder">No Image</div>
-                )}
-                <div className="award-badge">
-                  <Award size={14} />
+          <div
+            className="np-scroller people-scroller"
+            ref={(el) => (scrollerRefs.current["trending"] = el)}
+          >
+            {trendingPeople.map((person) => (
+              <Link
+                key={person.id}
+                to={`/people/${person.id}`}
+                className="person-card"
+              >
+                <div className="person-image">
+                  {person.profile_path ? (
+                    <img
+                      src={getImageUrl(person.profile_path, "w300")}
+                      alt={person.name}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="person-placeholder">No Image</div>
+                  )}
                 </div>
-              </div>
-              <div className="person-info">
-                <h3 className="person-name">{person.name}</h3>
-                {person.bestMovie && (
-                  <div className="known-for-mini">{person.bestMovie.title}</div>
-                )}
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
+                <div className="person-info">
+                  <h3 className="person-name">{person.name}</h3>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Top Actors */}
+        <section className="nowplaying-section">
+          <div className="np-header">
+            <h2 className="np-title">
+              <Star size={24} style={{ marginRight: "10px" }} />
+              Popular Actors
+            </h2>
+            <div className="np-controls">
+              <button className="np-btn" onClick={() => scrollPrev("actors")}>
+                <ArrowLeft size={18} />
+              </button>
+              <button className="np-btn" onClick={() => scrollNext("actors")}>
+                <ArrowRight size={18} />
+              </button>
+            </div>
+          </div>
+          <div
+            className="np-scroller people-scroller"
+            ref={(el) => (scrollerRefs.current["actors"] = el)}
+          >
+            {topActors.map((person) => (
+              <Link
+                key={person.id}
+                to={`/people/${person.id}`}
+                className="person-card"
+              >
+                <div className="person-image">
+                  {person.profile_path ? (
+                    <img
+                      src={getImageUrl(person.profile_path, "w300")}
+                      alt={person.name}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="person-placeholder">No Image</div>
+                  )}
+                </div>
+                <div className="person-info">
+                  <h3 className="person-name">{person.name}</h3>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* Award-Winning Actors */}
+        <section className="nowplaying-section">
+          <div className="np-header">
+            <h2 className="np-title">
+              <Award size={24} style={{ marginRight: "10px" }} />
+              Award-Winning Actors
+            </h2>
+            <div className="np-controls">
+              <button
+                className="np-btn"
+                onClick={() => scrollPrev("awardwinning")}
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <button
+                className="np-btn"
+                onClick={() => scrollNext("awardwinning")}
+              >
+                <ArrowRight size={18} />
+              </button>
+            </div>
+          </div>
+          <div
+            className="np-scroller people-scroller"
+            ref={(el) => (scrollerRefs.current["awardwinning"] = el)}
+          >
+            {awardWinningActors.map((person) => (
+              <Link
+                key={person.id}
+                to={`/people/${person.id}`}
+                className="person-card"
+              >
+                <div className="person-image">
+                  {person.profile_path ? (
+                    <img
+                      src={getImageUrl(person.profile_path, "w300")}
+                      alt={person.name}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <div className="person-placeholder">No Image</div>
+                  )}
+                  <div className="award-badge">
+                    <Award size={14} />
+                  </div>
+                </div>
+                <div className="person-info">
+                  <h3 className="person-name">{person.name}</h3>
+                  {person.bestMovie && (
+                    <div className="known-for-mini">
+                      {person.bestMovie.title}
+                    </div>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
     </div>
   );
 };

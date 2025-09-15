@@ -27,14 +27,14 @@
 
 .page-container {
   max-width: 1440px;
-  margin: 0 auto; 
-  padding: 0 24px; 
-  position: relative; 
+  margin: 0 auto;
+  padding: 0 24px;
+  position: relative;
   padding-bottom: 3rem;
 }
 
 .nowplaying-section {
-    padding: 0;
+  padding: 0;
 }
 
 .genre-title-wrapper {
@@ -45,7 +45,8 @@
 }
 
 .np-header {
-    margin-top: 2.5rem;
+  margin-top: 2.5rem;
+  margin-bottom: 2rem;
 }
 
 .genre-title-wrapper .np-title {
@@ -54,13 +55,17 @@
   transition: color 0.3s ease;
 }
 
+.np-title {
+  margin: 0;
+}
+
 .genre-title-wrapper:hover .np-title {
   color: #ec1b1b;
 }
 
 .explore-all-btn {
   background: transparent;
-  color: #e6eef8; 
+  color: #e6eef8;
   border: 1px solid rgba(255, 255, 255, 0.2);
   padding: 10px 25px;
   border-radius: 8px;
@@ -206,7 +211,7 @@
   height: 100%;
   object-fit: cover;
   transition: transform 0.4s ease, filter 0.4s ease;
-  will-change: transform; 
+  will-change: transform;
 }
 
 .modal-card:hover .modal-thumb img {
@@ -286,15 +291,15 @@
 .genre-filter-wrapper {
   display: flex;
   justify-content: flex-end;
-  padding: 16px 16px;
+  padding-top: 30px;
   position: relative;
-  font-family: 'Poppins', sans-serif;
-  z-index: 40; 
+  font-family: "Poppins", sans-serif;
+  z-index: 40;
 }
 
 .genre-dropdown {
   position: relative;
-  z-index: 40; 
+  z-index: 40;
 }
 
 /* Main toggle button */
@@ -302,7 +307,7 @@
   padding: 12px 20px;
   background: linear-gradient(180deg, #070708, #0a0a0a);
   color: #e6eef8;
-  border: 1px solid rgba(255,255,255,0.2);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 12px;
   font-size: 16px;
   font-weight: 600;
@@ -311,7 +316,7 @@
   align-items: center;
   gap: 8px;
   transition: all 0.3s ease;
-  box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
 }
 
 .dropdown-toggle:hover {
@@ -325,25 +330,25 @@
   top: 110%;
   right: 0;
   background: linear-gradient(180deg, #070708, #0a0a0a);
-  border: 1px solid rgba(255,255,255,0.1);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
   padding: 16px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   width: max-content;
-  min-width: 250px; 
-  box-shadow: 0 10px 40px rgba(0,0,0,0.7);
+  min-width: 250px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
   z-index: 40;
-  font-family: 'Poppins', sans-serif;
+  font-family: "Poppins", sans-serif;
 }
 
 .dropdown-menu.columns button {
   background: #111;
   border: none;
   color: #e6eef8;
-  text-align: center; 
-  font-size: 15px; 
+  text-align: center;
+  font-size: 15px;
   font-weight: 500;
   padding: 10px 12px;
   border-radius: 10px;
@@ -355,7 +360,7 @@
   background: #ec1b1b;
   color: #fff;
   transform: translateY(-2px);
-  box-shadow: 0 5px 15px rgba(236,27,27,0.4);
+  box-shadow: 0 5px 15px rgba(236, 27, 27, 0.4);
 }
 
 .dropdown-menu.columns button:hover {
@@ -363,8 +368,24 @@
   color: #fff;
 }
 
+.genre-modal-content::-webkit-scrollbar {
+  width: 8px;
+}
 
-/* Responsive Design */
+.genre-modal-content::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+}
+
+.genre-modal-content::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+}
+
+.genre-modal-content::-webkit-scrollbar-thumb:hover {
+  background: rgba(236, 27, 27, 0.5);
+}
+
 @media (max-width: 768px) {
   .genre-modal {
     width: 95vw;
@@ -390,11 +411,24 @@
     gap: 12px;
   }
 
+  .explore-all-btn,
+  .np-button {
+    font-size: 14px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    height: 40px; 
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
   .explore-all-text {
     opacity: 1;
     transform: none;
     font-size: 14px;
-    margin-left: 15px;
+    margin-left: 10px;
+    width: 70px;
   }
 }
 
@@ -404,26 +438,36 @@
     gap: 10px;
   }
 
+  .explore-all-btn {
+    width: 120px;
+    height: 30px;
+  }
+
   .explore-all-text {
-    font-size: 12px;
+    font-size: 8px;
     margin-left: 10px;
+  }
+
+  .dropdown-menu.columns {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+    min-width: 200px;
+    padding: 12px;
+  }
+
+  .dropdown-menu.columns button {
+    font-size: 14px;
+    padding: 8px 10px;
+  }
+
+  .dropdown-toggle {
+    font-size: 14px;
+    padding: 10px 16px;
   }
 }
 
-.genre-modal-content::-webkit-scrollbar {
-  width: 8px;
-}
-
-.genre-modal-content::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 4px;
-}
-
-.genre-modal-content::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
-}
-
-.genre-modal-content::-webkit-scrollbar-thumb:hover {
-  background: rgba(236, 27, 27, 0.5);
+@media (max-width: 350px) {
+  .np-btn {
+    display: none;
+  }
 }
