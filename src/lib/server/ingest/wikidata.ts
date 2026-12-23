@@ -1,6 +1,6 @@
 // Wikidata ingest core (CP-03). Everything with side effects is injected: fetch, sleep, now. No env, no globals.
 // WDQS rules (ARCHITECTURE section 5): serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503.
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
@@ -280,40 +280,76 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 				.where(inArray(s.films.imdbId, claimed))
 		: [];
 	const ownerOf = new Map(owners.map((o) => [o.imdb, o.id]));
-	// A contest stays open until a reviewer decides it: a later run with a single claimant must not win it by default.
-	const open = claimed.length
-		? await db
-				.select({ imdb: sql<string>`${s.matchReview.candidate}->>'imdb'` })
-				.from(s.matchReview)
-				.where(
-					and(
-						eq(s.matchReview.decision, 'pending'),
-						inArray(sql`${s.matchReview.candidate}->>'imdb'`, claimed)
-					)
-				)
-		: [];
-	const openContests = new Set(open.map((r) => r.imdb));
-	// Nobody wins a contested id by being first: an id claimed by two films in the batch goes to neither, and an id
-	// another film already owns is not taken. Every contest is recorded for review with both QIDs.
+	// Review records are authoritative for a contested id, whatever their decision:
+	//   pending  -> withheld from everyone who does not already own it;
+	//   rejected -> withheld from every film named in the record;
+	//   accepted -> only the film the reviewer chose (film_id) may take it; no film_id means nobody.
+	type Review = {
+		id: number;
+		decision: string;
+		filmId: string | null;
+		imdb: string;
+		ids: string[];
+	};
+	const reviews: Review[] = (
+		claimed.length
+			? await db
+					.select({
+						id: s.matchReview.id,
+						decision: s.matchReview.decision,
+						filmId: s.matchReview.filmId,
+						candidate: s.matchReview.candidate
+					})
+					.from(s.matchReview)
+					.where(inArray(sql`${s.matchReview.candidate}->>'imdb'`, claimed))
+			: []
+	).map((r) => {
+		const c = r.candidate as { imdb?: string; ids?: string[] };
+		return {
+			id: r.id,
+			decision: r.decision,
+			filmId: r.filmId,
+			imdb: c.imdb ?? '',
+			ids: c.ids ?? []
+		};
+	});
 	const claimants = new Map<string, Set<string>>();
 	for (const f of withTitle)
 		if (f.imdb) claimants.set(f.imdb, (claimants.get(f.imdb) ?? new Set()).add(f.id));
 	const contests: Array<{ imdb: string; ids: string[] }> = [];
+	const widen = new Map<number, Set<string>>(); // pending reviews that must learn about a new claimant
 	for (const f of withTitle) {
 		if (!f.imdb) continue;
 		const owner = ownerOf.get(f.imdb);
+		if (owner === f.id) continue; // the stored owner keeps its id
+		const rows = reviews.filter((r) => r.imdb === f.imdb);
+		const accepted = rows.find((r) => r.decision === 'accepted');
 		const ids = new Set(claimants.get(f.imdb));
-		if (owner && owner !== f.id) ids.add(owner);
-		const isOpen = openContests.has(f.imdb) && owner !== f.id;
-		if (ids.size < 2 && !isOpen) continue;
-		if (!isOpen && !contests.some((c) => c.imdb === f.imdb))
-			contests.push({ imdb: f.imdb, ids: [...ids].sort() });
-		// The stored owner keeps its id; a lone claimant against an owner, or any in-batch tie, loses it.
-		if (owner !== f.id) {
+		if (owner) ids.add(owner);
+		let withhold: boolean;
+		if (accepted) withhold = accepted.filmId !== f.id;
+		else if (rows.length) {
+			withhold = true;
+			const pending = rows.find((r) => r.decision === 'pending');
+			if (pending && !pending.ids.includes(f.id))
+				widen.set(pending.id, (widen.get(pending.id) ?? new Set(pending.ids)).add(f.id));
+		} else {
+			withhold = ids.size >= 2; // nobody wins by being first
+			if (withhold && !contests.some((c) => c.imdb === f.imdb))
+				contests.push({ imdb: f.imdb, ids: [...ids].sort() });
+		}
+		if (withhold) {
 			f.imdb = undefined;
 			delete f.src.imdb;
 		}
 	}
+	for (const [id, ids] of widen)
+		await db
+			.update(s.matchReview)
+			.set({
+				candidate: sql`jsonb_set(${s.matchReview.candidate}, '{ids}', ${JSON.stringify([...ids].sort())}::jsonb)`
+			})
+			.where(eq(s.matchReview.id, id));
 	if (contests.length)
 		await db.insert(s.matchReview).values(
 			contests.map((c) => ({

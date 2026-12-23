@@ -391,10 +391,28 @@ describe('hostile or malformed upstream values (security review)', () => {
 		expect(Object.fromEntries(rows.map((r) => [r.id, r.imdb]))).toEqual({ Q3: null, Q4: null });
 		expect(await db.select().from(s.matchReview)).toHaveLength(1);
 		// Once decided, the next claim is judged on its own again.
-		await db.update(s.matchReview).set({ decision: 'accepted' });
+		await db.update(s.matchReview).set({ decision: 'accepted' }); // accepted with no film chosen: nobody
+		await upsertFilms(db, [mk('Q3', 'tt0000003')]);
+		expect((await db.select().from(s.films).where(eq(s.films.id, 'Q3')))[0].imdbId).toBeNull();
+		await db.update(s.matchReview).set({ filmId: 'Q3' }); // the reviewer chose Q3
 		await upsertFilms(db, [mk('Q3', 'tt0000003')]);
 		const [q3] = await db.select().from(s.films).where(eq(s.films.id, 'Q3'));
 		expect(q3.imdbId).toBe('tt0000003');
+	});
+
+	it('records a late claimant on the open review and honours a rejection', async () => {
+		const db = await setup();
+		const mk = (id: string, imdb: string) =>
+			normalizeBindings([row({ film: `${E}${id}`, titleOriginal: id, imdb })], '2026-01-01')[0];
+		await upsertFilms(db, [mk('Q3', 'tt0000003'), mk('Q4', 'tt0000003')]);
+		await upsertFilms(db, [mk('Q5', 'tt0000003')]); // a third film claims the same id later
+		const [review] = await db.select().from(s.matchReview);
+		expect(review.candidate).toEqual({ imdb: 'tt0000003', ids: ['Q3', 'Q4', 'Q5'] });
+		await db.update(s.matchReview).set({ decision: 'rejected' });
+		await upsertFilms(db, [mk('Q3', 'tt0000003'), mk('Q6', 'tt0000003')]);
+		const ids = (await db.select().from(s.films)).map((f) => f.imdbId);
+		expect(ids.every((x) => x === null)).toBe(true);
+		expect(await db.select().from(s.matchReview)).toHaveLength(1);
 	});
 
 	it('strips NUL characters so one title cannot fail the batch', () => {
