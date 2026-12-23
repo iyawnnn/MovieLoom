@@ -327,10 +327,12 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 		const ids = new Set(claimants.get(f.imdb));
 		if (owner) ids.add(owner);
 		let withhold: boolean;
-		if (accepted) withhold = accepted.filmId !== f.id;
-		else if (rows.length) {
+		const pending = rows.find((r) => r.decision === 'pending');
+		const rejectedNamesIt = rows.some((r) => r.decision === 'rejected' && r.ids.includes(f.id));
+		// Ownership never moves on its own: even a film a reviewer chose waits while another film still holds the id.
+		if (accepted) withhold = accepted.filmId !== f.id || (!!owner && owner !== f.id);
+		else if (pending || rejectedNamesIt) {
 			withhold = true;
-			const pending = rows.find((r) => r.decision === 'pending');
 			if (pending && !pending.ids.includes(f.id))
 				widen.set(pending.id, (widen.get(pending.id) ?? new Set(pending.ids)).add(f.id));
 		} else {

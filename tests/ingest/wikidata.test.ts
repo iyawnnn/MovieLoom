@@ -412,7 +412,28 @@ describe('hostile or malformed upstream values (security review)', () => {
 		await upsertFilms(db, [mk('Q3', 'tt0000003'), mk('Q6', 'tt0000003')]);
 		const ids = (await db.select().from(s.films)).map((f) => f.imdbId);
 		expect(ids.every((x) => x === null)).toBe(true);
+		// Q6 is not named by the rejection, so its clash with Q3 opens a fresh review a human can see.
+		const reviews = await db.select().from(s.matchReview);
+		expect(reviews).toHaveLength(2);
+		expect(reviews[1].candidate).toEqual({ imdb: 'tt0000003', ids: ['Q3', 'Q6'] });
+	});
+
+	it('does not move an id away from its owner, and judges unnamed claimants on their own', async () => {
+		const db = await setup();
+		const mk = (id: string, imdb: string) =>
+			normalizeBindings([row({ film: `${E}${id}`, titleOriginal: id, imdb })], '2026-01-01')[0];
+		await upsertFilms(db, [mk('Q1', 'tt0000001')]); // Q1 owns it
+		await upsertFilms(db, [mk('Q2', 'tt0000001')]); // contest recorded, Q2 withheld
+		await db.update(s.matchReview).set({ decision: 'accepted', filmId: 'Q2' });
+		await upsertFilms(db, [mk('Q1', 'tt0000001'), mk('Q2', 'tt0000001')]);
+		const byId = async () =>
+			Object.fromEntries((await db.select().from(s.films)).map((f) => [f.id, f.imdbId]));
+		expect(await byId()).toEqual({ Q1: 'tt0000001', Q2: null }); // no unique violation, no silent transfer
 		expect(await db.select().from(s.matchReview)).toHaveLength(1);
+		// A rejection names only its own claimants; a stranger with a different, free id is unaffected.
+		await db.update(s.matchReview).set({ decision: 'rejected' });
+		await upsertFilms(db, [mk('Q7', 'tt0000001'), mk('Q8', 'tt0000008')]);
+		expect((await byId()).Q8).toBe('tt0000008');
 	});
 
 	it('strips NUL characters so one title cannot fail the batch', () => {
