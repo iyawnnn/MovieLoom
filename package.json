@@ -33,7 +33,11 @@
 		"verify-keys": "node --env-file=.env scripts/verify-keys.mjs",
 		"auth:schema": "auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes",
 		"ingest:wikidata": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/wikidata.ts",
-		"ingest:canon": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/canon.ts"
+		"ingest:canon": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/canon.ts",
+		"enrich:trakt": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trakt.ts",
+		"enrich:trailers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trailers.ts",
+		"enrich:tiers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tiers.ts",
+		"enrich:report": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/report.ts"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "^0.6.4",
