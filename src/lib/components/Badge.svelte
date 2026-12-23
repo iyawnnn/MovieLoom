@@ -22,7 +22,7 @@
 </script>
 
 <span
-	class="border-line-strong bg-canvas/85 text-ink inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-xs font-semibold"
+	class="inline-flex items-center gap-1 rounded-sm border border-line-strong bg-canvas/85 px-1.5 py-0.5 text-xs font-semibold text-ink"
 >
 	<Icon name={spec.icon} size={13} filled={kind === 'official-trailer'} />
 	{spec.text}

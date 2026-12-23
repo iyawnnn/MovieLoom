@@ -14,7 +14,7 @@
 <!-- Poster-only tile. On hover-capable devices the caption appears on hover or focus, on touch it is always shown. -->
 <a
 	{href}
-	class="group ease-projector relative block rounded-md no-underline transition-transform duration-(--duration-base) hover:-translate-y-1 focus-visible:-translate-y-1"
+	class="group relative block rounded-md no-underline transition-transform duration-(--duration-base) ease-projector hover:-translate-y-1 focus-visible:-translate-y-1"
 >
 	<Poster {film} {priority} />
 	{#if film.mature}
@@ -23,8 +23,8 @@
 	<span
 		class="scrim-bottom absolute inset-x-0 bottom-0 grid gap-0.5 rounded-b-md p-3 pt-10 transition-opacity duration-(--duration-base) [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible:opacity-100"
 	>
-		<span class="title-display text-ink text-base leading-tight">{film.title}</span>
-		<span class="text-ink-muted text-xs">
+		<span class="title-display text-base leading-tight text-ink">{film.title}</span>
+		<span class="text-xs text-ink-muted">
 			{film.year ?? 'Year unknown'}{film.titleEn && film.titleEn !== film.title
 				? ` · ${film.titleEn}`
 				: ''}

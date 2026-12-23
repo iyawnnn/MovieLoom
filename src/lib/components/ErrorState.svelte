@@ -8,7 +8,7 @@
 
 <div
 	role="alert"
-	class="border-line-strong bg-surface mx-auto grid max-w-md justify-items-center gap-3 rounded-lg border px-6 py-10 text-center"
+	class="mx-auto grid max-w-md justify-items-center gap-3 rounded-lg border border-line-strong bg-surface px-6 py-10 text-center"
 >
 	<span class="text-danger"><Icon name="alert" size={36} /></span>
 	<h2 class="text-xl">{title}</h2>

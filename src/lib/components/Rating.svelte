@@ -17,11 +17,11 @@
 	<span
 		role="img"
 		aria-label={value === null ? 'Not yet rated' : `Rated ${value} out of 10`}
-		class="text-amber inline-flex gap-0.5"
+		class="inline-flex gap-0.5 text-amber"
 	>
 		{#each fills as fill, i (i)}
 			<span data-star data-fill={fill} class="relative inline-block size-5">
-				<span class="text-line-strong absolute inset-0"><Icon name="star" size={20} /></span>
+				<span class="absolute inset-0 text-line-strong"><Icon name="star" size={20} /></span>
 				{#if fill !== 'empty'}
 					<span
 						class="absolute inset-y-0 left-0 overflow-hidden"
@@ -34,9 +34,9 @@
 		{/each}
 	</span>
 	{#if value === null}
-		<span class="text-ink-muted text-sm">Not yet rated</span>
+		<span class="text-sm text-ink-muted">Not yet rated</span>
 	{:else}
-		<span class="text-ink-muted text-sm tabular-nums" aria-hidden="true">{value}/10</span>
+		<span class="text-sm text-ink-muted tabular-nums" aria-hidden="true">{value}/10</span>
 	{/if}
 	{#if onchange}
 		<label for="{uid}-r" class="sr-only">Your rating, 1 to 10</label>
@@ -47,7 +47,7 @@
 			max="10"
 			step="1"
 			value={value ?? 5}
-			class="accent-amber h-11 w-32"
+			class="h-11 w-32 accent-amber"
 			onchange={(e) => onchange(Number(e.currentTarget.value))}
 		/>
 	{/if}

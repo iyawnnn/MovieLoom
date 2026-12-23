@@ -9,5 +9,5 @@
 
 <div
 	aria-hidden="true"
-	class="animate-pulse-soft bg-raised rounded-md {shapes[shape]} {extra}"
+	class="animate-pulse-soft rounded-md bg-raised {shapes[shape]} {extra}"
 ></div>

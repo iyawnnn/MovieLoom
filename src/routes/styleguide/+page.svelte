@@ -70,7 +70,7 @@
 	<header>
 		<p class="eyebrow">Design system</p>
 		<h1 class="title-display text-display">Style guide</h1>
-		<p class="text-ink-muted mt-2 max-w-prose">
+		<p class="mt-2 max-w-prose text-ink-muted">
 			Every shared component, rendered with synthetic data. Rules and reasons live in DESIGN.md.
 		</p>
 	</header>
@@ -81,7 +81,7 @@
 			{#each swatches as s (s)}
 				<li class="grid gap-1 text-sm">
 					<span
-						class="border-line-strong h-16 rounded-md border"
+						class="h-16 rounded-md border border-line-strong"
 						style:background="var(--color-{s})"
 					></span>
 					<code>{s}</code>
@@ -96,7 +96,7 @@
 		<p class="title-display text-3xl">Original title, display serif</p>
 		<p class="title-display text-xl">Ang Kuwento ng Isang Pelikula</p>
 		<p>Body text in the grotesk. A fine line reads well at about sixty characters.</p>
-		<p class="text-ink-muted text-sm">Secondary text, muted but 4.5:1 or better.</p>
+		<p class="text-sm text-ink-muted">Secondary text, muted but 4.5:1 or better.</p>
 		<p class="eyebrow">Eyebrow label</p>
 	</section>
 

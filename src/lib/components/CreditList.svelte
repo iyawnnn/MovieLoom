@@ -1,0 +1,31 @@
+<script lang="ts">
+	let {
+		label,
+		people,
+		limit = 12
+	}: { label: string; people: { id: string; name: string }[]; limit?: number } = $props();
+	const shown = $derived(people.slice(0, limit));
+</script>
+
+{#if people.length}
+	<div>
+		<dt class="text-sm text-ink-muted">{label}</dt>
+		<dd class="mt-1">
+			<ul class="flex flex-wrap gap-x-4 gap-y-1">
+				{#each shown as p (p.id)}
+					<li>
+						<a
+							href="/search?q={encodeURIComponent(p.name)}"
+							class="inline-flex min-h-11 items-center"
+						>
+							{p.name}
+						</a>
+					</li>
+				{/each}
+			</ul>
+			{#if people.length > limit}
+				<p class="text-sm text-ink-muted">and {people.length - limit} more</p>
+			{/if}
+		</dd>
+	</div>
+{/if}

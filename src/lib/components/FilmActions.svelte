@@ -1,0 +1,116 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import WatchActions from './WatchActions.svelte';
+	import Rating from './Rating.svelte';
+	import UndoToast from './UndoToast.svelte';
+	import Button from './Button.svelte';
+	import {
+		applyOptimistic,
+		loginHref,
+		postLibrary,
+		type FilmState,
+		type OptimisticAction
+	} from '../library-client';
+
+	// Needs JavaScript: every change is a JSON POST to /api/library. Without JS the buttons do nothing, by design,
+	// because the library API is JSON-only (CSRF) and a form fallback would need its own endpoints.
+	let { filmId, signedIn, initial }: { filmId: string; signedIn: boolean; initial: FilmState } =
+		$props();
+
+	// svelte-ignore state_referenced_locally -- `initial` seeds local optimistic state once per film (the page re-keys on filmId)
+	let film = $state<FilmState>({ ...initial });
+	let pending = $state(false);
+	let message = $state('');
+	let undo = $state<{ eventId: number; restoreWatchlist: boolean } | null>(null);
+	let lastEvent: number | null = null;
+
+	const needLogin = () => goto(loginHref(page.url.pathname, page.url.search));
+
+	/** Apply at once, call the server, and put the previous state back (with a spoken message) if it fails. */
+	async function run(a: OptimisticAction, body: Record<string, unknown>) {
+		const before = film;
+		film = applyOptimistic(film, a);
+		message = '';
+		pending = true;
+		try {
+			return await postLibrary({ ...body, filmId });
+		} catch (e) {
+			film = before;
+			message = e instanceof Error ? e.message : 'That did not save. Try again.';
+			return null;
+		} finally {
+			pending = false;
+		}
+	}
+
+	async function toggle(action: 'watchlist' | 'favorite', on: boolean) {
+		if (!signedIn) return needLogin();
+		await run({ action, on }, { action, on });
+	}
+
+	async function watched(next: boolean) {
+		if (!signedIn) return needLogin();
+		if (!next) {
+			if (lastEvent === null) {
+				message = 'Already in your watched history.';
+				return;
+			}
+			return doUndo(lastEvent, false);
+		}
+		const restoreWatchlist = film.watchlist;
+		const res = await run({ action: 'watched' }, { action: 'watched' });
+		if (res && typeof res.eventId === 'number') {
+			lastEvent = res.eventId;
+			undo = { eventId: res.eventId, restoreWatchlist };
+		}
+	}
+
+	async function doUndo(eventId: number, restoreWatchlist: boolean) {
+		undo = null;
+		const res = await run(
+			{ action: 'undo-watched', restoreWatchlist },
+			{ action: 'undo-watched', eventId, restoreWatchlist }
+		);
+		if (res?.ok) lastEvent = null;
+		else if (res) message = 'Could not undo. It may already be removed.';
+	}
+
+	async function rate(rating: number | null) {
+		if (!signedIn) return needLogin();
+		await run({ action: 'rating', rating }, { action: 'rating', rating });
+	}
+</script>
+
+<div class="grid gap-4">
+	<WatchActions
+		watchlist={film.watchlist}
+		watched={film.watched}
+		favorite={film.favorite}
+		{pending}
+		onwatchlist={(on) => toggle('watchlist', on)}
+		onwatched={watched}
+		onfavorite={(on) => toggle('favorite', on)}
+	/>
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+		<Rating value={film.rating} onchange={rate} />
+		{#if film.rating !== null}
+			<Button variant="ghost" disabled={pending} onclick={() => rate(null)}>Clear rating</Button>
+		{/if}
+	</div>
+	{#if !signedIn}
+		<p class="text-sm text-ink-muted">
+			<a href={loginHref(page.url.pathname, page.url.search)}>Sign in</a> to keep a watchlist, ratings
+			and history.
+		</p>
+	{/if}
+	<!-- Always in the DOM so screen readers announce changes. -->
+	<p role="alert" class="text-sm font-semibold text-danger empty:hidden">{message}</p>
+</div>
+{#if undo}
+	<UndoToast
+		message="Marked as watched and removed from your watchlist."
+		onaction={() => doUndo(undo!.eventId, undo!.restoreWatchlist)}
+		ondismiss={() => (undo = null)}
+	/>
+{/if}

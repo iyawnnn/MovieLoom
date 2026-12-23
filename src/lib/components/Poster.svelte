@@ -25,7 +25,7 @@
 </script>
 
 <div
-	class="bg-raised shadow-lift relative aspect-[2/3] w-full overflow-hidden rounded-md {extra}"
+	class="relative aspect-[2/3] w-full overflow-hidden rounded-md bg-raised shadow-lift {extra}"
 	style:background-image={lqip && !loaded ? `url("${lqip}")` : undefined}
 	style:background-size="cover"
 >
@@ -50,12 +50,12 @@
 		<div
 			role="img"
 			aria-label="{label}, no poster available"
-			class="grain from-raised to-surface grid size-full content-between bg-gradient-to-b p-3 text-left"
+			class="grain grid size-full content-between bg-gradient-to-b from-raised to-surface p-3 text-left"
 		>
 			<span class="eyebrow">No poster</span>
-			<span class="title-display text-ink text-lg leading-tight [overflow-wrap:anywhere]">
+			<span class="title-display text-lg leading-tight [overflow-wrap:anywhere] text-ink">
 				{film.title}
-				{#if film.year}<span class="text-ink-muted mt-1 block font-sans text-xs font-normal">
+				{#if film.year}<span class="mt-1 block font-sans text-xs font-normal text-ink-muted">
 						{film.year}
 					</span>{/if}
 			</span>

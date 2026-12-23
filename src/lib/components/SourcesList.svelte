@@ -1,0 +1,54 @@
+<script lang="ts">
+	// Provenance (FR-C5): films.src maps field -> { source, at }. Canon reason and link are shown when present.
+	let {
+		sources,
+		canon
+	}: {
+		sources: Record<string, unknown>;
+		canon: { reason: string; sourceUrl: string } | null;
+	} = $props();
+
+	const rows = $derived(
+		Object.entries(sources).flatMap(([field, v]) => {
+			const s = v as { source?: unknown; at?: unknown } | null;
+			return typeof s?.source === 'string'
+				? [{ field, source: s.source, at: typeof s.at === 'string' ? s.at.slice(0, 10) : null }]
+				: [];
+		})
+	);
+	const bySource = $derived(
+		Object.entries(
+			rows.reduce<Record<string, { fields: string[]; at: string | null }>>((acc, r) => {
+				const e = (acc[r.source] ??= { fields: [], at: r.at });
+				e.fields.push(r.field);
+				if (r.at && (!e.at || r.at > e.at)) e.at = r.at;
+				return acc;
+			}, {})
+		)
+	);
+	const label = (s: string) => (s === 'wikidata' ? 'Wikidata (CC0)' : s);
+	const safeUrl = (u: string) => /^https?:\/\//i.test(u);
+</script>
+
+{#if bySource.length || canon}
+	<section aria-labelledby="sources-h" class="border-t border-line pt-8">
+		<h2 id="sources-h" class="text-xl">Sources</h2>
+		<ul class="mt-3 grid gap-2 text-sm text-ink-muted">
+			{#each bySource as [source, e] (source)}
+				<li>
+					{label(source)}: {e.fields.join(', ')}{e.at ? `, retrieved ${e.at}` : ''}.
+				</li>
+			{/each}
+			{#if canon}
+				<li>
+					In the canon: {canon.reason}.
+					{#if safeUrl(canon.sourceUrl)}
+						<a href={canon.sourceUrl} rel="noopener noreferrer" class="text-amber-strong underline">
+							Source
+						</a>
+					{/if}
+				</li>
+			{/if}
+		</ul>
+	</section>
+{/if}

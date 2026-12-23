@@ -19,7 +19,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured and these routes belong to later checkpoints, so typed resolve() has no route ids yet -->
-<header class="border-line bg-canvas/95 sticky top-0 z-40 border-b backdrop-blur-sm">
+<header class="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm">
 	<div class="page-x flex flex-wrap items-center gap-x-6 gap-y-2 py-2.5">
 		<a
 			href="/"
@@ -34,7 +34,7 @@
 				<a
 					href={l.href}
 					aria-current={current(l.href) ? 'page' : undefined}
-					class="hover:bg-raised aria-[current=page]:text-amber-strong inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold no-underline aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+					class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold no-underline hover:bg-raised aria-[current=page]:text-amber-strong aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
 				>
 					{l.label}
 				</a>
@@ -50,7 +50,7 @@
 			<label for="site-search" class="sr-only">Search films and series</label>
 			<div class="relative w-full">
 				<span
-					class="text-ink-muted pointer-events-none absolute inset-y-0 left-3 grid place-items-center"
+					class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-muted"
 				>
 					<Icon name="search" size={18} />
 				</span>
@@ -62,7 +62,7 @@
 					placeholder="Search films and series"
 					autocomplete="off"
 					enterkeyhint="search"
-					class="border-line-strong bg-surface text-ink placeholder:text-ink-muted h-11 w-full rounded-md border pr-3 pl-10 text-base"
+					class="h-11 w-full rounded-md border border-line-strong bg-surface pr-3 pl-10 text-base text-ink placeholder:text-ink-muted"
 				/>
 			</div>
 			<button type="submit" class="sr-only">Search</button>
@@ -74,7 +74,7 @@
 			{:else}
 				<a
 					href={signInHref}
-					class="border-line-strong hover:bg-raised inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold no-underline"
+					class="inline-flex min-h-11 items-center gap-2 rounded-md border border-line-strong px-4 text-sm font-semibold no-underline hover:bg-raised"
 				>
 					<Icon name="user" size={18} /> Sign in
 				</a>
@@ -86,13 +86,13 @@
 <!-- Thumb-reach nav on small screens. -->
 <nav
 	aria-label="Primary, mobile"
-	class="border-line bg-canvas/95 fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+	class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
 >
 	{#each links as l (l.href)}
 		<a
 			href={l.href}
 			aria-current={current(l.href) ? 'page' : undefined}
-			class="aria-[current=page]:text-amber-strong grid min-h-14 place-items-center content-center gap-0.5 text-xs font-semibold no-underline"
+			class="grid min-h-14 place-items-center content-center gap-0.5 text-xs font-semibold no-underline aria-[current=page]:text-amber-strong"
 		>
 			<Icon name={l.icon} filled={current(l.href)} />
 			{l.label}
