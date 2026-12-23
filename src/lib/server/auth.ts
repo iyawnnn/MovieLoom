@@ -33,7 +33,9 @@ export const auth = betterAuth({
 	// OAuth only (SPEC D1): no passwords to store, leak or reset.
 	emailAndPassword: { enabled: false },
 	socialProviders: social,
-	account: { accountLinking: { enabled: true, trustedProviders: ['google', 'github'] } },
+	// No trustedProviders: implicit linking by email needs the provider to report the email as verified, so an
+	// unverified address at one provider cannot take over an account made at another.
+	account: { accountLinking: { enabled: true } },
 	session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
 	plugins: [
 		sveltekitCookies(getRequestEvent) // make sure this is the last plugin in the array
