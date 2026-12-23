@@ -1,0 +1,36 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [v2]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Dummy values: nothing here is a credential. Real secrets never reach this workflow.
+      DATABASE_URL: postgres://user:password@localhost:5432/ci
+      ORIGIN: http://localhost:4173
+      BETTER_AUTH_SECRET: ci-only-placeholder-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm scan:secrets
+      - run: pnpm check:vercel-ignore
+      - run: pnpm check
+      - run: pnpm lint
+      - run: pnpm test:unit --run
+      - run: pnpm build
+      - run: pnpm check:bundle
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test

@@ -13,27 +13,28 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 ## Checkpoints
 
-| CP | Name | Status | Notes |
-|---|---|---|---|
-| 00 | Accounts and repo setup | **blocked (local part done)** | Waiting on owner approvals below |
-| 01 | Scaffold | todo | Local scaffold can start; CI/preview acceptance needs CP-00 |
-| 02 | Schema and migrations | todo | |
-| 03 | Wikidata ingest | todo | |
-| 04 | Trakt enrichment and images | todo | |
-| 05 | Trailers | todo | |
-| 06 | Discovery policy and canon | todo | |
-| 07 | Catalog UI | todo | |
-| 08 | Auth and library | todo | |
-| 09 | Similar and personalization | todo | |
-| 10 | AI companion | todo | |
-| 11 | Franchise viewing order | todo | |
-| 12 | Legal, attribution, hardening | todo | |
-| 13 | Private beta | todo | needs approval |
-| 14 | Cutover | todo | needs approval |
+| CP  | Name                          | Status                        | Notes                                                       |
+| --- | ----------------------------- | ----------------------------- | ----------------------------------------------------------- |
+| 00  | Accounts and repo setup       | **blocked (local part done)** | Waiting on owner approvals below                            |
+| 01  | Scaffold                      | todo                          | Local scaffold can start; CI/preview acceptance needs CP-00 |
+| 02  | Schema and migrations         | todo                          |                                                             |
+| 03  | Wikidata ingest               | todo                          |                                                             |
+| 04  | Trakt enrichment and images   | todo                          |                                                             |
+| 05  | Trailers                      | todo                          |                                                             |
+| 06  | Discovery policy and canon    | todo                          |                                                             |
+| 07  | Catalog UI                    | todo                          |                                                             |
+| 08  | Auth and library              | todo                          |                                                             |
+| 09  | Similar and personalization   | todo                          |                                                             |
+| 10  | AI companion                  | todo                          |                                                             |
+| 11  | Franchise viewing order       | todo                          |                                                             |
+| 12  | Legal, attribution, hardening | todo                          |                                                             |
+| 13  | Private beta                  | todo                          | needs approval                                              |
+| 14  | Cutover                       | todo                          | needs approval                                              |
 
 ## CP-00 detail
 
 ### Done locally (2026-12-23)
+
 - Branch `v2` and annotated tag `v1-final` created locally on `0b2247f`. **Not pushed.**
 - Confirmed with the Vercel API (read-only): the old project's latest production deployment is `dpl_BxS82HXVELp2pxV1rN9Y7wuBqFRT`, built from `main` at `0b2247f` ("Add Favicon"), which equals local `main` HEAD and `origin/main`. So `v1-final` is exact.
 - **Safeguard 1, old project cannot deploy v2:** `vercel.json` `ignoreCommand` + `scripts/check-vercel-ignore.mjs` (4/4 pass). Details and the one unverified assumption: `docs/SAFEGUARDS.md` section 1.
@@ -44,6 +45,7 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 - `.env.example` (names only), `.gitignore` covers `.env.*`, `scripts/verify-keys.mjs` ported (exit 0 with no keys set; only the public Wikimedia call runs).
 
 ### Waiting on the owner (each is an external step)
+
 1. **Push** `v2` and `v1-final` to `origin`. This is the first real test of safeguard 1: the old project must show the `v2` build as Ignored.
 2. **Create Vercel project `movieloom-v2`** (Hobby, production branch `v2`, region `sin1` if Hobby allows), linked to `iyawnnn/MovieLoom`.
 3. **Create Neon project `movieloom`** (Free, ap-southeast-1) with branches `main`, `preview`, `dev`.
@@ -57,10 +59,33 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 Credentials go into Vercel/GitHub/`.env` by the owner; they never pass through chat. Accept when `node --env-file=.env scripts/verify-keys.mjs` passes and no payment method exists on any account.
 
+## CP-01 detail
+
+### Done locally (2026-12-23), evidence
+
+- `sv@1.12.1` scaffold (minimal, TypeScript) + add-ons prettier, eslint, vitest (unit), playwright, tailwindcss, sveltekit-adapter (vercel), drizzle (postgresql + neon-http), better-auth. The old React app was removed on `v2` only (it stays on `main`, `v1-final`).
+- `pnpm check`: 1363 files, 0 errors, 0 warnings. `pnpm lint`: clean. `pnpm test:unit --run`: 3/3 (no-hardcoded-catalog guard over `data/benchmark-curated.csv`, 197 titles). `pnpm build`: ok with the Vercel adapter. `pnpm check:bundle`: 14 client files, 12 secret names, none present. `pnpm scan:secrets`: pass plus self-test. `pnpm check:vercel-ignore`: 4/4. Playwright smoke on the production preview: 1/1.
+- Pre-commit hook (`.githooks/pre-commit`, enabled by `prepare`) runs the secret scan on staged files.
+- `.github/workflows/ci.yml` written (not yet run: it needs a push).
+
+### Still open for CP-01 acceptance
+
+- CI green on GitHub and the `movieloom-v2` preview rendering the placeholder: need the push and the Vercel project (CP-00 approvals 1 and 2).
+
+## Known follow-ups carried forward
+
+- CP-08: `src/lib/server/auth.ts` has `emailAndPassword` disabled; add Google and GitHub providers. The scaffold's `task` demo table was removed from the schema.
+- CP-02: domain schema, `pg_trgm`/`unaccent`, migrations.
+- The build prints a warning about the optional module `@opentelemetry/api` from Better Auth. The app builds and runs; revisit only if it breaks at runtime on Vercel.
+
 ## Decision log
 
-| Date | Decision | Why |
-|---|---|---|
-| 2026-12-23 | Old project is guarded from inside the repo, not by editing it | Keeps the old project's settings unchanged; the guard travels with the cutover merge |
-| 2026-12-23 | YouTube budgets: search 30/day, general 3,000 units/day, dedicated GCP project | Verified quota model; quota is per project |
-| 2026-12-23 | AI budget 5,000 neurons/day, user 10, IP 3, circuit breaker; no extra Cloudflare accounts | Shared pool, provider terms. Lower than the handoff's 9,000/20/5 on the owner's instruction for conservative limits |
+| Date       | Decision                                                                                            | Why                                                                                                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-12-23 | Old project is guarded from inside the repo, not by editing it                                      | Keeps the old project's settings unchanged; the guard travels with the cutover merge                                                                                           |
+| 2026-12-23 | YouTube budgets: search 30/day, general 3,000 units/day, dedicated GCP project                      | Verified quota model; quota is per project                                                                                                                                     |
+| 2026-12-23 | AI budget 5,000 neurons/day, user 10, IP 3, circuit breaker; no extra Cloudflare accounts           | Shared pool, provider terms. Lower than the handoff's 9,000/20/5 on the owner's instruction for conservative limits                                                            |
+| 2026-12-23 | Stack follows `sv` current stable: **SvelteKit 3**, Vite 8, TypeScript 6 (handoff said SvelteKit 2) | The handoff's requirement was "official `sv` add-ons"; they now emit SvelteKit 3, which satisfies the handoff's ">= 2.20" Better Auth need. Same framework, not a stack change |
+| 2026-12-23 | Secrets use `$app/env/private` declared in `src/env.ts` (SvelteKit 3), not `$env/static/private`    | Same guarantee: server-only, cannot be imported in browser code. Required vars are enforced at start, not at build                                                             |
+| 2026-12-23 | pnpm pinned (`packageManager`), Node >= 22.12                                                       | Reproducible installs on CI and Vercel                                                                                                                                         |
+| 2026-12-23 | Secret scan is a small in-repo script, not gitleaks                                                 | No extra binary; covers common key shapes and stray `.env` files. Swap if false negatives matter                                                                               |

@@ -1,4 +1,4 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "ignoreCommand": "[ -n \"$VERCEL_PROJECT_ID\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_7lR9AQZ7OiHNgCqZVDGbZHMTs1if\" ] && exit 1; exit 0"
+	"$schema": "https://openapi.vercel.sh/vercel.json",
+	"ignoreCommand": "[ -n \"$VERCEL_PROJECT_ID\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_7lR9AQZ7OiHNgCqZVDGbZHMTs1if\" ] && exit 1; exit 0"
 }
