@@ -1,0 +1,61 @@
+import { afterAll, describe, expect, it } from 'vitest';
+import { films, user } from '../../src/lib/server/db/schema';
+import { BadRequest, parseLibraryAction, runLibraryAction } from '../../src/lib/server/library/api';
+import { getLibrary } from '../../src/lib/server/library';
+import { testDb } from '../helpers/db';
+
+describe('parseLibraryAction', () => {
+	it('accepts every action in its exact shape', () => {
+		expect(parseLibraryAction({ action: 'watchlist', filmId: 'Q1', on: true })).toEqual({
+			action: 'watchlist',
+			filmId: 'Q1',
+			on: true
+		});
+		expect(
+			parseLibraryAction({ action: 'rating', filmId: 'ml:some-film', rating: null })
+		).toMatchObject({ rating: null });
+		expect(
+			parseLibraryAction({ action: 'watched', filmId: 'Q1', watchedOn: '2026-01-02' })
+		).toMatchObject({ watchedOn: '2026-01-02' });
+		expect(parseLibraryAction({ action: 'undo-watched', eventId: 3 })).toEqual({
+			action: 'undo-watched',
+			eventId: 3,
+			restoreWatchlist: false
+		});
+	});
+	it.each([
+		[null],
+		['x'],
+		[[]],
+		[{ action: 'drop-table', filmId: 'Q1' }],
+		[{ action: 'watchlist', filmId: 'Q1', on: 'yes' }],
+		[{ action: 'watchlist', filmId: "Q1'; DROP", on: true }],
+		[{ action: 'watchlist', filmId: 'q1', on: true }],
+		[{ action: 'rating', filmId: 'Q1', rating: 0 }],
+		[{ action: 'rating', filmId: 'Q1', rating: 11 }],
+		[{ action: 'rating', filmId: 'Q1', rating: 5.5 }],
+		[{ action: 'rating', filmId: 'Q1', rating: '5' }],
+		[{ action: 'watched', filmId: 'Q1', watchedOn: '2026-13-45' }],
+		[{ action: 'watched', filmId: 'Q1', watchedOn: 'yesterday' }],
+		[{ action: 'undo-watched', eventId: -1 }],
+		[{ action: 'undo-watched', eventId: '2' }]
+	])('rejects %j', (body) => {
+		expect(() => parseLibraryAction(body)).toThrow(BadRequest);
+	});
+});
+
+describe('runLibraryAction', async () => {
+	const { db, close } = await testDb();
+	afterAll(close);
+	it('applies actions for the session user only and ignores any userId in the body', async () => {
+		await db.insert(films).values({ id: 'Q1', titleOriginal: 'Film 1' });
+		await db.insert(user).values([
+			{ id: 'a', name: 'A', email: 'a@example.invalid' },
+			{ id: 'b', name: 'B', email: 'b@example.invalid' }
+		]);
+		const evil = { action: 'watchlist', filmId: 'Q1', on: true, userId: 'b' };
+		await runLibraryAction(db, 'a', parseLibraryAction(evil));
+		expect((await getLibrary(db, 'a')).watchlist).toHaveLength(1);
+		expect((await getLibrary(db, 'b')).watchlist).toHaveLength(0);
+	});
+});
