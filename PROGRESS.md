@@ -13,23 +13,23 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 ## Checkpoints
 
-| CP  | Name                          | Status            | Notes                                                      |
-| --- | ----------------------------- | ----------------- | ---------------------------------------------------------- |
-| 00  | Accounts and repo setup       | **mostly done**   | Google and GitHub OAuth apps are manual (see blockers)     |
-| 01  | Scaffold                      | **local done**    | CI green; preview needs the Vercel project (CP-00)         |
-| 02  | Schema and migrations         | **done (PGlite)** | Re-run on a Neon dev branch once it exists                 |
-| 03  | Wikidata ingest               | **core done**     | Client, normalizer, upsert, resume; no live SPARQL run yet |
-| 04  | Trakt enrichment and images   | todo              |                                                            |
-| 05  | Trailers                      | **logic done**    | Trailer classify ported; live check needs a YT key         |
-| 06  | Discovery policy and canon    | **logic done**    | Tiers + canon ported; canon CSV not built                  |
-| 07  | Catalog UI                    | todo              |                                                            |
-| 08  | Auth and library              | **backend done**  | Library logic tested; OAuth and UI need accounts and CP-07 |
-| 09  | Similar and personalization   | **logic done**    | Related, affinity, For you shelf; no data wiring yet       |
-| 10  | AI companion                  | **logic done**    | Companion, budgets, parser; live eval needs CF token       |
-| 11  | Franchise viewing order       | **logic done**    | Series verification ported; UI not built                   |
-| 12  | Legal, attribution, hardening | todo              |                                                            |
-| 13  | Private beta                  | todo              | needs approval                                             |
-| 14  | Cutover                       | todo              | needs approval                                             |
+| CP  | Name                          | Status                         | Notes                                                                                                                               |
+| --- | ----------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 00  | Accounts and repo setup       | **done except OAuth**          | Neon, Vercel, Blob, keys done. Google and GitHub OAuth apps are manual (see blockers)                                               |
+| 01  | Scaffold                      | **done**                       | CI green on `af032a7`; protected preview builds on push                                                                             |
+| 02  | Schema and migrations         | **done**                       | Applied to Neon `dev` only; `preview` and `main` branches not migrated                                                              |
+| 03  | Wikidata ingest               | **done (local runs)**          | Live: 199/207 benchmark identities, 0 x 429, resume proven. Scheduled Action needs `main`                                           |
+| 04  | Trakt enrichment and images   | **done, art blocked**          | 1,367 Trakt ids, 2,250 images uploaded; **Blob store suspended (free limit)**, posters fall back                                    |
+| 05  | Trailers                      | **done, partial**              | 49 of 121 tier A have a validated trailer; YouTube search quota hit (429), rerun after reset                                        |
+| 06  | Discovery policy and canon    | **done, thin tier A**          | A 121 / B 1,522 / C 11; awards and distributors not stored, so non-canon films stay B                                               |
+| 07  | Catalog UI                    | **done**                       | Home, browse, search, film, series, design system; axe clean at 360 and 1280 px                                                     |
+| 08  | Auth and library              | **done except real OAuth**     | Library e2e 5/5 on dev DB with a signed test session; Google/GitHub round trip untested                                             |
+| 09  | Similar and personalization   | **related done, For you open** | `enrich:related` filled 19,635 edges for 1,247 films on dev; the For you shelf is not on the home page yet (needs a signed-in user) |
+| 10  | AI companion                  | **done**                       | Route, store, Ask page, no-AI fallback; live eval 6 calls, 15/15 grounded; quota error untested                                     |
+| 11  | Franchise viewing order       | **done**                       | Series pages with verified and unverified order; verified order only PGlite-tested                                                  |
+| 12  | Legal, attribution, hardening | **done, pre-launch**           | CSP, headers, legal pages, noindex switch; launch gate L1 to L8 still open                                                          |
+| 13  | Private beta                  | todo                           | needs owner approval                                                                                                                |
+| 14  | Cutover                       | todo                           | needs owner approval                                                                                                                |
 
 ## CP-00 detail
 
@@ -132,6 +132,8 @@ All free tier, no billing, no payment method added. No secrets are recorded here
 | Provider keys                  | Reused from MovieLoom-Lab: Trakt client id, YouTube key, Cloudflare account id and token. `verify-keys` passes for Wikimedia, Trakt, YouTube, Cloudflare token (active) and the Workers AI model list. The Cloudflare token is the lab's, not a Workers AI-only token: narrow it when convenient.                                                |
 
 ### Blockers that need the owner (independent work continues)
+
+- **Blob store suspended (2026-12-24).** `movieloom-v2-art` shows status `limits-exceeded-suspended` and serves `403 Your store is blocked` after the Trakt art run made about 2,250 uploads. Free-tier operation limits, not billing. I did **not** create another store, upgrade or work around it. Posters and backdrops now fall back to typographic placeholders. Effect: the catalog works but shows no art until the store is unblocked (monthly reset, or the owner's decision to upgrade). Future art runs must stay well under the monthly operation allowance (put fewer, smaller files, one poster per film first). The image rows and `blob_key`s are kept, so art returns without re-ingesting if the objects survive the suspension.
 
 1. **Google OAuth client** and 2. **GitHub OAuth app**: neither has a creation API. Create them in their consoles with the callback `<origin>/api/auth/callback/google` and `.../github`, for the origins `http://localhost:5173` and the protected preview alias. Until then sign-in is exercised with a mocked provider only.
 2. **Trakt Production access** (CP-13) and the Trakt app's own redirect settings are not needed for read-only catalog use.
