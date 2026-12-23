@@ -65,7 +65,7 @@ Credentials go into Vercel/GitHub/`.env` by the owner; they never pass through c
 
 - `sv@1.12.1` scaffold (minimal, TypeScript) + add-ons prettier, eslint, vitest (unit), playwright, tailwindcss, sveltekit-adapter (vercel), drizzle (postgresql + neon-http), better-auth. The old React app was removed on `v2` only (it stays on `main`, `v1-final`).
 - `pnpm check`: 1363 files, 0 errors, 0 warnings. `pnpm lint`: clean. `pnpm test:unit --run`: 3/3 (no-hardcoded-catalog guard over `data/benchmark-curated.csv`, 197 titles). `pnpm build`: ok with the Vercel adapter. `pnpm check:bundle`: 14 client files, 12 secret names, none present. `pnpm scan:secrets`: pass plus self-test. `pnpm check:vercel-ignore`: 4/4. Playwright smoke on the production preview: 1/1.
-- Pre-commit hook (`.githooks/pre-commit`, enabled by `prepare`) runs the secret scan on staged files.
+- Pre-commit hook (`.githooks/pre-commit`, enabled by `prepare` through `scripts/setup-hooks.mjs`) runs the secret scan on staged files. Verified: a staged fake key makes the hook exit 1 and the commit is refused. (An earlier `;`-chained `prepare` silently did not enable it under pnpm on Windows; fixed.)
 - `.github/workflows/ci.yml` written (not yet run: it needs a push).
 
 ### Still open for CP-01 acceptance

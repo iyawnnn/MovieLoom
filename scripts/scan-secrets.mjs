@@ -15,15 +15,21 @@ const RULES = [
 	],
 	[
 		'Secret-looking assignment',
-		/\b(?:api[_-]?key|secret|token|password|client[_-]?secret)\b["']?\s*[:=]\s*["'][A-Za-z0-9_\-+/=]{24,}["']/i
+		// Name may carry a prefix (BETTER_AUTH_SECRET, GOOGLE_CLIENT_SECRET, CF_API_TOKEN); value may be quoted or not.
+		/(?:^|[^A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|secret|token|password)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-+/=.]{24,})/i
 	]
 ];
+// Values that are documented placeholders, not credentials (the CI workflow's dummy auth secret).
+const PLACEHOLDER = /^ci-only-/i;
 const BLOCKED_FILE = /(^|\/)\.env(\.(?!example$)[\w.-]+)?$/;
 
 export function scanText(text) {
 	const found = [];
 	text.split(/\r?\n/).forEach((line, i) => {
-		for (const [name, re] of RULES) if (re.test(line)) found.push({ name, line: i + 1 });
+		for (const [name, re] of RULES) {
+			const m = re.exec(line);
+			if (m && !(m[1] && PLACEHOLDER.test(m[1]))) found.push({ name, line: i + 1 });
+		}
 	});
 	return found;
 }
@@ -34,12 +40,16 @@ function selfTest() {
 		google: 'AI' + 'za' + 'A'.repeat(35),
 		github: 'gh' + 'p_' + 'a'.repeat(36),
 		dburl: 'postgres://user:' + 'x9y8z7w6v5' + '@host/db',
-		assign: 'api_key = "' + 'k'.repeat(30) + '"'
+		assign: 'api_key = "' + 'k'.repeat(30) + '"',
+		authUnquoted: 'BETTER_AUTH_' + 'SECRET=' + 'z'.repeat(32),
+		googleQuoted: 'GOOGLE_CLIENT_' + 'SECRET: "' + 'y'.repeat(30) + '"',
+		cfUnquoted: 'CF_API_' + 'TOKEN=' + 'x'.repeat(40)
 	};
 	const ok =
 		Object.values(fake).every((v) => scanText(v).length > 0) &&
 		scanText('DATABASE_URL=postgres://user:password@localhost/db').length === 0 &&
-		scanText('BETTER_AUTH_SECRET=').length === 0;
+		scanText('BETTER_AUTH_SECRET=').length === 0 &&
+		scanText('BETTER_AUTH_SECRET: ci-only-placeholder-0123456789abcdef').length === 0;
 	console.log(ok ? 'PASS  scanner self-test' : 'FAIL  scanner self-test');
 	process.exitCode = ok ? 0 : 1;
 }
@@ -47,11 +57,14 @@ function selfTest() {
 function main() {
 	const mode = process.argv[2];
 	if (mode === '--self-test') return selfTest();
-	const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
+	const git = (...a) =>
+		execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 26 })
+			.split('\0')
+			.filter(Boolean);
 	const files =
 		mode === '--all'
-			? git('ls-files')
-			: git('diff', '--cached', '--name-only', '--diff-filter=ACM');
+			? git('ls-files', '-z')
+			: git('diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=ACMT');
 	let bad = 0;
 	for (const f of files) {
 		if (BLOCKED_FILE.test(f)) {
@@ -59,14 +72,16 @@ function main() {
 			bad++;
 			continue;
 		}
-		if (/\.(png|jpe?g|webp|ico|woff2?|lock|yaml)$/.test(f) || f === 'pnpm-lock.yaml') continue;
+		if (/\.(png|jpe?g|webp|ico|woff2?)$/.test(f) || f === 'pnpm-lock.yaml') continue;
 		let text;
 		try {
 			text =
 				mode === '--all'
 					? readFileSync(f, 'utf8')
 					: execFileSync('git', ['show', `:${f}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
-		} catch {
+		} catch (e) {
+			console.error(`UNREADABLE  ${f}: cannot scan (${e.code ?? e.message})`);
+			bad++;
 			continue;
 		}
 		for (const hit of scanText(text)) {
