@@ -36,7 +36,7 @@ test('asks, shows a grounded pick, and says when it is catalog-only', async ({ p
 		'href',
 		'/film/Q1'
 	);
-	await expect(page.getByText('Built with Llama')).toBeVisible();
+	await expect(page.getByRole('main').getByText('Built with Llama')).toBeVisible();
 });
 
 test('offers a retry when the request fails', async ({ page }) => {
