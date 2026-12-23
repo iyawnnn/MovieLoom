@@ -1,2 +1,300 @@
-// Domain tables arrive in CP-02. Better Auth tables are generated into auth.schema.ts (pnpm auth:schema).
+// Domain schema (ARCHITECTURE section 3). Better Auth tables live in auth.schema.ts (generated: pnpm auth:schema).
+// Every film fact records where it came from in `src` (field -> source + date), per SPEC FR-C5.
+import { sql } from 'drizzle-orm';
+import {
+	boolean,
+	check,
+	date,
+	index,
+	integer,
+	jsonb,
+	pgEnum,
+	pgTable,
+	primaryKey,
+	real,
+	serial,
+	smallint,
+	text,
+	timestamp,
+	uniqueIndex
+} from 'drizzle-orm/pg-core';
+import { user } from './auth.schema';
+
 export * from './auth.schema';
+
+export const tierEnum = pgEnum('tier', ['A', 'B', 'C']);
+export const matchStatusEnum = pgEnum('match_status', ['verified', 'review', 'unmatched']);
+export const creditRoleEnum = pgEnum('credit_role', ['director', 'cast', 'writer', 'producer']);
+export const imageKindEnum = pgEnum('image_kind', ['poster', 'backdrop']);
+export const imageProviderEnum = pgEnum('image_provider', ['trakt', 'commons', 'generated']);
+export const trailerStatusEnum = pgEnum('trailer_status', ['official', 'filmmaker', 'unverified']);
+export const trailerOriginEnum = pgEnum('trailer_origin', ['trakt', 'wikidata', 'search']);
+export const channelClassEnum = pgEnum('channel_class', ['official', 'unverified', 'not_official']);
+export const relatedSourceEnum = pgEnum('related_source', ['trakt', 'wikidata']);
+export const reviewDecisionEnum = pgEnum('review_decision', ['pending', 'accepted', 'rejected']);
+export const jobStatusEnum = pgEnum('job_status', ['running', 'succeeded', 'failed']);
+
+const now = () => timestamp('updated_at', { withTimezone: true }).defaultNow().notNull();
+
+/** Canonical key is the Wikidata QID. Curated films without one get `ml:<slug>` and match_status 'unmatched'. */
+export const films = pgTable(
+	'films',
+	{
+		id: text('id').primaryKey(),
+		imdbId: text('imdb_id'),
+		traktId: integer('trakt_id'),
+		titleOriginal: text('title_original').notNull(),
+		titleEn: text('title_en'),
+		titleTl: text('title_tl'),
+		altTitles: text('alt_titles')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		/** unaccent + lower-cased concatenation of every title, maintained by ingest; backs the trigram search. */
+		searchText: text('search_text').notNull().default(''),
+		year: integer('year'),
+		releaseDate: date('release_date'),
+		runtime: integer('runtime'),
+		countries: text('countries')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		languages: text('languages')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		genres: text('genres')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
+		synopsis: text('synopsis'),
+		tier: tierEnum('tier').notNull().default('B'),
+		mature: boolean('mature').notNull().default(false),
+		matchStatus: matchStatusEnum('match_status').notNull().default('unmatched'),
+		src: jsonb('src')
+			.notNull()
+			.default(sql`'{}'::jsonb`),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: now()
+	},
+	(t) => [
+		uniqueIndex('films_imdb_id_uq').on(t.imdbId),
+		uniqueIndex('films_trakt_id_uq').on(t.traktId),
+		index('films_search_trgm').using('gin', t.searchText.op('gin_trgm_ops')),
+		index('films_tier_year_idx').on(t.tier, t.year)
+	]
+);
+
+export const people = pgTable(
+	'people',
+	{
+		id: text('id').primaryKey(),
+		name: text('name').notNull(),
+		searchText: text('search_text').notNull().default(''),
+		src: jsonb('src')
+			.notNull()
+			.default(sql`'{}'::jsonb`)
+	},
+	(t) => [index('people_search_trgm').using('gin', t.searchText.op('gin_trgm_ops'))]
+);
+
+export const credits = pgTable(
+	'credits',
+	{
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		personId: text('person_id')
+			.notNull()
+			.references(() => people.id, { onDelete: 'cascade' }),
+		role: creditRoleEnum('role').notNull(),
+		billing: integer('billing')
+	},
+	(t) => [
+		primaryKey({ columns: [t.filmId, t.personId, t.role] }),
+		index('credits_person_idx').on(t.personId)
+	]
+);
+
+export const series = pgTable('series', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull()
+});
+
+/** FR-F1: `verified` rows have an ordinal and a source_url; unverified members are listed by year only. */
+export const seriesMembers = pgTable(
+	'series_members',
+	{
+		seriesId: text('series_id')
+			.notNull()
+			.references(() => series.id, { onDelete: 'cascade' }),
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		ordinal: integer('ordinal'),
+		verified: boolean('verified').notNull().default(false),
+		sourceUrl: text('source_url')
+	},
+	(t) => [
+		primaryKey({ columns: [t.seriesId, t.filmId] }),
+		check(
+			'series_verified_has_source',
+			sql`NOT ${t.verified} OR (${t.ordinal} IS NOT NULL AND ${t.sourceUrl} IS NOT NULL)`
+		)
+	]
+);
+
+/** `provider = 'trakt'` rows are purgeable as a set (Trakt policy: remove artwork if the integration ends). */
+export const images = pgTable(
+	'images',
+	{
+		id: serial('id').primaryKey(),
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		kind: imageKindEnum('kind').notNull(),
+		blobKey: text('blob_key').notNull(),
+		provider: imageProviderEnum('provider').notNull(),
+		attribution: jsonb('attribution'),
+		fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(t) => [
+		uniqueIndex('images_film_kind_provider_uq').on(t.filmId, t.kind, t.provider),
+		index('images_provider_idx').on(t.provider)
+	]
+);
+
+export const channels = pgTable('channels', {
+	channelId: text('channel_id').primaryKey(),
+	name: text('name').notNull(),
+	kind: text('kind'),
+	class: channelClassEnum('class').notNull().default('unverified'),
+	evidence: text('evidence')
+});
+
+/** Only the video id, channel id, status and validation time are stored (YouTube policy: <= 30 days). */
+export const trailers = pgTable(
+	'trailers',
+	{
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		videoId: text('video_id').notNull(),
+		channelId: text('channel_id'),
+		status: trailerStatusEnum('status').notNull().default('unverified'),
+		validatedAt: timestamp('validated_at', { withTimezone: true }),
+		origin: trailerOriginEnum('origin').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.filmId, t.videoId] })]
+);
+
+export const canon = pgTable('canon', {
+	filmId: text('film_id')
+		.primaryKey()
+		.references(() => films.id, { onDelete: 'cascade' }),
+	reason: text('reason').notNull(),
+	sourceUrl: text('source_url').notNull(),
+	mature: boolean('mature').notNull().default(false),
+	addedBy: text('added_by'),
+	addedAt: timestamp('added_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+export const related = pgTable(
+	'related',
+	{
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		relatedId: text('related_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		source: relatedSourceEnum('source').notNull(),
+		score: real('score').notNull().default(0)
+	},
+	(t) => [
+		primaryKey({ columns: [t.filmId, t.relatedId, t.source] }),
+		check('related_not_self', sql`${t.filmId} <> ${t.relatedId}`)
+	]
+);
+
+export const matchReview = pgTable('match_review', {
+	id: serial('id').primaryKey(),
+	candidate: jsonb('candidate').notNull(),
+	signals: jsonb('signals')
+		.notNull()
+		.default(sql`'{}'::jsonb`),
+	filmId: text('film_id').references(() => films.id, { onDelete: 'set null' }),
+	decision: reviewDecisionEnum('decision').notNull().default('pending'),
+	createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+	decidedAt: timestamp('decided_at', { withTimezone: true })
+});
+
+/** One row per user and film (watchlist, favorite, rating). Deleting the user deletes the rows. */
+export const library = pgTable(
+	'library',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		watchlist: boolean('watchlist').notNull().default(false),
+		favorite: boolean('favorite').notNull().default(false),
+		rating: smallint('rating'),
+		updatedAt: now()
+	},
+	(t) => [
+		primaryKey({ columns: [t.userId, t.filmId] }),
+		check('library_rating_range', sql`${t.rating} IS NULL OR ${t.rating} BETWEEN 1 AND 10`),
+		index('library_film_idx').on(t.filmId)
+	]
+);
+
+/** Watched is a log: rewatches are separate rows. `watched_on` is optional. */
+export const watchEvents = pgTable(
+	'watch_events',
+	{
+		id: serial('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		watchedOn: date('watched_on'),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(t) => [index('watch_events_user_idx').on(t.userId, t.filmId)]
+);
+
+/**
+ * Budget counters (docs/SAFEGUARDS.md section 3). scope is 'global', 'user:<id>' or 'ip:<hash>'; day is the UTC day.
+ * Not a foreign key because IP scopes have no user. Account deletion must also delete 'user:<id>' rows (CP-08).
+ */
+export const usage = pgTable(
+	'usage',
+	{
+		scope: text('scope').notNull(),
+		day: date('day').notNull(),
+		aiTurns: integer('ai_turns').notNull().default(0),
+		aiNeurons: integer('ai_neurons').notNull().default(0),
+		ytUnits: integer('yt_units').notNull().default(0),
+		ytSearches: integer('yt_searches').notNull().default(0)
+	},
+	(t) => [primaryKey({ columns: [t.scope, t.day] })]
+);
+
+export const jobRuns = pgTable(
+	'job_runs',
+	{
+		id: serial('id').primaryKey(),
+		job: text('job').notNull(),
+		cursor: jsonb('cursor'),
+		status: jobStatusEnum('status').notNull().default('running'),
+		startedAt: timestamp('started_at', { withTimezone: true }).defaultNow().notNull(),
+		finishedAt: timestamp('finished_at', { withTimezone: true }),
+		stats: jsonb('stats')
+	},
+	(t) => [index('job_runs_job_started_idx').on(t.job, t.startedAt)]
+);
