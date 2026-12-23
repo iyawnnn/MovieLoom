@@ -13,23 +13,23 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 ## Checkpoints
 
-| CP  | Name                          | Status                        | Notes                                                |
-| --- | ----------------------------- | ----------------------------- | ---------------------------------------------------- |
-| 00  | Accounts and repo setup       | **blocked (local part done)** | Waiting on owner approvals below                     |
-| 01  | Scaffold                      | **local done**                | CI green; preview needs the Vercel project (CP-00)   |
-| 02  | Schema and migrations         | **done (PGlite)**             | Re-run on a Neon dev branch once it exists           |
-| 03  | Wikidata ingest               | **logic done**                | Identity matching ported; ingest runner not built    |
-| 04  | Trakt enrichment and images   | todo                          |                                                      |
-| 05  | Trailers                      | **logic done**                | Trailer classify ported; live check needs a YT key   |
-| 06  | Discovery policy and canon    | **logic done**                | Tiers + canon ported; canon CSV not built            |
-| 07  | Catalog UI                    | todo                          |                                                      |
-| 08  | Auth and library              | todo                          |                                                      |
-| 09  | Similar and personalization   | todo                          |                                                      |
-| 10  | AI companion                  | **logic done**                | Companion, budgets, parser; live eval needs CF token |
-| 11  | Franchise viewing order       | **logic done**                | Series verification ported; UI not built             |
-| 12  | Legal, attribution, hardening | todo                          |                                                      |
-| 13  | Private beta                  | todo                          | needs approval                                       |
-| 14  | Cutover                       | todo                          | needs approval                                       |
+| CP  | Name                          | Status                        | Notes                                                      |
+| --- | ----------------------------- | ----------------------------- | ---------------------------------------------------------- |
+| 00  | Accounts and repo setup       | **blocked (local part done)** | Waiting on owner approvals below                           |
+| 01  | Scaffold                      | **local done**                | CI green; preview needs the Vercel project (CP-00)         |
+| 02  | Schema and migrations         | **done (PGlite)**             | Re-run on a Neon dev branch once it exists                 |
+| 03  | Wikidata ingest               | **core done**                 | Client, normalizer, upsert, resume; no live SPARQL run yet |
+| 04  | Trakt enrichment and images   | todo                          |                                                            |
+| 05  | Trailers                      | **logic done**                | Trailer classify ported; live check needs a YT key         |
+| 06  | Discovery policy and canon    | **logic done**                | Tiers + canon ported; canon CSV not built                  |
+| 07  | Catalog UI                    | todo                          |                                                            |
+| 08  | Auth and library              | **backend done**              | Library logic tested; OAuth and UI need accounts and CP-07 |
+| 09  | Similar and personalization   | **logic done**                | Related, affinity, For you shelf; no data wiring yet       |
+| 10  | AI companion                  | **logic done**                | Companion, budgets, parser; live eval needs CF token       |
+| 11  | Franchise viewing order       | **logic done**                | Series verification ported; UI not built                   |
+| 12  | Legal, attribution, hardening | todo                          |                                                            |
+| 13  | Private beta                  | todo                          | needs approval                                             |
+| 14  | Cutover                       | todo                          | needs approval                                             |
 
 ## CP-00 detail
 
@@ -99,6 +99,8 @@ Full suite at that point: 12 files, 149 passed, 2 opt-in lab tests skipped. `pnp
   scheduled runs use the latest commit on it. The ingest workflow therefore cannot run from `v2` until cutover (owner approval) or until the default
   branch is changed. Until then ingest runs from a developer machine against the Neon dev branch. Also: a public repo's schedules are disabled after 60 days
   without repository activity.
+- **CP-03 open items:** the SPARQL text has never run against WDQS (assumed binding shape: film, imdb, titleOriginal, labelEn/Tl, alt, desc, date, runtime, country/language/genre labels, director, cast, series, award, distributor, modified); the 207-film benchmark acceptance run, the PH discovery query and the Action wiring are not built; awards and distributors are only in `src` (no columns); an incremental page boundary can skip films sharing one `dateModified` (weekly full sweep catches up); `search_text` is rebuilt from incoming titles only; concurrent runs of one job are not guarded; a unique `imdb_id` clash with a curated `ml:` row would throw.
+- **CP-09 open items:** cast, decade and country affinity (FR-L3) and tier B opt-in are not implemented; Trakt related ids must be mapped to film ids by the caller.
 - Account deletion (CP-08) must delete `usage` rows with `scope = 'user:<id>'` explicitly; they are not foreign keys.
 
 - CP-08: `src/lib/server/auth.ts` has `emailAndPassword` disabled; add Google and GitHub providers. The scaffold's `task` demo table was removed from the schema.
