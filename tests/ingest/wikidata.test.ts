@@ -342,6 +342,83 @@ describe('runIngest', () => {
 	});
 });
 
+describe('hostile or malformed upstream values (security review)', () => {
+	const norm1 = (o: Record<string, string>) =>
+		normalizeBindings([row({ film: `${E}Q1`, titleOriginal: 'T', ...o })], '2026-01-01')[0];
+
+	it('drops a malformed IMDb id, impossible date and out-of-range runtime', () => {
+		expect(norm1({ imdb: "tt1'; DROP TABLE films;--" }).imdb).toBeUndefined();
+		expect(norm1({ imdb: 'tt0000001' }).imdb).toBe('tt0000001');
+		expect(norm1({ date: '2026-02-30T00:00:00Z' }).releaseDate).toBeNull();
+		expect(norm1({ date: '1700-01-01T00:00:00Z' }).releaseDate).toBeNull();
+		expect(norm1({ date: '2001-02-03T00:00:00Z' }).releaseDate).toBe('2001-02-03');
+		for (const runtime of ['0', '-5', '99999', 'abc'])
+			expect(norm1({ runtime }).runtime).toBeNull();
+		expect(norm1({ runtime: '95.4' }).runtime).toBe(95);
+	});
+
+	it('never lets a duplicate or already-owned imdb_id fail the batch', async () => {
+		const db = await setup();
+		const mk = (id: string, imdb: string) =>
+			normalizeBindings([row({ film: `${E}${id}`, titleOriginal: id, imdb })], '2026-01-01')[0];
+		await upsertFilms(db, [mk('Q1', 'tt0000001')]);
+		// Q2 claims Q1's id; Q3 and Q4 claim one id twice in the same batch.
+		await upsertFilms(db, [mk('Q2', 'tt0000001'), mk('Q3', 'tt0000003'), mk('Q4', 'tt0000003')]);
+		const rows = await db.select({ id: s.films.id, imdb: s.films.imdbId }).from(s.films);
+		const byId = Object.fromEntries(rows.map((r) => [r.id, r.imdb]));
+		expect(byId).toEqual({ Q1: 'tt0000001', Q2: null, Q3: 'tt0000003', Q4: null });
+	});
+
+	it('strips NUL characters so one title cannot fail the batch', () => {
+		expect(norm1({ titleOriginal: 'bad\u0000title', labelEn: 'a\u0000b' }).titles).toMatchObject({
+			original: 'badtitle',
+			en: 'ab'
+		});
+	});
+
+	it('quarantines a record the database rejects and finishes the job', async () => {
+		const db = await setup();
+		const w = fakeWdqs(['Q1', 'Q2']);
+		const flaky = new Proxy(db, {
+			get(target, prop, recv) {
+				if (prop !== 'insert') return Reflect.get(target, prop, recv) as unknown;
+				return (table: unknown) => {
+					const q = (target.insert as (t: never) => { values: (v: unknown) => unknown })(
+						table as never
+					);
+					if (table === s.films) {
+						const orig = q.values.bind(q);
+						q.values = (v: unknown) => {
+							if ([v].flat().some((r) => (r as { id: string }).id === 'Q2'))
+								throw new Error('boom');
+							return orig(v);
+						};
+					}
+					return q;
+				};
+			}
+		});
+		const r = await runIngest({
+			db: flaky,
+			fetch: w.fetch,
+			userAgent: UA,
+			...clock(),
+			job: 'poison',
+			batchSize: 2,
+			ids: ['Q1', 'Q2']
+		});
+		expect(r.done).toBe(true);
+		expect((await db.select().from(s.jobRuns))[0].status).toBe('succeeded');
+		expect((await db.select().from(s.films)).map((f) => f.id)).toEqual(['Q1']);
+		const review = await db.select().from(s.matchReview);
+		expect(review).toHaveLength(1);
+		expect(review[0]).toMatchObject({
+			candidate: { id: 'Q2' },
+			signals: { reason: 'ingest write failed' }
+		});
+	});
+});
+
 // Opt-in: compare ids against the lab's saved results when LAB_DIR is set. No lab data is copied into the repo.
 const labFile = process.env.LAB_DIR && join(process.env.LAB_DIR, 'results', 'wikidata-final.json');
 describe.skipIf(!labFile || !existsSync(labFile))('lab parity (LAB_DIR)', () => {

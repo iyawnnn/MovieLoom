@@ -1,6 +1,6 @@
 // Wikidata ingest core (CP-03). Everything with side effects is injected: fetch, sleep, now. No env, no globals.
 // WDQS rules (ARCHITECTURE section 5): serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503.
-import { desc, eq, sql } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
@@ -146,6 +146,19 @@ function addPerson(
 	if (QID.test(id) && (b[labelKey] || !people.has(id))) people.set(id, b[labelKey]?.value ?? '');
 }
 
+const IMDB_RE = /^tt\d{7,10}$/;
+const MAX_RUNTIME = 2000;
+/** A real calendar date, so Postgres never rejects the whole batch. */
+function validDate(d: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+	const t = new Date(`${d}T00:00:00Z`);
+	return (
+		!Number.isNaN(t.getTime()) &&
+		t.toISOString().slice(0, 10) === d &&
+		Number(d.slice(0, 4)) >= 1850
+	);
+}
+
 export function normalizeBindings(
 	rows: Binding[],
 	at = new Date().toISOString().slice(0, 10)
@@ -178,17 +191,20 @@ export function normalizeBindings(
 			parts.set(id, { directors: new Map(), cast: new Map() });
 		}
 		const p = parts.get(id)!;
-		const v = (k: string) => b[k]?.value;
-		f.imdb ??= v('imdb');
+		// NUL cannot be stored in Postgres text or jsonb; it would fail the whole batch.
+		const v = (k: string) => b[k]?.value?.replaceAll('\u0000', '');
+		// Untrusted upstream text: a malformed value is dropped, never passed to the database.
+		const imdb = v('imdb');
+		if (imdb && IMDB_RE.test(imdb)) f.imdb ??= imdb;
 		f.titles.original ??= v('titleOriginal') ?? null;
 		f.titles.en ??= v('labelEn') ?? null;
 		f.titles.tl ??= v('labelTl') ?? null;
 		addUnique(f.titles.alt, v('alt'));
 		f.synopsis ??= v('desc');
 		const date = v('date')?.slice(0, 10);
-		if (date && (!f.releaseDate || date < f.releaseDate)) f.releaseDate = date; // earliest release wins
-		const rt = Number(v('runtime'));
-		if (v('runtime') && Number.isFinite(rt) && f.runtime == null) f.runtime = Math.round(rt);
+		if (date && validDate(date) && (!f.releaseDate || date < f.releaseDate)) f.releaseDate = date; // earliest release wins
+		const rt = Math.round(Number(v('runtime')));
+		if (v('runtime') && rt >= 1 && rt <= MAX_RUNTIME && f.runtime == null) f.runtime = rt;
 		addUnique(f.countries, v('countryLabel'));
 		addUnique(f.languages, v('languageLabel'));
 		addUnique(f.genres, v('genreLabel'));
@@ -248,6 +264,23 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 		(f) => f.titles.original ?? f.titles.en ?? f.titles.tl ?? f.titles.alt[0]
 	);
 	if (!withTitle.length) return;
+	// imdb_id is unique: keep it only for the first film in the batch that claims it, and never take one already
+	// owned by another film (that is an identity question for match_review, not a reason to fail the batch).
+	const claimed = withTitle.map((f) => f.imdb).filter((x): x is string => !!x);
+	const owners = claimed.length
+		? await db
+				.select({ id: s.films.id, imdb: s.films.imdbId })
+				.from(s.films)
+				.where(inArray(s.films.imdbId, claimed))
+		: [];
+	const ownerOf = new Map(owners.map((o) => [o.imdb, o.id]));
+	const seen = new Set<string>();
+	for (const f of withTitle) {
+		if (!f.imdb) continue;
+		const owner = ownerOf.get(f.imdb);
+		if ((owner && owner !== f.id) || seen.has(f.imdb)) f.imdb = undefined;
+		else seen.add(f.imdb);
+	}
 	const filmRows = [...new Map(withTitle.map((f) => [f.id, f])).values()].map((f) => ({
 		id: f.id,
 		imdbId: f.imdb ?? null,
@@ -409,7 +442,21 @@ export async function runIngest(
 				rows = await runSparql(incrementalQuery(cursor.since, batchSize), o);
 			}
 			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10));
-			await upsertFilms(db, found);
+			try {
+				await upsertFilms(db, found);
+			} catch {
+				// One bad record must not block the job: retry film by film and quarantine what still fails.
+				for (const f of found) {
+					try {
+						await upsertFilms(db, [f]);
+					} catch {
+						await db.insert(s.matchReview).values({
+							candidate: { id: f.id }, // id only: the failing content may be the reason it failed
+							signals: { reason: 'ingest write failed', error: 'write rejected' }
+						});
+					}
+				}
+			}
 			if ('since' in cursor) {
 				const newest = found
 					.map((f) => f.modified ?? '')
