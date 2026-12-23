@@ -13,23 +13,23 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 ## Checkpoints
 
-| CP  | Name                          | Status                        | Notes                                                      |
-| --- | ----------------------------- | ----------------------------- | ---------------------------------------------------------- |
-| 00  | Accounts and repo setup       | **blocked (local part done)** | Waiting on owner approvals below                           |
-| 01  | Scaffold                      | **local done**                | CI green; preview needs the Vercel project (CP-00)         |
-| 02  | Schema and migrations         | **done (PGlite)**             | Re-run on a Neon dev branch once it exists                 |
-| 03  | Wikidata ingest               | **core done**                 | Client, normalizer, upsert, resume; no live SPARQL run yet |
-| 04  | Trakt enrichment and images   | todo                          |                                                            |
-| 05  | Trailers                      | **logic done**                | Trailer classify ported; live check needs a YT key         |
-| 06  | Discovery policy and canon    | **logic done**                | Tiers + canon ported; canon CSV not built                  |
-| 07  | Catalog UI                    | todo                          |                                                            |
-| 08  | Auth and library              | **backend done**              | Library logic tested; OAuth and UI need accounts and CP-07 |
-| 09  | Similar and personalization   | **logic done**                | Related, affinity, For you shelf; no data wiring yet       |
-| 10  | AI companion                  | **logic done**                | Companion, budgets, parser; live eval needs CF token       |
-| 11  | Franchise viewing order       | **logic done**                | Series verification ported; UI not built                   |
-| 12  | Legal, attribution, hardening | todo                          |                                                            |
-| 13  | Private beta                  | todo                          | needs approval                                             |
-| 14  | Cutover                       | todo                          | needs approval                                             |
+| CP  | Name                          | Status            | Notes                                                      |
+| --- | ----------------------------- | ----------------- | ---------------------------------------------------------- |
+| 00  | Accounts and repo setup       | **mostly done**   | Google and GitHub OAuth apps are manual (see blockers)     |
+| 01  | Scaffold                      | **local done**    | CI green; preview needs the Vercel project (CP-00)         |
+| 02  | Schema and migrations         | **done (PGlite)** | Re-run on a Neon dev branch once it exists                 |
+| 03  | Wikidata ingest               | **core done**     | Client, normalizer, upsert, resume; no live SPARQL run yet |
+| 04  | Trakt enrichment and images   | todo              |                                                            |
+| 05  | Trailers                      | **logic done**    | Trailer classify ported; live check needs a YT key         |
+| 06  | Discovery policy and canon    | **logic done**    | Tiers + canon ported; canon CSV not built                  |
+| 07  | Catalog UI                    | todo              |                                                            |
+| 08  | Auth and library              | **backend done**  | Library logic tested; OAuth and UI need accounts and CP-07 |
+| 09  | Similar and personalization   | **logic done**    | Related, affinity, For you shelf; no data wiring yet       |
+| 10  | AI companion                  | **logic done**    | Companion, budgets, parser; live eval needs CF token       |
+| 11  | Franchise viewing order       | **logic done**    | Series verification ported; UI not built                   |
+| 12  | Legal, attribution, hardening | todo              |                                                            |
+| 13  | Private beta                  | todo              | needs approval                                             |
+| 14  | Cutover                       | todo              | needs approval                                             |
 
 ## CP-00 detail
 
@@ -92,6 +92,23 @@ Full suite at that point: 12 files, 149 passed, 2 opt-in lab tests skipped. `pnp
 - Deviations from the lab's `decide()`: title and year alone now go to review (FR-C3); an undated candidate never auto-accepts.
 - Unverified: Workers AI's exact daily-allocation error shape. The client treats HTTP 401/403/429, code 4006, or a message matching
   "daily free allocation|neurons" as quota exhaustion. Confirm against a real error before launch.
+
+## Infrastructure created (2026-12-24, owner approved the consolidated request)
+
+All free tier, no billing, no payment method added. No secrets are recorded here; values live in the gitignored `.env` and in Vercel (sensitive).
+
+| Resource                       | Details                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Neon project `movieloom`       | Free, org "Ian", region aws-ap-southeast-1, Postgres 17. Branches: `main` (default), `dev` (local work, migrations applied: 19 tables, pg_trgm and unaccent), `preview` (used by Vercel). Other Neon projects on the account were not touched.                                                                                                   |
+| Vercel project `movieloom-v2`  | Hobby, team iyawnnns-projects, linked to the repo, framework SvelteKit, Node 24, functions in sin1, Vercel Authentication on **all** deployments (nothing is public). Production branch is still `main`, but an ignored-build command skips every branch except `v2`, so `v2` pushes build as protected previews and `main` is never built here. |
+| Vercel Blob `movieloom-v2-art` | Public store, sin1, connected to the project. Credentials are OIDC (`BLOB_STORE_ID`), no static token.                                                                                                                                                                                                                                           |
+| Provider keys                  | Reused from MovieLoom-Lab: Trakt client id, YouTube key, Cloudflare account id and token. `verify-keys` passes for Wikimedia, Trakt, YouTube, Cloudflare token (active) and the Workers AI model list. The Cloudflare token is the lab's, not a Workers AI-only token: narrow it when convenient.                                                |
+
+### Blockers that need the owner (independent work continues)
+
+1. **Google OAuth client** and 2. **GitHub OAuth app**: neither has a creation API. Create them in their consoles with the callback `<origin>/api/auth/callback/google` and `.../github`, for the origins `http://localhost:5173` and the protected preview alias. Until then sign-in is exercised with a mocked provider only.
+2. **Trakt Production access** (CP-13) and the Trakt app's own redirect settings are not needed for read-only catalog use.
+3. Vercel `movieloom-v2` previews are behind Vercel Authentication; viewing one needs the owner's login (or a bypass link they generate).
 
 ## Known follow-ups carried forward
 
