@@ -64,38 +64,69 @@ function main() {
 		execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 26 })
 			.split('\0')
 			.filter(Boolean);
-	const files =
-		mode === '--all'
-			? git('ls-files', '-z')
-			: git('diff', '--cached', '--name-only', '-z', '--no-renames', '--diff-filter=ACMT');
+	// Each entry is [label, path, read()]. --range scans the files every commit in the range touched, so a
+	// secret that was added and removed within the range is still found.
+	let entries;
+	if (mode === '--all') {
+		entries = git('ls-files', '-z').map((f) => [f, f, () => readFileSync(f, 'utf8')]);
+	} else if (mode === '--range') {
+		const range = process.argv[3];
+		if (!range) throw new Error('usage: --range <rev-range>, e.g. origin/main..HEAD');
+		const commits = git('rev-list', '-z', range);
+		entries = commits.flatMap((c) =>
+			git(
+				'diff-tree',
+				'-r',
+				'--no-commit-id',
+				'--name-only',
+				'-z',
+				'--no-renames',
+				'--diff-filter=ACMT',
+				'--root',
+				c
+			).map((f) => [`${c.slice(0, 7)}:${f}`, f, () => git('show', `${c}:${f}`).join('\0')])
+		);
+		console.log(`range ${range}: ${commits.length} commit(s)`);
+	} else {
+		const staged = git(
+			'diff',
+			'--cached',
+			'--name-only',
+			'-z',
+			'--no-renames',
+			'--diff-filter=ACMT'
+		);
+		entries = staged.map((f) => [
+			f,
+			f,
+			() => execFileSync('git', ['show', `:${f}`], { encoding: 'utf8', maxBuffer: 1 << 26 })
+		]);
+	}
 	let bad = 0;
-	for (const f of files) {
+	for (const [label, f, read] of entries) {
 		if (BLOCKED_FILE.test(f)) {
-			console.error(`BLOCKED  ${f} is an env file`);
+			console.error(`BLOCKED  ${label} is an env file`);
 			bad++;
 			continue;
 		}
 		if (/\.(png|jpe?g|webp|ico|woff2?)$/.test(f) || f === 'pnpm-lock.yaml') continue;
 		let text;
 		try {
-			text =
-				mode === '--all'
-					? readFileSync(f, 'utf8')
-					: execFileSync('git', ['show', `:${f}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
+			text = read();
 		} catch (e) {
-			console.error(`UNREADABLE  ${f}: cannot scan (${e.code ?? e.message})`);
+			console.error(`UNREADABLE  ${label}: cannot scan (${e.code ?? e.message})`);
 			bad++;
 			continue;
 		}
 		for (const hit of scanText(text)) {
-			console.error(`SECRET?  ${f}:${hit.line}  ${hit.name}`);
+			console.error(`SECRET?  ${label}:${hit.line}  ${hit.name}`);
 			bad++;
 		}
 	}
 	console.log(
 		bad
-			? `FAIL  ${bad} finding(s) in ${files.length} file(s)`
-			: `PASS  no secrets found in ${files.length} file(s)`
+			? `FAIL  ${bad} finding(s) in ${entries.length} file version(s)`
+			: `PASS  no secrets found in ${entries.length} file version(s)`
 	);
 	process.exitCode = bad ? 1 : 0;
 }
