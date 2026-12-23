@@ -8,6 +8,7 @@ const RULES = [
 	['Google API key', /AIza[0-9A-Za-z_-]{35}/],
 	['GitHub token', /\bgh[pousr]_[A-Za-z0-9]{36,}\b/],
 	['Vercel Blob token', /vercel_blob_rw_[A-Za-z0-9_]{16,}/],
+	['Google OAuth client secret', /GOCSPX-[A-Za-z0-9_-]{20,}/],
 	['Private key block', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
 	[
 		'Database URL with a password',
@@ -15,8 +16,8 @@ const RULES = [
 	],
 	[
 		'Secret-looking assignment',
-		// Name may carry a prefix (BETTER_AUTH_SECRET, GOOGLE_CLIENT_SECRET, CF_API_TOKEN); value may be quoted or not.
-		/(?:^|[^A-Za-z0-9])(?:[A-Za-z0-9]+[_-])*(?:api[_-]?key|secret|token|password)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-+/=.]{24,})/i
+		// Name may carry any prefix (BETTER_AUTH_SECRET, CF_API_TOKEN, clientSecret); value may be quoted or not.
+		/[A-Za-z0-9_-]*(?:api[_-]?key|secret|token|password)["']?\s*[:=]\s*["']?([A-Za-z0-9_\-+/=.]{24,})/i
 	]
 ];
 // Values that are documented placeholders, not credentials (the CI workflow's dummy auth secret).
@@ -43,6 +44,8 @@ function selfTest() {
 		assign: 'api_key = "' + 'k'.repeat(30) + '"',
 		authUnquoted: 'BETTER_AUTH_' + 'SECRET=' + 'z'.repeat(32),
 		googleQuoted: 'GOOGLE_CLIENT_' + 'SECRET: "' + 'y'.repeat(30) + '"',
+		camelQuoted: 'client' + 'Secret: "' + 'w'.repeat(30) + '"',
+		gocspx: 'GOC' + 'SPX-' + 'v'.repeat(24),
 		cfUnquoted: 'CF_API_' + 'TOKEN=' + 'x'.repeat(40)
 	};
 	const ok =
