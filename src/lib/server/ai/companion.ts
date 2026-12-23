@@ -150,14 +150,30 @@ const promptRow = (c: Candidate) => ({
 	directors: c.directors
 });
 
-export const MAX_HISTORY = 6;
+export const MAX_HISTORY = 4;
 // Hard input caps: they bound the prompt, and so the neurons one call can spend, whatever the caller passes.
-export const MAX_USER_CHARS = 500;
-export const MAX_HISTORY_CHARS = 500;
+export const MAX_USER_BYTES = 500;
+export const MAX_HISTORY_BYTES = 500;
 export const MAX_CANDIDATES = 30;
-export const MAX_CATALOG_CHARS = 9000;
+export const MAX_CATALOG_BYTES = 5000;
 /** Non-strings (a hostile or buggy client) become empty rather than skipping the length check. */
-export const clip = (s: unknown, n: number): string => (typeof s === 'string' ? s.slice(0, n) : '');
+const enc = new TextEncoder();
+export const byteLength = (s: string) => enc.encode(s).length;
+/**
+ * Clip to at most n UTF-8 bytes, on a character boundary. Bytes, not UTF-16 units: emoji and non-Latin text cost
+ * more tokens per unit. Non-strings (a hostile client) become empty. Stops early, so a huge input stays cheap.
+ */
+export function clip(s: unknown, n: number): string {
+	if (typeof s !== 'string') return '';
+	let out = '';
+	let used = 0;
+	for (const ch of s) {
+		used += enc.encode(ch).length;
+		if (used > n) break;
+		out += ch;
+	}
+	return out;
+}
 const clipList = (a: unknown, n: number, each: number): string[] =>
 	Array.isArray(a) ? a.slice(0, n).map((x) => clip(x, each)) : [];
 
@@ -170,15 +186,15 @@ export function boundCandidates(cands: Candidate[]): Candidate[] {
 	let size = 2;
 	for (const c of cands.slice(0, MAX_CANDIDATES)) {
 		const row: Candidate = {
-			id: clip(c.id, 64),
+			id: clip(c.id, 40),
 			title: clip(c.title, 200),
 			altTitles: clipList(c.altTitles, 3, 100),
 			year: Number.isFinite(c.year) ? c.year : null,
 			genres: clipList(c.genres, 5, 60),
 			directors: clipList(c.directors, 5, 100)
 		};
-		size += JSON.stringify(promptRow(row)).length + 1;
-		if (size > MAX_CATALOG_CHARS) break;
+		size += byteLength(JSON.stringify(promptRow(row))) + 1;
+		if (size > MAX_CATALOG_BYTES) break;
 		out.push(row);
 	}
 	return out;
@@ -191,12 +207,12 @@ export function buildMessages(a: {
 	lang: Lang;
 }): ChatMessage[] {
 	const catalog = boundCandidates(a.candidates).map(promptRow);
-	const content = `CATALOG: ${JSON.stringify(catalog)}\n\nREPLY LANGUAGE: ${LANG_RULE[a.lang]}\n\nUSER: ${clip(a.userText, MAX_USER_CHARS)}`;
+	const content = `CATALOG: ${JSON.stringify(catalog)}\n\nREPLY LANGUAGE: ${LANG_RULE[a.lang]}\n\nUSER: ${clip(a.userText, MAX_USER_BYTES)}`;
 	// Only user and assistant turns: a caller-supplied "system" message must not reach the model.
 	const history = a.history
 		.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
 		.slice(-MAX_HISTORY)
-		.map((m) => ({ role: m.role, content: clip(m.content, MAX_HISTORY_CHARS) }));
+		.map((m) => ({ role: m.role, content: clip(m.content, MAX_HISTORY_BYTES) }));
 	return [{ role: 'system', content: SYSTEM_PROMPT }, ...history, { role: 'user', content }];
 }
 

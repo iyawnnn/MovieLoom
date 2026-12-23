@@ -8,7 +8,7 @@ import {
 	fallback,
 	boundCandidates,
 	finalize,
-	MAX_USER_CHARS,
+	MAX_USER_BYTES,
 	neurons,
 	validate,
 	type Answer,
@@ -62,7 +62,7 @@ export async function askCompanion(a: {
 	timeoutMs?: number;
 }): Promise<CompanionResult> {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
-	const userText = clip(a.userText, MAX_USER_CHARS);
+	const userText = clip(a.userText, MAX_USER_BYTES);
 	const candidates = boundCandidates(a.candidates);
 	const lang = detectLang(userText);
 	const messages = buildMessages({ history: a.history, userText, candidates, lang });

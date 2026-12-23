@@ -43,7 +43,7 @@ describe('defaults (SAFEGUARDS section 3)', () => {
 		expect(DEFAULT_LIMITS).toEqual({
 			enabled: true,
 			dailyNeuronBudget: 5000,
-			reserveNeurons: 200,
+			reserveNeurons: 350,
 			userTurnsPerDay: 10,
 			ipTurnsPerDay: 3,
 			callsPerMinute: 20

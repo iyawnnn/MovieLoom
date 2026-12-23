@@ -18,8 +18,8 @@ export interface BudgetLimits {
 export const DEFAULT_LIMITS: BudgetLimits = {
 	enabled: true,
 	dailyNeuronBudget: 5000,
-	// Worst case for one call under the input caps (see tests/ai/budget.test.ts), not the typical ~50.
-	reserveNeurons: 200,
+	// Worst case for one call under the byte caps, at one token per byte (tests/ai/companion.test.ts), not the typical ~50.
+	reserveNeurons: 350,
 	userTurnsPerDay: 10,
 	ipTurnsPerDay: 3,
 	callsPerMinute: 20

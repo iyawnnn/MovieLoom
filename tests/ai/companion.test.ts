@@ -3,7 +3,9 @@ import { DEFAULT_LIMITS } from '../../src/lib/server/ai/budget';
 import {
 	boundCandidates,
 	buildMessages,
-	MAX_CATALOG_CHARS,
+	byteLength,
+	clip,
+	MAX_CATALOG_BYTES,
 	companionSchema,
 	detectLang,
 	fallback,
@@ -162,13 +164,13 @@ describe('prompt and schema', () => {
 		expect(body).toContain('Film f1');
 		expect(body).not.toMatch(/traktRating|yt-secret|trailer/);
 	});
-	it('keeps at most six previous turns and puts the user text last', () => {
+	it('keeps at most four previous turns and puts the user text last', () => {
 		const history = Array.from({ length: 10 }, (_, i) => ({
 			role: 'user' as const,
 			content: `h${i}`
 		}));
 		const msgs = buildMessages({ history, userText: 'now', candidates: cands, lang: 'tl' });
-		expect(msgs.filter((m) => /^h\d$/.test(m.content))).toHaveLength(6);
+		expect(msgs.filter((m) => /^h\d$/.test(m.content))).toHaveLength(4);
 		expect(msgs.at(-1)!.content).toContain('USER: now');
 		expect(msgs.at(-1)!.content).toContain('Tagalog');
 	});
@@ -216,13 +218,13 @@ describe('input bounds (security review)', () => {
 			directors: Array.from({ length: 50 }, () => 'd'.repeat(5000))
 		});
 		const [c] = boundCandidates([huge]);
-		expect(c.id.length).toBe(64);
+		expect(c.id.length).toBe(40);
 		expect(c.title.length).toBe(200);
 		expect(c.altTitles).toHaveLength(3);
 		expect(c.genres).toHaveLength(5);
 		expect(c.directors).toHaveLength(5);
 		const many = boundCandidates(Array.from({ length: 30 }, () => huge));
-		expect(JSON.stringify(many).length).toBeLessThanOrEqual(MAX_CATALOG_CHARS + 2000);
+		expect(JSON.stringify(many).length).toBeLessThanOrEqual(MAX_CATALOG_BYTES);
 		expect(many.length).toBeLessThan(30); // trailing rows dropped once the total is reached
 	});
 
@@ -253,25 +255,33 @@ describe('input bounds (security review)', () => {
 		expect(msgs.map((m) => m.role)).toEqual(['system', 'assistant', 'user']);
 	});
 
-	it('keeps the worst-case call inside the default reservation', () => {
+	it('clips on UTF-8 bytes at a character boundary', () => {
+		expect(clip('😀😀😀', 8)).toBe('😀😀');
+		expect(clip('千千千', 7)).toBe('千千');
+		expect(clip('abc', 2)).toBe('ab');
+	});
+
+	it('keeps the worst-case call, in bytes, inside the default reservation', () => {
+		const emoji = (n: number) => '😀'.repeat(n);
 		const huge = row({
-			title: 't'.repeat(5000),
-			altTitles: Array.from({ length: 9 }, () => 'a'.repeat(500)),
-			genres: Array.from({ length: 9 }, () => 'g'.repeat(500)),
-			directors: Array.from({ length: 9 }, () => 'd'.repeat(500))
+			id: emoji(500),
+			title: emoji(5000),
+			altTitles: Array.from({ length: 9 }, () => emoji(500)),
+			genres: Array.from({ length: 9 }, () => '千'.repeat(500)),
+			directors: Array.from({ length: 9 }, () => emoji(500))
 		});
+		const candidates = Array.from({ length: 100 }, () => huge);
+		const bounded = boundCandidates(candidates);
 		const msgs = buildMessages({
-			history: Array.from({ length: 20 }, () => ({
-				role: 'user' as const,
-				content: 'h'.repeat(9999)
-			})),
-			userText: 'u'.repeat(9999),
-			candidates: Array.from({ length: 100 }, () => huge),
+			history: Array.from({ length: 20 }, () => ({ role: 'user' as const, content: emoji(9999) })),
+			userText: emoji(9999),
+			candidates,
 			lang: 'en'
 		});
-		// Pessimistic: 3 characters per token, then a retry that resends everything plus the 350-token reply.
-		const promptTokens = msgs.reduce((n, m) => n + m.content.length, 0) / 3;
-		const perAttempt = (promptTokens * 26668 + 350 * 204805) / 1e6;
-		expect(perAttempt).toBeLessThanOrEqual(DEFAULT_LIMITS.reserveNeurons);
+		const schema = JSON.stringify(companionSchema(bounded.map((c) => c.id)));
+		const bytes = msgs.reduce((n, m) => n + byteLength(m.content), 0) + byteLength(schema);
+		// Pessimistic: one token per byte, plus the full 350-token reply.
+		const perCall = (bytes * 26668 + 350 * 204805) / 1e6;
+		expect(perCall).toBeLessThanOrEqual(DEFAULT_LIMITS.reserveNeurons);
 	});
 });
