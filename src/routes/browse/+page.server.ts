@@ -1,3 +1,4 @@
+import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
 import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
@@ -30,7 +31,7 @@ export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders })
 		applyCache(setHeaders, locals, o);
 		return { ...result, facets: options, params, pageSize: PAGE_SIZE, failed: false };
 	} catch (e) {
-		console.error('browse failed', e instanceof Error ? e.message : 'unknown');
+		console.error('browse failed', errorLabel(e));
 		applyCache(setHeaders, locals, o, true);
 		return { films: [], total: 0, facets: NO_FACETS, params, pageSize: PAGE_SIZE, failed: true };
 	}

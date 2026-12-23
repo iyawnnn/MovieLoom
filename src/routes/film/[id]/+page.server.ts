@@ -1,3 +1,4 @@
+import { errorLabel } from '#lib/server/security.ts';
 import { error } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
@@ -39,7 +40,7 @@ export const load: PageServerLoad = async ({ params, cookies, locals, setHeaders
 			};
 		}
 	} catch (e) {
-		console.error('film failed', e instanceof Error ? e.message : 'unknown');
+		console.error('film failed', errorLabel(e));
 		error(503, 'The catalog is temporarily unavailable.');
 	}
 	// Tier C and unknown ids look the same: not found.

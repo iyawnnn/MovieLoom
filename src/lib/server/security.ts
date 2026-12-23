@@ -69,3 +69,14 @@ export function safeRedirectPath(value: string | null | undefined): string {
 	if ([...value].some((c) => c.charCodeAt(0) < 32 || c === '\\')) return '/';
 	return value;
 }
+
+/**
+ * A log-safe description of an error: its type and the driver's SQLSTATE or code, never its message.
+ * Drizzle/Postgres messages embed the SQL and its parameters, which would put visitors' search text
+ * and chat messages into the logs.
+ */
+export function errorLabel(e: unknown): string {
+	if (!(e instanceof Error)) return 'unknown';
+	const code = (e as { cause?: { code?: unknown } }).cause?.code ?? (e as { code?: unknown }).code;
+	return typeof code === 'string' || typeof code === 'number' ? `${e.name} ${code}` : e.name;
+}

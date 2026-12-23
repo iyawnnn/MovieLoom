@@ -18,7 +18,12 @@ let scanned = 0;
 const leaks = [];
 for (const file of walk(root).filter((f) => /\.(js|css|html|json|mjs)$/.test(f))) {
 	scanned++;
-	const text = readFileSync(file, 'utf8');
+	// Better Auth's browser client ships a table of env var NAMES (getters that read nothing in a browser).
+	// Strip that table so only a real use of a name is flagged; no value can be in it.
+	const text = readFileSync(file, 'utf8').replace(
+		/Object\.freeze\(\{get BETTER_AUTH_SECRET\(\)\{[^}]*?\}[\s\S]*?\}\)/,
+		''
+	);
 	for (const name of secretNames) if (text.includes(name)) leaks.push(`${file}: ${name}`);
 }
 if (scanned === 0) throw new Error(`no client files found under ${root}: run pnpm build first`);

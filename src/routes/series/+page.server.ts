@@ -1,3 +1,4 @@
+import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 		applyCache(setHeaders, locals, o);
 		return { series: list, failed: false };
 	} catch (e) {
-		console.error('series list failed', e instanceof Error ? e.message : 'unknown');
+		console.error('series list failed', errorLabel(e));
 		applyCache(setHeaders, locals, o, true);
 		return { series: [], failed: true };
 	}

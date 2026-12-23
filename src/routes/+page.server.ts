@@ -1,3 +1,4 @@
+import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
 import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
@@ -13,7 +14,7 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 		shelves = await getHomeShelves(db, o);
 	} catch (e) {
 		failed = true;
-		console.error('home shelves failed', e instanceof Error ? e.message : 'unknown');
+		console.error('home shelves failed', errorLabel(e));
 	}
 	applyCache(setHeaders, locals, o, failed);
 

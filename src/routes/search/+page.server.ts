@@ -1,3 +1,4 @@
+import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
 import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
@@ -14,7 +15,7 @@ export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders })
 			films = await searchFilms(db, q, { ...o, limit: 48 });
 		} catch (e) {
 			failed = true;
-			console.error('search failed', e instanceof Error ? e.message : 'unknown');
+			console.error('search failed', errorLabel(e));
 		}
 	}
 	applyCache(setHeaders, locals, o, failed);

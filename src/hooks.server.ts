@@ -1,7 +1,7 @@
-import { sequence, type Handle } from '@sveltejs/kit/hooks';
+import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
 import { auth } from '#lib/server/auth.ts';
-import { setSecurityHeaders } from '#lib/server/security.ts';
+import { errorLabel, setSecurityHeaders } from '#lib/server/security.ts';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
@@ -24,3 +24,9 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 };
 
 export const handle: Handle = sequence(handleSecurityHeaders, handleBetterAuth);
+
+// Unhandled errors are logged by label only: DB error messages carry the SQL and visitors' input.
+export const handleError: HandleServerError = ({ error, event }) => {
+	console.error(`${event.request.method} ${event.url.pathname}`, errorLabel(error));
+	return { message: 'Something went wrong' };
+};

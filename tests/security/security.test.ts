@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	errorLabel,
 	cspDirectives,
 	robotsTxt,
 	setSecurityHeaders,
@@ -111,5 +112,22 @@ describe('safeRedirectPath', () => {
 		''
 	])('rejects %s', (v) => {
 		expect(safeRedirectPath(v)).toBe('/');
+	});
+});
+
+describe('errorLabel', () => {
+	it('keeps the error type and driver code but never the message, query or params', () => {
+		const e = Object.assign(
+			new Error('Failed query: select * from films where x = $1 params: secret-search-text'),
+			{
+				name: 'DrizzleQueryError',
+				cause: { code: '57014' }
+			}
+		);
+		const label = errorLabel(e);
+		expect(label).toBe('DrizzleQueryError 57014');
+		expect(label).not.toContain('secret-search-text');
+		expect(errorLabel('plain string')).toBe('unknown');
+		expect(errorLabel(new TypeError('boom with user text'))).toBe('TypeError');
 	});
 });
