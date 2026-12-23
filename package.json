@@ -31,7 +31,9 @@
 		"check:bundle": "node scripts/check-client-bundle.mjs",
 		"check:vercel-ignore": "node scripts/check-vercel-ignore.mjs",
 		"verify-keys": "node --env-file=.env scripts/verify-keys.mjs",
-		"auth:schema": "auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes"
+		"auth:schema": "auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes",
+		"ingest:wikidata": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/wikidata.ts",
+		"ingest:canon": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/canon.ts"
 	},
 	"devDependencies": {
 		"@electric-sql/pglite": "^0.6.4",
@@ -43,6 +45,7 @@
 		"@sveltejs/vite-plugin-svelte": "^7.3.1",
 		"@tailwindcss/vite": "^4.3.5",
 		"@types/node": "^24",
+		"@vercel/blob": "^3.0.1",
 		"auth": "^1.7.25",
 		"better-auth": "^1.7.25",
 		"drizzle-kit": "^0.31.11",
@@ -57,6 +60,7 @@
 		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"tailwindcss": "^4.3.5",
+		"tsx": "^4.23.16",
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.72.2",
 		"vite": "^8.3.8",

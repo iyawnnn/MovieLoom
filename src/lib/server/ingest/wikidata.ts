@@ -1,5 +1,5 @@
 // Wikidata ingest core (CP-03). Everything with side effects is injected: fetch, sleep, now. No env, no globals.
-// WDQS rules (ARCHITECTURE section 5): serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503.
+// WDQS rules (ARCHITECTURE section 5): serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503; 502/504 are transient.
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as s from '../db/schema';
@@ -57,8 +57,10 @@ export async function runSparql(query: string, o: SparqlOptions): Promise<Bindin
 			const json = (await res.json()) as { results?: { bindings?: Binding[] } };
 			return json.results?.bindings ?? [];
 		}
-		if (res.status !== 429 && res.status !== 503)
-			throw new Error(`WDQS request failed: HTTP ${res.status}`);
+		if (![429, 502, 503, 504].includes(res.status))
+			throw new Error(
+				`WDQS request failed: HTTP ${res.status} ${(await res.text()).replace(/\s+/g, ' ').slice(0, 160)}`.trim()
+			);
 		if (attempt >= retries) throw new Error(`WDQS HTTP ${res.status} after ${retries} retries`);
 		await o.sleep(Math.max(retryAfterMs(res, o.now()), BACKOFF_BASE_MS * 2 ** attempt));
 	}
@@ -98,13 +100,21 @@ export function qidBatchQuery(ids: string[]): string {
 	return `${SELECT} WHERE { VALUES ?film { ${ids.map((i) => `wd:${i}`).join(' ')} } ${detailBlocks} }`;
 }
 
+const WITH_LINK = ` FILTER(EXISTS { ?film wdt:P345 ?_imdb } || EXISTS { ?_a schema:about ?film; schema:isPartOf <https://en.wikipedia.org/> })`;
+
 /** (b) Filipino films modified after `since`, oldest first, `limit` films per page (the cursor is the last date). */
-export function incrementalQuery(since: string, limit: number, country = PH): string {
+export function incrementalQuery(
+	since: string,
+	limit: number,
+	country = PH,
+	/** Only films with an IMDb id or an English Wikipedia article (skips bare stubs). */
+	linked = false
+): string {
 	if (!ISO_DATETIME.test(since) || !QID.test(country) || !Number.isInteger(limit) || limit < 1)
 		throw new Error('incrementalQuery: bad since, country or limit');
 	return `${SELECT} WHERE {
-  { SELECT ?film WHERE { ?film wdt:P31 wd:Q11424; wdt:P495 wd:${country}; schema:dateModified ?m.
-      FILTER(?m > "${since}"^^xsd:dateTime) } ORDER BY ?m LIMIT ${limit} } ${detailBlocks} }`;
+  { SELECT ?film WHERE { hint:Query hint:optimizer "None". ?film wdt:P31 wd:Q11424; wdt:P495 wd:${country}; schema:dateModified ?m.
+      FILTER(?m > "${since}"^^xsd:dateTime)${linked ? WITH_LINK : ''} } ORDER BY ?m LIMIT ${limit} } ${detailBlocks} }`;
 }
 
 // ---- normalisation -------------------------------------------------------------------------------------------------
@@ -473,6 +483,8 @@ export type IngestOptions = Omit<SparqlOptions, 'endpoint'> & {
 	/** QID-batch mode when given; otherwise incremental from `since`. */
 	ids?: string[];
 	since?: string;
+	/** Incremental mode only: restrict to films with an IMDb id or an English Wikipedia article. */
+	linked?: boolean;
 };
 type Cursor = { offset: number } | { since: string };
 
@@ -524,13 +536,23 @@ export async function runIngest(
 	try {
 		while (!done && !(o.maxBatches != null && ran >= o.maxBatches)) {
 			let rows: Binding[];
+			let pageSize = batchSize;
 			if ('offset' in cursor) {
 				const slice = (o.ids ?? []).slice(cursor.offset, cursor.offset + batchSize);
 				rows = slice.length ? await runSparql(qidBatchQuery(slice), o) : [];
 				done = cursor.offset + batchSize >= (o.ids?.length ?? 0);
 				cursor = { offset: cursor.offset + slice.length };
 			} else {
-				rows = await runSparql(incrementalQuery(cursor.since, batchSize), o);
+				// WDQS answers HTTP 500 when a page is too heavy for its 60 s limit: retry the same page at half size.
+				for (;;) {
+					try {
+						rows = await runSparql(incrementalQuery(cursor.since, pageSize, PH, o.linked), o);
+						break;
+					} catch (e) {
+						if (pageSize < 2 || !/HTTP 500/.test(String(e))) throw e;
+						pageSize = Math.floor(pageSize / 2);
+					}
+				}
 			}
 			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10));
 			let quarantined = 0;
@@ -562,7 +584,7 @@ export async function runIngest(
 					.sort()
 					.pop();
 				// Short page or no progress means we have caught up. shortcut: films sharing one timestamp at a page edge can be skipped; a weekly full sweep covers them.
-				done = found.length < batchSize || !newest || newest <= cursor.since;
+				done = found.length < pageSize || !newest || newest <= cursor.since;
 				if (newest && newest > cursor.since) cursor = { since: newest };
 			}
 			batches++;

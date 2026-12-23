@@ -72,6 +72,17 @@ describe('runSparql', () => {
 		expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(7000);
 	});
 
+	it.each([502, 504])(
+		'retries a transient gateway error (HTTP %i), then succeeds',
+		async (status) => {
+			const c = clock();
+			let calls = 0;
+			const fetch = async () => (++calls === 1 ? resp(status) : resp(200));
+			await runSparql('q', { fetch, userAgent: UA, ...c, limiter: { next: 0 } });
+			expect(calls).toBe(2);
+		}
+	);
+
 	it('backs off exponentially on 503 without Retry-After and throws after the retries', async () => {
 		const c = clock();
 		const stamps: number[] = [];
@@ -90,6 +101,15 @@ describe('runSparql', () => {
 		const fetch = async () => resp(400);
 		await expect(runSparql('q', { fetch, userAgent: UA, ...c })).rejects.toThrow(/400/);
 	});
+
+	it('puts a short excerpt of the server message in the error', async () => {
+		const c = clock();
+		const fetch = async () =>
+			new Response('java.util.concurrent.TimeoutException\n at x', { status: 500 });
+		await expect(runSparql('q', { fetch, userAgent: UA, ...c })).rejects.toThrow(
+			/500.*TimeoutException/
+		);
+	});
 });
 
 describe('query builders', () => {
@@ -99,6 +119,16 @@ describe('query builders', () => {
 		expect(q).toContain('schema:dateModified');
 		expect(q).toContain('"2026-01-02T03:04:05Z"^^xsd:dateTime');
 		expect(q).toContain('LIMIT 25');
+	});
+	it('forces the page sub-select to run before the detail unions (WDQS otherwise times out)', () => {
+		const q = incrementalQuery('1970-01-01T00:00:00Z', 50);
+		expect(q).toMatch(/\{ SELECT \?film WHERE \{ hint:Query hint:optimizer "None"\./);
+	});
+	it('can restrict discovery to films with an IMDb id or an English Wikipedia article', () => {
+		expect(incrementalQuery('2026-01-02T03:04:05Z', 25)).not.toContain('P345 ?_');
+		const q = incrementalQuery('2026-01-02T03:04:05Z', 25, 'Q928', true);
+		expect(q).toContain('FILTER(EXISTS { ?film wdt:P345 ?_imdb }');
+		expect(q).toContain('https://en.wikipedia.org/');
 	});
 	it('rejects ids and cursors that are not QIDs or ISO dates (query injection)', () => {
 		expect(() => qidBatchQuery(['Q1 } DROP'])).toThrow();
@@ -317,6 +347,20 @@ describe('runIngest', () => {
 		[job] = jobs;
 		expect(job.status).toBe('succeeded');
 		expect(await counts(db)).toMatchObject({ films: 5, people: 5, credits: 5 });
+	});
+
+	it('halves an incremental page that WDQS fails on (timeout), then carries on', async () => {
+		const db = await setup();
+		const limits: number[] = [];
+		const fetch = async (_u: string | URL | Request, init?: RequestInit) => {
+			const q = new URLSearchParams(init?.body as string).get('query') ?? '';
+			const limit = Number(/LIMIT (\d+)/.exec(q)?.[1]);
+			limits.push(limit);
+			return limit > 2 ? new Response('timeout', { status: 500 }) : resp(200);
+		};
+		const r = await runIngest({ db, fetch, userAgent: UA, ...clock(), job: 'inc', batchSize: 8 });
+		expect(r.done).toBe(true);
+		expect(limits).toEqual([8, 4, 2]);
 	});
 
 	it('stops after maxBatches leaving the run resumable', async () => {
