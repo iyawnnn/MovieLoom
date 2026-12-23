@@ -37,9 +37,11 @@
 		"enrich:trakt": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trakt.ts",
 		"enrich:trailers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trailers.ts",
 		"enrich:tiers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tiers.ts",
+		"enrich:related": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/related.ts",
 		"enrich:report": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/report.ts"
 	},
 	"devDependencies": {
+		"@axe-core/playwright": "^4.14.1",
 		"@electric-sql/pglite": "^0.6.4",
 		"@eslint/js": "^10.0.1",
 		"@neondatabase/serverless": "^1.2.1",
