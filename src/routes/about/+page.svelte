@@ -1,0 +1,66 @@
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; typed resolve() has no route ids for these static pages -->
+<svelte:head>
+	<title>About | MovieLoom</title>
+	<meta
+		name="description"
+		content="MovieLoom is a personal, non-commercial guide to Filipino and world cinema."
+	/>
+</svelte:head>
+
+<article class="page-x grid max-w-3xl gap-6 py-12">
+	<header class="grid gap-2">
+		<p class="eyebrow">About</p>
+		<h1 class="title-display text-4xl">About MovieLoom</h1>
+	</header>
+
+	<section class="grid gap-3" aria-labelledby="what">
+		<h2 id="what" class="text-2xl">What it is</h2>
+		<p>
+			MovieLoom is a film guide. You can browse films, find similar ones, keep a watchlist, mark
+			what you have watched, rate films and ask for recommendations in English or Taglish. Original
+			titles come first, because that is how a film is known at home.
+		</p>
+		<p>
+			It is a personal, non-commercial project. It has no ads, no donations and no paid features,
+			and it is not run by a company.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="how">
+		<h2 id="how" class="text-2xl">How recommendations are made</h2>
+		<p>
+			Similar films and the shelves on the home page are chosen by ordinary rules over the film
+			catalog: genre, director, cast, era and what you have watched or rated. No AI is needed for
+			them.
+		</p>
+		<p>
+			The assistant on the Ask page is grounded. We first pick a short list of real films from our
+			own catalog, then an AI model may only choose among them and explain why. If it names
+			something that is not on the list, the answer is discarded. When the AI is unavailable or its
+			daily allowance is used up, you still get the list, without the chat wording.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="data">
+		<h2 id="data" class="text-2xl">Where the data comes from</h2>
+		<ul class="list-disc space-y-1 pl-6">
+			<li>Film facts (titles, years, directors, cast, genres): Wikidata, updated on a schedule.</li>
+			<li>Posters and backdrops: Trakt, with Wikimedia Commons for some classic films.</li>
+			<li>Trailers: YouTube, shown only when you press play.</li>
+			<li>Recommendation wording: an AI model on Cloudflare Workers AI.</li>
+		</ul>
+		<p>
+			Data can be wrong or missing. Full credits and licences are on the
+			<a class="underline underline-offset-4" href="/legal">Legal and sources</a> page.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="more">
+		<h2 id="more" class="text-2xl">Your data</h2>
+		<p>
+			Signing in is optional and uses Google or GitHub. See the
+			<a class="underline underline-offset-4" href="/privacy">privacy policy</a> and the
+			<a class="underline underline-offset-4" href="/terms">terms</a>.
+		</p>
+	</section>
+</article>

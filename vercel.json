@@ -1,4 +1,14 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"ignoreCommand": "[ -n \"$VERCEL_PROJECT_ID\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_7lR9AQZ7OiHNgCqZVDGbZHMTs1if\" ] && exit 1; exit 0"
+	"ignoreCommand": "[ -n \"$VERCEL_PROJECT_ID\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_7lR9AQZ7OiHNgCqZVDGbZHMTs1if\" ] && exit 1; exit 0",
+	"headers": [
+		{
+			"source": "/(.*)",
+			"headers": [
+				{ "key": "X-Content-Type-Options", "value": "nosniff" },
+				{ "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+				{ "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+			]
+		}
+	]
 }

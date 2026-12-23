@@ -22,6 +22,15 @@
 
 	const label = $derived(film.year ? `${film.title} (${film.year})` : film.title);
 	let loaded = $state(false);
+	let img = $state<HTMLImageElement>();
+	// An inline onload attribute would be blocked by the CSP (no script-src-attr), so listen from script instead.
+	$effect(() => {
+		if (!img) return;
+		if (img.complete && img.naturalWidth > 0) loaded = true;
+		const done = () => (loaded = true);
+		img.addEventListener('load', done);
+		return () => img?.removeEventListener('load', done);
+	});
 </script>
 
 <div
@@ -31,6 +40,7 @@
 >
 	{#if film.posterUrl}
 		<img
+			bind:this={img}
 			src={film.posterUrl}
 			{srcset}
 			{sizes}
@@ -43,7 +53,6 @@
 			class="size-full object-cover transition-opacity duration-(--duration-base) {loaded || !lqip
 				? 'opacity-100'
 				: 'opacity-0'}"
-			onload={() => (loaded = true)}
 		/>
 	{:else}
 		<!-- Generated typographic placeholder: the title is the poster. -->

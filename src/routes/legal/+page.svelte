@@ -1,0 +1,133 @@
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; typed resolve() has no route ids for these static pages -->
+<svelte:head>
+	<title>Legal and sources | MovieLoom</title>
+	<meta name="description" content="Data sources, licences and attributions for MovieLoom." />
+</svelte:head>
+
+<article class="page-x grid max-w-3xl gap-6 py-12">
+	<header class="grid gap-2">
+		<p class="eyebrow">Legal</p>
+		<h1 class="title-display text-4xl">Legal and sources</h1>
+		<p class="text-ink-muted">What MovieLoom uses, who made it and under which terms.</p>
+	</header>
+
+	<section class="grid gap-3" aria-labelledby="wikidata">
+		<h2 id="wikidata" class="text-2xl">Wikidata</h2>
+		<p>
+			Film facts come from
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://www.wikidata.org"
+			>
+				Wikidata
+			</a>, whose data is released under the
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://creativecommons.org/publicdomain/zero/1.0/"
+			>
+				CC0 1.0 public domain dedication
+			</a>.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="commons">
+		<h2 id="commons" class="text-2xl">Wikimedia Commons</h2>
+		<p>
+			Where a poster for a classic film comes from Wikimedia Commons, the author, licence name and a
+			link to the file are shown with it. Public-domain files need no credit.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="trakt">
+		<h2 id="trakt" class="text-2xl">Trakt</h2>
+		<p>
+			Posters and backdrops come from
+			<a class="underline underline-offset-4" rel="noopener noreferrer" href="https://trakt.tv">
+				Trakt
+			</a>.
+			<strong>MovieLoom uses Trakt but is not endorsed or certified by Trakt.</strong>
+		</p>
+		<p>
+			Trakt does not give us ownership of these images. They are kept only for as long as our Trakt
+			integration is active, and they are removed if it ends. Trakt data is never sent to the AI
+			model.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="youtube">
+		<h2 id="youtube" class="text-2xl">YouTube</h2>
+		<p>
+			Trailers play in the YouTube embedded player, and MovieLoom uses YouTube API Services. By
+			playing a trailer you agree to the
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://www.youtube.com/t/terms"
+			>
+				YouTube Terms of Service
+			</a>. See also the
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://policies.google.com/privacy"
+			>
+				Google Privacy Policy
+			</a>.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="ai">
+		<h2 id="ai" class="text-2xl">AI: Cloudflare Workers AI and Llama</h2>
+		<p>
+			Recommendation wording is produced by Meta Llama 3.3 running on
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://developers.cloudflare.com/workers-ai/"
+			>
+				Cloudflare Workers AI
+			</a>.
+		</p>
+		<p><strong>Built with Llama.</strong></p>
+		<p>
+			Llama 3.3 is licensed under the
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://www.llama.com/llama3_3/license/"
+			>
+				Llama 3.3 Community License
+			</a>, Copyright (c) Meta Platforms, Inc. All Rights Reserved. Use is subject to the
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://www.llama.com/llama3_3/use-policy/"
+			>
+				Llama 3.3 Acceptable Use Policy
+			</a>.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="fonts">
+		<h2 id="fonts" class="text-2xl">Fonts</h2>
+		<p>
+			Fraunces and Hanken Grotesk, both under the SIL Open Font License 1.1, served from this site.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="hosting">
+		<h2 id="hosting" class="text-2xl">Hosting and non-commercial use</h2>
+		<p>
+			MovieLoom runs on the Vercel Hobby plan, which is for personal, non-commercial use. For that
+			reason the site shows no ads, takes no donations and has no paid features.
+		</p>
+	</section>
+
+	<p class="text-ink-muted">
+		Film titles, posters and trailers belong to their owners. See also the
+		<a class="underline underline-offset-4" href="/privacy">privacy policy</a> and the
+		<a class="underline underline-offset-4" href="/terms">terms</a>.
+	</p>
+</article>
