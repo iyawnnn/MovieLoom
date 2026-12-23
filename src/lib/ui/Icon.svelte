@@ -1,0 +1,41 @@
+<script lang="ts">
+	import type { IconName } from './icons.ts';
+	// Small inline icon set (24px grid, stroke icons). Decorative: pair with visible text or an aria-label on the control.
+	let {
+		name,
+		size = 20,
+		filled = false
+	}: { name: IconName; size?: number; filled?: boolean } = $props();
+
+	const paths: Record<IconName, string> = {
+		search: 'M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm6-1.5L21 21',
+		bookmark: 'M6 3h12v18l-6-4.5L6 21V3Z',
+		check: 'm4 12.5 5 5L20 6.5',
+		heart:
+			'M12 20.5S3.5 15 3.5 8.9A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.3C20.5 15 12 20.5 12 20.5Z',
+		play: 'M7 4.5v15l12.5-7.5L7 4.5Z',
+		alert: 'M12 3 2.5 20h19L12 3Zm0 6.5v5m0 2.5v.01',
+		warning: 'M8 2.5h8L21.5 8v8L16 21.5H8L2.5 16V8L8 2.5Zm4 5.5v5m0 3v.01',
+		tier: 'M12 2.5 21.5 12 12 21.5 2.5 12 12 2.5Z',
+		'chevron-left': 'm15 5-7 7 7 7',
+		'chevron-right': 'm9 5 7 7-7 7',
+		star: 'm12 2.8 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9L12 2.8Z',
+		user: 'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Zm-8 9c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
+		film: 'M4 4h16v16H4V4Zm4 0v16m8-16v16M4 9h4m8 0h4M4 15h4m8 0h4'
+	};
+</script>
+
+<svg
+	width={size}
+	height={size}
+	viewBox="0 0 24 24"
+	fill={filled ? 'currentColor' : 'none'}
+	stroke="currentColor"
+	stroke-width="1.8"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+	focusable="false"
+>
+	<path d={paths[name]} />
+</svg>
