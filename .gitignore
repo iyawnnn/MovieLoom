@@ -23,3 +23,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Secrets: env files stay local, only the example is tracked
+.env.*
+!.env.example
+.vercel

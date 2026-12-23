@@ -1,0 +1,66 @@
+# MovieLoom v2: PROGRESS
+
+**Resume protocol.** Read this file first, then continue from the first checkpoint whose status is not `done`. Ingest jobs resume from `job_runs.cursor`. Update this file in the same commit as the work.
+
+- Branch: `v2` (never merge to `main` before CP-14). Tag `v1-final` = `0b2247f` = the live v1 deployment `dpl_BxS82HXVELp2pxV1rN9Y7wuBqFRT`.
+- Source of truth (read-only, outside this repo): `C:\CodeProjects\MovieLoom-Lab\` `SPEC.md`, `ARCHITECTURE.md`, `IMPLEMENTATION.md`, `docs/01-provider-terms.md`, `docs/03-feasibility-report.md`, and the lab scripts/data to port (`scripts/*.mjs`, `data/*`). Corrections to the handoff live in `docs/SAFEGUARDS.md` and win over it.
+- Licensing: `docs/LICENSING.md` (development permission vs public launch permission, launch gate L1 to L8).
+- Lab `.env` holds the lab's keys. Never read it into logs or commit it. It is revoked at the end of CP-00.
+
+## Stop and ask the owner before
+
+Creating or upgrading any account or plan; anything that could cost money; adding a payment method; pushing to GitHub (a push can start Vercel builds); production deploys, DNS or domain changes; merging to `main`; deleting data; any provider term that looks violated; any unresolved licensing blocker; a material change to SPEC; a result that misses an acceptance threshold by design. **The public release needs explicit owner approval after L1 to L8 (docs/LICENSING.md).**
+
+## Checkpoints
+
+| CP | Name | Status | Notes |
+|---|---|---|---|
+| 00 | Accounts and repo setup | **blocked (local part done)** | Waiting on owner approvals below |
+| 01 | Scaffold | todo | Local scaffold can start; CI/preview acceptance needs CP-00 |
+| 02 | Schema and migrations | todo | |
+| 03 | Wikidata ingest | todo | |
+| 04 | Trakt enrichment and images | todo | |
+| 05 | Trailers | todo | |
+| 06 | Discovery policy and canon | todo | |
+| 07 | Catalog UI | todo | |
+| 08 | Auth and library | todo | |
+| 09 | Similar and personalization | todo | |
+| 10 | AI companion | todo | |
+| 11 | Franchise viewing order | todo | |
+| 12 | Legal, attribution, hardening | todo | |
+| 13 | Private beta | todo | needs approval |
+| 14 | Cutover | todo | needs approval |
+
+## CP-00 detail
+
+### Done locally (2026-12-23)
+- Branch `v2` and annotated tag `v1-final` created locally on `0b2247f`. **Not pushed.**
+- Confirmed with the Vercel API (read-only): the old project's latest production deployment is `dpl_BxS82HXVELp2pxV1rN9Y7wuBqFRT`, built from `main` at `0b2247f` ("Add Favicon"), which equals local `main` HEAD and `origin/main`. So `v1-final` is exact.
+- **Safeguard 1, old project cannot deploy v2:** `vercel.json` `ignoreCommand` + `scripts/check-vercel-ignore.mjs` (4/4 pass). Details and the one unverified assumption: `docs/SAFEGUARDS.md` section 1.
+- **Safeguard 2, YouTube quotas verified separately:** search.list has its own 100/day bucket at 1 per call; everything else 10,000 units/day. The handoff's "search = 100 units" is outdated. Limits set to search 30/day and general 3,000 units/day. `docs/SAFEGUARDS.md` section 2.
+- **Safeguard 3, shared Workers AI usage:** no extra accounts (Cloudflare agreement 2.2.1 c, e). App budget 5,000 neurons/day with a circuit breaker, per-user 10, per-IP 3. `docs/SAFEGUARDS.md` section 3.
+- **Safeguard 4, licensing split:** `docs/LICENSING.md`. Trakt privacy policy now read (silent on API apps and AI).
+- **Safeguard 5, no hardcoded catalog data:** rule recorded; enforced by a test from CP-01 (`docs/SAFEGUARDS.md` section 5).
+- `.env.example` (names only), `.gitignore` covers `.env.*`, `scripts/verify-keys.mjs` ported (exit 0 with no keys set; only the public Wikimedia call runs).
+
+### Waiting on the owner (each is an external step)
+1. **Push** `v2` and `v1-final` to `origin`. This is the first real test of safeguard 1: the old project must show the `v2` build as Ignored.
+2. **Create Vercel project `movieloom-v2`** (Hobby, production branch `v2`, region `sin1` if Hobby allows), linked to `iyawnnn/MovieLoom`.
+3. **Create Neon project `movieloom`** (Free, ap-southeast-1) with branches `main`, `preview`, `dev`.
+4. **Vercel Blob store** on `movieloom-v2`.
+5. **Google and GitHub OAuth apps.**
+6. **Trakt app** (Development). Production access is requested at CP-13, not now.
+7. **YouTube key** in a **new dedicated Google Cloud project**, restricted to YouTube Data API v3, no billing.
+8. **Cloudflare:** a Workers AI-only token on the existing account (no new account), or the owner decides otherwise.
+9. **GitHub Actions secrets.**
+10. Optional: the same ignore command as the old project's dashboard Ignored Build Step.
+
+Credentials go into Vercel/GitHub/`.env` by the owner; they never pass through chat. Accept when `node --env-file=.env scripts/verify-keys.mjs` passes and no payment method exists on any account.
+
+## Decision log
+
+| Date | Decision | Why |
+|---|---|---|
+| 2026-12-23 | Old project is guarded from inside the repo, not by editing it | Keeps the old project's settings unchanged; the guard travels with the cutover merge |
+| 2026-12-23 | YouTube budgets: search 30/day, general 3,000 units/day, dedicated GCP project | Verified quota model; quota is per project |
+| 2026-12-23 | AI budget 5,000 neurons/day, user 10, IP 3, circuit breaker; no extra Cloudflare accounts | Shared pool, provider terms. Lower than the handoff's 9,000/20/5 on the owner's instruction for conservative limits |
