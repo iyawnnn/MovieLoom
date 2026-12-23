@@ -22,6 +22,20 @@ export interface TierContext {
 // A bare 'R' or 'NR' is deliberately absent: it is not evidence of a non-adult rating.
 const ALLOWED_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 const ADULT_CERT = new Set(['NC-17', 'R-18', 'X', 'XXX']);
+// Bare ratings and "unrated" spellings: not evidence either way (kept as in the lab).
+const BARE_CERT = new Set(['R', 'NR', 'NA', 'N/A', 'UNRATED', 'NOT-RATED']);
+
+/** Trim, upper-case and unify spellings: "r18", "R 18" and "R-18" are one rating. */
+export function canonCert(cert: string | null | undefined): string | null {
+	if (typeof cert !== 'string') return null;
+	const c = cert
+		.trim()
+		.toUpperCase()
+		.replace(/[\s_]+/g, '-')
+		.replace(/^(R|NC|PG)-?(\d{1,2})$/, '$1-$2');
+	return c || null;
+}
+
 const ADULT_GENRE = /erotic|pornograph|sexploitation|softcore|hardcore|bomba|pink film/i;
 
 /**
@@ -29,18 +43,19 @@ const ADULT_GENRE = /erotic|pornograph|sexploitation|softcore|hardcore|bomba|pin
  * canon, awards, ratings and distributors alike.
  */
 export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; mature: boolean } {
-	if (
-		(film.cert !== null && ADULT_CERT.has(film.cert)) ||
-		film.genres.some((g) => ADULT_GENRE.test(g))
-	) {
+	const cert = canonCert(film.cert);
+	if ((cert !== null && ADULT_CERT.has(cert)) || film.genres.some((g) => ADULT_GENRE.test(g))) {
 		return { tier: 'C', mature: false };
 	}
 	const canon = ctx.canon.get(film.id);
 	const mature = canon?.mature ?? false;
+	if (canon) return { tier: 'A', mature };
+	// Fail closed: a rating we do not recognise cannot be promoted by an award or a distributor.
+	if (cert !== null && !ALLOWED_CERT.has(cert) && !BARE_CERT.has(cert))
+		return { tier: 'B', mature: false };
 	if (
-		canon ||
 		film.awards > 0 ||
-		(film.cert !== null && ALLOWED_CERT.has(film.cert)) ||
+		(cert !== null && ALLOWED_CERT.has(cert)) ||
 		film.distributors.some((d) => ctx.distributors.has(d))
 	) {
 		return { tier: 'A', mature };

@@ -123,3 +123,24 @@ describe.skipIf(!process.env.LAB_DIR)('lab regression (LAB_DIR)', () => {
 		expect(a / d.feed.length).toBeLessThanOrEqual(0.1);
 	});
 });
+
+describe('certification canonicalization (security review)', () => {
+	it('treats spelling variants of an adult rating as adult', () => {
+		for (const cert of ['R18', 'r-18', ' R 18 ', 'nc17', 'NC 17', 'x', 'xxx']) {
+			expect(tier({ cert, awards: 3, distributors: ['Studio One'] }), cert).toBe('C');
+		}
+	});
+	it('accepts spelling variants of an allowed rating', () => {
+		for (const cert of ['pg13', 'PG 13', 'r16', 'G']) expect(tier({ cert }), cert).toBe('A');
+	});
+	it('fails closed on a rating it does not recognise, even with awards or a distributor', () => {
+		expect(tier({ cert: 'MATURE-ISH', awards: 4, distributors: ['Studio One'] })).toBe('B');
+	});
+	it('still lets the owner-curated canon keep a film with an unrecognised rating', () => {
+		expect(classifyFilm(film({ id: 'canon-ok', cert: 'MATURE-ISH' }), ctx).tier).toBe('A');
+	});
+	it('keeps the bare-R behaviour: no evidence by itself, promoted only by other signals', () => {
+		expect(tier({ cert: 'R' })).toBe('B');
+		expect(tier({ cert: 'R', awards: 1 })).toBe('A');
+	});
+});

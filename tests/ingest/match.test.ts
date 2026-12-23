@@ -86,3 +86,30 @@ describe('decide', () => {
 		expect(decide(film, []).verdict).toBe('reject');
 	});
 });
+
+describe('hardening (security review)', () => {
+	it('keeps non-Latin letters instead of collapsing them to nothing', () => {
+		expect(norm('千と千尋の神隠し')).toBe('千と千尋の神隠し');
+		expect(norm('千と千尋の神隠し')).not.toBe(norm('もののけ姫'));
+	});
+	it('never matches two titles that normalize to an empty key', () => {
+		const f: Film = { title: '!!!', year: 2000, director: 'A B' };
+		const d = decide(f, [cand({ titles: ['???'], year: 2000, directors: ['A B'] })]);
+		expect(d.verdict).toBe('reject');
+	});
+	it('sends an ID agreement with a conflicting second ID to review', () => {
+		const f: Film = { title: 'X', year: 2000, imdb: 'tt1', trakt: '10' };
+		const d = decide(f, [cand({ titles: ['X'], year: 2000, imdb: 'tt1', trakt: '99' })]);
+		expect(d.verdict).toBe('review');
+		expect(d.reason).toMatch(/conflict/);
+	});
+	it('sends a title, year and director match with a conflicting ID to review', () => {
+		const f: Film = { title: 'X', year: 2000, director: 'A B', imdb: 'tt1' };
+		const d = decide(f, [cand({ titles: ['X'], year: 2000, directors: ['A B'], imdb: 'tt2' })]);
+		expect(d.verdict).toBe('review');
+	});
+	it('still accepts a clean cross-ID agreement', () => {
+		const f: Film = { title: 'X', year: 2000, imdb: 'tt1', trakt: '10' };
+		expect(decide(f, [cand({ titles: ['Y'], imdb: 'tt1', trakt: '10' })]).verdict).toBe('accept');
+	});
+});

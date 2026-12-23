@@ -30,9 +30,9 @@ export type TrailerResult = {
 const norm = (s: string) =>
 	s
 		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/\p{M}+/gu, '')
 		.toLowerCase()
-		.replace(/[^a-z0-9 ]+/g, ' ')
+		.replace(/[^\p{L}\p{N} ]+/gu, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();
 
@@ -65,8 +65,11 @@ export function segmentMatch(videoTitle: string, titles: string[]): boolean {
 			.filter((w) => w && !STOP.has(w) && !/^(19|20)\d\d$/.test(w) && !/^\d$/.test(w))
 			.join(' ');
 	const segs = videoTitle.split('|').flatMap((x) => [x, ...x.split(/\s[-–]\s|:\s/)]);
-	const want = new Set(titles.map(norm));
-	return segs.some((seg) => want.has(clean(seg)));
+	const want = new Set(titles.map(norm).filter(Boolean));
+	return segs.some((seg) => {
+		const c = clean(seg);
+		return !!c && want.has(c); // an empty segment must not match an empty title
+	});
 }
 
 export function classify(raw: RawTrailerData, allow: Allowlist): TrailerResult[] {

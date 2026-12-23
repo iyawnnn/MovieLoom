@@ -105,3 +105,14 @@ describe('classify', () => {
 		expect(b[0]).toMatchObject({ status: 'unverified', videoId: null });
 	});
 });
+
+describe('segmentMatch hardening (security review)', () => {
+	it('compares non-Latin titles instead of treating them as empty', () => {
+		expect(segmentMatch('千と千尋の神隠し | Official Trailer', ['千と千尋の神隠し'])).toBe(true);
+		expect(segmentMatch('もののけ姫 | Official Trailer', ['千と千尋の神隠し'])).toBe(false);
+	});
+	it('never matches an empty segment against an empty title', () => {
+		expect(segmentMatch('!!! | ???', ['***'])).toBe(false);
+		expect(segmentMatch('Official Trailer', ['...'])).toBe(false);
+	});
+});

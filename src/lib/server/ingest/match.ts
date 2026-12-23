@@ -31,9 +31,9 @@ export type Decision = {
 export const norm = (s: string | null | undefined): string =>
 	String(s ?? '')
 		.normalize('NFD')
-		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/\p{M}+/gu, '')
 		.toLowerCase()
-		.replace(/[^a-z0-9 ]+/g, ' ')
+		.replace(/[^\p{L}\p{N} ]+/gu, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();
 
@@ -43,11 +43,18 @@ export function directorAgrees(director: string | undefined, names: string[] = [
 }
 
 const idAgrees = (a: string | undefined, b: string | undefined) => !!a && !!b && a === b;
+// Both sides carry the ID and the values differ: the records describe different films.
+const idConflicts = (a: string | undefined, b: string | undefined) => !!a && !!b && a !== b;
+const hasIdConflict = (f: Film, c: Candidate) =>
+	idConflicts(f.imdb, c.imdb) || idConflicts(f.trakt, c.trakt);
 
 export function decide(film: Film, cands: Candidate[]): Decision {
 	const byId = cands.filter((c) => idAgrees(film.imdb, c.imdb) || idAgrees(film.trakt, c.trakt));
-	if (byId.length === 1)
+	if (byId.length === 1) {
+		if (hasIdConflict(film, byId[0]))
+			return { verdict: 'review', pick: byId[0], reason: 'one ID agrees but the other conflicts' };
 		return { verdict: 'accept', pick: byId[0], reason: 'cross-ID agreement (IMDb or Trakt)' };
+	}
 	if (byId.length > 1)
 		return {
 			verdict: 'review',
@@ -55,7 +62,8 @@ export function decide(film: Film, cands: Candidate[]): Decision {
 			reason: 'several candidates share an ID with the film'
 		};
 
-	const keys = new Set([film.title, ...(film.altTitles ?? [])].map(norm));
+	// A title that normalizes to nothing must never match another one that does the same.
+	const keys = new Set([film.title, ...(film.altTitles ?? [])].map(norm).filter(Boolean));
 	const hits = cands.filter(
 		(c) =>
 			c.titles.some((t) => keys.has(norm(t))) &&
@@ -71,6 +79,8 @@ export function decide(film: Film, cands: Candidate[]): Decision {
 		};
 	}
 	const [hit] = hits;
+	if (hasIdConflict(film, hit))
+		return { verdict: 'review', pick: hit, reason: 'title and year match but an ID conflicts' };
 	if (hit.year == null)
 		return { verdict: 'review', pick: hit, reason: 'title matches but candidate is undated' };
 	if (!directorAgrees(film.director, hit.directors)) {
