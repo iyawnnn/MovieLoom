@@ -1,6 +1,6 @@
 // Wikidata ingest core (CP-03). Everything with side effects is injected: fetch, sleep, now. No env, no globals.
 // WDQS rules (ARCHITECTURE section 5): serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503.
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
@@ -280,6 +280,19 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 				.where(inArray(s.films.imdbId, claimed))
 		: [];
 	const ownerOf = new Map(owners.map((o) => [o.imdb, o.id]));
+	// A contest stays open until a reviewer decides it: a later run with a single claimant must not win it by default.
+	const open = claimed.length
+		? await db
+				.select({ imdb: sql<string>`${s.matchReview.candidate}->>'imdb'` })
+				.from(s.matchReview)
+				.where(
+					and(
+						eq(s.matchReview.decision, 'pending'),
+						inArray(sql`${s.matchReview.candidate}->>'imdb'`, claimed)
+					)
+				)
+		: [];
+	const openContests = new Set(open.map((r) => r.imdb));
 	// Nobody wins a contested id by being first: an id claimed by two films in the batch goes to neither, and an id
 	// another film already owns is not taken. Every contest is recorded for review with both QIDs.
 	const claimants = new Map<string, Set<string>>();
@@ -291,8 +304,9 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 		const owner = ownerOf.get(f.imdb);
 		const ids = new Set(claimants.get(f.imdb));
 		if (owner && owner !== f.id) ids.add(owner);
-		if (ids.size < 2) continue;
-		if (!contests.some((c) => c.imdb === f.imdb))
+		const isOpen = openContests.has(f.imdb) && owner !== f.id;
+		if (ids.size < 2 && !isOpen) continue;
+		if (!isOpen && !contests.some((c) => c.imdb === f.imdb))
 			contests.push({ imdb: f.imdb, ids: [...ids].sort() });
 		// The stored owner keeps its id; a lone claimant against an owner, or any in-batch tie, loses it.
 		if (owner !== f.id) {

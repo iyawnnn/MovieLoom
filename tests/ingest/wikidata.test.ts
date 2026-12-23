@@ -380,6 +380,23 @@ describe('hostile or malformed upstream values (security review)', () => {
 		expect(JSON.stringify(q2.src)).not.toContain('imdb');
 	});
 
+	it('keeps a contested id withheld on later runs until a reviewer decides', async () => {
+		const db = await setup();
+		const mk = (id: string, imdb: string) =>
+			normalizeBindings([row({ film: `${E}${id}`, titleOriginal: id, imdb })], '2026-01-01')[0];
+		await upsertFilms(db, [mk('Q3', 'tt0000003'), mk('Q4', 'tt0000003')]); // tie
+		await upsertFilms(db, [mk('Q3', 'tt0000003')]); // later: one claimant alone
+		await upsertFilms(db, [mk('Q3', 'tt0000003')]); // and again: no duplicate review rows
+		const rows = await db.select({ id: s.films.id, imdb: s.films.imdbId }).from(s.films);
+		expect(Object.fromEntries(rows.map((r) => [r.id, r.imdb]))).toEqual({ Q3: null, Q4: null });
+		expect(await db.select().from(s.matchReview)).toHaveLength(1);
+		// Once decided, the next claim is judged on its own again.
+		await db.update(s.matchReview).set({ decision: 'accepted' });
+		await upsertFilms(db, [mk('Q3', 'tt0000003')]);
+		const [q3] = await db.select().from(s.films).where(eq(s.films.id, 'Q3'));
+		expect(q3.imdbId).toBe('tt0000003');
+	});
+
 	it('strips NUL characters so one title cannot fail the batch', () => {
 		expect(norm1({ titleOriginal: 'bad\u0000title', labelEn: 'a\u0000b' }).titles).toMatchObject({
 			original: 'badtitle',
