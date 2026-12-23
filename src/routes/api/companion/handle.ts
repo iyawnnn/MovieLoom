@@ -1,0 +1,156 @@
+// The companion turn as a plain function: the route is a thin wrapper, so tests inject the DB, the store and fetch.
+import { createHmac } from 'node:crypto';
+import { error } from '@sveltejs/kit';
+import { askCompanion } from '#lib/server/ai/workers-ai.ts';
+import {
+	byteLength,
+	detectLang,
+	fallback,
+	MAX_HISTORY,
+	MAX_HISTORY_BYTES,
+	MAX_USER_BYTES,
+	type Answer
+} from '#lib/server/ai/companion.ts';
+import { createBudget, type BudgetLimits, type UsageStore } from '#lib/server/ai/budget.ts';
+import { retrieveCandidates } from '#lib/server/ai/retrieve.ts';
+import type { Db } from '#lib/server/db/types.ts';
+import { BadRequest } from '#lib/server/library/api.ts';
+import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
+
+export interface CompanionEnv {
+	db: Db;
+	store: UsageStore;
+	limits: BudgetLimits;
+	/** Without both, AI is treated as off and every answer comes from the catalog. */
+	accountId?: string;
+	token?: string;
+	/** Server secret for hashing client IPs; raw IPs are never stored. */
+	ipSecret: string;
+	fetch: typeof fetch;
+	imageBase?: string;
+	now?: () => Date;
+}
+
+/** SvelteKit's CSRF check only covers form content types, so a JSON endpoint checks Origin and type itself. */
+export function assertSameOriginJson(headers: Headers, origin: string): void {
+	if (headers.get('origin') !== origin) error(403, 'Cross-origin request refused');
+	if (!headers.get('content-type')?.startsWith('application/json')) error(415, 'JSON only');
+}
+
+/** Strict: unknown keys, wrong types and over-long text are rejected, not clipped. Caps match the AI input caps. */
+export function parseCompanionBody(body: unknown): { message: string; history: HistoryTurn[] } {
+	if (typeof body !== 'object' || body === null || Array.isArray(body))
+		throw new BadRequest('body');
+	const b = body as Record<string, unknown>;
+	if (Object.keys(b).some((k) => k !== 'message' && k !== 'history')) throw new BadRequest('keys');
+	if (typeof b.message !== 'string') throw new BadRequest('message');
+	const message = b.message.trim();
+	if (!message || byteLength(message) > MAX_USER_BYTES) throw new BadRequest('message');
+	const raw = b.history ?? [];
+	if (!Array.isArray(raw) || raw.length > MAX_HISTORY) throw new BadRequest('history');
+	const history = raw.map((t): HistoryTurn => {
+		const o = t as Record<string, unknown> | null;
+		if (
+			typeof o !== 'object' ||
+			o === null ||
+			Object.keys(o).some((k) => k !== 'role' && k !== 'content') ||
+			(o.role !== 'user' && o.role !== 'assistant') ||
+			typeof o.content !== 'string' ||
+			!o.content ||
+			byteLength(o.content) > MAX_HISTORY_BYTES
+		)
+			throw new BadRequest('history');
+		return { role: o.role, content: o.content };
+	});
+	return { message, history };
+}
+
+const ipHash = (ip: string, secret: string) =>
+	createHmac('sha256', secret)
+		.update(ip || 'unknown')
+		.digest('hex')
+		.slice(0, 32);
+
+export async function handleCompanion(
+	env: CompanionEnv,
+	req: { body: unknown; ip: string; userId?: string }
+): Promise<CompanionReply> {
+	const { message, history } = parseCompanionBody(req.body);
+	const now = env.now ?? (() => new Date());
+	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
+	const { candidates, films } = await retrieveCandidates(env.db, message, {
+		previousText,
+		imageBase: env.imageBase
+	});
+
+	const finish = (
+		answer: Answer,
+		mode: CompanionReply['mode'],
+		why?: CompanionWhy,
+		remaining?: number
+	): CompanionReply => {
+		const seen = new Set<string>();
+		const picks: CompanionPick[] = [];
+		for (const p of answer.picks) {
+			const film = films.get(p.id); // only retrieved films can be shown
+			if (film && !seen.has(p.id)) {
+				seen.add(p.id);
+				picks.push({ film, reason: p.reason });
+			}
+		}
+		return {
+			reply: answer.reply,
+			picks,
+			notFound: answer.not_found || !picks.length,
+			mode,
+			...(why ? { why } : {}),
+			...(remaining === undefined ? {} : { remaining })
+		};
+	};
+	const templated = () => fallback(detectLang(message), candidates);
+
+	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
+	if (!env.accountId || !env.token || !env.limits.enabled)
+		return finish(templated(), 'off', 'disabled');
+
+	const budget = createBudget(env.store, env.limits, now);
+	const who = { userId: req.userId, ipHash: ipHash(req.ip, env.ipSecret) };
+	const day = now().toISOString().slice(0, 10);
+	const turnScope = who.userId ? `user:${who.userId}` : `ip:${who.ipHash}`;
+	const turnMax = who.userId ? env.limits.userTurnsPerDay : env.limits.ipTurnsPerDay;
+	const remaining = async () => Math.max(0, turnMax - (await env.store.get(turnScope, day)));
+
+	let r;
+	try {
+		r = await budget.reserve(who);
+	} catch {
+		return finish(templated(), 'fallback', 'failed'); // usage store unreachable: serve without AI
+	}
+	if (!r.ok) {
+		const left = r.reason === 'user_limit' || r.reason === 'ip_limit' ? 0 : await remaining();
+		return finish(templated(), r.reason === 'disabled' ? 'off' : 'fallback', r.reason, left);
+	}
+
+	const result = await askCompanion({
+		accountId: env.accountId,
+		token: env.token,
+		fetch: env.fetch,
+		history,
+		userText: message,
+		candidates
+	}).catch(() => null);
+	// Settle the books first: a cost we cannot see is charged in full, and a quota error stops AI for the day.
+	await budget
+		.reconcile(r.ticket, result ?? { spent: 0, unknownAttempts: 1 })
+		.catch(() => undefined);
+	if (result?.quotaExhausted) await budget.tripBreaker().catch(() => undefined);
+
+	const left = await remaining().catch(() => undefined);
+	if (result?.usedAi) return finish(result.answer, 'ai', undefined, left);
+	return finish(
+		result?.answer ?? templated(),
+		'fallback',
+		result?.quotaExhausted ? 'breaker' : 'failed',
+		left
+	);
+}
