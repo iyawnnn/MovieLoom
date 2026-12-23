@@ -1,0 +1,165 @@
+// LOCAL-ONLY end-to-end for sign-in-gated library flows. It needs a real Neon (neon-http) database, so it is skipped
+// unless E2E_DB=1. Run it against the Neon `dev` branch, never anything else:
+//   E2E_DB=1 ORIGIN=http://localhost:4173 node --env-file=.env node_modules/@playwright/test/cli.js test tests/e2e/library.e2e.ts
+// (the explicit ORIGIN overrides .env so the Better Auth cookie name matches the preview server on :4173).
+// No OAuth provider is involved: it inserts a user and session row and signs the session cookie exactly as Better Auth
+// does (HMAC-SHA256 of the token with BETTER_AUTH_SECRET, base64, "token.signature", URI-encoded).
+import { createHmac, randomUUID } from 'node:crypto';
+import { neon } from '@neondatabase/serverless';
+import { expect, test, type BrowserContext } from '@playwright/test';
+
+test.skip(process.env.E2E_DB !== '1', 'local-only: set E2E_DB=1 with a Neon dev DATABASE_URL');
+test.describe.configure({ mode: 'serial' });
+
+const DATABASE_URL = process.env.DATABASE_URL ?? '';
+const COOKIE_KEY = process.env.BETTER_AUTH_SECRET ?? '';
+const BASE = 'http://localhost:4173';
+const run = randomUUID().slice(0, 8);
+const FILM = `ml:e2e-${run}`;
+const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
+const q = (text: string, params: unknown[] = []) => sql!.query(text, params);
+
+const users = { a: `e2e-a-${run}`, b: `e2e-b-${run}` };
+
+async function signIn(context: BrowserContext, userId: string) {
+	const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 8);
+	await q(
+		`insert into "user" (id, name, email, email_verified) values ($1, $2, $3, true) on conflict do nothing`,
+		[userId, `Tester ${userId.slice(4, 5).toUpperCase()}`, `${userId}@example.invalid`]
+	);
+	await q(
+		`insert into session (id, expires_at, token, updated_at, user_id) values ($1, now() + interval '1 day', $2, now(), $3)`,
+		[randomUUID(), token, userId]
+	);
+	const sig = createHmac('sha256', COOKIE_KEY).update(token).digest('base64');
+	await context.addCookies([
+		{
+			name: 'better-auth.session_token',
+			value: encodeURIComponent(`${token}.${sig}`),
+			url: BASE
+		}
+	]);
+}
+
+test.beforeAll(async () => {
+	await q(
+		`insert into films (id, title_original, tier, mature, search_text) values ($1, $2, 'A', false, $3)`,
+		[FILM, `E2E Film ${run}`, `e2e film ${run}`]
+	);
+});
+
+test.afterAll(async () => {
+	if (!sql) return;
+	await q(`delete from "user" where id = any($1)`, [[users.a, users.b]]);
+	await q(`delete from films where id = $1`, [FILM]);
+});
+
+test('anonymous visitors are sent to login with a safe next, and the API refuses them', async ({
+	page,
+	request
+}) => {
+	await page.goto('/library?tab=watched');
+	await expect(page).toHaveURL(/\/login\?next=%2Flibrary%3Ftab%3Dwatched/);
+	await expect(page.getByRole('heading', { name: /sign in to movieloom/i })).toBeVisible();
+	expect((await request.get('/api/library/export')).status()).toBe(401);
+	const post = await request.post('/api/library', {
+		data: { action: 'watchlist', filmId: FILM, on: true }
+	});
+	expect(post.status()).toBe(401);
+	await page.goto('/login?next=//evil.example');
+	await expect(page).toHaveURL(/\/login/);
+});
+
+test('watchlist, watched with undo, and rating work on the film page and persist', async ({
+	page,
+	context
+}) => {
+	await signIn(context, users.a);
+	await page.goto(`/film/${FILM}`);
+	const group = page.getByRole('group', { name: 'Your film actions' });
+	const watchlist = group.getByRole('button', { name: 'Watchlist' });
+	const watched = group.getByRole('button', { name: 'Watched' });
+
+	await watchlist.click();
+	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
+	await page.reload();
+	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
+
+	await watched.click();
+	await expect(watched).toHaveAttribute('aria-pressed', 'true');
+	await expect(watchlist).toHaveAttribute('aria-pressed', 'false');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(watched).toHaveAttribute('aria-pressed', 'false');
+	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
+	await page.reload();
+	await expect(watched).toHaveAttribute('aria-pressed', 'false');
+	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
+
+	await page.getByLabel('Your rating, 1 to 10').fill('8');
+	await expect(page.getByRole('img', { name: 'Rated 8 out of 10' })).toBeVisible();
+	await page.reload();
+	await expect(page.getByRole('img', { name: 'Rated 8 out of 10' })).toBeVisible();
+	await page.getByRole('button', { name: 'Clear rating' }).click();
+	await expect(page.getByRole('img', { name: 'Not yet rated' })).toBeVisible();
+
+	await watchlist.click();
+	await expect(watchlist).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a failed save rolls back and announces the error', async ({ page, context }) => {
+	await signIn(context, users.a);
+	await page.goto(`/film/${FILM}`);
+	await page.route('**/api/library', (r) => r.fulfill({ status: 500, body: 'no' }));
+	const fav = page.getByRole('button', { name: 'Favorite' });
+	await fav.click();
+	await expect(fav).toHaveAttribute('aria-pressed', 'false');
+	await expect(page.getByRole('alert').filter({ hasText: 'did not save' })).toBeVisible();
+});
+
+test('library page lists the film, export returns it, and user B sees none of it', async ({
+	page,
+	context,
+	browser
+}) => {
+	await signIn(context, users.a);
+	await page.request.post('/api/library', {
+		data: { action: 'watchlist', filmId: FILM, on: true, userId: users.b }
+	});
+	await page.goto('/library');
+	await expect(page.getByRole('link', { name: new RegExp(`E2E Film ${run}`) })).toBeVisible();
+	await page.getByRole('button', { name: /^Watched/ }).click();
+	await expect(page.getByText('You have not marked any film as watched.')).toBeVisible();
+
+	const exp = await page.request.get('/api/library/export');
+	expect(exp.status()).toBe(200);
+	expect(exp.headers()['content-disposition']).toContain('attachment');
+	const body = (await exp.json()) as { library: { filmId: string }[] };
+	expect(body.library.map((r) => r.filmId)).toContain(FILM);
+
+	// The body's userId must be ignored: B has nothing.
+	const ctxB = await browser.newContext({ baseURL: BASE });
+	await signIn(ctxB, users.b);
+	const pageB = await ctxB.newPage();
+	await pageB.goto('/library');
+	await expect(pageB.getByText('Nothing on your watchlist yet.')).toBeVisible();
+	const expB = (await (await pageB.request.get('/api/library/export')).json()) as {
+		library: unknown[];
+	};
+	expect(expB.library).toHaveLength(0);
+	await ctxB.close();
+});
+
+test('deleting the account needs the typed word and removes the user', async ({
+	page,
+	context
+}) => {
+	await signIn(context, users.b);
+	await page.goto('/account');
+	const del = page.getByRole('button', { name: 'Delete my account' });
+	await expect(del).toBeDisabled();
+	await page.getByLabel('Type DELETE to confirm').fill('DELETE');
+	await del.click();
+	await expect(page).toHaveURL(BASE + '/');
+	const rows = await q(`select id from "user" where id = $1`, [users.b]);
+	expect(rows).toHaveLength(0);
+});

@@ -1,0 +1,71 @@
+import { describe, expect, it, vi } from 'vitest';
+type Load = (e: Record<string, unknown>) => unknown;
+
+vi.mock('#lib/server/db/index.ts', () => ({ db: {} }));
+vi.mock('#lib/server/auth.ts', () => ({ enabledProviders: ['github'] }));
+vi.mock('#lib/server/library/index.ts', () => ({
+	getLibrary: vi.fn(() => Promise.resolve({ watchlist: [], favorites: [], rated: [], watched: [] }))
+}));
+
+const url = (p: string) => new URL('http://localhost' + p);
+const redirectOf = async (fn: () => unknown) => {
+	try {
+		await fn();
+	} catch (e) {
+		return e as { status: number; location: string };
+	}
+	return null;
+};
+
+describe('root layout load', () => {
+	it('exposes only name and image of the user, providers and the mature preference', async () => {
+		const { load } = await import('../../src/routes/+layout.server');
+		const cookies = { get: (n: string) => (n === 'ml_mature' ? '1' : undefined) };
+		const user = { id: 'u', name: 'Ann', email: 'a@x.invalid', image: null, emailVerified: true };
+		const data = await (load as unknown as Load)({ locals: { user }, cookies });
+		expect(data).toEqual({
+			user: { name: 'Ann', image: null },
+			providers: ['github'],
+			mature: true
+		});
+		const anon = await (load as unknown as Load)({ locals: {}, cookies: { get: () => undefined } });
+		expect(anon).toMatchObject({ user: null, mature: false });
+	});
+});
+
+describe('protected pages', () => {
+	it.each([
+		['library', '../../src/routes/library/+page.server'],
+		['account', '../../src/routes/account/+page.server']
+	])('%s redirects anonymous visitors to login with a safe next', async (name, mod) => {
+		const { load } = (await import(/* @vite-ignore */ mod)) as { load: Load };
+		const r = await redirectOf(() => load({ locals: {}, url: url(`/${name}?tab=watched`) }));
+		expect(r?.status).toBe(303);
+		expect(r?.location).toBe(`/login?next=${encodeURIComponent(`/${name}?tab=watched`)}`);
+	});
+});
+
+describe('login load', () => {
+	it('lists configured providers and sanitises next', async () => {
+		const { load } = await import('../../src/routes/login/+page.server');
+		const d = await (load as unknown as Load)({
+			locals: {},
+			url: url('/login?next=//evil.example')
+		});
+		expect(d).toEqual({ providers: ['github'], next: '/' });
+	});
+	it('sends an already signed-in user to a safe next', async () => {
+		const { load } = await import('../../src/routes/login/+page.server');
+		const r = await redirectOf(() =>
+			(load as unknown as Load)({ locals: { user: { id: 'u' } }, url: url('/login?next=/library') })
+		);
+		expect(r?.location).toBe('/library');
+		const bad = await redirectOf(() =>
+			(load as unknown as Load)({
+				locals: { user: { id: 'u' } },
+				url: url('/login?next=https://evil.example')
+			})
+		);
+		expect(bad?.location).toBe('/');
+	});
+});

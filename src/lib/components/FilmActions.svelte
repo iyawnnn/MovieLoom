@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import { page } from '$app/state';
 	import WatchActions from './WatchActions.svelte';
 	import Rating from './Rating.svelte';
@@ -18,13 +19,13 @@
 	let { filmId, signedIn, initial }: { filmId: string; signedIn: boolean; initial: FilmState } =
 		$props();
 
-	// svelte-ignore state_referenced_locally -- `initial` seeds local optimistic state once per film (the page re-keys on filmId)
-	let film = $state<FilmState>({ ...initial });
+	let film = $state<FilmState>({ ...untrack(() => initial) });
 	let pending = $state(false);
 	let message = $state('');
 	let undo = $state<{ eventId: number; restoreWatchlist: boolean } | null>(null);
 	let lastEvent: number | null = null;
 
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path
 	const needLogin = () => goto(loginHref(page.url.pathname, page.url.search));
 
 	/** Apply at once, call the server, and put the previous state back (with a spoken message) if it fails. */
@@ -88,9 +89,9 @@
 		watched={film.watched}
 		favorite={film.favorite}
 		{pending}
-		onwatchlist={(on) => toggle('watchlist', on)}
+		onwatchlist={(on: boolean) => toggle('watchlist', on)}
 		onwatched={watched}
-		onfavorite={(on) => toggle('favorite', on)}
+		onfavorite={(on: boolean) => toggle('favorite', on)}
 	/>
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 		<Rating value={film.rating} onchange={rate} />
@@ -100,8 +101,13 @@
 	</div>
 	{#if !signedIn}
 		<p class="text-sm text-ink-muted">
-			<a href={loginHref(page.url.pathname, page.url.search)}>Sign in</a> to keep a watchlist, ratings
-			and history.
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path -->
+			<a
+				href={loginHref(page.url.pathname, page.url.search)}
+				class="inline-flex min-h-11 items-center"
+			>
+				Sign in
+			</a> to keep a watchlist, ratings and history.
 		</p>
 	{/if}
 	<!-- Always in the DOM so screen readers announce changes. -->

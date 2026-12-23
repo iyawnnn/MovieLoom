@@ -17,10 +17,10 @@
 </script>
 
 <svelte:window
-	onclick={(e) => {
+	onclick={(e: MouseEvent) => {
 		if (open && root && !root.contains(e.target as Node)) open = false;
 	}}
-	onkeydown={(e) => {
+	onkeydown={(e: KeyboardEvent) => {
 		if (e.key === 'Escape' && open) {
 			open = false;
 			root?.querySelector('summary')?.focus();

@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { untrack } from 'svelte';
 
 	let { enabled }: { enabled: boolean } = $props();
-	// svelte-ignore state_referenced_locally -- seeds the checkbox once; the cookie is the source of truth afterwards
-	let on = $state(enabled);
+	let on = $state(untrack(() => enabled));
 	const uid = $props.id();
 
 	async function change() {

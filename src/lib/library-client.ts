@@ -1,0 +1,51 @@
+// Client-side library logic: optimistic state transitions, the JSON call to /api/library and the login href.
+
+export interface FilmState {
+	watchlist: boolean;
+	favorite: boolean;
+	rating: number | null;
+	watched: boolean;
+}
+
+export type OptimisticAction =
+	| { action: 'watchlist' | 'favorite'; on: boolean }
+	| { action: 'rating'; rating: number | null }
+	| { action: 'watched' }
+	| { action: 'undo-watched'; restoreWatchlist: boolean };
+
+/** What the UI shows before the server confirms. Pure, so a failed call just restores the previous state. */
+export function applyOptimistic(s: FilmState, a: OptimisticAction): FilmState {
+	switch (a.action) {
+		case 'watchlist':
+			return { ...s, watchlist: a.on };
+		case 'favorite':
+			return { ...s, favorite: a.on };
+		case 'rating':
+			return { ...s, rating: a.rating };
+		case 'watched':
+			return { ...s, watched: true, watchlist: false };
+		case 'undo-watched':
+			return { ...s, watched: false, watchlist: a.restoreWatchlist ? true : s.watchlist };
+	}
+}
+
+export const loginHref = (pathname: string, search = '') =>
+	`/login?next=${encodeURIComponent(pathname + search)}`;
+
+/** POSTs one library action. Throws with a user-readable message on any failure. */
+export async function postLibrary(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+	let res: Response;
+	try {
+		res = await fetch('/api/library', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify(body)
+		});
+	} catch {
+		throw new Error('You appear to be offline. Your change was not saved.');
+	}
+	if (res.status === 401)
+		throw new Error('Your session ended. Sign in again to keep your library.');
+	if (!res.ok) throw new Error('That did not save. Try again.');
+	return (await res.json()) as Record<string, unknown>;
+}
