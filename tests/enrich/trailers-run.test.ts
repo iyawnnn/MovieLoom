@@ -191,14 +191,25 @@ describe('validateTrailers', () => {
 	});
 
 	it('accepts a filmmaker-owned channel named after the director', async () => {
-		await seedFilm(1);
+		await seedFilm(1, 'Alpha');
 		await seedRow(1, 1);
 		await db.insert(s.people).values({ id: 'P1', name: 'Jane Dir' });
 		await db.insert(s.credits).values({ filmId: 'Q1', personId: 'P1', role: 'director' });
 		const { yt } = fakeYt({
-			[vid(1)]: { ...V('Film 1 Trailer', 'UCjane'), channelTitle: 'Jane Dir' }
+			[vid(1)]: { ...V('Alpha Trailer', 'UCjane'), channelTitle: 'Jane Dir' }
 		});
 		await validateTrailers(db, yt, { ids: ['Q1'], now, maxSearches: 0 });
 		expect((await rows())[0].status).toBe('filmmaker');
+	});
+	it('does not trust a channel named after the director when the video is not a trailer for the film', async () => {
+		await seedFilm(1, 'Alpha');
+		await seedRow(1, 1);
+		await db.insert(s.people).values({ id: 'P1', name: 'Jane Dir' });
+		await db.insert(s.credits).values({ filmId: 'Q1', personId: 'P1', role: 'director' });
+		const { yt } = fakeYt({
+			[vid(1)]: { ...V('Totally unrelated upload', 'UCjane'), channelTitle: 'Jane Dir' }
+		});
+		await validateTrailers(db, yt, { ids: ['Q1'], now, maxSearches: 0 });
+		expect((await rows())[0].status).toBe('unverified');
 	});
 });

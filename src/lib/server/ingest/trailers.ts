@@ -95,7 +95,8 @@ export function classify(raw: RawTrailerData, allow: Allowlist): TrailerResult[]
 		const sourced = [...new Set(f.sourced)];
 		const official1 = sourced.find((id) => playable(id) && official(id));
 		const searched = (f.search ?? []).find((id) => playable(id) && official(id) && looksLike(id));
-		const own = sourced.find((id) => playable(id) && ownedBy(id));
+		// A channel name alone is spoofable, so the video title must also read as a trailer for this film.
+		const own = sourced.find((id) => playable(id) && ownedBy(id) && looksLike(id));
 		const any = sourced.find(playable);
 		const [status, videoId]: [TrailerStatus, string | null] = official1
 			? ['official', official1]

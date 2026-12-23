@@ -20,6 +20,72 @@ describe('fetchImage', () => {
 		const out = await fetchImage('https://media.trakt.tv/p.webp', { fetch: f(img()) });
 		expect(out).toMatchObject({ ok: true, type: 'image/webp' });
 	});
+	it('follows a redirect only while it stays on https trakt.tv', async () => {
+		const hops: string[] = [];
+		const fetcher = ((u: string) => {
+			hops.push(u);
+			return Promise.resolve(
+				hops.length === 1
+					? new Response(null, {
+							status: 302,
+							headers: { location: 'https://cdn.trakt.tv/p.webp' }
+						})
+					: img()
+			);
+		}) as unknown as typeof fetch;
+		expect((await fetchImage('https://media.trakt.tv/p.webp', { fetch: fetcher })).ok).toBe(true);
+		expect(hops).toEqual(['https://media.trakt.tv/p.webp', 'https://cdn.trakt.tv/p.webp']);
+	});
+	it('refuses a redirect to another host, to http, and a redirect loop', async () => {
+		const redirectTo = (loc: string) =>
+			(() =>
+				Promise.resolve(
+					new Response(null, { status: 302, headers: { location: loc } })
+				)) as unknown as typeof fetch;
+		for (const loc of [
+			'https://evil.example/x.webp',
+			'http://media.trakt.tv/x.webp',
+			'https://media.trakt.tv.evil.example/x'
+		]) {
+			expect(
+				(await fetchImage('https://media.trakt.tv/p.webp', { fetch: redirectTo(loc) })).ok
+			).toBe(false);
+		}
+		expect(
+			(
+				await fetchImage('https://media.trakt.tv/p.webp', {
+					fetch: redirectTo('https://media.trakt.tv/loop')
+				})
+			).ok
+		).toBe(false);
+	});
+	it('stops reading a body that passes the cap even when content-length is missing', async () => {
+		let pulled = 0;
+		const body = new ReadableStream<Uint8Array>({
+			pull(c) {
+				pulled++;
+				c.enqueue(new Uint8Array(1_000_000));
+				if (pulled > 50) c.close();
+			}
+		});
+		const r = new Response(body, { status: 200, headers: { 'content-type': 'image/webp' } });
+		const out = await fetchImage('https://media.trakt.tv/p.webp', {
+			fetch: () => Promise.resolve(r)
+		});
+		expect(out).toMatchObject({ ok: false, why: 'too large' });
+		expect(pulled).toBeLessThan(15);
+	});
+	it('rejects early on an oversized content-length', async () => {
+		const r = new Response(new Uint8Array(3000), {
+			status: 200,
+			headers: { 'content-type': 'image/webp', 'content-length': '9000000' }
+		});
+		expect(
+			await fetchImage('https://media.trakt.tv/p.webp', {
+				fetch: () => Promise.resolve(r)
+			})
+		).toMatchObject({ ok: false, why: 'too large' });
+	});
 	it.each([
 		['404', img('image/webp', 3000, 404)],
 		['html', img('text/html')],
