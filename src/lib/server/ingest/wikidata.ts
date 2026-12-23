@@ -336,7 +336,10 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 			if (pending && !pending.ids.includes(f.id))
 				widen.set(pending.id, (widen.get(pending.id) ?? new Set(pending.ids)).add(f.id));
 		} else {
-			withhold = ids.size >= 2; // nobody wins by being first
+			// Nobody wins by being first, and an id a reviewer already rejected is never handed to a newcomer unseen.
+			const rejected = rows.filter((r) => r.decision === 'rejected');
+			for (const r of rejected) for (const x of r.ids) ids.add(x);
+			withhold = ids.size >= 2 || rejected.length > 0;
 			if (withhold && !contests.some((c) => c.imdb === f.imdb))
 				contests.push({ imdb: f.imdb, ids: [...ids].sort() });
 		}

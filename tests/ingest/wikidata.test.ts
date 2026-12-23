@@ -415,7 +415,7 @@ describe('hostile or malformed upstream values (security review)', () => {
 		// Q6 is not named by the rejection, so its clash with Q3 opens a fresh review a human can see.
 		const reviews = await db.select().from(s.matchReview);
 		expect(reviews).toHaveLength(2);
-		expect(reviews[1].candidate).toEqual({ imdb: 'tt0000003', ids: ['Q3', 'Q6'] });
+		expect(reviews[1].candidate).toEqual({ imdb: 'tt0000003', ids: ['Q3', 'Q4', 'Q5', 'Q6'] });
 	});
 
 	it('does not move an id away from its owner, and judges unnamed claimants on their own', async () => {
@@ -434,6 +434,13 @@ describe('hostile or malformed upstream values (security review)', () => {
 		await db.update(s.matchReview).set({ decision: 'rejected' });
 		await upsertFilms(db, [mk('Q7', 'tt0000001'), mk('Q8', 'tt0000008')]);
 		expect((await byId()).Q8).toBe('tt0000008');
+		// An unnamed film claiming a rejected id alone is withheld and queued, not handed the id.
+		expect((await byId()).Q7).toBeNull();
+		const last = (await db.select().from(s.matchReview)).at(-1)!;
+		expect(last.candidate).toMatchObject({ imdb: 'tt0000001' });
+		expect((last.candidate as { ids: string[] }).ids).toEqual(
+			expect.arrayContaining(['Q1', 'Q2', 'Q7'])
+		);
 	});
 
 	it('strips NUL characters so one title cannot fail the batch', () => {
