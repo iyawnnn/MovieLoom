@@ -155,7 +155,34 @@ export const MAX_HISTORY = 6;
 export const MAX_USER_CHARS = 500;
 export const MAX_HISTORY_CHARS = 500;
 export const MAX_CANDIDATES = 30;
-export const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+export const MAX_CATALOG_CHARS = 9000;
+/** Non-strings (a hostile or buggy client) become empty rather than skipping the length check. */
+export const clip = (s: unknown, n: number): string => (typeof s === 'string' ? s.slice(0, n) : '');
+const clipList = (a: unknown, n: number, each: number): string[] =>
+	Array.isArray(a) ? a.slice(0, n).map((x) => clip(x, each)) : [];
+
+/**
+ * Bound every field and the serialized total, dropping trailing rows. askCompanion uses the result for the
+ * prompt, the schema and the validation, so all three see the same candidates.
+ */
+export function boundCandidates(cands: Candidate[]): Candidate[] {
+	const out: Candidate[] = [];
+	let size = 2;
+	for (const c of cands.slice(0, MAX_CANDIDATES)) {
+		const row: Candidate = {
+			id: clip(c.id, 64),
+			title: clip(c.title, 200),
+			altTitles: clipList(c.altTitles, 3, 100),
+			year: Number.isFinite(c.year) ? c.year : null,
+			genres: clipList(c.genres, 5, 60),
+			directors: clipList(c.directors, 5, 100)
+		};
+		size += JSON.stringify(promptRow(row)).length + 1;
+		if (size > MAX_CATALOG_CHARS) break;
+		out.push(row);
+	}
+	return out;
+}
 
 export function buildMessages(a: {
 	history: ChatMessage[];
@@ -163,11 +190,11 @@ export function buildMessages(a: {
 	candidates: Candidate[];
 	lang: Lang;
 }): ChatMessage[] {
-	const catalog = a.candidates.slice(0, MAX_CANDIDATES).map(promptRow);
+	const catalog = boundCandidates(a.candidates).map(promptRow);
 	const content = `CATALOG: ${JSON.stringify(catalog)}\n\nREPLY LANGUAGE: ${LANG_RULE[a.lang]}\n\nUSER: ${clip(a.userText, MAX_USER_CHARS)}`;
 	// Only user and assistant turns: a caller-supplied "system" message must not reach the model.
 	const history = a.history
-		.filter((m) => m.role === 'user' || m.role === 'assistant')
+		.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
 		.slice(-MAX_HISTORY)
 		.map((m) => ({ role: m.role, content: clip(m.content, MAX_HISTORY_CHARS) }));
 	return [{ role: 'system', content: SYSTEM_PROMPT }, ...history, { role: 'user', content }];

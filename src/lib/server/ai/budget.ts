@@ -18,7 +18,8 @@ export interface BudgetLimits {
 export const DEFAULT_LIMITS: BudgetLimits = {
 	enabled: true,
 	dailyNeuronBudget: 5000,
-	reserveNeurons: 60,
+	// Worst case for one call under the input caps (see tests/ai/budget.test.ts), not the typical ~50.
+	reserveNeurons: 200,
 	userTurnsPerDay: 10,
 	ipTurnsPerDay: 3,
 	callsPerMinute: 20
@@ -69,16 +70,15 @@ export function createBudget(
 		},
 
 		/**
-		 * Swap the reservation for actual usage. null (unknown) keeps the reservation and charges one more per extra
-		 * request (a timed-out request may still be billed), the safe side.
+		 * Swap the reservation for what was spent. A request with unknown cost (a timeout may still be billed) is
+		 * charged one full reservation, the worst case for a single call.
 		 */
-		async reconcile(ticket: Ticket, actual: number | null, attempts = 1): Promise<void> {
-			if (actual === null) {
-				const extra = Math.max(0, attempts - 1) * ticket.reserved;
-				if (extra > 0) await store.increment('neurons', ticket.day, extra);
-				return;
-			}
-			await store.increment('neurons', ticket.day, actual - ticket.reserved);
+		async reconcile(
+			ticket: Ticket,
+			usage: { spent: number; unknownAttempts: number }
+		): Promise<void> {
+			const total = usage.spent + usage.unknownAttempts * ticket.reserved;
+			await store.increment('neurons', ticket.day, total - ticket.reserved);
 		},
 
 		/** Provider quota or auth error: AI stays off until the UTC day rolls over. */

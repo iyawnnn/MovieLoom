@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_LIMITS } from '../../src/lib/server/ai/budget';
 import {
+	boundCandidates,
 	buildMessages,
+	MAX_CATALOG_CHARS,
 	companionSchema,
 	detectLang,
 	fallback,
@@ -190,5 +193,85 @@ describe('neurons', () => {
 	it('returns null for an unknown model or missing usage', () => {
 		expect(neurons('other', { prompt_tokens: 1, completion_tokens: 1 })).toBeNull();
 		expect(neurons(model, undefined)).toBeNull();
+	});
+});
+
+describe('input bounds (security review)', () => {
+	const row = (over: Partial<Candidate> = {}): Candidate => ({
+		id: 'f1',
+		title: 'T',
+		altTitles: [],
+		year: 2000,
+		genres: [],
+		directors: [],
+		...over
+	});
+
+	it('clips every candidate field and caps the serialized catalog', () => {
+		const huge = row({
+			id: 'i'.repeat(5000),
+			title: 't'.repeat(5000),
+			altTitles: Array.from({ length: 50 }, () => 'a'.repeat(5000)),
+			genres: Array.from({ length: 50 }, () => 'g'.repeat(5000)),
+			directors: Array.from({ length: 50 }, () => 'd'.repeat(5000))
+		});
+		const [c] = boundCandidates([huge]);
+		expect(c.id.length).toBe(64);
+		expect(c.title.length).toBe(200);
+		expect(c.altTitles).toHaveLength(3);
+		expect(c.genres).toHaveLength(5);
+		expect(c.directors).toHaveLength(5);
+		const many = boundCandidates(Array.from({ length: 30 }, () => huge));
+		expect(JSON.stringify(many).length).toBeLessThanOrEqual(MAX_CATALOG_CHARS + 2000);
+		expect(many.length).toBeLessThan(30); // trailing rows dropped once the total is reached
+	});
+
+	it('survives non-string fields from a hostile client', () => {
+		const bad = {
+			id: 7,
+			title: { x: 1 },
+			altTitles: 'nope',
+			year: 'x',
+			genres: null,
+			directors: [1, 'a']
+		};
+		const [c] = boundCandidates([bad as unknown as Candidate]);
+		expect(c).toMatchObject({ id: '', title: '', altTitles: [], year: null, genres: [] });
+		expect(c.directors).toEqual(['', 'a']);
+	});
+
+	it('drops history entries whose content is not a string', () => {
+		const msgs = buildMessages({
+			history: [
+				{ role: 'user', content: { toString: () => 'x'.repeat(1e6) } as unknown as string },
+				{ role: 'assistant', content: 'ok' }
+			],
+			userText: 'hi',
+			candidates: [],
+			lang: 'en'
+		});
+		expect(msgs.map((m) => m.role)).toEqual(['system', 'assistant', 'user']);
+	});
+
+	it('keeps the worst-case call inside the default reservation', () => {
+		const huge = row({
+			title: 't'.repeat(5000),
+			altTitles: Array.from({ length: 9 }, () => 'a'.repeat(500)),
+			genres: Array.from({ length: 9 }, () => 'g'.repeat(500)),
+			directors: Array.from({ length: 9 }, () => 'd'.repeat(500))
+		});
+		const msgs = buildMessages({
+			history: Array.from({ length: 20 }, () => ({
+				role: 'user' as const,
+				content: 'h'.repeat(9999)
+			})),
+			userText: 'u'.repeat(9999),
+			candidates: Array.from({ length: 100 }, () => huge),
+			lang: 'en'
+		});
+		// Pessimistic: 3 characters per token, then a retry that resends everything plus the 350-token reply.
+		const promptTokens = msgs.reduce((n, m) => n + m.content.length, 0) / 3;
+		const perAttempt = (promptTokens * 26668 + 350 * 204805) / 1e6;
+		expect(perAttempt).toBeLessThanOrEqual(DEFAULT_LIMITS.reserveNeurons);
 	});
 });

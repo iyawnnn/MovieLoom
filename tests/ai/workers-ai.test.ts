@@ -57,7 +57,8 @@ describe('askCompanion', () => {
 		const { f, calls } = fakeFetch(ok(good));
 		const r = await run(f);
 		expect(r).toMatchObject({ answer: good, usedAi: true, quotaExhausted: false });
-		expect(r.neurons).toBeCloseTo((1000 * 26668 + 100 * 204805) / 1e6);
+		expect(r.spent).toBeCloseTo((1000 * 26668 + 100 * 204805) / 1e6);
+		expect(r.unknownAttempts).toBe(0);
 		expect(calls[0].url).toBe(`https://api.cloudflare.com/client/v4/accounts/acc/ai/run/${MODEL}`);
 		expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer tok');
 		const body = sentBody(calls[0].init);
@@ -77,7 +78,7 @@ describe('askCompanion', () => {
 		expect(r).toMatchObject({ answer: good, usedAi: true });
 		expect(calls).toHaveLength(2);
 		expect(sentBody(calls[1].init).messages.at(-1)?.content).toMatch(/picks not in CATALOG: f9/);
-		expect(r.neurons).toBeGreaterThan(0.06); // both calls counted
+		expect(r.spent).toBeGreaterThan(0.06); // both calls counted
 	});
 
 	it('falls back to the template after two invalid answers', async () => {
@@ -102,7 +103,7 @@ describe('askCompanion', () => {
 		const r = await run(f, 'scary movie', 10);
 		expect(calls).toHaveLength(1);
 		// A timed-out request may still be billed, so its cost is unknown, not zero.
-		expect(r).toMatchObject({ usedAi: false, quotaExhausted: false, neurons: null, attempts: 1 });
+		expect(r).toMatchObject({ usedAi: false, quotaExhausted: false, spent: 0, unknownAttempts: 1 });
 	});
 
 	it('falls back on a network error', async () => {
@@ -186,6 +187,8 @@ describe('askCompanion input and cost bounds (security review)', () => {
 			candidates: cands,
 			timeoutMs: 10
 		});
-		expect(r).toMatchObject({ usedAi: false, neurons: null, attempts: 2 });
+		expect(r.usedAi).toBe(false);
+		expect(r.unknownAttempts).toBe(1); // the hung retry
+		expect(r.spent).toBeGreaterThan(0); // the first, billed call
 	});
 });

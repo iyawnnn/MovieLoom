@@ -6,8 +6,8 @@ import {
 	correctionMessage,
 	detectLang,
 	fallback,
+	boundCandidates,
 	finalize,
-	MAX_CANDIDATES,
 	MAX_USER_CHARS,
 	neurons,
 	validate,
@@ -24,10 +24,10 @@ const TIMEOUT_MS = 12_000;
 export interface CompanionResult {
 	answer: Answer;
 	usedAi: boolean;
-	/** Neurons actually spent; null when any call's cost is unknown (timeout, network error, no usage data). */
-	neurons: number | null;
-	/** Requests sent. With `neurons: null` the caller should charge one reservation per request. */
-	attempts: number;
+	/** Neurons known to be spent (calls that reported usage). */
+	spent: number;
+	/** Requests whose cost is unknown (timeout, network error, no usage data): each is charged a worst case. */
+	unknownAttempts: number;
 	/** Provider quota or auth error: the caller must open the circuit breaker. */
 	quotaExhausted: boolean;
 }
@@ -63,7 +63,7 @@ export async function askCompanion(a: {
 }): Promise<CompanionResult> {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
 	const userText = clip(a.userText, MAX_USER_CHARS);
-	const candidates = a.candidates.slice(0, MAX_CANDIDATES);
+	const candidates = boundCandidates(a.candidates);
 	const lang = detectLang(userText);
 	const messages = buildMessages({ history: a.history, userText, candidates, lang });
 	const response_format = {
@@ -72,20 +72,17 @@ export async function askCompanion(a: {
 	};
 	const url = `https://api.cloudflare.com/client/v4/accounts/${a.accountId}/ai/run/${MODEL}`;
 	let spent = 0;
-	let unknownUsage = false;
-	let attempts = 0;
+	let unknownAttempts = 0;
 	const out = (answer: Answer, usedAi: boolean, quotaExhausted = false): CompanionResult => ({
 		answer,
 		usedAi,
-		// Any unknown cost makes the total unknown: report null so the caller never undercounts.
-		neurons: unknownUsage ? null : spent,
-		attempts,
+		spent,
+		unknownAttempts,
 		quotaExhausted
 	});
 
 	for (let attempt = 0; attempt < 2; attempt++) {
 		const ctrl = new AbortController();
-		attempts++;
 		const timer = setTimeout(() => ctrl.abort(), a.timeoutMs ?? TIMEOUT_MS);
 		let call: Call;
 		try {
@@ -104,7 +101,7 @@ export async function askCompanion(a: {
 		} catch {
 			// Timeout or network failure: a retry would only burn more of the 12 s budget, and the request
 			// may still have been processed and billed, so the cost is unknown.
-			unknownUsage = true;
+			unknownAttempts++;
 			return out(fallback(lang, candidates), false);
 		} finally {
 			clearTimeout(timer);
@@ -114,7 +111,7 @@ export async function askCompanion(a: {
 		const result = call.json?.result;
 		const usage: Usage | undefined = result?.usage;
 		const cost = neurons(MODEL, usage);
-		if (cost === null) unknownUsage = true;
+		if (cost === null) unknownAttempts++;
 		else spent += cost;
 
 		let raw: unknown = result?.response;

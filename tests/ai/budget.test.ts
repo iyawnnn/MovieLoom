@@ -24,7 +24,11 @@ function memoryStore(): UsageStore & { data: Map<string, number> } {
 function setup(over: Partial<BudgetLimits> = {}, start = '2026-12-24T10:00:00Z') {
 	let t = new Date(start).getTime();
 	const store = memoryStore();
-	const budget = createBudget(store, { ...DEFAULT_LIMITS, ...over }, () => new Date(t));
+	const budget = createBudget(
+		store,
+		{ ...DEFAULT_LIMITS, reserveNeurons: 60, ...over },
+		() => new Date(t)
+	);
 	return {
 		store,
 		budget,
@@ -39,7 +43,7 @@ describe('defaults (SAFEGUARDS section 3)', () => {
 		expect(DEFAULT_LIMITS).toEqual({
 			enabled: true,
 			dailyNeuronBudget: 5000,
-			reserveNeurons: 60,
+			reserveNeurons: 200,
 			userTurnsPerDay: 10,
 			ipTurnsPerDay: 3,
 			callsPerMinute: 20
@@ -102,29 +106,31 @@ describe('neuron budget', () => {
 		const { budget, store } = setup();
 		const r = await budget.reserve(anon);
 		if (!r.ok) throw new Error('expected ok');
-		await budget.reconcile(r.ticket, 32.5);
+		await budget.reconcile(r.ticket, { spent: 32.5, unknownAttempts: 0 });
 		expect(await store.get('neurons', '2026-12-24')).toBeCloseTo(32.5);
 	});
-	it('keeps the reservation when actual usage is unknown', async () => {
+	it('keeps one reservation when a single request has unknown cost', async () => {
 		const { budget, store } = setup();
 		const r = await budget.reserve(anon);
 		if (!r.ok) throw new Error('expected ok');
-		await budget.reconcile(r.ticket, null);
+		await budget.reconcile(r.ticket, { spent: 0, unknownAttempts: 1 });
 		expect(await store.get('neurons', '2026-12-24')).toBe(60);
 	});
-	it('charges one more reservation per extra request when usage is unknown', async () => {
+	it('charges a full reservation per unknown request, plus what is known', async () => {
 		const { budget, store } = setup();
 		const r = await budget.reserve(anon);
 		if (!r.ok) throw new Error('expected ok');
-		await budget.reconcile(r.ticket, null, 2);
+		await budget.reconcile(r.ticket, { spent: 0, unknownAttempts: 2 });
 		expect(await store.get('neurons', '2026-12-24')).toBe(120);
+		await budget.reconcile(r.ticket, { spent: 40, unknownAttempts: 1 }); // a second call's worth, for the sum check
+		expect(await store.get('neurons', '2026-12-24')).toBe(120 + 40);
 	});
 	it('reconciles into the day of the reservation if midnight passes mid-call', async () => {
 		const { budget, store, setTime } = setup({}, '2026-12-24T23:59:59Z');
 		const r = await budget.reserve(anon);
 		if (!r.ok) throw new Error('expected ok');
 		setTime('2026-12-25T00:00:01Z');
-		await budget.reconcile(r.ticket, 10);
+		await budget.reconcile(r.ticket, { spent: 10, unknownAttempts: 0 });
 		expect(await store.get('neurons', '2026-12-24')).toBe(10);
 		expect(await store.get('neurons', '2026-12-25')).toBe(0);
 	});
