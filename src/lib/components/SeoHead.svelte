@@ -24,5 +24,6 @@
 	<meta property="og:type" content="website" />
 	{#if image}<meta property="og:image" content={image} />{/if}
 	<meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
+	<!-- eslint-disable-next-line svelte/no-at-html-tags -- JSON.stringify output with < escaped, not user HTML -->
 	{#if ld}{@html `<script type="application/ld+json">${jsonLd(ld)}</script>`}{/if}
 </svelte:head>

@@ -21,6 +21,8 @@
 	const safeUrl = (u: string) => /^https?:\/\//i.test(u);
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
+
 {#snippet row(m: (typeof members)[number])}
 	<span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
 		{#if m.film.id === currentId}

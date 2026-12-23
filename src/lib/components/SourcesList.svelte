@@ -30,6 +30,8 @@
 	const safeUrl = (u: string) => /^https?:\/\//i.test(u);
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
+
 {#if bySource.length || canon}
 	<section aria-labelledby="sources-h" class="border-t border-line pt-8">
 		<h2 id="sources-h" class="text-xl">Sources</h2>

@@ -7,6 +7,8 @@
 	const shown = $derived(people.slice(0, limit));
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
+
 {#if people.length}
 	<div>
 		<dt class="text-sm text-ink-muted">{label}</dt>
