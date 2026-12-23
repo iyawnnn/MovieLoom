@@ -68,9 +68,16 @@ export function createBudget(
 			return { ok: true, ticket: { day, reserved: limits.reserveNeurons } };
 		},
 
-		/** Swap the reservation for actual usage. null (unknown) keeps the reservation, the safe side. */
-		async reconcile(ticket: Ticket, actual: number | null): Promise<void> {
-			if (actual === null) return;
+		/**
+		 * Swap the reservation for actual usage. null (unknown) keeps the reservation and charges one more per extra
+		 * request (a timed-out request may still be billed), the safe side.
+		 */
+		async reconcile(ticket: Ticket, actual: number | null, attempts = 1): Promise<void> {
+			if (actual === null) {
+				const extra = Math.max(0, attempts - 1) * ticket.reserved;
+				if (extra > 0) await store.increment('neurons', ticket.day, extra);
+				return;
+			}
 			await store.increment('neurons', ticket.day, actual - ticket.reserved);
 		},
 

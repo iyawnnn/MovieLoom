@@ -1,11 +1,14 @@
 // Thin Cloudflare Workers AI client. accountId, token and fetch are injected so this never imports env.
 import {
 	buildMessages,
+	clip,
 	companionSchema,
 	correctionMessage,
 	detectLang,
 	fallback,
 	finalize,
+	MAX_CANDIDATES,
+	MAX_USER_CHARS,
 	neurons,
 	validate,
 	type Answer,
@@ -21,8 +24,10 @@ const TIMEOUT_MS = 12_000;
 export interface CompanionResult {
 	answer: Answer;
 	usedAi: boolean;
-	/** Neurons actually spent; null when a call succeeded without usage data (caller keeps its reservation). */
+	/** Neurons actually spent; null when any call's cost is unknown (timeout, network error, no usage data). */
 	neurons: number | null;
+	/** Requests sent. With `neurons: null` the caller should charge one reservation per request. */
+	attempts: number;
 	/** Provider quota or auth error: the caller must open the circuit breaker. */
 	quotaExhausted: boolean;
 }
@@ -56,29 +61,31 @@ export async function askCompanion(a: {
 	candidates: Candidate[];
 	timeoutMs?: number;
 }): Promise<CompanionResult> {
-	const lang = detectLang(a.userText);
-	const messages = buildMessages({
-		history: a.history,
-		userText: a.userText,
-		candidates: a.candidates,
-		lang
-	});
+	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
+	const userText = clip(a.userText, MAX_USER_CHARS);
+	const candidates = a.candidates.slice(0, MAX_CANDIDATES);
+	const lang = detectLang(userText);
+	const messages = buildMessages({ history: a.history, userText, candidates, lang });
 	const response_format = {
 		type: 'json_schema',
-		json_schema: companionSchema(a.candidates.map((c) => c.id))
+		json_schema: companionSchema(candidates.map((c) => c.id))
 	};
 	const url = `https://api.cloudflare.com/client/v4/accounts/${a.accountId}/ai/run/${MODEL}`;
 	let spent = 0;
 	let unknownUsage = false;
+	let attempts = 0;
 	const out = (answer: Answer, usedAi: boolean, quotaExhausted = false): CompanionResult => ({
 		answer,
 		usedAi,
-		neurons: unknownUsage && spent === 0 ? null : spent,
+		// Any unknown cost makes the total unknown: report null so the caller never undercounts.
+		neurons: unknownUsage ? null : spent,
+		attempts,
 		quotaExhausted
 	});
 
 	for (let attempt = 0; attempt < 2; attempt++) {
 		const ctrl = new AbortController();
+		attempts++;
 		const timer = setTimeout(() => ctrl.abort(), a.timeoutMs ?? TIMEOUT_MS);
 		let call: Call;
 		try {
@@ -95,12 +102,14 @@ export async function askCompanion(a: {
 			});
 			call = { status: res.status, json: (await res.json().catch(() => null)) as CfBody | null };
 		} catch {
-			// Timeout or network failure: a retry would only burn more of the 12 s budget.
-			return out(fallback(lang, a.candidates), false);
+			// Timeout or network failure: a retry would only burn more of the 12 s budget, and the request
+			// may still have been processed and billed, so the cost is unknown.
+			unknownUsage = true;
+			return out(fallback(lang, candidates), false);
 		} finally {
 			clearTimeout(timer);
 		}
-		if (isQuotaError(call)) return out(fallback(lang, a.candidates), false, true);
+		if (isQuotaError(call)) return out(fallback(lang, candidates), false, true);
 
 		const result = call.json?.result;
 		const usage: Usage | undefined = result?.usage;
@@ -117,13 +126,13 @@ export async function askCompanion(a: {
 			}
 		}
 		const errs =
-			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, lang, a.candidates, a.userText);
-		if (!errs.length) return out(finalize(raw as Answer, lang, a.candidates), true);
+			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, lang, candidates, userText);
+		if (!errs.length) return out(finalize(raw as Answer, lang, candidates), true);
 
 		messages.push(
 			{ role: 'assistant', content: JSON.stringify(raw ?? {}) },
 			{ role: 'user', content: correctionMessage(errs, lang) }
 		);
 	}
-	return out(fallback(lang, a.candidates), false);
+	return out(fallback(lang, candidates), false);
 }

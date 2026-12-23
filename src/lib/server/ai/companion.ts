@@ -151,6 +151,11 @@ const promptRow = (c: Candidate) => ({
 });
 
 export const MAX_HISTORY = 6;
+// Hard input caps: they bound the prompt, and so the neurons one call can spend, whatever the caller passes.
+export const MAX_USER_CHARS = 500;
+export const MAX_HISTORY_CHARS = 500;
+export const MAX_CANDIDATES = 30;
+export const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
 export function buildMessages(a: {
 	history: ChatMessage[];
@@ -158,12 +163,14 @@ export function buildMessages(a: {
 	candidates: Candidate[];
 	lang: Lang;
 }): ChatMessage[] {
-	const content = `CATALOG: ${JSON.stringify(a.candidates.map(promptRow))}\n\nREPLY LANGUAGE: ${LANG_RULE[a.lang]}\n\nUSER: ${a.userText}`;
-	return [
-		{ role: 'system', content: SYSTEM_PROMPT },
-		...a.history.slice(-MAX_HISTORY),
-		{ role: 'user', content }
-	];
+	const catalog = a.candidates.slice(0, MAX_CANDIDATES).map(promptRow);
+	const content = `CATALOG: ${JSON.stringify(catalog)}\n\nREPLY LANGUAGE: ${LANG_RULE[a.lang]}\n\nUSER: ${clip(a.userText, MAX_USER_CHARS)}`;
+	// Only user and assistant turns: a caller-supplied "system" message must not reach the model.
+	const history = a.history
+		.filter((m) => m.role === 'user' || m.role === 'assistant')
+		.slice(-MAX_HISTORY)
+		.map((m) => ({ role: m.role, content: clip(m.content, MAX_HISTORY_CHARS) }));
+	return [{ role: 'system', content: SYSTEM_PROMPT }, ...history, { role: 'user', content }];
 }
 
 export const correctionMessage = (errs: string[], lang: Lang) =>

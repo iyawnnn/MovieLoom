@@ -112,6 +112,13 @@ describe('neuron budget', () => {
 		await budget.reconcile(r.ticket, null);
 		expect(await store.get('neurons', '2026-12-24')).toBe(60);
 	});
+	it('charges one more reservation per extra request when usage is unknown', async () => {
+		const { budget, store } = setup();
+		const r = await budget.reserve(anon);
+		if (!r.ok) throw new Error('expected ok');
+		await budget.reconcile(r.ticket, null, 2);
+		expect(await store.get('neurons', '2026-12-24')).toBe(120);
+	});
 	it('reconciles into the day of the reservation if midnight passes mid-call', async () => {
 		const { budget, store, setTime } = setup({}, '2026-12-24T23:59:59Z');
 		const r = await budget.reserve(anon);
