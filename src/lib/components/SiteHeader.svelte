@@ -87,7 +87,7 @@
 <!-- Thumb-reach nav on small screens. -->
 <nav
 	aria-label="Primary, mobile"
-	class="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+	class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
 >
 	{#each links as l (l.href)}
 		<a

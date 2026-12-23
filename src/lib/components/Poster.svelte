@@ -22,14 +22,25 @@
 
 	const label = $derived(film.year ? `${film.title} (${film.year})` : film.title);
 	let loaded = $state(false);
+	// A poster that fails (host down, blocked, deleted) falls back to the typographic placeholder, never a broken icon.
+	let failed = $state(false);
 	let img = $state<HTMLImageElement>();
 	// An inline onload attribute would be blocked by the CSP (no script-src-attr), so listen from script instead.
 	$effect(() => {
 		if (!img) return;
-		if (img.complete && img.naturalWidth > 0) loaded = true;
+		if (img.complete) {
+			// Already settled before hydration: the load/error event has passed.
+			if (img.naturalWidth > 0) loaded = true;
+			else failed = true;
+		}
 		const done = () => (loaded = true);
+		const broke = () => (failed = true);
 		img.addEventListener('load', done);
-		return () => img?.removeEventListener('load', done);
+		img.addEventListener('error', broke);
+		return () => {
+			img?.removeEventListener('load', done);
+			img?.removeEventListener('error', broke);
+		};
 	});
 </script>
 
@@ -38,7 +49,7 @@
 	style:background-image={lqip && !loaded ? `url("${lqip}")` : undefined}
 	style:background-size="cover"
 >
-	{#if film.posterUrl}
+	{#if film.posterUrl && !failed}
 		<img
 			bind:this={img}
 			src={film.posterUrl}

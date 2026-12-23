@@ -11,14 +11,26 @@
 		showPoster = false,
 		children
 	}: { film: FilmSummary; priority?: boolean; showPoster?: boolean; children?: Snippet } = $props();
+
+	// A backdrop that fails to load is dropped so the warm canvas shows, not a broken-image icon.
+	let failed = $state(false);
+	let img = $state<HTMLImageElement>();
+	$effect(() => {
+		if (!img) return;
+		if (img.complete && img.naturalWidth === 0) failed = true;
+		const broke = () => (failed = true);
+		img.addEventListener('error', broke);
+		return () => img?.removeEventListener('error', broke);
+	});
 </script>
 
 <section
 	aria-label="Film"
 	class="projector-light relative isolate flex min-h-[68dvh] items-end overflow-hidden md:min-h-[78dvh]"
 >
-	{#if film.backdropUrl}
+	{#if film.backdropUrl && !failed}
 		<img
+			bind:this={img}
 			src={film.backdropUrl}
 			alt=""
 			width="1280"
