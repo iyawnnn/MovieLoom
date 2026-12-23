@@ -366,7 +366,18 @@ describe('hostile or malformed upstream values (security review)', () => {
 		await upsertFilms(db, [mk('Q2', 'tt0000001'), mk('Q3', 'tt0000003'), mk('Q4', 'tt0000003')]);
 		const rows = await db.select({ id: s.films.id, imdb: s.films.imdbId }).from(s.films);
 		const byId = Object.fromEntries(rows.map((r) => [r.id, r.imdb]));
-		expect(byId).toEqual({ Q1: 'tt0000001', Q2: null, Q3: 'tt0000003', Q4: null });
+		expect(byId).toEqual({ Q1: 'tt0000001', Q2: null, Q3: null, Q4: null });
+		// Both contests are recorded for review with the QIDs involved, and the loser's provenance is dropped.
+		const review = await db.select().from(s.matchReview);
+		expect(review.map((r) => r.candidate)).toEqual(
+			expect.arrayContaining([
+				{ imdb: 'tt0000001', ids: ['Q1', 'Q2'] },
+				{ imdb: 'tt0000003', ids: ['Q3', 'Q4'] }
+			])
+		);
+		expect(review).toHaveLength(2);
+		const [q2] = await db.select().from(s.films).where(eq(s.films.id, 'Q2'));
+		expect(JSON.stringify(q2.src)).not.toContain('imdb');
 	});
 
 	it('strips NUL characters so one title cannot fail the batch', () => {
@@ -374,6 +385,54 @@ describe('hostile or malformed upstream values (security review)', () => {
 			original: 'badtitle',
 			en: 'ab'
 		});
+	});
+
+	it('strips NUL from person labels too', () => {
+		const f = normalizeBindings(
+			[
+				row({
+					film: `${E}Q1`,
+					titleOriginal: 'T',
+					director: `${E}Q9`,
+					directorLabel: 'Dir\u0000ector',
+					cast: `${E}Q8`,
+					castLabel: 'Ac\u0000tor'
+				})
+			],
+			'2026-01-01'
+		)[0];
+		expect(f.directors).toEqual([{ id: 'Q9', name: 'Director' }]);
+		expect(f.cast).toEqual([{ id: 'Q8', name: 'Actor' }]);
+	});
+
+	it('does not swallow a non-data error: it rethrows and the cursor does not advance', async () => {
+		const db = await setup();
+		const w = fakeWdqs(['Q1', 'Q2']);
+		const down = new Proxy(db, {
+			get(target, prop, recv) {
+				if (prop !== 'insert') return Reflect.get(target, prop, recv) as unknown;
+				return (table: unknown) => {
+					if (table === s.films)
+						throw Object.assign(new Error('connection lost'), { cause: { code: '08006' } });
+					return (target.insert as (t: never) => unknown)(table as never);
+				};
+			}
+		});
+		await expect(
+			runIngest({
+				db: down,
+				fetch: w.fetch,
+				userAgent: UA,
+				...clock(),
+				job: 'down',
+				batchSize: 2,
+				ids: ['Q1', 'Q2']
+			})
+		).rejects.toThrow(/connection lost/);
+		const [job] = await db.select().from(s.jobRuns);
+		expect(job.status).toBe('failed');
+		expect(job.cursor).toEqual({ offset: 0 });
+		expect(await db.select().from(s.matchReview)).toHaveLength(0);
 	});
 
 	it('quarantines a record the database rejects and finishes the job', async () => {
@@ -390,7 +449,7 @@ describe('hostile or malformed upstream values (security review)', () => {
 						const orig = q.values.bind(q);
 						q.values = (v: unknown) => {
 							if ([v].flat().some((r) => (r as { id: string }).id === 'Q2'))
-								throw new Error('boom');
+								throw Object.assign(new Error('boom'), { cause: { code: '22021' } });
 							return orig(v);
 						};
 					}

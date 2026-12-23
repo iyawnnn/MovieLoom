@@ -165,7 +165,14 @@ export function normalizeBindings(
 ): NormalizedFilm[] {
 	const films = new Map<string, NormalizedFilm>();
 	const parts = new Map<string, { directors: Map<string, string>; cast: Map<string, string> }>();
-	for (const b of rows) {
+	for (const raw of rows) {
+		// NUL cannot be stored in Postgres text or jsonb; strip it from every value once, before any field is read.
+		const b: Binding = Object.fromEntries(
+			Object.entries(raw).map(([k, x]) => [
+				k,
+				{ ...x, value: String(x.value ?? '').replaceAll('\u0000', '') }
+			])
+		);
 		const id = qid(b.film?.value);
 		if (!QID.test(id)) continue;
 		let f = films.get(id);
@@ -191,8 +198,7 @@ export function normalizeBindings(
 			parts.set(id, { directors: new Map(), cast: new Map() });
 		}
 		const p = parts.get(id)!;
-		// NUL cannot be stored in Postgres text or jsonb; it would fail the whole batch.
-		const v = (k: string) => b[k]?.value?.replaceAll('\u0000', '');
+		const v = (k: string) => b[k]?.value;
 		// Untrusted upstream text: a malformed value is dropped, never passed to the database.
 		const imdb = v('imdb');
 		if (imdb && IMDB_RE.test(imdb)) f.imdb ??= imdb;
@@ -274,13 +280,33 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 				.where(inArray(s.films.imdbId, claimed))
 		: [];
 	const ownerOf = new Map(owners.map((o) => [o.imdb, o.id]));
-	const seen = new Set<string>();
+	// Nobody wins a contested id by being first: an id claimed by two films in the batch goes to neither, and an id
+	// another film already owns is not taken. Every contest is recorded for review with both QIDs.
+	const claimants = new Map<string, Set<string>>();
+	for (const f of withTitle)
+		if (f.imdb) claimants.set(f.imdb, (claimants.get(f.imdb) ?? new Set()).add(f.id));
+	const contests: Array<{ imdb: string; ids: string[] }> = [];
 	for (const f of withTitle) {
 		if (!f.imdb) continue;
 		const owner = ownerOf.get(f.imdb);
-		if ((owner && owner !== f.id) || seen.has(f.imdb)) f.imdb = undefined;
-		else seen.add(f.imdb);
+		const ids = new Set(claimants.get(f.imdb));
+		if (owner && owner !== f.id) ids.add(owner);
+		if (ids.size < 2) continue;
+		if (!contests.some((c) => c.imdb === f.imdb))
+			contests.push({ imdb: f.imdb, ids: [...ids].sort() });
+		// The stored owner keeps its id; a lone claimant against an owner, or any in-batch tie, loses it.
+		if (owner !== f.id) {
+			f.imdb = undefined;
+			delete f.src.imdb;
+		}
 	}
+	if (contests.length)
+		await db.insert(s.matchReview).values(
+			contests.map((c) => ({
+				candidate: { imdb: c.imdb, ids: c.ids },
+				signals: { reason: 'imdb_id claimed by more than one film' }
+			}))
+		);
 	const filmRows = [...new Map(withTitle.map((f) => [f.id, f])).values()].map((f) => ({
 		id: f.id,
 		imdbId: f.imdb ?? null,
@@ -395,6 +421,15 @@ export type IngestOptions = Omit<SparqlOptions, 'endpoint'> & {
 };
 type Cursor = { offset: number } | { since: string };
 
+/** SQLSTATE of a failed statement (drizzle wraps the driver error in `cause`). */
+const sqlState = (e: unknown): string | undefined => {
+	const x = e as { code?: unknown; cause?: { code?: unknown } };
+	const c = x?.cause?.code ?? x?.code;
+	return typeof c === 'string' ? c : undefined;
+};
+/** Class 22 (data exception) and 23 (integrity constraint violation) are about the record, not the connection. */
+const isDataError = (e: unknown) => /^2[23]/.test(sqlState(e) ?? '');
+
 export async function runIngest(
 	o: IngestOptions
 ): Promise<{ done: boolean; batches: number; films: number }> {
@@ -424,6 +459,7 @@ export async function runIngest(
 			.values({ job, cursor, status: 'running' })
 			.returning({ id: s.jobRuns.id });
 	}
+	let quarantinedTotal = (prev as { quarantined?: number }).quarantined ?? 0;
 	let batches = prev.batches ?? 0;
 	let films = prev.films ?? 0;
 	let ran = 0;
@@ -442,20 +478,28 @@ export async function runIngest(
 				rows = await runSparql(incrementalQuery(cursor.since, batchSize), o);
 			}
 			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10));
+			let quarantined = 0;
 			try {
 				await upsertFilms(db, found);
-			} catch {
-				// One bad record must not block the job: retry film by film and quarantine what still fails.
+			} catch (batchErr) {
+				// A data error in one record must not block the job: retry film by film and quarantine only films the
+				// database rejects as bad data (SQLSTATE class 22 or 23). Anything else (connection, auth, quota) is
+				// not the record's fault, so it rethrows and the cursor does not advance.
+				if (!isDataError(batchErr)) throw batchErr;
 				for (const f of found) {
 					try {
 						await upsertFilms(db, [f]);
-					} catch {
+					} catch (e) {
+						if (!isDataError(e)) throw e;
+						quarantined++;
 						await db.insert(s.matchReview).values({
 							candidate: { id: f.id }, // id only: the failing content may be the reason it failed
-							signals: { reason: 'ingest write failed', error: 'write rejected' }
+							signals: { reason: 'ingest write failed', sqlstate: sqlState(e) }
 						});
 					}
 				}
+				// Every film rejected means the fault is systematic, not a poison record.
+				if (found.length && quarantined === found.length) throw batchErr;
 			}
 			if ('since' in cursor) {
 				const newest = found
@@ -468,8 +512,9 @@ export async function runIngest(
 			}
 			batches++;
 			ran++;
-			films += found.length;
-			await save({ cursor, stats: { batches, films } });
+			films += found.length - quarantined;
+			quarantinedTotal += quarantined;
+			await save({ cursor, stats: { batches, films, quarantined: quarantinedTotal } });
 		}
 		if (done) await save({ status: 'succeeded', finishedAt: new Date(o.now()) });
 		return { done, batches, films };
