@@ -1,0 +1,181 @@
+import { eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+	deleteAccount,
+	exportUser,
+	getLibrary,
+	markWatched,
+	setFavorite,
+	setRating,
+	setWatchlist,
+	undoWatched
+} from '../../src/lib/server/library';
+import * as s from '../../src/lib/server/db/schema';
+import type { Db } from '../../src/lib/server/db/types';
+import { testDb } from '../helpers/db';
+
+let db: Db;
+
+beforeEach(async () => {
+	({ db } = await testDb());
+	for (const id of ['A', 'B']) {
+		await db.insert(s.user).values({ id, name: id, email: `${id}@x.test` });
+	}
+	await db.insert(s.films).values([
+		{ id: 'Q1', titleOriginal: 'One', year: 2000 },
+		{ id: 'Q2', titleOriginal: 'Two', year: 2001 }
+	]);
+});
+
+const rows = (u: string) => db.select().from(s.library).where(eq(s.library.userId, u));
+
+describe('library flags', () => {
+	it('upserts idempotently and keeps other columns', async () => {
+		await setWatchlist(db, 'A', 'Q1', true);
+		await setWatchlist(db, 'A', 'Q1', true);
+		await setFavorite(db, 'A', 'Q1', true);
+		await setRating(db, 'A', 'Q1', 7);
+		await setWatchlist(db, 'A', 'Q1', false);
+		const r = await rows('A');
+		expect(r).toHaveLength(1);
+		expect(r[0]).toMatchObject({ watchlist: false, favorite: true, rating: 7 });
+	});
+
+	it('rejects ratings outside 1..10 integers and clears on null', async () => {
+		for (const bad of [0, 11, 1.5, NaN]) {
+			await expect(setRating(db, 'A', 'Q1', bad)).rejects.toThrow('invalid rating');
+		}
+		await setRating(db, 'A', 'Q1', 10);
+		await setRating(db, 'A', 'Q1', null);
+		expect((await rows('A'))[0].rating).toBeNull();
+	});
+
+	it('rejects unknown films', async () => {
+		await expect(setWatchlist(db, 'A', 'nope', true)).rejects.toThrow('unknown film');
+		await expect(setFavorite(db, 'A', 'nope', true)).rejects.toThrow('unknown film');
+		await expect(setRating(db, 'A', 'nope', 5)).rejects.toThrow('unknown film');
+		await expect(markWatched(db, 'A', 'nope')).rejects.toThrow('unknown film');
+	});
+});
+
+describe('watched', () => {
+	it('clears the watchlist and keeps a second event on rewatch', async () => {
+		await setWatchlist(db, 'A', 'Q1', true);
+		const { eventId } = await markWatched(db, 'A', 'Q1', '2026-01-01');
+		expect((await rows('A'))[0].watchlist).toBe(false);
+		const second = await markWatched(db, 'A', 'Q1');
+		expect(second.eventId).not.toBe(eventId);
+		const ev = await db.select().from(s.watchEvents).where(eq(s.watchEvents.userId, 'A'));
+		expect(ev).toHaveLength(2);
+		const lib = await getLibrary(db, 'A');
+		expect(lib.watched).toHaveLength(1);
+		expect(lib.watched[0]).toMatchObject({ id: 'Q1', count: 2 });
+	});
+
+	it('undo deletes the event and optionally restores the watchlist', async () => {
+		await setWatchlist(db, 'A', 'Q1', true);
+		const { eventId } = await markWatched(db, 'A', 'Q1');
+		expect(await undoWatched(db, 'A', eventId, { restoreWatchlist: true })).toBe(true);
+		expect((await rows('A'))[0].watchlist).toBe(true);
+		expect(await db.select().from(s.watchEvents)).toHaveLength(0);
+		expect(await undoWatched(db, 'A', eventId)).toBe(false);
+	});
+
+	it('undo without the option leaves the watchlist off', async () => {
+		const { eventId } = await markWatched(db, 'A', 'Q1');
+		expect(await undoWatched(db, 'A', eventId)).toBe(true);
+		expect((await rows('A'))[0].watchlist).toBe(false);
+	});
+});
+
+describe('authorization', () => {
+	it('user A cannot undo or read user B data', async () => {
+		await setWatchlist(db, 'B', 'Q1', true);
+		await setRating(db, 'B', 'Q2', 9);
+		const { eventId } = await markWatched(db, 'B', 'Q2');
+		const before = await rows('B');
+
+		expect(await undoWatched(db, 'A', eventId, { restoreWatchlist: true })).toBe(false);
+		expect(await db.select().from(s.watchEvents).where(eq(s.watchEvents.id, eventId))).toHaveLength(
+			1
+		);
+		expect(await rows('B')).toEqual(before);
+		expect(await rows('A')).toHaveLength(0);
+
+		const lib = await getLibrary(db, 'A');
+		expect(lib).toEqual({ watchlist: [], favorites: [], rated: [], watched: [] });
+		const exp = await exportUser(db, 'A');
+		expect(exp.library).toEqual([]);
+		expect(exp.watchEvents).toEqual([]);
+	});
+});
+
+describe('getLibrary and export', () => {
+	it('returns film summaries per list', async () => {
+		await setWatchlist(db, 'A', 'Q1', true);
+		await setFavorite(db, 'A', 'Q2', true);
+		await setRating(db, 'A', 'Q2', 8);
+		const lib = await getLibrary(db, 'A');
+		expect(lib.watchlist.map((f) => f.id)).toEqual(['Q1']);
+		expect(lib.favorites.map((f) => f.id)).toEqual(['Q2']);
+		expect(lib.rated[0]).toMatchObject({ id: 'Q2', rating: 8, title_original: 'Two', year: 2001 });
+		expect(lib.watchlist[0]).toHaveProperty('mature');
+		expect(lib.watchlist[0]).toHaveProperty('tier');
+	});
+
+	it('exports only that user without session data', async () => {
+		await setWatchlist(db, 'A', 'Q1', true);
+		await setWatchlist(db, 'B', 'Q2', true);
+		await markWatched(db, 'B', 'Q2');
+		await db.insert(s.session).values({
+			id: 's1',
+			userId: 'A',
+			token: 'SECRET-TOKEN',
+			expiresAt: new Date(),
+			updatedAt: new Date()
+		});
+		const exp = await exportUser(db, 'A');
+		expect(exp.library).toHaveLength(1);
+		expect(exp.watchEvents).toEqual([]);
+		const json = JSON.stringify(exp);
+		expect(json).not.toContain('SECRET-TOKEN');
+		expect(json).not.toContain('B@x.test');
+		expect(JSON.parse(json)).toEqual(exp);
+	});
+});
+
+describe('deleteAccount', () => {
+	it('removes the user and their rows but not others', async () => {
+		for (const u of ['A', 'B']) {
+			await setWatchlist(db, u, 'Q1', true);
+			await markWatched(db, u, 'Q1');
+			await db.insert(s.session).values({
+				id: `s${u}`,
+				userId: u,
+				token: `t${u}`,
+				expiresAt: new Date(),
+				updatedAt: new Date()
+			});
+			await db
+				.insert(s.account)
+				.values({ id: `a${u}`, accountId: u, providerId: 'x', userId: u, updatedAt: new Date() });
+			await db.insert(s.usage).values({ scope: `user:${u}`, day: '2026-12-24', aiTurns: 1 });
+		}
+		await db.insert(s.usage).values({ scope: 'ip:abc', day: '2026-12-24', aiTurns: 1 });
+
+		await deleteAccount(db, 'A');
+
+		const has = async (
+			t: typeof s.library | typeof s.watchEvents | typeof s.session | typeof s.account,
+			u: string
+		) => (await db.select().from(t).where(eq(t.userId, u))).length;
+		for (const t of [s.library, s.watchEvents, s.session, s.account]) {
+			expect(await has(t, 'A')).toBe(0);
+			expect(await has(t, 'B')).toBe(1);
+		}
+		expect(await db.select().from(s.user).where(eq(s.user.id, 'A'))).toHaveLength(0);
+		expect(await db.select().from(s.user).where(eq(s.user.id, 'B'))).toHaveLength(1);
+		const scopes = (await db.select().from(s.usage)).map((r) => r.scope).sort();
+		expect(scopes).toEqual(['ip:abc', 'user:B']);
+	});
+});

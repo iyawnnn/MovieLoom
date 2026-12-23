@@ -1,0 +1,114 @@
+// User library logic (CP-08). userId always comes from the server session, never from client input.
+// No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
+import { and, count, desc, eq, max, sql, type SQL } from 'drizzle-orm';
+import { films, library, usage, user, watchEvents } from '../db/schema';
+import type { Db } from '../db/types';
+
+const summary = {
+	id: films.id,
+	title_original: films.titleOriginal,
+	title_en: films.titleEn,
+	year: films.year,
+	tier: films.tier,
+	mature: films.mature
+};
+
+async function assertFilm(db: Db, filmId: string) {
+	const [f] = await db.select({ id: films.id }).from(films).where(eq(films.id, filmId));
+	if (!f) throw new Error('unknown film');
+}
+
+async function upsert(
+	db: Db,
+	userId: string,
+	filmId: string,
+	set: Partial<{ watchlist: boolean; favorite: boolean; rating: number | null }>
+) {
+	await assertFilm(db, filmId);
+	await db
+		.insert(library)
+		.values({ userId, filmId, ...set })
+		.onConflictDoUpdate({
+			target: [library.userId, library.filmId],
+			set: { ...set, updatedAt: sql`now()` }
+		});
+}
+
+export const setWatchlist = (db: Db, userId: string, filmId: string, on: boolean) =>
+	upsert(db, userId, filmId, { watchlist: on });
+
+export const setFavorite = (db: Db, userId: string, filmId: string, on: boolean) =>
+	upsert(db, userId, filmId, { favorite: on });
+
+export async function setRating(db: Db, userId: string, filmId: string, rating: number | null) {
+	if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 10)) {
+		throw new Error('invalid rating');
+	}
+	await upsert(db, userId, filmId, { rating });
+}
+
+export async function markWatched(db: Db, userId: string, filmId: string, watchedOn?: string) {
+	await assertFilm(db, filmId);
+	const [ev] = await db
+		.insert(watchEvents)
+		.values({ userId, filmId, watchedOn: watchedOn ?? null })
+		.returning({ id: watchEvents.id });
+	await upsert(db, userId, filmId, { watchlist: false });
+	return { eventId: ev.id };
+}
+
+export async function undoWatched(
+	db: Db,
+	userId: string,
+	eventId: number,
+	opts: { restoreWatchlist?: boolean } = {}
+) {
+	const [ev] = await db
+		.delete(watchEvents)
+		.where(and(eq(watchEvents.id, eventId), eq(watchEvents.userId, userId)))
+		.returning({ filmId: watchEvents.filmId });
+	if (!ev) return false;
+	if (opts.restoreWatchlist) await upsert(db, userId, ev.filmId, { watchlist: true });
+	return true;
+}
+
+export async function getLibrary(db: Db, userId: string) {
+	const flagged = (flag: SQL) =>
+		db
+			.select({ ...summary, rating: library.rating })
+			.from(library)
+			.innerJoin(films, eq(films.id, library.filmId))
+			.where(and(eq(library.userId, userId), flag))
+			.orderBy(desc(library.updatedAt));
+	const [watchlist, favorites, rated, watched] = await Promise.all([
+		flagged(eq(library.watchlist, true)),
+		flagged(eq(library.favorite, true)),
+		flagged(sql`${library.rating} is not null`),
+		db
+			.select({ ...summary, count: count(), last: max(watchEvents.watchedOn) })
+			.from(watchEvents)
+			.innerJoin(films, eq(films.id, watchEvents.filmId))
+			.where(eq(watchEvents.userId, userId))
+			.groupBy(films.id)
+			.orderBy(desc(max(watchEvents.createdAt)))
+	]);
+	return { watchlist, favorites, rated, watched };
+}
+
+export async function exportUser(db: Db, userId: string) {
+	const [libraryRows, events] = await Promise.all([
+		db.select().from(library).where(eq(library.userId, userId)),
+		db.select().from(watchEvents).where(eq(watchEvents.userId, userId))
+	]);
+	// Dates become ISO strings so the result is plain JSON.
+	return JSON.parse(JSON.stringify({ library: libraryRows, watchEvents: events })) as {
+		library: Record<string, unknown>[];
+		watchEvents: Record<string, unknown>[];
+	};
+}
+
+export async function deleteAccount(db: Db, userId: string) {
+	// Usage first: safe to re-run if the user delete then fails.
+	await db.delete(usage).where(eq(usage.scope, `user:${userId}`));
+	await db.delete(user).where(eq(user.id, userId));
+}
