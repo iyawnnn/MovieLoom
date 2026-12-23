@@ -73,9 +73,11 @@ function main() {
 		const range = process.argv[3];
 		if (!range) throw new Error('usage: --range <rev-range>, e.g. origin/main..HEAD');
 		const commits = git('rev-list', '-z', range);
-		entries = commits.flatMap((c) =>
-			git(
+		entries = commits.flatMap((c) => {
+			// -m: a merge commit is diffed against each parent (plain diff-tree lists nothing for merges); dedupe the paths.
+			const paths = git(
 				'diff-tree',
+				'-m',
 				'-r',
 				'--no-commit-id',
 				'--name-only',
@@ -84,8 +86,13 @@ function main() {
 				'--diff-filter=ACMT',
 				'--root',
 				c
-			).map((f) => [`${c.slice(0, 7)}:${f}`, f, () => git('show', `${c}:${f}`).join('\0')])
-		);
+			);
+			return [...new Set(paths)].map((f) => [
+				`${c.slice(0, 7)}:${f}`,
+				f,
+				() => git('show', `${c}:${f}`).join('\0')
+			]);
+		});
 		console.log(`range ${range}: ${commits.length} commit(s)`);
 	} else {
 		const staged = git(

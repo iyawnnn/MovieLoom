@@ -44,6 +44,15 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 - **Safeguard 5, no hardcoded catalog data:** rule recorded; enforced by a test from CP-01 (`docs/SAFEGUARDS.md` section 5).
 - `.env.example` (names only), `.gitignore` covers `.env.*`, `scripts/verify-keys.mjs` ported (exit 0 with no keys set; only the public Wikimedia call runs).
 
+### Push and verification (2026-12-24, owner approved the push)
+
+- Before pushing: remote is the public `iyawnnn/MovieLoom` (default branch `main`); only the project `movie-loom` is linked to it (Vercel `list_projects` by repo URL); its production deployments all come from `main`. `scan-secrets --range origin/main..HEAD`: 6 commits, 59 file versions, clean. Literal check of the 5 lab `.env` values against all patches: the 4 credentials are absent; the only match is `UA_CONTACT`, which is the public GitHub profile URL.
+- Pushed exactly `v2` and `v1-final`. Remote `main` is still `0b2247f`.
+- **CI** (run 51377978089 on `fced2db`): every step green (install, secret scan, vercel-ignore, check, lint, unit, build, bundle check, Playwright).
+- **Old project ignores v2:** Vercel recorded the `v2` build `dpl_ENabqRPor26EW7baQtQMhCtvirgs` as `CANCELED` (preview, no target); no new production deployment. **Guard confirmed in practice.**
+- **Live domain still v1:** `movieloom.iansebastian.dev` returns HTTP 200, HTML byte-identical to the pre-push capture, same bundle `index-Bp1wGOtz.js`; `movie-loom.vercel.app` 200.
+- Scanner follow-ups from automated review: `--range` mode added; then fixed so merge commits are diffed per parent (`-m`), with a regression test (`tests/scan-secrets-range.test.ts`) that fails without the fix.
+
 ### Waiting on the owner (each is an external step)
 
 1. **Push** `v2` and `v1-final` to `origin`. This is the first real test of safeguard 1: the old project must show the `v2` build as Ignored.
