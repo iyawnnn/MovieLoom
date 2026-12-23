@@ -1,16 +1,40 @@
-import { ORIGIN, BETTER_AUTH_SECRET } from '$app/env/private';
+import {
+	ORIGIN,
+	BETTER_AUTH_SECRET,
+	GOOGLE_CLIENT_ID,
+	GOOGLE_CLIENT_SECRET,
+	GITHUB_CLIENT_ID,
+	GITHUB_CLIENT_SECRET
+} from '$app/env/private';
 import { betterAuth } from 'better-auth/minimal';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
 import { getRequestEvent } from '$app/server';
 import { db } from '#lib/server/db/index.ts';
 
+// A provider is switched on only when both its id and secret are set, so a missing OAuth app means "no button",
+// never a half-configured sign-in.
+const social = {
+	...(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+		? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } }
+		: {}),
+	...(GITHUB_CLIENT_ID && GITHUB_CLIENT_SECRET
+		? { github: { clientId: GITHUB_CLIENT_ID, clientSecret: GITHUB_CLIENT_SECRET } }
+		: {})
+};
+
+/** Names of the providers that are actually configured (for the sign-in page). */
+export const enabledProviders = Object.keys(social) as Array<'google' | 'github'>;
+
 export const auth = betterAuth({
 	baseURL: ORIGIN,
 	secret: BETTER_AUTH_SECRET,
 	database: drizzleAdapter(db, { provider: 'pg' }),
-	// OAuth only (SPEC D1); social providers are wired in CP-08.
+	// OAuth only (SPEC D1): no passwords to store, leak or reset.
 	emailAndPassword: { enabled: false },
+	socialProviders: social,
+	account: { accountLinking: { enabled: true, trustedProviders: ['google', 'github'] } },
+	session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
 	plugins: [
 		sveltekitCookies(getRequestEvent) // make sure this is the last plugin in the array
 	]
