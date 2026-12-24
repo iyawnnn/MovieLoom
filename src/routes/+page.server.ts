@@ -27,12 +27,20 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 	}
 	applyCache(setHeaders, locals, o, failed);
 
-	// The hero is the first film with a backdrop (then a poster) in shelf order, shown with the reason of its shelf.
-	const all = shelves.flatMap((s) => s.films.map((film) => ({ film, shelf: s })));
-	const pick =
-		all.find((x) => x.film.backdropUrl) ?? all.find((x) => x.film.posterUrl) ?? all[0] ?? null;
-	const hero: { film: FilmSummary; why: string } | null = pick
-		? { film: pick.film, why: `From ${pick.shelf.title}: ${pick.shelf.reason}` }
-		: null;
-	return { shelves, hero, failed, forYou };
+	// The carousel shows the first few films that have a backdrop, in shelf order (so the choice stays data-derived).
+	const seen = new Set<string>();
+	const heroes: FilmSummary[] = [];
+	for (const shelf of shelves)
+		for (const film of shelf.films) {
+			if (heroes.length < 5 && film.backdropUrl && !seen.has(film.id)) {
+				seen.add(film.id);
+				heroes.push(film);
+			}
+		}
+	// Without any backdrop the first film still opens the page (on the dark canvas) rather than an empty-catalog message.
+	if (!heroes.length) {
+		const first = shelves.flatMap((s) => s.films)[0];
+		if (first) heroes.push(first);
+	}
+	return { shelves, heroes, failed, forYou };
 };

@@ -72,9 +72,9 @@
 <div class="page-x grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
 	<div class="grid content-start gap-10">
 		<section aria-labelledby="synopsis-h">
-			<h2 id="synopsis-h" class="text-xl">Synopsis</h2>
+			<h2 id="synopsis-h" class="text-xl font-bold">Synopsis</h2>
 			{#if f.synopsis}
-				<p class="mt-3 max-w-prose font-serif text-lg leading-relaxed">{f.synopsis}</p>
+				<p class="mt-3 max-w-prose text-lg leading-relaxed">{f.synopsis}</p>
 			{:else}
 				<p class="mt-3 text-ink-muted">No synopsis is available for this film yet.</p>
 			{/if}
@@ -82,7 +82,7 @@
 
 		{#if f.trailer}
 			<section aria-labelledby="trailer-h">
-				<h2 id="trailer-h" class="mb-3 text-xl">Trailer</h2>
+				<h2 id="trailer-h" class="mb-3 text-xl font-bold">Trailer</h2>
 				<TrailerEmbed
 					videoId={f.trailer.videoId}
 					title={f.title}
@@ -93,10 +93,10 @@
 
 		{#if f.series}
 			<section aria-labelledby="series-h">
-				<h2 id="series-h" class="text-xl">
+				<h2 id="series-h" class="text-xl font-bold">
 					Part of <a
 						href="/series/{encodeURIComponent(f.series.id)}"
-						class="text-amber-strong underline"
+						class="text-accent-strong underline"
 					>
 						{f.series.name}
 					</a>

@@ -41,9 +41,9 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
 
 {#if bySource.length || canon}
-	<section aria-labelledby="sources-h" class="border-t border-line pt-8">
-		<h2 id="sources-h" class="text-xl">Sources</h2>
-		<ul class="mt-3 grid gap-2 text-sm text-ink-muted">
+	<details class="border-t border-line pt-3">
+		<summary class="flex min-h-11 items-center text-lg font-bold">Sources</summary>
+		<ul class="mt-2 grid gap-2 text-sm text-ink-muted">
 			{#each bySource as [source, e] (source)}
 				<li>
 					{label(source)}: {e.fields.map(fieldLabel).join(', ')}{e.at ? `, retrieved ${e.at}` : ''}.
@@ -53,12 +53,16 @@
 				<li>
 					In the canon: {canon.reason}.
 					{#if safeUrl(canon.sourceUrl)}
-						<a href={canon.sourceUrl} rel="noopener noreferrer" class="text-amber-strong underline">
+						<a
+							href={canon.sourceUrl}
+							rel="noopener noreferrer"
+							class="text-accent-strong underline"
+						>
 							Source
 						</a>
 					{/if}
 				</li>
 			{/if}
 		</ul>
-	</section>
+	</details>
 {/if}

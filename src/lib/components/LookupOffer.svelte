@@ -68,7 +68,7 @@
 			type="button"
 			onclick={lookup}
 			disabled={state.s === 'busy'}
-			class="mt-3 inline-flex min-h-11 items-center rounded-md bg-amber px-4 font-semibold text-amber-ink disabled:opacity-60"
+			class="mt-3 inline-flex min-h-11 items-center rounded-md bg-accent-deep px-4 font-semibold text-accent-ink disabled:opacity-60"
 		>
 			{state.s === 'busy' ? 'Looking it up…' : 'Look it up'}
 		</button>

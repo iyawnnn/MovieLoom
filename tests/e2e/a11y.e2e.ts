@@ -114,7 +114,7 @@ test('filled buttons keep an edge in forced-colours mode', async ({ page }) => {
 	await page.emulateMedia({ forcedColors: 'active' });
 	await page.goto(base + '/styleguide', { waitUntil: 'networkidle' });
 	const edge = await page.evaluate(() => {
-		const el = document.querySelector('[class~="bg-amber"]');
+		const el = document.querySelector('[class~="bg-accent-deep"]');
 		return el ? parseFloat(getComputedStyle(el).borderTopWidth) : -1;
 	});
 	expect(edge).toBeGreaterThan(0);

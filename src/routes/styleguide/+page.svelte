@@ -53,9 +53,9 @@
 		'line-strong',
 		'ink',
 		'ink-muted',
-		'amber',
-		'amber-strong',
-		'amber-ink',
+		'accent',
+		'accent-strong',
+		'accent-ink',
 		'danger',
 		'ok'
 	];
@@ -93,7 +93,7 @@
 	<section aria-labelledby="sg-type" class="grid gap-3">
 		<h2 id="sg-type" class="text-2xl">Type</h2>
 		<p class="title-display text-display">Sample Film Ñandú</p>
-		<p class="title-display text-3xl">Original title, display serif</p>
+		<p class="title-display text-3xl">Original title, display type</p>
 		<p class="title-display text-xl">Ang Kuwento ng Isang Pelikula</p>
 		<p>Body text in the grotesk. A fine line reads well at about sixty characters.</p>
 		<p class="text-sm text-ink-muted">Secondary text, muted but 4.5:1 or better.</p>

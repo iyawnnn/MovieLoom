@@ -15,7 +15,7 @@
 	const base =
 		'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md px-5 text-sm font-semibold no-underline transition-colors duration-(--duration-fast) disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50';
 	const variants = {
-		primary: 'bg-amber text-amber-ink hover:bg-amber-strong',
+		primary: 'bg-accent-deep text-accent-ink hover:brightness-110',
 		secondary: 'border border-line-strong bg-surface text-ink hover:bg-raised',
 		ghost: 'text-ink hover:bg-raised'
 	};

@@ -88,7 +88,7 @@
 		<div class="col-span-2 flex gap-2 md:col-span-1">
 			<button
 				type="submit"
-				class="min-h-11 flex-1 rounded-md bg-amber px-5 text-sm font-semibold text-amber-ink hover:bg-amber-strong"
+				class="min-h-11 flex-1 rounded-md bg-accent-deep px-5 text-sm font-semibold text-accent-ink hover:brightness-110"
 			>
 				Apply
 			</button>

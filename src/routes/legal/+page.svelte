@@ -112,9 +112,7 @@
 
 	<section class="grid gap-3" aria-labelledby="fonts">
 		<h2 id="fonts" class="text-2xl">Fonts</h2>
-		<p>
-			Fraunces and Hanken Grotesk, both under the SIL Open Font License 1.1, served from this site.
-		</p>
+		<p>The system font stack of your device; no web fonts are loaded.</p>
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="hosting">

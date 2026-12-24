@@ -1,6 +1,5 @@
 <script lang="ts">
 	import '../app.css';
-	import favicon from '#lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
@@ -16,13 +15,13 @@
 {/snippet}
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
-	<meta name="theme-color" content="#14110d" />
+	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+	<meta name="theme-color" content="#0a0a0a" />
 </svelte:head>
 
 <a
 	href="#main"
-	class="sr-only z-50 rounded-md bg-amber px-4 py-3 font-semibold text-amber-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+	class="sr-only z-50 rounded-md bg-accent-deep px-4 py-3 font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
 >
 	Skip to content
 </a>

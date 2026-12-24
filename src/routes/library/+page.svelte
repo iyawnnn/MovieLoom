@@ -102,7 +102,7 @@
 				aria-pressed={tab === t.id}
 				onclick={() => (tab = t.id)}
 				class="min-h-11 rounded-md border px-4 text-sm font-semibold {tab === t.id
-					? 'border-amber bg-amber/15 text-amber-strong'
+					? 'border-accent bg-accent-deep/25 text-accent-strong'
 					: 'border-line-strong bg-surface hover:bg-raised'}"
 			>
 				{t.label} <span class="tabular-nums">({rows[t.id].length})</span>

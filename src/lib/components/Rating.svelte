@@ -17,7 +17,7 @@
 	<span
 		role="img"
 		aria-label={value === null ? 'Not yet rated' : `Rated ${value} out of 10`}
-		class="inline-flex gap-0.5 text-amber"
+		class="inline-flex gap-0.5 text-ink"
 	>
 		{#each fills as fill, i (i)}
 			<span data-star data-fill={fill} class="relative inline-block size-5">
@@ -47,7 +47,7 @@
 			max="10"
 			step="1"
 			value={value ?? 5}
-			class="h-11 w-32 accent-amber"
+			class="h-11 w-32 accent-accent-deep"
 			onchange={(e) => onchange(Number(e.currentTarget.value))}
 		/>
 	{/if}

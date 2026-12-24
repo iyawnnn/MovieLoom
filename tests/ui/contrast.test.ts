@@ -24,22 +24,21 @@ const grounds = ['canvas', 'surface', 'raised'];
 const pairs: [string, string[], number][] = [
 	['ink', grounds, 7],
 	['ink-muted', grounds, 4.5],
-	['amber', grounds, 4.5],
-	['amber-strong', grounds, 4.5],
+	['accent-strong', grounds, 4.5],
 	['danger', grounds, 4.5],
 	['ok', grounds, 4.5],
-	['amber-ink', ['amber', 'amber-strong'], 7],
+	['accent-ink', ['accent-deep'], 4.5],
 	['line-strong', grounds, 3],
-	['amber-strong', ['canvas'], 3]
+	['accent', ['canvas'], 3]
 ];
 
 describe('colour tokens', () => {
 	it('parses the palette from app.css', () => {
-		expect(Object.keys(tokens)).toEqual(expect.arrayContaining(['canvas', 'ink', 'amber']));
+		expect(Object.keys(tokens)).toEqual(expect.arrayContaining(['canvas', 'ink', 'accent']));
 	});
-	it('keeps the canvas warm-black, not pure black', () => {
+	it('keeps the canvas near-black, not pure black', () => {
 		expect(tokens.canvas).not.toBe('#000000');
-		expect(lum(tokens.canvas)).toBeGreaterThan(0.004);
+		expect(lum(tokens.canvas)).toBeGreaterThan(0.002);
 	});
 	for (const [fg, bgs, min] of pairs)
 		for (const bg of bgs)

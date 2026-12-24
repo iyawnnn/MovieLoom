@@ -25,7 +25,7 @@
 			onclick={() => (open = true)}
 			class="projector-light absolute inset-0 grid place-content-center justify-items-center gap-3 text-center hover:bg-surface/60"
 		>
-			<span class="grid size-16 place-items-center rounded-full bg-amber text-amber-ink">
+			<span class="grid size-16 place-items-center rounded-full bg-accent-deep text-accent-ink">
 				<Icon name="play" size={28} filled />
 			</span>
 			<span class="font-semibold">Play trailer{official ? ' (official)' : ''}</span>

@@ -127,7 +127,9 @@
 		{#each turns as t, i (i)}
 			{#if t.role === 'user'}
 				<div class="justify-self-end">
-					<p class="max-w-prose rounded-lg bg-raised px-4 py-2 [overflow-wrap:anywhere]">
+					<p
+						class="max-w-prose rounded-2xl rounded-br-sm bg-accent-deep px-4 py-2 [overflow-wrap:anywhere] text-accent-ink"
+					>
 						<span class="sr-only">You: </span>{t.text}
 					</p>
 				</div>
@@ -195,7 +197,7 @@
 			void send(text);
 		}}
 	>
-		<label for="ask-input" class="font-semibold">Ask for a movie</label>
+		<label for="ask-input" class="sr-only">Ask for a movie</label>
 		<textarea
 			id="ask-input"
 			bind:this={input}
@@ -206,7 +208,7 @@
 			autocomplete="off"
 			placeholder="English or Taglish, for example: gusto ko ng kilig na movie"
 			aria-describedby="ask-help"
-			class="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-base text-ink"
+			class="w-full rounded-lg border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-muted focus:border-ink"
 			onkeydown={(e) => {
 				if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
 					e.preventDefault();

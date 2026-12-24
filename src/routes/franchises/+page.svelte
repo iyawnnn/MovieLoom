@@ -16,10 +16,7 @@
 />
 
 <div class="page-x py-10">
-	<h1 class="title-display text-3xl">Franchises and universes</h1>
-	<p class="mt-2 max-w-prose text-ink-muted">
-		Release order, story order where a source states one, and what each continuity means.
-	</p>
+	<h1 class="text-3xl font-extrabold md:text-4xl">Franchises and universes</h1>
 	<div class="mt-8">
 		{#if data.failed}
 			<ErrorState title="Franchises could not be loaded" description="Try again in a moment." />
@@ -37,7 +34,7 @@
 							class="block min-h-11 rounded-md px-1 py-4 no-underline hover:bg-raised"
 						>
 							<span class="flex items-baseline justify-between gap-4">
-								<span class="title-display text-xl">{f.name}</span>
+								<span class="text-xl font-bold">{f.name}</span>
 								<span class="shrink-0 text-sm text-ink-muted">{f.films} films</span>
 							</span>
 							<span class="mt-1 block text-sm text-ink-muted">{f.description}</span>

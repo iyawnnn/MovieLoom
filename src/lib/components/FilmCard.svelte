@@ -19,12 +19,12 @@
 >
 	<Poster {film} {priority} {defer} />
 	{#if film.mature}
-		<span class="absolute top-2 left-2"><Badge kind="mature" /></span>
+		<span class="absolute top-2 right-2"><Badge kind="mature" /></span>
 	{/if}
 	<span
 		class="scrim-bottom absolute inset-x-0 bottom-0 grid gap-0.5 rounded-b-md p-3 pt-10 transition-opacity duration-(--duration-base) [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible:opacity-100"
 	>
-		<span class="title-display text-base leading-tight text-ink">{film.title}</span>
+		<span class="text-base leading-tight font-bold text-ink">{film.title}</span>
 		<span class="text-xs text-ink-muted">
 			{film.year ?? 'Year unknown'}{film.titleEn && film.titleEn !== film.title
 				? ` · ${film.titleEn}`

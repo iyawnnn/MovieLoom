@@ -96,7 +96,9 @@
 				class="size-9 rounded-full object-cover"
 			/>
 		{:else}
-			<span class="grid size-9 place-items-center rounded-full bg-amber font-bold text-amber-ink">
+			<span
+				class="grid size-9 place-items-center rounded-full bg-accent-deep font-bold text-accent-ink"
+			>
 				{initial}
 			</span>
 		{/if}

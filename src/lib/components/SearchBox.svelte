@@ -105,7 +105,7 @@
 			autocapitalize="off"
 			spellcheck="false"
 			enterkeyhint="search"
-			class="h-11 w-full rounded-md border border-line-strong bg-surface pr-3 pl-10 text-base text-ink placeholder:text-ink-muted"
+			class="border-white/10 bg-white/5 focus:border-white/30 focus:bg-white/10 h-11 w-full rounded-full border pr-4 pl-10 text-base text-ink placeholder:text-ink-muted"
 		/>
 	</div>
 	<button type="submit" class="sr-only">Search</button>
@@ -124,7 +124,7 @@
 					aria-selected={i === active}
 					class="flex min-h-11 cursor-pointer items-baseline gap-2 px-3 py-2 aria-selected:bg-raised {row.kind ===
 					'all'
-						? 'border-t border-line text-amber-strong'
+						? 'border-t border-line text-accent-strong'
 						: ''}"
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => pick(i)}

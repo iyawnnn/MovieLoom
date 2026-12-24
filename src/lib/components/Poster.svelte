@@ -110,7 +110,7 @@
 		>
 			<span class="eyebrow @max-[8rem]:hidden">No poster</span>
 			<span
-				class="title-display text-lg leading-tight [overflow-wrap:anywhere] text-ink @max-[8rem]:text-xs"
+				class="text-lg leading-tight font-bold [overflow-wrap:anywhere] text-ink @max-[8rem]:text-xs"
 			>
 				{film.title}
 				{#if film.year}<span

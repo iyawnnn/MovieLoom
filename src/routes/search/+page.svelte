@@ -67,7 +67,7 @@
 					{#each data.people as person, i (person.id)}
 						{i ? ', ' : ''}<a
 							href="/search?q={encodeURIComponent(person.name)}"
-							class="text-amber-strong underline"
+							class="text-accent-strong underline"
 						>
 							{person.name}
 						</a>
@@ -83,7 +83,7 @@
 							<li>
 								<a
 									href="/series/{encodeURIComponent(series.id)}"
-									class="inline-flex min-h-11 items-center text-amber-strong underline"
+									class="inline-flex min-h-11 items-center text-accent-strong underline"
 								>
 									{series.name}<span class="ml-2 text-sm text-ink-muted">{series.films} films</span>
 								</a>

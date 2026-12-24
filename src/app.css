@@ -1,68 +1,26 @@
 @import 'tailwindcss';
 
-/* Fonts are self-hosted (static/fonts), both SIL OFL 1.1, variable weight, latin + latin-ext. See DESIGN.md. */
-@font-face {
-	font-family: 'Fraunces Variable';
-	font-style: normal;
-	font-display: swap;
-	font-weight: 100 900;
-	src: url('/fonts/fraunces-latin-wght-normal.woff2') format('woff2-variations');
-	unicode-range:
-		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-	font-family: 'Fraunces Variable';
-	font-style: normal;
-	font-display: swap;
-	font-weight: 100 900;
-	src: url('/fonts/fraunces-latin-ext-wght-normal.woff2') format('woff2-variations');
-	unicode-range:
-		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
-		U+A720-A7FF;
-}
-@font-face {
-	font-family: 'Hanken Grotesk Variable';
-	font-style: normal;
-	font-display: swap;
-	font-weight: 100 900;
-	src: url('/fonts/hanken-grotesk-latin-wght-normal.woff2') format('woff2-variations');
-	unicode-range:
-		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
-		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-	font-family: 'Hanken Grotesk Variable';
-	font-style: normal;
-	font-display: swap;
-	font-weight: 100 900;
-	src: url('/fonts/hanken-grotesk-latin-ext-wght-normal.woff2') format('woff2-variations');
-	unicode-range:
-		U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
-		U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-		U+A720-A7FF;
-}
-
-/* Tokens. tests/ui/contrast.test.ts parses the --color-* lines below, keep one hex per line. */
+/* Tokens. tests/ui/contrast.test.ts parses the --color-* lines below, keep one hex per line.
+   Identity from the original MovieLoom: near-black page, charcoal surfaces, red accent, system sans, white wordmark. */
 @theme {
 	--color-*: initial;
 	--color-transparent: transparent;
-	--color-canvas: #14110d;
-	--color-surface: #1c1813;
-	--color-raised: #26211a;
-	--color-line: #3d362b;
-	--color-line-strong: #857a68;
-	--color-ink: #f3ebdc;
-	--color-ink-muted: #b8ac98;
-	--color-amber: #f0a43a;
-	--color-amber-strong: #ffc064;
-	--color-amber-ink: #1b1204;
-	--color-danger: #ff9884;
+	--color-canvas: #0a0a0a;
+	--color-surface: #141414;
+	--color-raised: #1f1f1f;
+	--color-line: #2e2e2e;
+	--color-line-strong: #767676;
+	--color-ink: #f5f5f5;
+	--color-ink-muted: #a8a8a8;
+	--color-accent: #ec1b1b;
+	--color-accent-deep: #b91c1c;
+	--color-accent-strong: #ff5a5a;
+	--color-accent-ink: #ffffff;
+	--color-danger: #ff8a80;
 	--color-ok: #9bd4a4;
 
-	--font-display: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-	--font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
 	/* Fluid type scale, 360px to 1920px */
 	--text-xs: 0.8125rem;
@@ -79,7 +37,7 @@
 	--radius-lg: 0.875rem;
 
 	--shadow-lift: 0 18px 40px -18px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.4);
-	--shadow-glow: 0 0 0 1px rgb(240 164 58 / 0.35), 0 12px 48px -12px rgb(240 164 58 / 0.3);
+	--shadow-glow: 0 0 0 1px rgb(236 27 27 / 0.45), 0 12px 48px -12px rgb(236 27 27 / 0.35);
 
 	--ease-projector: cubic-bezier(0.22, 0.8, 0.2, 1);
 	--animate-pulse-soft: pulse-soft 1.8s ease-in-out infinite;
@@ -118,9 +76,9 @@
 	h2,
 	h3 {
 		font-family: var(--font-display);
-		font-weight: 600;
-		line-height: 1.08;
-		letter-spacing: -0.01em;
+		font-weight: 700;
+		line-height: 1.1;
+		letter-spacing: -0.02em;
 		text-wrap: balance;
 	}
 	p {
@@ -131,12 +89,12 @@
 		text-underline-offset: 0.2em;
 	}
 	::selection {
-		background: var(--color-amber);
-		color: var(--color-amber-ink);
+		background: var(--color-accent-deep);
+		color: var(--color-accent-ink);
 	}
-	/* One focus style everywhere: amber ring plus a canvas gap so it reads on posters and backdrops. */
+	/* One focus style everywhere: a light ring plus a canvas gap so it reads on posters and backdrops. */
 	:focus-visible {
-		outline: 3px solid var(--color-amber-strong);
+		outline: 3px solid var(--color-ink);
 		outline-offset: 3px;
 		border-radius: var(--radius-sm);
 		box-shadow: 0 0 0 3px var(--color-canvas);
@@ -170,36 +128,23 @@
 	}
 	.title-display {
 		font-family: var(--font-display);
-		font-weight: 650;
-		font-variation-settings:
-			'opsz' 144,
-			'SOFT' 30;
+		font-weight: 700;
+		letter-spacing: -0.02em;
 	}
-	/* Projection-light motif, used on the hero and the active shelf only. */
+	/* Kept as a hook for the hero and poster placeholders: a faint red wash, nothing decorative beyond that. */
 	.projector-light {
-		background: radial-gradient(ellipse 70% 60% at 50% 0%, rgb(240 164 58 / 0.14), transparent 70%);
+		background: radial-gradient(ellipse 70% 60% at 50% 0%, rgb(236 27 27 / 0.1), transparent 70%);
 	}
-	/* Film grain: static SVG noise, never animated. Apply to a relatively positioned element. */
 	.grain {
 		position: relative;
 		isolation: isolate;
-	}
-	.grain::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: 1;
-		pointer-events: none;
-		opacity: 0.07;
-		mix-blend-mode: overlay;
-		background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 	}
 	/* Scrim keeps text at 4.5:1 over any backdrop. */
 	.scrim-bottom {
 		background: linear-gradient(
 			to top,
 			var(--color-canvas) 6%,
-			rgb(20 17 13 / 0.8) 40%,
+			rgb(10 10 10 / 0.8) 40%,
 			transparent
 		);
 	}
@@ -227,7 +172,7 @@
 		outline-color: Highlight;
 	}
 	/* Backgrounds are dropped in this mode, so a filled button would be bare text: give it an edge. */
-	[class~='bg-amber'] {
+	[class~='bg-accent-deep'] {
 		border: 1px solid ButtonText;
 	}
 }

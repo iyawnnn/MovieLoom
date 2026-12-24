@@ -27,6 +27,8 @@
 	const view = $derived(arrange(f.entries, { order, moviesOnly, continuity }));
 	const next = $derived(nextUnwatched(view.items));
 	const done = $derived(progress(view.items));
+	const chip =
+		'inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold no-underline hover:bg-raised aria-[current=true]:border-accent-deep aria-[current=true]:bg-accent-deep aria-[current=true]:text-accent-ink';
 	const groupNames = $derived(Object.fromEntries(f.groups.map((g) => [g.key, g.name])));
 	const link = (patch: Record<string, string | null>) => {
 		const u = new SvelteURLSearchParams(page.url.searchParams.toString());
@@ -46,19 +48,20 @@
 	url={page.url.origin + '/franchises/' + encodeURIComponent(f.slug)}
 />
 
-<div class="page-x py-10">
-	<p class="text-sm text-ink-muted">
-		<a href="/franchises" class="inline-flex min-h-11 items-center underline">All franchises</a>
+<div class="page-x py-8 md:py-10">
+	<p class="text-sm">
+		<a href="/franchises" class="inline-flex min-h-11 items-center text-ink-muted hover:text-ink">
+			‹ All franchises
+		</a>
 	</p>
-	<h1 class="title-display text-3xl">{f.name}</h1>
+	<h1 class="text-3xl font-extrabold md:text-4xl">{f.name}</h1>
 	<p class="mt-2 max-w-prose text-ink-muted">{f.description}</p>
-	{#if f.verifiedOn}<p class="mt-1 text-sm text-ink-muted">Last verified {f.verifiedOn}.</p>{/if}
 	{#if f.related.length}
 		<p class="mt-2 text-sm text-ink-muted">
 			Related:
 			{#each f.related as r, i (r.slug)}{i ? ', ' : ''}<a
 					href="/franchises/{r.slug}"
-					class="underline"
+					class="text-ink underline"
 				>
 					{r.name}
 				</a>{/each}
@@ -69,10 +72,7 @@
 		<a
 			href={link({ order: null })}
 			aria-current={order === 'release' ? 'true' : undefined}
-			class="inline-flex min-h-11 items-center rounded-md border border-line px-3 {order ===
-			'release'
-				? 'bg-raised'
-				: ''}"
+			class={chip}
 		>
 			Release order
 		</a>
@@ -80,10 +80,7 @@
 			<a
 				href={link({ order: 'story' })}
 				aria-current={order === 'story' ? 'true' : undefined}
-				class="inline-flex min-h-11 items-center rounded-md border border-line px-3 {order ===
-				'story'
-					? 'bg-raised'
-					: ''}"
+				class={chip}
 			>
 				Story order
 			</a>
@@ -91,9 +88,7 @@
 		<a
 			href={link({ movies: moviesOnly ? null : '1' })}
 			aria-current={moviesOnly ? 'true' : undefined}
-			class="inline-flex min-h-11 items-center rounded-md border border-line px-3 {moviesOnly
-				? 'bg-raised'
-				: ''}"
+			class={chip}
 		>
 			Movies only
 		</a>
@@ -102,10 +97,7 @@
 				<a
 					href={link({ continuity: c.key })}
 					aria-current={continuity === c.key ? 'true' : undefined}
-					class="inline-flex min-h-11 items-center rounded-md border border-line px-3 {continuity ===
-					c.key
-						? 'bg-raised'
-						: ''}"
+					class={chip}
 				>
 					{c.name}
 				</a>
@@ -113,27 +105,23 @@
 		{/if}
 	</nav>
 
-	{#if f.orderNote && order === 'release'}<p class="mt-3 max-w-prose text-sm text-ink-muted">
-			{f.orderNote}
-		</p>{/if}
-	{#if order === 'story'}
-		<p class="mt-3 max-w-prose text-sm text-ink-muted">
-			Story order follows a cited source. {view.unplaced.length
-				? 'Entries without a sourced place are listed after, unnumbered.'
-				: ''}
-		</p>
-	{/if}
-
 	{#if data.franchise.personal && done}
-		<p class="mt-4" data-testid="progress">
-			{done.watched} of {done.total} films watched.
-			{#if next}Next up: <a href="/film/{next.film?.id}" class="underline">
+		<p
+			class="mt-5 inline-flex max-w-3xl flex-wrap items-center gap-x-2 rounded-md border border-line bg-surface px-4 py-3"
+			data-testid="progress"
+		>
+			<span class="font-bold">{done.watched} of {done.total} films watched.</span>
+			{#if next}Next up: <a
+					href="/film/{next.film?.id}"
+					class="font-bold text-accent-strong underline"
+				>
 					{next.film?.title}
 				</a>.{:else}You have watched them all.{/if}
 		</p>
 	{:else if !data.franchise.personal}
 		<p class="mt-4 text-sm text-ink-muted">
-			<a href="/login" class="underline">Sign in</a> to track what you have watched and see what is next.
+			<a href="/login" class="text-ink underline">Sign in</a> to track what you have watched and see what
+			is next.
 		</p>
 	{/if}
 
@@ -148,39 +136,42 @@
 			/>
 		{/if}
 		{#if view.unplaced.length}
-			<h2 class="mt-10 text-xl">No sourced story place</h2>
+			<h2 class="mt-10 text-xl font-bold">No sourced story place</h2>
+			<p class="text-sm text-ink-muted">Listed after the numbered entries, without a number.</p>
 			<FranchiseTimeline items={view.unplaced} numbered="none" groups={groupNames} />
 		{/if}
+
+		<details class="mt-10 border-t border-line pt-2">
+			<summary class="flex min-h-11 items-center text-lg font-bold">
+				How these orders are built
+			</summary>
+			<div class="grid gap-5 pb-4 text-sm text-ink-muted">
+				{#if f.orderNote}<p class="max-w-prose">{f.orderNote}</p>{/if}
+				{#if f.verifiedOn}<p>Last verified {f.verifiedOn}.</p>{/if}
+				{#if f.continuities.length}
+					<dl class="grid gap-3">
+						{#each f.continuities as c (c.key)}
+							<div>
+								<dt class="font-semibold text-ink">
+									{c.name}{c.canon ? '' : ' (not part of the main canon)'}
+								</dt>
+								<dd>{c.explanation}</dd>
+							</div>
+						{/each}
+					</dl>
+				{/if}
+				<div>
+					<h2 class="font-semibold text-ink">Sources</h2>
+					<ul class="mt-1 grid gap-1">
+						{#each f.sources as s (s.id)}
+							<li>
+								<a href={s.url} rel="noopener noreferrer" class="underline">{s.title}</a>
+								({s.publisher}, read {s.accessed})
+							</li>
+						{/each}
+					</ul>
+				</div>
+			</div>
+		</details>
 	</div>
-
-	{#if f.continuities.length}
-		<section class="mt-12 max-w-3xl" aria-labelledby="cont-h">
-			<h2 id="cont-h" class="text-xl">Continuities</h2>
-			<dl class="mt-2 grid gap-3">
-				{#each f.continuities as c (c.key)}
-					<div>
-						<dt>
-							{c.name}
-							<span class="text-sm text-ink-muted">
-								{c.canon ? '' : '(not part of the main canon)'}
-							</span>
-						</dt>
-						<dd class="text-sm text-ink-muted">{c.explanation}</dd>
-					</div>
-				{/each}
-			</dl>
-		</section>
-	{/if}
-
-	<section class="mt-12 max-w-3xl" aria-labelledby="src-h">
-		<h2 id="src-h" class="text-xl">Sources</h2>
-		<ul class="mt-2 grid gap-1 text-sm text-ink-muted">
-			{#each f.sources as s (s.id)}
-				<li>
-					<a href={s.url} rel="noopener noreferrer" class="underline">{s.title}</a> ({s.publisher},
-					read {s.accessed})
-				</li>
-			{/each}
-		</ul>
-	</section>
 </div>

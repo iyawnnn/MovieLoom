@@ -34,8 +34,8 @@
 	<section aria-labelledby="{uid}-h" class="py-6">
 		<header class="page-x mb-4 flex items-end justify-between gap-4">
 			<div>
-				<h2 id="{uid}-h" class="text-xl">{shelf.title}</h2>
-				<p class="text-sm text-ink-muted">{shelf.reason}</p>
+				<h2 id="{uid}-h" class="text-xl font-bold">{shelf.title}</h2>
+				<p class="sr-only">{shelf.reason}</p>
 			</div>
 			<div class="hidden gap-2 sm:flex">
 				<IconButton

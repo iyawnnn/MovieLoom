@@ -21,14 +21,14 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured and these routes belong to later checkpoints, so typed resolve() has no route ids yet -->
-<header class="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm">
-	<div class="page-x flex flex-wrap items-center gap-x-6 gap-y-2 py-2.5">
+<header class="border-white/10 sticky top-0 z-40 border-b bg-canvas/95 backdrop-blur-sm">
+	<div class="page-x flex flex-wrap items-center gap-x-4 gap-y-2 py-2 lg:gap-x-6">
 		<a
 			href="/"
-			class="title-display -mx-1 inline-flex min-h-11 items-center px-1 text-2xl tracking-tight no-underline"
+			class="-mx-1 inline-flex min-h-11 items-center px-1 no-underline"
 			aria-label="MovieLoom, home"
 		>
-			Movie<span class="text-amber">Loom</span>
+			<img src="/LOGO.svg" alt="" width="144" height="40" class="h-10 w-auto" />
 		</a>
 
 		<nav aria-label="Primary" class="hidden items-center gap-1 md:flex">
@@ -36,14 +36,16 @@
 				<a
 					href={l.href}
 					aria-current={current(l.href) ? 'page' : undefined}
-					class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-semibold no-underline hover:bg-raised aria-[current=page]:text-amber-strong aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+					class="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-base font-semibold text-ink no-underline hover:text-accent-strong aria-[current=page]:border-accent"
 				>
 					{l.label}
 				</a>
 			{/each}
 		</nav>
 
-		<div class="order-last min-w-0 basis-full md:order-none md:ml-auto md:basis-80">
+		<div
+			class="order-last min-w-0 basis-full md:order-none md:ml-auto md:max-w-80 md:min-w-44 md:flex-1 md:basis-0"
+		>
 			<SearchBox {query} />
 		</div>
 
@@ -53,7 +55,7 @@
 			{:else}
 				<a
 					href={signInHref}
-					class="inline-flex min-h-11 items-center gap-2 rounded-md border border-line-strong px-4 text-sm font-semibold no-underline hover:bg-raised"
+					class="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold no-underline hover:bg-raised"
 				>
 					<Icon name="user" size={18} /> Sign in
 				</a>
@@ -71,7 +73,7 @@
 		<a
 			href={l.href}
 			aria-current={current(l.href) ? 'page' : undefined}
-			class="grid min-h-14 place-items-center content-center gap-0.5 text-xs font-semibold no-underline aria-[current=page]:text-amber-strong"
+			class="grid min-h-14 place-items-center content-center gap-0.5 text-xs font-semibold no-underline aria-[current=page]:text-accent-strong"
 		>
 			<Icon name={l.icon} filled={current(l.href)} />
 			{l.label}

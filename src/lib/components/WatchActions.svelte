@@ -36,7 +36,7 @@
 			disabled={pending}
 			onclick={() => a.fire?.(!a.on)}
 			class="inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors duration-(--duration-fast) disabled:opacity-60 {a.on
-				? 'border-amber bg-amber/15 text-amber-strong'
+				? 'border-accent bg-accent-deep/25 text-accent-strong'
 				: 'border-line-strong bg-surface text-ink hover:bg-raised'}"
 		>
 			<Icon name={a.icon} filled={a.on} />
