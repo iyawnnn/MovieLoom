@@ -333,7 +333,23 @@ Benchmarks (inputs and property checks only, no recommendations stored): `data/b
 - **Checks.** `tests/companion/personal.test.ts` (7 tests): watched exclusion for one viewer and not another or anonymous; rewatch phrasing; library-based picks and labels; honest cold start in English; user isolation; no personal data in outgoing requests. Companion benchmark 63 runnable cases catalog-only: 61 (CP4) to **63 pass / 3 fail** (two cases added: Filipino like Saving Sally, bare recommend). 835 unit tests pass; `pnpm check` 0 errors.
 - **Not done.** User-created collections do not exist in the product (the library has watchlist, favorites, ratings, watched), so none feed recommendations. Taste does not re-rank an explicit genre request, only the bare "recommend" path uses it. Personalised behaviour was verified with unit tests and catalog-only runs; a real signed-in session on the preview is part of CP8.
 
-### CP7 architecture, security and cost audit (2026-12-25)
+## CP6: UI redesign on the original identity (2026-12-25)
+
+**What changed.** Tokens and look follow the `main` app: `#0a0a0a` canvas, charcoal surfaces, red `#ec1b1b` / `#b91c1c` accents, system sans, the original white-and-red wordmark (`static/LOGO.svg`) and favicon, no serif and no brown or gold (all `amber` classes renamed, fonts and grain removed). Home is a hero carousel (up to five films with backdrops, cross-fade, arrows, dots, Pause) over poster shelves with titles only. Franchise pages are poster-led timelines with phase headings and a collapsed "How these orders are built" panel; film pages put sources in a collapsed section; Ask copy is one line. `DESIGN.md` is rewritten with the contrast table (all text pairs at least 4.5:1, computed in `tests/ui/contrast.test.ts`).
+
+**Independent review.** A read-only reviewer subagent read the source, `DESIGN.md` and two desktop screenshots of the deployed preview, with no build or browser. Real defects it found, all fixed:
+
+- `white/N` classes (header and footer border, search field, inactive carousel dots) emitted no CSS because `app.css` resets the colour palette; replaced with `line`, `line-strong`, `surface`, `raised` and `ink` tokens.
+- Hero genres printed raw Wikidata labels; now `genreLabel`. Hero had 128 px of dead space at the top; now 64 px.
+- Carousel auto-rotation had no visible stop (WCAG 2.2.2); added a Pause/Resume button. Controls now wrap at 360 px (last dot was clipped).
+- Header wrapped at 768 px (Sign in dropped to a second row, search truncated); the desktop nav and the bottom nav now switch at 1024 px, so tablets get one header row and the bottom nav.
+- Franchise phase headings were `aria-hidden` and "Step N" used an `aria-label` on a bare span; now plain list text and `sr-only` text. `aria-busy` on the chat log could hide replies; removed.
+
+**Not done, from the same review.** Franchise index has no posters; timeline posters are 48-56 px; touch captions on film cards are 3 lines in narrow cards; several inline links are under 44 px; chips on franchise pages use `aria-current` where `aria-pressed` fits better; a few copy blocks (footer credits, chat fallback notes) are still long.
+
+**Checked in a browser.** Deployed preview at desktop width with real artwork (home, franchise list, Ask); local dev server at 360, 375, 768 and 1024 px for home, film, franchise, Ask, browse, search and sign-in, with placeholders instead of posters because the art proxy's per-client daily cap was spent. Phone-sized review of real posters was not done. e2e under CI settings: 40 passed, 7 skipped (signed-in flows need a database), 0 failed.
+
+## CP7 architecture, security and cost audit (2026-12-25)
 
 **Method.** An independent reviewer (a separate agent that had not written the code, read-only) audited auth, the JSON APIs, the art and avatar proxies, the AI path (prompt, budget, output validation), library isolation, SQL, redirects, XSS, SSRF, logging and headers. I verified each finding in the code before acting on it. It ran nothing, so cookie flags and live headers are unchecked by it.
 
@@ -397,3 +413,15 @@ Also found while running live: a model reply that ends "..., I recommend." with 
 **Failure-mode coverage (existing automated tests, run in the 844).** AI disabled, kill switch, daily budget exhausted, circuit breaker on provider quota, provider error and timeout charged in full, usage store down, catalog unreachable, model inventing titles or returning invalid output, prompt-injection text, art breaker and per-IP limits, on-demand import cleanup after an interrupted import, missing images (placeholder component and e2e), database down on home, film, browse, series, search and the art route (e2e with a dummy database).
 
 **Not done yet:** browser tests on the deployed preview with real Google sign-in (needs the push in CP9); a tablet-width visual review and real-poster screenshots for CP6 (the art proxy's per-client daily cap was used up by this run's own bench and browsing, so local pages show placeholders until 00:00 UTC).
+
+## CP9: deployed verification (2026-12-25, commit 48f91de)
+
+- **CI** green on `48f91de` (scan:secrets, check:vercel-ignore, check, lint, unit, build, bundle, Playwright). The first push (`5b61887`) failed only on Prettier for two generated eval files; fixed in `48f91de`.
+- **Protected preview** `movieloom-v2-git-v2-iyawnnns-projects.vercel.app`: deployment for `48f91de` is READY and aliased; still behind Vercel Authentication. Only `v2` was pushed; `main` is still `0b2247f` (same as `origin/main`).
+- **Old project `movie-loom`:** its two builds for these pushes (`5b61887`, `48f91de`) show state CANCELED, so the ignore command works. No production deployment was created in either project (all `target: null`).
+- **Real Google sign-in on the preview**, owner's Chrome: account chooser, redirect to `/api/auth/callback/google`, signed in (avatar in the header, `/library` opens), library actions (watchlist, watched, rating all 200, and they show on `/library`; then undone), live AI turn, sign-out (header back to "Sign in", `/library` redirects). Same-origin Origin header accepted on the library POST.
+- **Live AI on the preview:** a Tagalog request "Yung parang Inception pero mas madaling maintindihan" answered in Tagalog with five heist/thriller films in 9.6 s (cold); "recommend me something" with a nearly empty library says plainly that these are general picks, not personal. "movies directed by Christopher Nolan" returns the three Nolan films and says five more are Mature and hidden.
+- **Timings from the browser on the preview** (3 requests each, Vercel edge cache): home 85-149 ms (233 KB uncompressed HTML), film 54-126, browse 50-104, search 52-184, suggest 50-171; first request of a page is a MISS, the rest HITs. Nothing was load-tested; these are single-user numbers from one machine.
+- **Real artwork:** the home hero and shelves show real images on the preview. Some films (for example the Harry Potter list) have no stored image yet and show the title placeholder; images come from Trakt enrichment, which is held for the licensing question.
+
+**Not verified:** mobile and tablet layouts on the deployed preview (Chrome would not shrink below 1552 px, and the built-in browser has no Vercel sign-in). Mobile (375) and 1024 px were reviewed locally with placeholders only because the art proxy's per-client daily cap was spent.

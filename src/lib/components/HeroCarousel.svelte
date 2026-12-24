@@ -3,6 +3,7 @@
 	import Button from './Button.svelte';
 	import IconButton from './IconButton.svelte';
 	import Badge from './Badge.svelte';
+	import { genreLabel } from '#lib/genres.ts';
 
 	/** Rotation is off for people who asked for less motion, and while the carousel has focus or the pointer. */
 	const EVERY_MS = 7000;
@@ -11,12 +12,16 @@
 
 	let index = $state(0);
 	let paused = $state(false);
+	// A visible stop for auto-rotation (WCAG 2.2.2); hover and focus pause it as well.
+	let stopped = $state(false);
 	// Backdrops that fail to load fall back to the dark canvas, never a broken-image icon.
 	let broken = $state<Record<string, boolean>>({});
 
 	const film = $derived(films[index]);
 	const meta = $derived(
-		[film.year, ...film.genres.slice(0, 3)].filter((x) => x != null && x !== '').join('  ·  ')
+		[film.year, ...film.genres.slice(0, 3).map(genreLabel)]
+			.filter((x) => x != null && x !== '')
+			.join('  ·  ')
 	);
 
 	function go(to: number) {
@@ -24,7 +29,12 @@
 	}
 
 	$effect(() => {
-		if (paused || films.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches)
+		if (
+			paused ||
+			stopped ||
+			films.length < 2 ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches
+		)
 			return;
 		const t = setInterval(() => go(index + 1), EVERY_MS);
 		return () => clearInterval(t);
@@ -60,7 +70,7 @@
 	{/each}
 	<div class="hero-scrim absolute inset-0 -z-10"></div>
 
-	<div class="page-x grid w-full gap-5 pt-32 pb-10 md:pb-14">
+	<div class="page-x grid w-full gap-5 pt-16 pb-10 md:pb-14">
 		<div class="grid max-w-3xl gap-4" aria-live={paused ? 'polite' : 'off'}>
 			{#if film.mature}<div><Badge kind="mature" /></div>{/if}
 			<h1 class="text-display leading-[0.98] font-extrabold [overflow-wrap:anywhere]">
@@ -79,7 +89,7 @@
 		</div>
 
 		{#if films.length > 1}
-			<div class="flex items-center gap-3">
+			<div class="flex flex-wrap items-center gap-x-3">
 				<IconButton icon="chevron-left" label="Previous film" onclick={() => go(index - 1)} />
 				<IconButton icon="chevron-right" label="Next film" onclick={() => go(index + 1)} />
 				<div class="ml-2 flex items-center" role="group" aria-label="Choose a film">
@@ -94,11 +104,19 @@
 							<span
 								class="h-1.5 rounded-full transition-all duration-(--duration-base) {i === index
 									? 'w-8 bg-accent'
-									: 'bg-white/40 group-hover:bg-white/70 w-3'}"
+									: 'w-3 bg-ink/40 group-hover:bg-ink/70'}"
 							></span>
 						</button>
 					{/each}
 				</div>
+				<button
+					type="button"
+					aria-pressed={stopped}
+					onclick={() => (stopped = !stopped)}
+					class="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-ink hover:text-accent-strong"
+				>
+					{stopped ? 'Resume' : 'Pause'}
+				</button>
 			</div>
 		{/if}
 	</div>

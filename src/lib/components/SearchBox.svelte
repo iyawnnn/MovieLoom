@@ -105,7 +105,7 @@
 			autocapitalize="off"
 			spellcheck="false"
 			enterkeyhint="search"
-			class="border-white/10 bg-white/5 focus:border-white/30 focus:bg-white/10 h-11 w-full rounded-full border pr-4 pl-10 text-base text-ink placeholder:text-ink-muted"
+			class="h-11 w-full rounded-full border border-line-strong bg-surface pr-4 pl-10 text-base text-ink placeholder:text-ink-muted focus:bg-raised"
 		/>
 	</div>
 	<button type="submit" class="sr-only">Search</button>

@@ -26,7 +26,7 @@
 	Skip to content
 </a>
 
-<div class="flex min-h-dvh flex-col pb-14 md:pb-0">
+<div class="flex min-h-dvh flex-col pb-14 lg:pb-0">
 	<SiteHeader
 		currentPath={page.url.pathname}
 		query={page.url.searchParams.get('q') ?? ''}

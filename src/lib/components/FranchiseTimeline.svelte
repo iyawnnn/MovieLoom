@@ -35,17 +35,13 @@
 		{#if headings[i]}
 			<li
 				class="mt-8 list-none border-b border-accent-deep pb-1.5 text-sm font-bold tracking-wider text-ink uppercase"
-				aria-hidden="true"
 			>
 				{headings[i]}
 			</li>
 		{/if}
 		<li class="flex items-center gap-3 border-b border-line py-3 sm:gap-4" data-entry={e.position}>
-			<span
-				class="w-8 shrink-0 text-right text-xl font-bold text-ink-muted tabular-nums sm:w-10"
-				aria-label={number(e, i) === null ? undefined : `Step ${number(e, i)}`}
-			>
-				{number(e, i) ?? ''}
+			<span class="w-8 shrink-0 text-right text-xl font-bold text-ink-muted tabular-nums sm:w-10">
+				{#if number(e, i) !== null}<span class="sr-only">Step </span>{/if}{number(e, i) ?? ''}
 			</span>
 			<span class="w-12 shrink-0 sm:w-14">
 				{#if e.film}

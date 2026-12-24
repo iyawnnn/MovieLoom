@@ -21,7 +21,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured and these routes belong to later checkpoints, so typed resolve() has no route ids yet -->
-<header class="border-white/10 sticky top-0 z-40 border-b bg-canvas/95 backdrop-blur-sm">
+<header class="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm">
 	<div class="page-x flex flex-wrap items-center gap-x-4 gap-y-2 py-2 lg:gap-x-6">
 		<a
 			href="/"
@@ -31,7 +31,7 @@
 			<img src="/LOGO.svg" alt="" width="144" height="40" class="h-10 w-auto" />
 		</a>
 
-		<nav aria-label="Primary" class="hidden items-center gap-1 md:flex">
+		<nav aria-label="Primary" class="hidden items-center gap-1 lg:flex">
 			{#each links as l (l.href)}
 				<a
 					href={l.href}
@@ -67,7 +67,7 @@
 <!-- Thumb-reach nav on small screens. -->
 <nav
 	aria-label="Primary, mobile"
-	class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+	class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
 >
 	{#each links as l (l.href)}
 		<a

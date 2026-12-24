@@ -121,7 +121,6 @@
 		aria-live="polite"
 		aria-relevant="additions"
 		aria-label="Conversation with the MovieLoom companion"
-		aria-busy={pending}
 		class="grid gap-4"
 	>
 		{#each turns as t, i (i)}
