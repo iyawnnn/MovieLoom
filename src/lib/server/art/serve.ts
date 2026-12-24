@@ -53,10 +53,16 @@ const tagOf = (id: string) => `art,art-${id.replace(/[^\w-]/g, '_')}`;
 const none = (cache: string, status = 404) =>
 	new Response(null, { status, headers: { 'cache-control': cache } });
 
+/**
+ * What one upstream attempt produced. A refusal that is about the caller alone ('client') must never be cached
+ * under the shared URL or handed to someone else who joined the same in-flight fetch.
+ */
+type Outcome = { res: Response } | { refused: 'client' };
+
 export function createArtServer(deps: ArtDeps) {
 	const limits = { ...ART_LIMITS, ...deps.limits };
 	const now = deps.now ?? (() => new Date());
-	const inflight = new Map<string, Promise<Response>>();
+	const inflight = new Map<string, Promise<Outcome>>();
 	const seen = new Map<string, { n: number; minute: string }>();
 
 	const day = (d: Date) => d.toISOString().slice(0, 10);
@@ -78,26 +84,34 @@ export function createArtServer(deps: ArtDeps) {
 		return ++cur.n > limits.perIpPerMinute;
 	}
 
-	/** Reserve one upstream fetch against the per-client, day and minute caps; roll back everything taken on refusal. */
-	async function reserve(t: Date, ip: string) {
+	/**
+	 * Reserve one upstream fetch against the per-client, day and minute caps; roll back everything taken on refusal.
+	 * 'client' means this client is over its own share, 'global' that the shared budget is spent.
+	 */
+	async function reserve(t: Date, ip: string): Promise<'ok' | 'client' | 'global'> {
 		const taken: Array<[string, string]> = [];
 		const take = async (scope: string, key: string, max: number) => {
 			const v = await deps.store.increment(scope, key, 1);
 			taken.push([scope, key]);
 			return v <= max;
 		};
-		const ok =
-			(await take(`art-ip:${ip}`, day(t), limits.perIpDailyUpstream)) &&
-			(await take('art-up', day(t), limits.dailyUpstream)) &&
-			(await take('art-rate', minute(t), limits.perMinuteUpstream));
-		if (!ok) for (const [s, k] of taken) await deps.store.increment(s, k, -1);
-		return ok;
+		let verdict: 'ok' | 'client' | 'global' = 'ok';
+		if (!(await take(`art-ip:${ip}`, day(t), limits.perIpDailyUpstream))) verdict = 'client';
+		else if (
+			!(await take('art-up', day(t), limits.dailyUpstream)) ||
+			!(await take('art-rate', minute(t), limits.perMinuteUpstream))
+		)
+			verdict = 'global';
+		if (verdict !== 'ok') for (const [s, k] of taken) await deps.store.increment(s, k, -1);
+		return verdict;
 	}
 
-	async function upstream(id: string, kind: ArtKind, url: string, ip: string): Promise<Response> {
+	async function upstream(id: string, kind: ArtKind, url: string, ip: string): Promise<Outcome> {
 		const t = now();
-		if ((await deps.store.get('art-breaker', bucket(t))) > 0) return none(CACHE_BACKOFF);
-		if (!(await reserve(t, ip))) return none(CACHE_BACKOFF);
+		if ((await deps.store.get('art-breaker', bucket(t))) > 0) return { res: none(CACHE_BACKOFF) };
+		const verdict = await reserve(t, ip);
+		if (verdict === 'client') return { refused: 'client' };
+		if (verdict === 'global') return { res: none(CACHE_BACKOFF) };
 		const img = await fetchImage(url, { fetch: deps.fetch });
 		if (!img.ok) {
 			await deps.store.increment('art-fail', day(t), 1);
@@ -105,18 +119,20 @@ export function createArtServer(deps: ArtDeps) {
 			if (img.status === 401 || img.status === 403 || img.status === 429) {
 				await deps.store.increment('art-breaker', bucket(t), 1);
 			}
-			return none(CACHE_BACKOFF);
+			return { res: none(CACHE_BACKOFF) };
 		}
-		return new Response(img.bytes as BodyInit, {
-			status: 200,
-			headers: {
-				'content-type': img.type,
-				'content-length': String(img.bytes.byteLength),
-				'cache-control': CACHE_OK,
-				'vercel-cache-tag': tagOf(id),
-				'cross-origin-resource-policy': 'same-origin'
-			}
-		});
+		return {
+			res: new Response(img.bytes as BodyInit, {
+				status: 200,
+				headers: {
+					'content-type': img.type,
+					'content-length': String(img.bytes.byteLength),
+					'cache-control': CACHE_OK,
+					'vercel-cache-tag': tagOf(id),
+					'cross-origin-resource-policy': 'same-origin'
+				}
+			})
+		};
 	}
 
 	return async function serve(req: ArtRequest): Promise<Response> {
@@ -140,13 +156,20 @@ export function createArtServer(deps: ArtDeps) {
 		}
 		if (!url) return none(CACHE_MISSING);
 
-		// Concurrent misses for one image share a single upstream fetch.
+		// Concurrent misses for one image share a single upstream fetch (and its one reservation).
 		const key = `${req.id}/${kind}`;
-		let pending = inflight.get(key);
-		if (!pending) {
-			pending = upstream(req.id, kind, url, req.ip).finally(() => inflight.delete(key));
-			inflight.set(key, pending);
+		for (let attempt = 0; attempt < 2; attempt++) {
+			let pending = inflight.get(key);
+			const mine = !pending;
+			if (!pending) {
+				pending = upstream(req.id, kind, url, req.ip).finally(() => inflight.delete(key));
+				inflight.set(key, pending);
+			}
+			const out = await pending;
+			if ('res' in out) return out.res.clone();
+			// The starter was over its own quota. Its refusal is not ours: only the starter gets it, uncached; a joiner tries once for itself.
+			if (mine) return none('no-store', 429);
 		}
-		return (await pending).clone();
+		return none('no-store', 429);
 	};
 }

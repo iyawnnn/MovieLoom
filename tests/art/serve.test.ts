@@ -103,12 +103,33 @@ describe('art server', () => {
 		const r = rig({ limits: { perIpDailyUpstream: 3 } });
 		const codes: number[] = [];
 		for (let n = 1; n <= 5; n++) codes.push((await r.req(`Q${n}`)).status);
-		expect(codes).toEqual([200, 200, 200, 404, 404]);
+		expect(codes).toEqual([200, 200, 200, 429, 429]);
 		expect(r.calls).toHaveLength(3);
 		expect(r.store.m.get('art-up|2026-12-24')).toBe(3); // refused requests were rolled back
 		expect((await r.req('Q9', 'poster', { ip: '9.9.9.9' })).status).toBe(200); // another client is unaffected
 		r.advance(86_400_000);
 		expect((await r.req('Q10')).status).toBe(200);
+	});
+
+	it('does not hand one client quota refusal to other clients or cache it', async () => {
+		const r = rig({ limits: { perIpDailyUpstream: 1 } });
+		expect((await r.req('Q1')).status).toBe(200); // uses its whole share
+		const refused = await r.req('Q2'); // same client, second image
+		expect(refused.status).toBe(429);
+		expect(refused.headers.get('cache-control')).toBe('no-store');
+		// Another client asking for that same image is served, not refused.
+		expect((await r.req('Q2', 'poster', { ip: '8.8.8.8' })).status).toBe(200);
+	});
+
+	it('lets a joiner try for itself when the client that started the fetch was over quota', async () => {
+		const r = rig({ limits: { perIpDailyUpstream: 1 } });
+		await r.req('Q1'); // client 1.1.1.1 is now at its limit
+		const [a, b] = await Promise.all([
+			r.req('Q5'), // starts the shared fetch and is refused for its own quota
+			r.req('Q5', 'poster', { ip: '7.7.7.7' }) // joins it, must still get the image
+		]);
+		expect(a.status).toBe(429);
+		expect(b.status).toBe(200);
 	});
 
 	it('answers a film without a stored image from the database alone', async () => {

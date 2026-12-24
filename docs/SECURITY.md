@@ -7,8 +7,8 @@ Working document for CP-12. Code: `src/lib/server/security.ts`, `src/hooks.serve
 | Asset                                                          | Threat                                       | Main control                                                                  |
 | -------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
 | Accounts and library (name, email, avatar, ratings, watchlist) | Account takeover, cross-user access, CSRF    | OAuth only, verified-email linking, session from cookie, origin check, authz  |
-| Provider secrets (Trakt, YouTube, Cloudflare, Neon)      | Leak via repo, bundle, logs                  | Server-only env, secret scanner in CI, client-bundle check, no `PUBLIC_` use  |
-| Free-tier budgets (Workers AI, YouTube, artwork upstream)                  | Abuse that exhausts or bills                 | Budgets, per-user and per-IP-hash limits, circuit breaker, no payment methods |
+| Provider secrets (Trakt, YouTube, Cloudflare, Neon)            | Leak via repo, bundle, logs                  | Server-only env, secret scanner in CI, client-bundle check, no `PUBLIC_` use  |
+| Free-tier budgets (Workers AI, YouTube, artwork upstream)      | Abuse that exhausts or bills                 | Budgets, per-user and per-IP-hash limits, circuit breaker, no payment methods |
 | Visitors' browsers                                             | XSS, clickjacking, third-party embeds        | CSP with nonces, `frame-ancestors 'none'`, AI output rendered as text         |
 | Private beta                                                   | Crawling and indexing before launch approval | One `ROBOTS` switch in `src/lib/seo.ts` drives meta tags, robots.txt, sitemap |
 
