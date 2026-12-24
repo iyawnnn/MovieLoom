@@ -1,0 +1,117 @@
+{
+	"slug": "avengers",
+	"name": "Avengers films",
+	"kind": "franchise",
+	"wikidata": "Q20021634",
+	"description": "The team-up films of the Marvel Cinematic Universe that carry the Avengers name.",
+	"orderNote": "releaseOrder runs over the whole file (one continuity). Story order is deliberately left to mcu.json. Other MCU films with team-ups are not listed because no source read labels them as Avengers films.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films",
+			"publisher": "Wikipedia",
+			"title": "List of Marvel Cinematic Universe films",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q20021634",
+			"publisher": "Wikimedia Foundation (Wikidata, CC0)",
+			"title": "Wikidata item \"Avengers\" (Marvel Cinematic Universe film series)",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "mcu",
+			"name": "Marvel Cinematic Universe",
+			"explanation": "All Avengers-titled films belong to the MCU and share its main timeline.",
+			"source": "s1",
+			"canon": true
+		}
+	],
+	"links": [],
+	"entries": [
+		{
+			"title": "The Avengers",
+			"year": 2012,
+			"type": "film",
+			"qid": "Q182218",
+			"releaseDate": "2012-05-04",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Story position: see mcu.json (not duplicated here).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Avengers: Age of Ultron",
+			"year": 2015,
+			"type": "film",
+			"qid": "Q14171368",
+			"releaseDate": "2015-05-01",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Story position: see mcu.json (not duplicated here).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Avengers: Infinity War",
+			"year": 2018,
+			"type": "film",
+			"qid": "Q23780914",
+			"releaseDate": "2018-04-27",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 3,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Story position: see mcu.json (not duplicated here).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Avengers: Endgame",
+			"year": 2019,
+			"type": "film",
+			"qid": "Q23781155",
+			"releaseDate": "2019-04-26",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 4,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Story position: see mcu.json (not duplicated here).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Avengers: Doomsday",
+			"year": 2026,
+			"type": "film",
+			"qid": "Q113244839",
+			"releaseDate": "2026-12-18",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 5,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Story position: see mcu.json (not duplicated here).",
+			"verifiedOn": "2026-12-25"
+		}
+	]
+}

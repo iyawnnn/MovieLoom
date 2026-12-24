@@ -13,7 +13,7 @@
 
 	const links: { href: string; label: string; icon: IconName }[] = [
 		{ href: '/browse', label: 'Browse', icon: 'film' },
-		{ href: '/series', label: 'Series', icon: 'play' },
+		{ href: '/franchises', label: 'Franchises', icon: 'play' },
 		{ href: '/ask', label: 'Ask', icon: 'search' },
 		{ href: '/library', label: 'Library', icon: 'bookmark' }
 	];

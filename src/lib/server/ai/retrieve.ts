@@ -13,6 +13,7 @@ import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../cat
 import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common';
 import { credits, films, people, related, series, seriesMembers } from '../db/schema';
 import type { Db } from '../db/types';
+import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise/companion';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
 import { genreStems, parseQuery, type Filter } from '../reco/parse';
@@ -31,6 +32,8 @@ export interface RetrieveOptions {
 	semantic?: QueryEmbedder;
 	/** Imports a film the catalog lacks (quota-aware, see ingest/ondemand.ts). Absent: the catalog alone answers. */
 	lookup?: (title: string) => Promise<LookupResult>;
+	/** The signed-in viewer, so "what should I watch next" can read their watched log. Never sent to a model. */
+	userId?: string;
 }
 
 /** Things the viewer should be told about how the answer was made. Rendered in their language by the handler. */
@@ -38,7 +41,8 @@ export type Note =
 	| { kind: 'hidden_mature'; count: number }
 	| { kind: 'imported'; title: string }
 	| { kind: 'corrected'; from: string; to: string }
-	| { kind: 'lookup_limited' };
+	| { kind: 'lookup_limited' }
+	| FranchiseNote;
 
 export interface Retrieved {
 	candidates: Candidate[];
@@ -432,7 +436,22 @@ export async function retrieveCandidates(
 		structured = true;
 	}
 
-	// ---- 2. franchise
+	// ---- 2. franchise: the loaded franchise data first (sourced orders), then the plain series links
+	if (!match && !req.similar) {
+		const nf = await namedFranchise(db, text, req.query);
+		const fp = nf
+			? await franchisePicks(db, nf.slug, text, opts, { userId: o.userId }, nf.continuity)
+			: null;
+		if (fp?.films.length) {
+			for (const x of fp.films) {
+				found.set(x.film.id, x.film);
+				reasons.set(x.film.id, x.reason);
+			}
+			notes.push(...fp.notes);
+			match = { kind: 'franchise', name: fp.name };
+			structured = true;
+		}
+	}
 	if (!match && !req.similar) {
 		const named = await namedSeries(db, text, req.query);
 		if (named.length) {

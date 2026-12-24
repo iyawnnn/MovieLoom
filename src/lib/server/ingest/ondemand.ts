@@ -4,7 +4,7 @@
 // the contact User-Agent, and a deadline so a slow upstream can never hold a serverless request open.
 import { createHash } from 'node:crypto';
 import type { UsageStore } from '../ai/budget';
-import { inArray } from 'drizzle-orm';
+import { and, inArray, sql } from 'drizzle-orm';
 import { films as filmsTable } from '../db/schema';
 import type { Db } from '../db/types';
 import { assignTiers } from '../enrich/tiers';
@@ -134,31 +134,43 @@ export async function importFilms(
 			await db.select({ id: filmsTable.id }).from(filmsTable).where(inArray(filmsTable.id, got))
 		).map((r) => r.id)
 	);
-	await upsertFilms(db, films);
-	// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
-	// really stored get evidence and a tier, and only those are returned.
-	const stored = new Set(
-		(
-			await db.select({ id: filmsTable.id }).from(filmsTable).where(inArray(filmsTable.id, got))
-		).map((r) => r.id)
-	);
-	const kept = got.filter((id) => stored.has(id));
-	if (!kept.length) return [];
+	let added: string[] = [];
 	try {
+		await upsertFilms(db, films);
+		// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
+		// really stored get evidence and a tier, and only those are returned.
+		const stored = new Set(
+			(
+				await db.select({ id: filmsTable.id }).from(filmsTable).where(inArray(filmsTable.id, got))
+			).map((r) => r.id)
+		);
+		const kept = got.filter((id) => stored.has(id));
+		added = kept.filter((id) => !existing.has(id));
+		if (!kept.length) return [];
 		await saveEvidence(
 			db,
 			new Map([...evidence].filter(([id]) => stored.has(id))),
 			new Date(o.now())
 		);
 		await assignTiers(db, { now: () => new Date(o.now()), only: kept });
+		return kept;
 	} catch (e) {
 		// Fail closed: a film this call added but could not classify must not stay reachable (new films default to tier B,
-		// which search shows). Films that were already in the catalog are left as they were.
-		const added = kept.filter((id) => !existing.has(id));
-		if (added.length) await db.delete(filmsTable).where(inArray(filmsTable.id, added));
+		// which search shows). Only rows no viewer has saved or watched are removed (library rows cascade). A concurrent import
+		// of the same film that loses its row here is harmless: the next lookup imports it again.
+		if (added.length)
+			await db
+				.delete(filmsTable)
+				.where(
+					and(
+						inArray(filmsTable.id, added),
+						sql`not exists (select 1 from library l where l.film_id = ${filmsTable.id})`,
+						sql`not exists (select 1 from watch_events w where w.film_id = ${filmsTable.id})`
+					)
+				)
+				.catch(() => undefined);
 		throw e;
 	}
-	return kept;
 }
 
 // ---- quota ---------------------------------------------------------------------------------------------------------

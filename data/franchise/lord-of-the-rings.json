@@ -1,0 +1,212 @@
+{
+	"slug": "lord-of-the-rings",
+	"name": "Middle-earth films (The Lord of the Rings and The Hobbit)",
+	"kind": "franchise",
+	"wikidata": "Q190214",
+	"description": "Film adaptations set in Tolkien's Middle-earth: Peter Jackson's two trilogies, the later animated prequel, an announced new film, and a separate 1970s animated film.",
+	"orderNote": "releaseOrder runs over every film in this file by earliest release date on Wikidata (s2), including the separate 1978 film. storyOrder (main continuity only) comes from Wikipedia statements (s1): the animated War of the Rohirrim is set about 200 years before Bilbo finds the Ring, The Hobbit films about sixty years before The Lord of the Rings. The Hunt for Gollum is set during the gap and overlaps the first Lord of the Rings film, so it gets no single position. Wikipedia is the only story-order source; Warner Bros. pages were not checked, hence 'reviewed'.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/The_Hobbit_(film_series)",
+			"publisher": "Wikipedia",
+			"title": "The Hobbit (film series); The Lord of the Rings: The War of the Rohirrim; The Hunt for Gollum (pages read for setting and release facts)",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q190214",
+			"publisher": "Wikidata (CC0)",
+			"title": "The Lord of the Rings film series (Q190214), The Hobbit trilogy (Q74331); film items by QID",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [
+		{
+			"key": "lotr-trilogy",
+			"name": "The Lord of the Rings trilogy",
+			"kind": "franchise",
+			"parent": null,
+			"source": "s2"
+		},
+		{
+			"key": "hobbit-trilogy",
+			"name": "The Hobbit trilogy",
+			"kind": "franchise",
+			"parent": null,
+			"source": "s2"
+		},
+		{
+			"key": "later-films",
+			"name": "Later Middle-earth films",
+			"kind": "franchise",
+			"parent": null,
+			"source": "s1"
+		},
+		{
+			"key": "bakshi",
+			"name": "1978 animated film",
+			"kind": "franchise",
+			"parent": null,
+			"source": "s2"
+		}
+	],
+	"continuities": [
+		{
+			"key": "jackson-middle-earth",
+			"name": "Jackson-era Middle-earth films",
+			"explanation": "Peter Jackson's six films and the later films set in the same version of Middle-earth.",
+			"source": "s1",
+			"canon": true
+		},
+		{
+			"key": "bakshi-1978",
+			"name": "Ralph Bakshi's 1978 film",
+			"explanation": "A separate animated adaptation; it is not part of the story line of the other films.",
+			"source": "s2",
+			"canon": false
+		}
+	],
+	"entries": [
+		{
+			"title": "The Lord of the Rings",
+			"year": 1978,
+			"type": "film",
+			"qid": "Q378913",
+			"releaseDate": "1978-11-15",
+			"group": "bakshi",
+			"continuity": "bakshi-1978",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s2",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "A separate animated film directed by Ralph Bakshi.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Lord of the Rings: The Fellowship of the Ring",
+			"year": 2001,
+			"type": "film",
+			"qid": "Q127367",
+			"releaseDate": "2001-12-19",
+			"group": "lotr-trilogy",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 2,
+			"storyOrder": 5,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Lord of the Rings: The Two Towers",
+			"year": 2002,
+			"type": "film",
+			"qid": "Q164963",
+			"releaseDate": "2002-12-05",
+			"group": "lotr-trilogy",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 3,
+			"storyOrder": 6,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Lord of the Rings: The Return of the King",
+			"year": 2003,
+			"type": "film",
+			"qid": "Q131074",
+			"releaseDate": "2003-12-01",
+			"group": "lotr-trilogy",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 4,
+			"storyOrder": 7,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Hobbit: An Unexpected Journey",
+			"year": 2012,
+			"type": "film",
+			"qid": "Q80379",
+			"releaseDate": "2012-11-28",
+			"group": "hobbit-trilogy",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 5,
+			"storyOrder": 2,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"note": "A prequel set roughly sixty years before The Lord of the Rings.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Hobbit: The Desolation of Smaug",
+			"year": 2013,
+			"type": "film",
+			"qid": "Q719915",
+			"releaseDate": "2013-12-02",
+			"group": "hobbit-trilogy",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 6,
+			"storyOrder": 3,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Hobbit: The Battle of the Five Armies",
+			"year": 2014,
+			"type": "film",
+			"qid": "Q919649",
+			"releaseDate": "2014-12-01",
+			"group": "hobbit-trilogy",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 7,
+			"storyOrder": 4,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Lord of the Rings: The War of the Rohirrim",
+			"year": 2024,
+			"type": "film",
+			"qid": "Q107210110",
+			"releaseDate": "2024-12-05",
+			"group": "later-films",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 8,
+			"storyOrder": 1,
+			"releaseSource": "s2",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"note": "Anime prequel set about 200 years before Bilbo finds the Ring.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Lord of the Rings: The Hunt for Gollum",
+			"year": 2027,
+			"type": "upcoming",
+			"qid": "Q125858982",
+			"releaseDate": "2027-12-17",
+			"group": "later-films",
+			"continuity": "jackson-middle-earth",
+			"releaseOrder": 9,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Scheduled for 17 December 2027 per Wikipedia. Set between The Hobbit and The Lord of the Rings and overlapping the first Lord of the Rings film, so no single story slot is given.",
+			"verifiedOn": "2026-12-25"
+		}
+	],
+	"links": []
+}

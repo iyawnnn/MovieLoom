@@ -1,0 +1,99 @@
+{
+	"slug": "deadpool",
+	"name": "Deadpool films",
+	"kind": "franchise",
+	"wikidata": "Q29559108",
+	"description": "The Deadpool films: two from 20th Century Fox and one Marvel Cinematic Universe film.",
+	"orderNote": "releaseOrder restarts per continuity. No story order is given: no source read states one between the Fox films and the MCU film, and the MCU film is placed in mcu.json.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/X-Men_(film_series)",
+			"publisher": "Wikipedia",
+			"title": "X-Men (film series), including its Timeline section",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s2",
+			"url": "https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films",
+			"publisher": "Wikipedia",
+			"title": "List of Marvel Cinematic Universe films",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s3",
+			"url": "https://www.wikidata.org/wiki/Q29559108",
+			"publisher": "Wikimedia Foundation (Wikidata, CC0)",
+			"title": "Wikidata items for the Deadpool films (QIDs and US release dates checked via wbgetentities)",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "fox",
+			"name": "Fox films",
+			"explanation": "The two 20th Century Fox Deadpool films; their place in the X-Men timelines is loosely stated.",
+			"source": "s1",
+			"canon": true
+		},
+		{
+			"key": "mcu",
+			"name": "Marvel Cinematic Universe",
+			"explanation": "The Marvel Studios film. Ordered in mcu.json.",
+			"source": "s2",
+			"canon": true
+		}
+	],
+	"links": [],
+	"entries": [
+		{
+			"title": "Deadpool",
+			"year": 2016,
+			"type": "film",
+			"qid": "Q19347291",
+			"releaseDate": "2016-02-12",
+			"group": null,
+			"continuity": "fox",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s3",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Timeline placement within the X-Men films is not clearly stated (see x-men.json).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Deadpool 2",
+			"year": 2018,
+			"type": "film",
+			"qid": "Q25431158",
+			"releaseDate": "2018-05-18",
+			"group": null,
+			"continuity": "fox",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s3",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Timeline placement within the X-Men films is not clearly stated (see x-men.json).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Deadpool & Wolverine",
+			"year": 2024,
+			"type": "film",
+			"qid": "Q102180106",
+			"releaseDate": "2024-07-26",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s2",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "MCU film; story position: see mcu.json.",
+			"verifiedOn": "2026-12-25"
+		}
+	]
+}

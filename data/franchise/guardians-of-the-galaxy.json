@@ -1,0 +1,112 @@
+{
+	"slug": "guardians-of-the-galaxy",
+	"name": "Guardians of the Galaxy",
+	"kind": "franchise",
+	"wikidata": "Q29226413",
+	"description": "The Guardians of the Galaxy films of the Marvel Cinematic Universe plus the official holiday special on Disney+.",
+	"orderNote": "releaseOrder runs over the whole file (one continuity). storyOrder follows the MCU timeline article, which places the holiday special after Thor: Love and Thunder and before Vol. 3; the I Am Groot shorts are not listed here.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films",
+			"publisher": "Wikipedia",
+			"title": "List of Marvel Cinematic Universe films",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s2",
+			"url": "https://en.wikipedia.org/wiki/Outline_of_the_Marvel_Cinematic_Universe",
+			"publisher": "Wikipedia",
+			"title": "Outline of the Marvel Cinematic Universe (television specials)",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s3",
+			"url": "https://en.wikipedia.org/wiki/Marvel_Cinematic_Universe_timeline",
+			"publisher": "Wikipedia",
+			"title": "Marvel Cinematic Universe timeline",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s4",
+			"url": "https://www.wikidata.org/wiki/Q29226413",
+			"publisher": "Wikimedia Foundation (Wikidata, CC0)",
+			"title": "Wikidata items for the Guardians films (QIDs checked via wbgetentities)",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "mcu",
+			"name": "Marvel Cinematic Universe",
+			"explanation": "All entries belong to the MCU main timeline.",
+			"source": "s3",
+			"canon": true
+		}
+	],
+	"links": [],
+	"entries": [
+		{
+			"title": "Guardians of the Galaxy",
+			"year": 2014,
+			"type": "film",
+			"qid": "Q5887360",
+			"releaseDate": "2014-08-01",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 1,
+			"storyOrder": 1,
+			"releaseSource": "s1",
+			"storySource": "s3",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Guardians of the Galaxy Vol. 2",
+			"year": 2017,
+			"type": "film",
+			"qid": "Q20001199",
+			"releaseDate": "2017-05-05",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 2,
+			"storyOrder": 2,
+			"releaseSource": "s1",
+			"storySource": "s3",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Guardians of the Galaxy Holiday Special",
+			"year": 2022,
+			"type": "special",
+			"qid": "Q106729096",
+			"releaseDate": "2022-11-25",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 3,
+			"storyOrder": 3,
+			"releaseSource": "s2",
+			"storySource": "s3",
+			"confidence": "reviewed",
+			"note": "Disney+ Special Presentation, not a feature film.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Guardians of the Galaxy Vol. 3",
+			"year": 2023,
+			"type": "film",
+			"qid": "Q29226331",
+			"releaseDate": "2023-05-05",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 4,
+			"storyOrder": 4,
+			"releaseSource": "s1",
+			"storySource": "s3",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		}
+	]
+}

@@ -76,7 +76,7 @@ Franchise knowledge is **data with sources**, not code. One JSON file per top-le
 }
 ```
 
-- `type`: `film`, `tv`, `special`, `short`, `animated` (series or film), `upcoming`.
+- `type`: `film` (any feature film, animated or not), `tv` (a series, animated or not), `special`, `short`, `upcoming`. "Movies only" views keep `film` entries.
 - `qid`: the Wikidata item of the film or series when you verified it with the Wikidata API; otherwise `null`. Do not guess a QID.
 - `confidence`: `official` (the studio or rights holder states it), `reviewed` (a reliable reference and cross-check), `uncertain` (stated unclearly or disputed; say why in `note`).
 - `storyOrder` is a number within a `continuity` (restarts per continuity). `releaseOrder` restarts per file or per group as the source states; say which in a top-level `orderNote`.

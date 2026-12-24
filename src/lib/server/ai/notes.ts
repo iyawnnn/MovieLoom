@@ -9,6 +9,9 @@ const TEXT: Record<
 		imported: (t: string) => string;
 		corrected: (from: string, to: string) => string;
 		limited: string;
+		noStory: string;
+		signIn: string;
+		done: string;
 	}
 > = {
 	en: {
@@ -17,7 +20,11 @@ const TEXT: Record<
 		imported: (t) => `I added "${t}" to the catalog just now from Wikidata.`,
 		corrected: (from, to) => `I read "${from}" as "${to}".`,
 		limited:
-			'I could not look that title up elsewhere right now (daily lookup limit), so this is what the catalog already holds.'
+			'I could not look that title up elsewhere right now (daily lookup limit), so this is what the catalog already holds.',
+		noStory: 'I have no sourced story order for this one, so these are in release order instead.',
+		signIn:
+			'I can not see what you have watched, so this starts from the beginning. Sign in to have it pick up where you left off.',
+		done: 'You have watched every film of this one that the catalog holds, so here is the whole list.'
 	},
 	tl: {
 		hidden: (n) =>
@@ -25,7 +32,12 @@ const TEXT: Record<
 		imported: (t) => `Idinagdag ko ang "${t}" sa katalogo mula sa Wikidata.`,
 		corrected: (from, to) => `Inakala kong ang "${from}" ay "${to}".`,
 		limited:
-			'Hindi ko ito mahanap sa ibang source ngayon (naabot na ang daily lookup limit), kaya ito ang laman na ng katalogo.'
+			'Hindi ko ito mahanap sa ibang source ngayon (naabot na ang daily lookup limit), kaya ito ang laman na ng katalogo.',
+		noStory:
+			'Wala akong may-sources na story order para dito, kaya ayon sa petsa ng labas ang pagkakasunod-sunod.',
+		signIn:
+			'Hindi ko nakikita kung ano ang napanood mo, kaya mula sa simula ito. Mag-sign in para ituloy ko kung saan ka huminto.',
+		done: 'Napanood mo na ang lahat ng pelikula nito na nasa katalogo, kaya narito ang buong listahan.'
 	},
 	taglish: {
 		hidden: (n) =>
@@ -33,7 +45,12 @@ const TEXT: Record<
 		imported: (t) => `Nag-add ako ng "${t}" sa catalog mula sa Wikidata.`,
 		corrected: (from, to) => `Inisip kong "${from}" ay "${to}".`,
 		limited:
-			'Hindi ko ma-lookup yan sa ibang source ngayon (daily lookup limit), kaya eto lang yung nasa catalog.'
+			'Hindi ko ma-lookup yan sa ibang source ngayon (daily lookup limit), kaya eto lang yung nasa catalog.',
+		noStory:
+			'Wala akong sourced na story order para dito, kaya release order muna ang pagkakasunod.',
+		signIn:
+			'Hindi ko nakikita kung ano na yung napanood mo, kaya sa simula tayo magsisimula. Mag-sign in para ituloy ko kung saan ka huminto.',
+		done: 'Napanood mo na lahat ng movies nito na nasa catalog, kaya eto yung buong list.'
 	}
 };
 
@@ -49,7 +66,13 @@ export function renderNotes(lang: Lang, notes: Note[]): string {
 					? t.imported(clip(n.title))
 					: n.kind === 'corrected'
 						? t.corrected(clip(n.from), clip(n.to))
-						: t.limited
+						: n.kind === 'franchise_no_story'
+							? t.noStory
+							: n.kind === 'franchise_signin'
+								? t.signIn
+								: n.kind === 'franchise_done'
+									? t.done
+									: t.limited
 		)
 		.join(' ');
 }

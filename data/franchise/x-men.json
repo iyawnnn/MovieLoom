@@ -1,0 +1,326 @@
+{
+	"slug": "x-men",
+	"name": "X-Men film series (20th Century Fox)",
+	"kind": "franchise",
+	"wikidata": "Q2006869",
+	"description": "The Fox-era X-Men films and their spin-offs (Wolverine, Deadpool, The New Mutants), split into the original timeline and the one that follows Days of Future Past.",
+	"orderNote": "releaseOrder restarts per continuity. storyOrder is only given for the revised timeline, where the source states the settings (1983 and 1992). The original timeline is not given a story order because the source lists its films in a loose sequence while the settings jump around (1845-1979, 1962, and so on). Deadpool & Wolverine (2024) is an MCU film; its position is in mcu.json.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/X-Men_(film_series)",
+			"publisher": "Wikipedia",
+			"title": "X-Men (film series), including its Timeline section",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q2006869",
+			"publisher": "Wikimedia Foundation (Wikidata, CC0)",
+			"title": "Wikidata items for the X-Men films (QIDs and US release dates checked via wbgetentities)",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s3",
+			"url": "https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films",
+			"publisher": "Wikipedia",
+			"title": "List of Marvel Cinematic Universe films",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [
+		{
+			"key": "original-trilogy",
+			"name": "Original trilogy",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		},
+		{
+			"key": "prequel-films",
+			"name": "Prequel films",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		},
+		{
+			"key": "wolverine-films",
+			"name": "Wolverine films",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		},
+		{
+			"key": "deadpool-films",
+			"name": "Deadpool films",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		},
+		{
+			"key": "spin-off",
+			"name": "Spin-off",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		}
+	],
+	"continuities": [
+		{
+			"key": "original-timeline",
+			"name": "Original timeline",
+			"explanation": "The films up to and including Days of Future Past, before its 1973 mission changes events.",
+			"source": "s1",
+			"canon": true
+		},
+		{
+			"key": "revised-timeline",
+			"name": "Revised timeline (after Days of Future Past)",
+			"explanation": "The timeline that begins when events in Days of Future Past are changed; it covers Apocalypse and Dark Phoenix.",
+			"source": "s1",
+			"canon": true
+		},
+		{
+			"key": "unplaced",
+			"name": "Unclear placement",
+			"explanation": "Spin-offs whose place in either timeline is disputed or not clearly stated.",
+			"source": "s1",
+			"canon": false
+		},
+		{
+			"key": "mcu",
+			"name": "Marvel Cinematic Universe",
+			"explanation": "The MCU film that brings Fox-era characters into Marvel Studios' universe.",
+			"source": "s3",
+			"canon": true
+		}
+	],
+	"links": [
+		{
+			"child": "deadpool",
+			"note": "The Deadpool films are also tracked as their own collection."
+		}
+	],
+	"entries": [
+		{
+			"title": "X-Men",
+			"year": 2000,
+			"type": "film",
+			"qid": "Q106182",
+			"releaseDate": "2000-07-14",
+			"group": "original-trilogy",
+			"continuity": "original-timeline",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X2",
+			"year": 2003,
+			"type": "film",
+			"qid": "Q219776",
+			"releaseDate": "2003-05-02",
+			"group": "original-trilogy",
+			"continuity": "original-timeline",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X-Men: The Last Stand",
+			"year": 2006,
+			"type": "film",
+			"qid": "Q221168",
+			"releaseDate": "2006-05-26",
+			"group": "original-trilogy",
+			"continuity": "original-timeline",
+			"releaseOrder": 3,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X-Men Origins: Wolverine",
+			"year": 2009,
+			"type": "film",
+			"qid": "Q217552",
+			"releaseDate": "2009-05-01",
+			"group": "wolverine-films",
+			"continuity": "original-timeline",
+			"releaseOrder": 4,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Per the source, this film opens the original timeline in story terms (it is set between 1845 and 1979).",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X-Men: First Class",
+			"year": 2011,
+			"type": "film",
+			"qid": "Q223596",
+			"releaseDate": "2011-06-03",
+			"group": "prequel-films",
+			"continuity": "original-timeline",
+			"releaseOrder": 5,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Set in 1962.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Wolverine",
+			"year": 2013,
+			"type": "film",
+			"qid": "Q197491",
+			"releaseDate": "2013-07-26",
+			"group": "wolverine-films",
+			"continuity": "original-timeline",
+			"releaseOrder": 6,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X-Men: Days of Future Past",
+			"year": 2014,
+			"type": "film",
+			"qid": "Q4985891",
+			"releaseDate": "2014-05-23",
+			"group": "prequel-films",
+			"continuity": "original-timeline",
+			"releaseOrder": 7,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "The pivot film: a mission to 1973 changes events and starts the revised timeline. Listed in the original timeline because the source ends that timeline with it.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Deadpool",
+			"year": 2016,
+			"type": "film",
+			"qid": "Q19347291",
+			"releaseDate": "2016-02-12",
+			"group": "deadpool-films",
+			"continuity": "unplaced",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "The source says this Deadpool is a distinct take from the one in X-Men Origins: Wolverine; its timeline placement is not stated.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X-Men: Apocalypse",
+			"year": 2016,
+			"type": "film",
+			"qid": "Q17042878",
+			"releaseDate": "2016-05-27",
+			"group": "prequel-films",
+			"continuity": "revised-timeline",
+			"releaseOrder": 1,
+			"storyOrder": 1,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"note": "Set in 1983.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Logan",
+			"year": 2017,
+			"type": "film",
+			"qid": "Q24053263",
+			"releaseDate": "2017-03-03",
+			"group": "wolverine-films",
+			"continuity": "unplaced",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Cast and director gave conflicting statements on whether it is a separate timeline or runs alongside the main films.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Deadpool 2",
+			"year": 2018,
+			"type": "film",
+			"qid": "Q25431158",
+			"releaseDate": "2018-05-18",
+			"group": "deadpool-films",
+			"continuity": "unplaced",
+			"releaseOrder": 3,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Cameos of young X-Men are described as an attempt to place the Deadpool films in the revised timeline; the placement stays loose.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Dark Phoenix",
+			"year": 2019,
+			"type": "film",
+			"qid": "Q31188935",
+			"releaseDate": "2019-06-07",
+			"group": "prequel-films",
+			"continuity": "revised-timeline",
+			"releaseOrder": 2,
+			"storyOrder": 2,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"note": "Set in 1992.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The New Mutants",
+			"year": 2020,
+			"type": "film",
+			"qid": "Q28912376",
+			"releaseDate": "2020-08-28",
+			"group": "spin-off",
+			"continuity": "unplaced",
+			"releaseOrder": 4,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Has some references to the X-Men but no clear link to events in the main films.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Deadpool & Wolverine",
+			"year": 2024,
+			"type": "film",
+			"qid": "Q102180106",
+			"releaseDate": "2024-07-26",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s3",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "MCU film starring Fox-era characters. Not part of the Fox series; story position: see mcu.json.",
+			"verifiedOn": "2026-12-25"
+		}
+	]
+}

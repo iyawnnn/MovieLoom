@@ -126,11 +126,11 @@ describe('WatchActions', () => {
 
 describe('shell', () => {
 	it('header has a GET search form to /search and the nav links', () => {
-		const out = html(SiteHeader, { currentPath: '/series' });
+		const out = html(SiteHeader, { currentPath: '/franchises' });
 		expect(out).toMatch(/<form[^>]+action="\/search"/);
 		expect(out).toMatch(/method="GET"|method="get"/i);
 		expect(out).toContain('name="q"');
-		for (const l of ['Browse', 'Series', 'Library']) expect(out).toContain(l);
+		for (const l of ['Browse', 'Franchises', 'Library']) expect(out).toContain(l);
 		expect(out).toContain('aria-current="page"');
 	});
 	it('sources list reads as words, not field names', () => {

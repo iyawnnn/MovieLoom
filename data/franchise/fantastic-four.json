@@ -1,0 +1,142 @@
+{
+	"slug": "fantastic-four",
+	"name": "Fantastic Four films",
+	"kind": "franchise",
+	"wikidata": "Q3745432",
+	"description": "Every live-action Fantastic Four feature across its rights holders: an unreleased 1990s film, two Fox films, a Fox reboot and a Marvel Studios film.",
+	"orderNote": "releaseOrder restarts per continuity (the films are separate productions, not one chronology). No story order is claimed. MCU cameos of other-universe Fantastic Four members (Doctor Strange in the Multiverse of Madness, Deadpool & Wolverine) are not separate entries.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/Fantastic_Four_in_film",
+			"publisher": "Wikipedia",
+			"title": "Fantastic Four in film",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q3745432",
+			"publisher": "Wikimedia Foundation (Wikidata, CC0)",
+			"title": "Wikidata items for the Fantastic Four films (QIDs and US release dates checked via wbgetentities)",
+			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s3",
+			"url": "https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films",
+			"publisher": "Wikipedia",
+			"title": "List of Marvel Cinematic Universe films",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "constantin-1994",
+			"name": "Unreleased 1990s film",
+			"explanation": "A low-budget film made while the rights holder needed to keep the license; it was never officially released.",
+			"source": "s1",
+			"canon": false
+		},
+		{
+			"key": "fox-story",
+			"name": "Fox films by Tim Story",
+			"explanation": "The 2005 film and its 2007 sequel from 20th Century Fox.",
+			"source": "s1",
+			"canon": true
+		},
+		{
+			"key": "fox-reboot",
+			"name": "Fox reboot (2015)",
+			"explanation": "A separate reboot by Fox that ignores the earlier two films.",
+			"source": "s1",
+			"canon": true
+		},
+		{
+			"key": "mcu",
+			"name": "Marvel Cinematic Universe",
+			"explanation": "The Marvel Studios film, set on its own Earth within the MCU. Ordered in mcu.json.",
+			"source": "s3",
+			"canon": true
+		}
+	],
+	"links": [],
+	"entries": [
+		{
+			"title": "Fantastic Four",
+			"year": 2005,
+			"type": "film",
+			"qid": "Q224130",
+			"releaseDate": "2005-07-08",
+			"group": null,
+			"continuity": "fox-story",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s2",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Fantastic Four: Rise of the Silver Surfer",
+			"year": 2007,
+			"type": "film",
+			"qid": "Q390063",
+			"releaseDate": "2007-06-15",
+			"group": null,
+			"continuity": "fox-story",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s2",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "Fantastic Four",
+			"year": 2015,
+			"type": "film",
+			"qid": "Q16795448",
+			"releaseDate": "2015-08-07",
+			"group": null,
+			"continuity": "fox-reboot",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s2",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Fantastic Four: First Steps",
+			"year": 2025,
+			"type": "film",
+			"qid": "Q105105219",
+			"releaseDate": "2025-07-25",
+			"group": null,
+			"continuity": "mcu",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s3",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "MCU film set on Earth-828 in 1964; story position: see mcu.json.",
+			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Fantastic Four",
+			"year": 1994,
+			"type": "film",
+			"qid": "Q2628001",
+			"releaseDate": null,
+			"group": null,
+			"continuity": "constantin-1994",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "uncertain",
+			"note": "Never officially released. The year is unclear in the sources: one says it was produced in 1992, another dates it to 1994 (the year of its promotion and Wikidata's completion date).",
+			"verifiedOn": "2026-12-25"
+		}
+	]
+}

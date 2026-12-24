@@ -13,7 +13,7 @@ import {
 import type { Db } from '../db/types';
 import { norm } from '../ingest/match';
 
-const TYPES = ['film', 'tv', 'special', 'short', 'animated', 'upcoming'] as const;
+const TYPES = ['film', 'tv', 'special', 'short', 'upcoming'] as const;
 const CONFIDENCE = ['official', 'reviewed', 'uncertain'] as const;
 type EntryType = (typeof TYPES)[number];
 type Confidence = (typeof CONFIDENCE)[number];
@@ -252,7 +252,7 @@ export async function loadFranchise(db: Db, f: FranchiseFile): Promise<LoadRepor
 	);
 	const filmId = new Map<number, string>();
 	for (const [i, e] of f.entries.entries()) {
-		if (e.type !== 'film' && e.type !== 'animated') continue;
+		if (e.type !== 'film') continue;
 		if (e.qid && byQid.has(e.qid)) {
 			filmId.set(i, e.qid);
 			continue;
@@ -333,7 +333,7 @@ export async function loadFranchise(db: Db, f: FranchiseFile): Promise<LoadRepor
 		entries: f.entries.length,
 		matchedFilms: filmId.size,
 		unmatchedFilms: f.entries
-			.filter((e, i) => (e.type === 'film' || e.type === 'animated') && !filmId.has(i))
+			.filter((e, i) => e.type === 'film' && !filmId.has(i))
 			.map((e) => `${e.title} (${e.year ?? '?'})`)
 	};
 }

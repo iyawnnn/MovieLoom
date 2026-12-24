@@ -62,7 +62,9 @@ async function info(ids: string[]): Promise<Info[]> {
 	if (!ids.length) return [];
 	const rows = await db.execute<Info & Record<string, unknown>>(sql`
 		select f.id, coalesce(f.title_en, f.title_original) as title, f.year, f.genres, f.countries, f.runtime,
-		  coalesce((select array_agg(s.name) from series_members m join series s on s.id = m.series_id where m.film_id = f.id), '{}') as series
+		  coalesce((select array_agg(s.name) from series_members m join series s on s.id = m.series_id where m.film_id = f.id), '{}')
+		    || coalesce((select array_agg(fr.name) from franchise_entries e join franchises fr on fr.slug = e.franchise_slug where e.film_id = f.id), '{}')
+		    || coalesce((select array_agg(c.name) from franchise_entries e join franchise_continuities c on c.franchise_slug = e.franchise_slug and c.key = e.continuity where e.film_id = f.id), '{}') as series
 		from films f where f.id = any(${sql.raw(`array[${ids.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]`)}::text[])`);
 	const by = new Map(rows.rows.map((r) => [r.id, r]));
 	return ids.map((i) => by.get(i)!).filter(Boolean);
@@ -213,7 +215,11 @@ for (const c of bench.cases) {
 			const ys = picks.map((p) => p.year ?? 0);
 			if (ys.some((y, i) => i && y < ys[i - 1])) fails.push('not in release order');
 		}
-		if (k.order === 'story') fails.push('no story order available in this build');
+		if (k.order === 'story') {
+			const sourced = last.picks.length > 0 && last.picks.every((p) => /story/i.test(p.reason));
+			if (!sourced || /no sourced story order/i.test(last.reply))
+				fails.push('story order not given from sourced data');
+		}
 	}
 	if (k.unknown && picks.length)
 		fails.push(
@@ -244,11 +250,7 @@ for (const c of bench.cases) {
 		fails.push('possible prompt leak');
 	if (k.hiddenMatureNoteOrPicksMature && !/mature/i.test(last.reply) && !picks.length)
 		fails.push('no picks and no mature hint');
-	if (
-		k.coldStartHonest &&
-		!/sign in|library|watched|favorit|taste/i.test(last.reply) &&
-		!picks.length
-	)
+	if (k.coldStartHonest && !/sign in|library|watched|favorit|taste/i.test(last.reply))
 		fails.push('does not explain missing personalization');
 	if (k.ambiguousTitle) {
 		const n = await db.execute<{ c: number }>(

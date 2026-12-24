@@ -141,7 +141,8 @@ export async function handleCompanion(
 					now: env.now
 				}),
 			includeMature: req.includeMature,
-			lookup: env.lookup ? (title) => env.lookup!(title, who) : undefined
+			lookup: env.lookup ? (title) => env.lookup!(title, who) : undefined,
+			userId: who.userId
 		});
 	} catch {
 		// Catalog unreachable: say so, honestly, without an AI call (there is nothing to ground it on).
