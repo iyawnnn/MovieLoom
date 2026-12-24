@@ -4,6 +4,8 @@
 // the contact User-Agent, and a deadline so a slow upstream can never hold a serverless request open.
 import { createHash } from 'node:crypto';
 import type { UsageStore } from '../ai/budget';
+import { inArray } from 'drizzle-orm';
+import { films as filmsTable } from '../db/schema';
 import type { Db } from '../db/types';
 import { assignTiers } from '../enrich/tiers';
 import { isAdult } from '../policy/tier';
@@ -128,9 +130,22 @@ export async function importFilms(
 	if (o.deadline !== undefined && o.now() >= o.deadline) return [];
 	const evidence = parseEvidence(await runSparql(evidenceQuery(got), o), got);
 	await upsertFilms(db, films);
-	await saveEvidence(db, evidence, new Date(o.now()));
-	await assignTiers(db, { now: () => new Date(o.now()), only: got });
-	return got;
+	// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
+	// really stored get evidence and a tier, and only those are returned.
+	const stored = new Set(
+		(
+			await db.select({ id: filmsTable.id }).from(filmsTable).where(inArray(filmsTable.id, got))
+		).map((r) => r.id)
+	);
+	const kept = got.filter((id) => stored.has(id));
+	if (!kept.length) return [];
+	await saveEvidence(
+		db,
+		new Map([...evidence].filter(([id]) => stored.has(id))),
+		new Date(o.now())
+	);
+	await assignTiers(db, { now: () => new Date(o.now()), only: kept });
+	return kept;
 }
 
 // ---- quota ---------------------------------------------------------------------------------------------------------
