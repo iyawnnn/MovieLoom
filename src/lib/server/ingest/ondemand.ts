@@ -10,6 +10,7 @@ import type { Db } from '../db/types';
 import { assignTiers } from '../enrich/tiers';
 import { isAdult } from '../policy/tier';
 import { evidenceQuery, parseEvidence, saveEvidence } from './evidence';
+import { errorLabel } from '../security';
 import { norm } from './match';
 import {
 	normalizeBindings,
@@ -134,7 +135,8 @@ export async function importFilms(
 			await db.select({ id: filmsTable.id }).from(filmsTable).where(inArray(filmsTable.id, got))
 		).map((r) => r.id)
 	);
-	let added: string[] = [];
+	// Known before any write, so a failure at any later step (even the read after the upsert) still cleans up.
+	const added = got.filter((id) => !existing.has(id));
 	try {
 		await upsertFilms(db, films);
 		// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
@@ -145,7 +147,6 @@ export async function importFilms(
 			).map((r) => r.id)
 		);
 		const kept = got.filter((id) => stored.has(id));
-		added = kept.filter((id) => !existing.has(id));
 		if (!kept.length) return [];
 		await saveEvidence(
 			db,
@@ -168,7 +169,7 @@ export async function importFilms(
 						sql`not exists (select 1 from watch_events w where w.film_id = ${filmsTable.id})`
 					)
 				)
-				.catch(() => undefined);
+				.catch((err: unknown) => console.error('on-demand cleanup failed', errorLabel(err)));
 		throw e;
 	}
 }
