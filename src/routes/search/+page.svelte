@@ -17,7 +17,9 @@
 />
 
 <div class="page-x py-10">
-	<h1 class="title-display text-3xl">{data.q ? `Results for “${data.q}”` : 'Search'}</h1>
+	<h1 class="title-display text-3xl [overflow-wrap:anywhere]">
+		{data.q ? `Results for “${data.q}”` : 'Search'}
+	</h1>
 	{#if data.q.length >= 2 && !data.failed}
 		<p class="mt-2 text-ink-muted" role="status">
 			{data.films.length}

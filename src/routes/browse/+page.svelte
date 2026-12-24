@@ -104,13 +104,19 @@
 		/>
 	{:else if data.films.length === 0}
 		<EmptyState
-			title={active ? 'No films match these filters' : 'No films yet'}
-			description={active
-				? 'Remove a filter to see more.'
-				: 'The catalog is still being built. Check back soon.'}
+			title={data.total > 0
+				? 'That page is empty'
+				: active
+					? 'No films match these filters'
+					: 'No films yet'}
+			description={data.total > 0
+				? 'There are no more films on this page.'
+				: active
+					? 'Remove a filter to see more.'
+					: 'The catalog is still being built. Check back soon.'}
 		>
-			{#snippet actions()}{#if active}<Button href="/browse" variant="primary">
-						Clear filters
+			{#snippet actions()}{#if active || data.total > 0}<Button href={href(1)} variant="primary">
+						{data.total > 0 ? 'Back to page 1' : 'Clear filters'}
 					</Button>{/if}{/snippet}
 		</EmptyState>
 	{:else}

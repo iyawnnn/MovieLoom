@@ -16,7 +16,6 @@
 			src="https://www.youtube-nocookie.com/embed/{encodeURIComponent(videoId)}?autoplay=1&rel=0"
 			title="{title}, trailer"
 			allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-			allowfullscreen
 			referrerpolicy="strict-origin-when-cross-origin"
 			class="absolute inset-0 size-full"
 		></iframe>
@@ -36,3 +35,12 @@
 		</button>
 	{/if}
 </div>
+<p class="mt-1 text-sm text-ink-muted">
+	<a
+		href="https://www.youtube.com/watch?v={encodeURIComponent(videoId)}"
+		rel="noopener noreferrer"
+		class="inline-flex min-h-11 items-center underline"
+	>
+		Watch on YouTube
+	</a>
+</p>

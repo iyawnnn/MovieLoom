@@ -50,6 +50,7 @@
 	let remaining = $state<number | undefined>();
 	let input = $state<HTMLTextAreaElement>();
 	let errorBox = $state<HTMLDivElement>();
+	let logBox = $state<HTMLDivElement>();
 
 	const history = (from: Turn[]): HistoryTurn[] =>
 		from
@@ -80,22 +81,30 @@
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			const r = (await res.json()) as CompanionReply;
+			if (typeof r?.reply !== 'string' || !Array.isArray(r.picks)) throw new Error('bad reply');
 			turns.push({ role: 'assistant', text: r.reply, reply: r });
 			remaining = r.remaining;
-		} catch {
-			error = "Couldn't reach MovieLoom. Check your connection and try again.";
+			// The reply lands above the input; on a phone that is off screen unless we bring it into view.
+			await tick();
+			logBox?.querySelector(':scope > div:last-of-type')?.scrollIntoView({ block: 'start' });
+		} catch (e) {
+			error =
+				e instanceof Error && e.message === '429'
+					? 'MovieLoom is busy right now. Wait a moment and try again.'
+					: "Couldn't reach MovieLoom. Check your connection and try again.";
 			await tick();
 			errorBox?.focus();
 		} finally {
 			pending = false;
 		}
-		if (!error) input?.focus();
+		if (!error) input?.focus({ preventScroll: true });
 	}
 </script>
 
 <div class="grid gap-4">
 	<!-- The log is the live region: each new reply is announced once, in order. -->
 	<div
+		bind:this={logBox}
 		role="log"
 		aria-live="polite"
 		aria-relevant="additions"

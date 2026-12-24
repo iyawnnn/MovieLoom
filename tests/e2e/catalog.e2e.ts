@@ -31,3 +31,9 @@ test('browse and series never show a blank page', async ({ page }) => {
 		await expect(page.locator('h1')).toBeVisible();
 	}
 });
+
+test('a very long search query wraps instead of widening the page', async ({ page }) => {
+	await page.setViewportSize({ width: 360, height: 740 });
+	await page.goto('/search?q=' + 'a'.repeat(200));
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

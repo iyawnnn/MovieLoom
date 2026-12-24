@@ -13,9 +13,9 @@
 
 <SeoHead
 	title={s.name}
-	description="Viewing order for {s.name}. {allVerified
-		? 'Every step is source-verified.'
-		: 'Parts of the order are not verified.'}"
+	description={s.members.some((m) => m.ordinal !== null)
+		? `Viewing order for ${s.name}. ${allVerified ? 'Every step is source-verified.' : 'Parts of the order are not verified.'}`
+		: `Films in ${s.name}, listed by release year. The viewing order is not verified.`}
 	url={page.url.origin + '/series/' + encodeURIComponent(s.id)}
 	image={s.members.find((m) => m.film.posterUrl)?.film.posterUrl}
 />

@@ -19,7 +19,7 @@
 		type="checkbox"
 		bind:checked={on}
 		onchange={change}
-		class="mt-1 size-5 accent-amber"
+		class="mt-1 size-5 shrink-0 accent-amber"
 		aria-describedby="{uid}-d"
 	/>
 	<div>

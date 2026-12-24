@@ -52,6 +52,14 @@ describe('library flags', () => {
 		expect((await rows('A'))[0].rating).toBeNull();
 	});
 
+	it('refuses tier C films and hides ones that became tier C', async () => {
+		await db.insert(s.films).values({ id: 'Q9', titleOriginal: 'Nine', tier: 'C' });
+		await expect(setWatchlist(db, 'A', 'Q9', true)).rejects.toThrow('unknown film');
+		await setWatchlist(db, 'A', 'Q1', true);
+		await db.update(s.films).set({ tier: 'C' }).where(eq(s.films.id, 'Q1'));
+		expect((await getLibrary(db, 'A')).watchlist).toHaveLength(0);
+	});
+
 	it('rejects unknown films', async () => {
 		await expect(setWatchlist(db, 'A', 'nope', true)).rejects.toThrow('unknown film');
 		await expect(setFavorite(db, 'A', 'nope', true)).rejects.toThrow('unknown film');

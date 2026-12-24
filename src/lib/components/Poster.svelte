@@ -67,7 +67,7 @@
 
 <div
 	bind:this={frame}
-	class="relative aspect-[2/3] w-full overflow-hidden rounded-md bg-raised shadow-lift {extra}"
+	class="@container relative aspect-[2/3] w-full overflow-hidden rounded-md bg-raised shadow-lift {extra}"
 	style:background-image={lqip && !loaded ? `url("${lqip}")` : undefined}
 	style:background-size="cover"
 >
@@ -106,12 +106,16 @@
 		<div
 			role="img"
 			aria-label="{label}, no poster available"
-			class="grain grid size-full content-between bg-gradient-to-b from-raised to-surface p-3 text-left"
+			class="grain grid size-full content-between bg-gradient-to-b from-raised to-surface p-3 text-left @max-[8rem]:p-1.5"
 		>
-			<span class="eyebrow">No poster</span>
-			<span class="title-display text-lg leading-tight [overflow-wrap:anywhere] text-ink">
+			<span class="eyebrow @max-[8rem]:hidden">No poster</span>
+			<span
+				class="title-display text-lg leading-tight [overflow-wrap:anywhere] text-ink @max-[8rem]:text-xs"
+			>
 				{film.title}
-				{#if film.year}<span class="mt-1 block font-sans text-xs font-normal text-ink-muted">
+				{#if film.year}<span
+						class="mt-1 block font-sans text-xs font-normal text-ink-muted @max-[8rem]:hidden"
+					>
 						{film.year}
 					</span>{/if}
 			</span>

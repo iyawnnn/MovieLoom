@@ -1,6 +1,6 @@
 // User library logic (CP-08). userId always comes from the server session, never from client input.
 // No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
-import { and, count, desc, eq, max, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, max, ne, sql, type SQL } from 'drizzle-orm';
 import { films, library, usage, user, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 import { imageUrl } from '../catalog/images';
@@ -17,7 +17,11 @@ const summary = {
 };
 
 async function assertFilm(db: Db, filmId: string) {
-	const [f] = await db.select({ id: films.id }).from(films).where(eq(films.id, filmId));
+	// Tier C (adult signal) films are never served, so they cannot be saved either (a crafted POST would list one).
+	const [f] = await db
+		.select({ id: films.id })
+		.from(films)
+		.where(and(eq(films.id, filmId), ne(films.tier, 'C')));
 	if (!f) throw new Error('unknown film');
 }
 
@@ -90,7 +94,7 @@ export async function getLibrary(db: Db, userId: string) {
 			.select({ ...summary, rating: library.rating })
 			.from(library)
 			.innerJoin(films, eq(films.id, library.filmId))
-			.where(and(eq(library.userId, userId), flag))
+			.where(and(eq(library.userId, userId), flag, ne(films.tier, 'C')))
 			.orderBy(desc(library.updatedAt));
 	const [watchlist, favorites, rated, watched] = await Promise.all([
 		flagged(eq(library.watchlist, true)),
@@ -100,7 +104,7 @@ export async function getLibrary(db: Db, userId: string) {
 			.select({ ...summary, count: count(), last: max(watchEvents.watchedOn) })
 			.from(watchEvents)
 			.innerJoin(films, eq(films.id, watchEvents.filmId))
-			.where(eq(watchEvents.userId, userId))
+			.where(and(eq(watchEvents.userId, userId), ne(films.tier, 'C')))
 			.groupBy(films.id)
 			.orderBy(desc(max(watchEvents.createdAt)))
 	]);
