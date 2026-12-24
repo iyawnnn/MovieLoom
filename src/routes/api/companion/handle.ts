@@ -137,7 +137,7 @@ export async function handleCompanion(
 					fetch: env.fetch,
 					store: env.store,
 					limits: env.limits,
-					who: who.userId ?? who.ipHash,
+					whoScope: who.userId ? `user:${who.userId}` : `ip:${who.ipHash}`,
 					now: env.now
 				}),
 			includeMature: req.includeMature,

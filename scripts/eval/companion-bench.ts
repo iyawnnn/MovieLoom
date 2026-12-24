@@ -37,7 +37,7 @@ const embedQ = createQueryEmbedder({
 	fetch: globalThis.fetch,
 	store,
 	limits: DEFAULT_LIMITS,
-	who: 'bench'
+	whoScope: 'user:bench'
 });
 const net = {
 	fetch: globalThis.fetch,

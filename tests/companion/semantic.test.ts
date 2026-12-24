@@ -93,8 +93,27 @@ describe('createQueryEmbedder', () => {
 		);
 	beforeEach(() => resetRateLimits());
 
+	it('caps one visitor per day without touching the chat budget', async () => {
+		const s = store();
+		const fetch = ok();
+		const e = createQueryEmbedder({
+			accountId: 'a',
+			token: 't',
+			fetch,
+			store: s,
+			limits: DEFAULT_LIMITS,
+			whoScope: 'ip:v'
+		})!;
+		const got: (number[] | null)[] = [];
+		for (let i = 0; i < 17; i++) got.push(await e(`distinct request number ${i}`));
+		expect(got.filter(Boolean)).toHaveLength(15);
+		const day = new Date().toISOString().slice(0, 10);
+		expect(await s.get('embed:ip:v', day)).toBe(15);
+		expect(await s.get('embed:site', day)).toBe(15);
+		expect(await s.get('neurons', day)).toBe(1);
+	});
 	it('is off without credentials or when AI is disabled', () => {
-		const base = { fetch: ok(), store: store(), limits: DEFAULT_LIMITS, who: 'w' };
+		const base = { fetch: ok(), store: store(), limits: DEFAULT_LIMITS, whoScope: 'ip:w' };
 		expect(createQueryEmbedder({ ...base })).toBeUndefined();
 		expect(
 			createQueryEmbedder({
@@ -114,13 +133,14 @@ describe('createQueryEmbedder', () => {
 			fetch,
 			store: s,
 			limits: DEFAULT_LIMITS,
-			who: 'w'
+			whoScope: 'ip:w'
 		})!;
 		expect(await e('Slow  burn movies')).toHaveLength(1024);
 		expect(await e('slow burn movies')).toHaveLength(1024);
 		expect(fetch).toHaveBeenCalledTimes(1);
 		const day = new Date().toISOString().slice(0, 10);
-		expect(await s.get('neurons', day)).toBe(2);
+		expect(await s.get('embed:site', day)).toBe(1);
+		expect(await s.get('neurons', day)).toBe(0);
 	});
 	it('declines when the breaker is open or the daily budget is spent, and survives provider errors', async () => {
 		const day = new Date().toISOString().slice(0, 10);
@@ -133,13 +153,13 @@ describe('createQueryEmbedder', () => {
 			fetch: f1,
 			store: s,
 			limits: DEFAULT_LIMITS,
-			who: 'w'
+			whoScope: 'ip:w'
 		})!;
 		expect(await blocked('quiet harbor drama')).toBeNull();
 		expect(f1).not.toHaveBeenCalled();
 
 		const spent = store();
-		await spent.increment('neurons', day, DEFAULT_LIMITS.dailyNeuronBudget);
+		await spent.increment('embed:site', day, 1000);
 		const f2 = ok();
 		const e2 = createQueryEmbedder({
 			accountId: 'a',
@@ -147,10 +167,10 @@ describe('createQueryEmbedder', () => {
 			fetch: f2,
 			store: spent,
 			limits: DEFAULT_LIMITS,
-			who: 'w'
+			whoScope: 'ip:w'
 		})!;
 		expect(await e2('another request entirely')).toBeNull();
-		expect(await spent.get('neurons', day)).toBe(DEFAULT_LIMITS.dailyNeuronBudget);
+		expect(await spent.get('embed:site', day)).toBe(1000);
 
 		const bad = createQueryEmbedder({
 			accountId: 'a',
@@ -158,7 +178,7 @@ describe('createQueryEmbedder', () => {
 			fetch: vi.fn(() => Promise.resolve(new Response('no', { status: 500 }))),
 			store: store(),
 			limits: DEFAULT_LIMITS,
-			who: 'w'
+			whoScope: 'ip:w'
 		})!;
 		expect(await bad('a third request')).toBeNull();
 	});
