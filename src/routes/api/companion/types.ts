@@ -32,6 +32,8 @@ export interface CompanionReply {
 	remaining?: number;
 	/** Close matches held back by the Mature setting (a count; never named). Absent when none or when it is on. */
 	hiddenMature?: number;
+	/** 'library': picked from this viewer's own library. 'watched': general picks with their watched films left out. */
+	personal?: 'library' | 'watched';
 }
 export interface HistoryTurn {
 	role: 'user' | 'assistant';

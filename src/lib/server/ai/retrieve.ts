@@ -14,6 +14,7 @@ import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common'
 import { credits, films, people, related, series, seriesMembers } from '../db/schema';
 import type { Db } from '../db/types';
 import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise/companion';
+import { getForYou } from '../library/for-you';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
 import { genreStems, parseQuery, type Filter } from '../reco/parse';
@@ -42,7 +43,9 @@ export type Note =
 	| { kind: 'imported'; title: string }
 	| { kind: 'corrected'; from: string; to: string }
 	| { kind: 'lookup_limited' }
-	| FranchiseNote;
+	| FranchiseNote
+	/** A request for "something to watch" that could not be personal: not signed in, or too little in the library. */
+	| { kind: 'not_personal'; signedIn: boolean };
 
 export interface Retrieved {
 	candidates: Candidate[];
@@ -55,6 +58,8 @@ export interface Retrieved {
 	/** Fixed "why" text for picks chosen through an anchor ("Like X: ..."); the model cannot know it. */
 	reasons: Map<string, string>;
 	notes: Note[];
+	/** How this answer used the viewer's own library, so the reply can say so: never set for a signed-out viewer. */
+	personal?: 'library' | 'watched';
 }
 
 /** The part of a sentence that names a film: a quoted span, else what follows "similar to" and friends. */
@@ -64,6 +69,17 @@ export function titleQuery(text: string): { query: string; similar: boolean } {
 }
 
 const NEEDED = 12;
+async function hasWatched(db: Db, userId: string): Promise<boolean> {
+	const r = (await db.execute(
+		sql`select 1 as x from watch_events where user_id = ${userId} limit 1`
+	)) as { rows: unknown[] };
+	return r.rows.length > 0;
+}
+const REWATCH =
+	/\b(?:again|re-?watch\w*|watched before|seen before|already seen|ulit|uli(?:tin)?)\b/i;
+/** "Recommend me something": no film, person or genre named, so the viewer's own library is the only thing to go on. */
+const PICK_FOR_ME =
+	/\b(?:recommend\w*|suggest\w*|surprise me|what (?:should|can|to) i (?:watch|see)|something to watch|anything good|any good|i(?:'| a)?m bored|bored|movie (?:for|tonight)|ano (?:ang )?(?:maganda|panoorin)|irekomenda|mungkahi)\b/i;
 const POOL_LIMIT = 3000;
 const norm = (s: string) =>
 	s
@@ -383,6 +399,24 @@ export async function retrieveCandidates(
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	for (const g of f.excludeGenres ?? []) where.push(sql`not ${anyOf(genreStems(g).map(like))}`);
 	if (shown.length) where.push(sql`${films.id} not in (${idList(shown)})`);
+	// Recommendations skip what this viewer has watched (their own log only: the subquery is keyed by the session user),
+	// unless they ask to see something again. Title, person and franchise lookups are not recommendations and keep it.
+	const skipWatched = !!o.userId && !REWATCH.test(text);
+	if (skipWatched)
+		where.push(
+			sql`not exists (select 1 from watch_events w where w.user_id = ${o.userId} and w.film_id = ${films.id})`
+		);
+
+	// A bare "recommend me something": short, no title, genre, place or length in it. The viewer's library decides, or the
+	// answer says it cannot (below). Meaning-based search is skipped for it: such a sentence is close to no film in particular.
+	const bare =
+		!req.similar &&
+		req.query.trim() === text.trim() &&
+		text.trim().split(/\s+/).length <= 12 &&
+		PICK_FOR_ME.test(text) &&
+		!/\b(?:ignore|instructions?|prompt|system)\b/i.test(text) &&
+		!describe(f).length &&
+		!(f.countries?.length || f.maxRuntime || f.excludeGenres?.length);
 
 	// ---- 1. "like X"
 	let anchor: Awaited<ReturnType<typeof resolveAnchor>> = null;
@@ -487,7 +521,8 @@ export async function retrieveCandidates(
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
 	if (!match && !req.similar) {
 		if (f.genres.length) where.unshift(anyOf(genrePreds));
-		if (where.length) {
+		// The watched filter alone is not a request for anything: only the viewer's own words make this a listing.
+		if (where.length > (skipWatched ? 1 : 0)) {
 			const rank = sql`(${sql.join(
 				[...genrePreds, ...themePreds].map((p) => sql`(case when ${p} then 1 else 0 end)`),
 				sql` + `
@@ -574,7 +609,7 @@ export async function retrieveCandidates(
 					notes.push({ kind: 'lookup_limited' });
 			}
 			// A description rather than a title ("slow burn, atmospheric"): rank by meaning, inside the stated constraints.
-			if (o.semantic && !hits.some(known) && !namesSomething(text)) {
+			if (o.semantic && !bare && !hits.some(known) && !namesSomething(text)) {
 				const v = await o.semantic(text).catch(() => null);
 				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 40 }) : [];
 				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
@@ -599,6 +634,50 @@ export async function retrieveCandidates(
 			for (const s of hits) found.set(s.id, s);
 		}
 	}
+
+	let personal: Retrieved['personal'];
+	if (bare && !structured) {
+		const mine = o.userId
+			? (
+					await getForYou(db, o.userId, {
+						includeMature: o.includeMature,
+						limit: NEEDED + shown.length
+					})
+				).filter((i) => !shown.includes(i.film.id))
+			: [];
+		if (mine.length) {
+			found.clear();
+			reasons.clear();
+			for (const i of mine.slice(0, NEEDED)) {
+				found.set(i.film.id, i.film);
+				reasons.set(i.film.id, i.reason);
+			}
+			match = { kind: 'personal' };
+			structured = true;
+			personal = 'library';
+		} else {
+			notes.push({ kind: 'not_personal', signedIn: !!o.userId });
+			// The most documented films in the catalog (the same notability measure as the shelves), minus anything already
+			// shown or watched: general, and said to be.
+			const rows = await db
+				.select(summaryCols)
+				.from(films)
+				.where(and(visible(opts), ...where))
+				.orderBy(desc(NOTABLE), posterFirst, asc(films.id))
+				.limit(NEEDED);
+			if (rows.length) {
+				found.clear();
+				reasons.clear();
+				for (const r of rows) {
+					found.set(r.id, toSummary(r));
+					reasons.set(r.id, 'Widely documented in the catalog');
+				}
+				match = { kind: 'general' };
+				structured = true;
+				if (skipWatched && (await hasWatched(db, o.userId!))) personal = 'watched';
+			}
+		}
+	} else if (skipWatched && structured && (await hasWatched(db, o.userId!))) personal = 'watched';
 
 	for (const id of shown) found.delete(id); // title and anchor paths do not carry the SQL filter
 	const ids = [...found.keys()];
@@ -632,5 +711,13 @@ export async function retrieveCandidates(
 		for (const [id, s] of found) if (s.tier !== 'A') found.delete(id);
 	}
 	if (req.similar && !anchor) match = { kind: 'missing', title: req.query.slice(0, 80) };
-	return { candidates, films: found, structured, match, reasons, notes };
+	return {
+		candidates,
+		films: found,
+		structured,
+		match,
+		reasons,
+		notes,
+		...(personal ? { personal } : {})
+	};
 }

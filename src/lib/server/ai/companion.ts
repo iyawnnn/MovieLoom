@@ -95,6 +95,8 @@ export type Match =
 	| { kind: 'franchise'; name: string }
 	| { kind: 'title' }
 	| { kind: 'described' }
+	| { kind: 'personal' }
+	| { kind: 'general' }
 	| { kind: 'loose' }
 	| { kind: 'missing'; title: string };
 
@@ -106,6 +108,8 @@ const TEMPLATE: Record<
 		franchise: (t: string) => string;
 		title: string;
 		described: string;
+		personal: string;
+		general: string;
 		loose: string;
 		none: string;
 		missing: (t: string) => string;
@@ -118,6 +122,8 @@ const TEMPLATE: Record<
 		franchise: (t) => `Here are films from the ${t} franchise in the MovieLoom catalog:`,
 		title: 'Here is what the MovieLoom catalog has for that:',
 		described: 'These MovieLoom films come closest to what you described:',
+		personal: 'Based on what you have watched, rated and saved, these look like a good fit:',
+		general: 'Here are some widely documented films from the MovieLoom catalog:',
 		loose:
 			"I couldn't find a close match in the MovieLoom catalog, but these are well-regarded films you can browse:",
 		none: "I couldn't find a matching film in the MovieLoom catalog.",
@@ -131,6 +137,8 @@ const TEMPLATE: Record<
 		franchise: (t) => `Narito ang mga pelikula ng ${t} sa katalogo ng MovieLoom:`,
 		title: 'Narito ang mayroon sa katalogo ng MovieLoom para diyan:',
 		described: 'Ito ang mga pelikula sa MovieLoom na pinakamalapit sa inilarawan mo:',
+		personal: 'Batay sa mga napanood, na-rate at na-save mo, mukhang bagay sa iyo ang mga ito:',
+		general: 'Narito ang ilang kilalang pelikula mula sa katalogo ng MovieLoom:',
 		loose:
 			'Wala akong nahanap na malapit na tugma sa katalogo ng MovieLoom, pero ito ang ilang kilalang pelikula na maaari mong tingnan:',
 		none: 'Wala akong nahanap na tugmang pelikula sa katalogo ng MovieLoom.',
@@ -144,6 +152,8 @@ const TEMPLATE: Record<
 		franchise: (t) => `Eto yung mga movies ng ${t} sa MovieLoom catalog:`,
 		title: 'Eto yung meron sa MovieLoom catalog para diyan:',
 		described: 'Eto yung mga movies sa MovieLoom na pinaka-close sa description mo:',
+		personal: 'Base sa mga napanood, na-rate at na-save mo, mukhang bagay sa iyo ito:',
+		general: 'Eto yung ilang kilalang movies sa MovieLoom catalog:',
 		loose:
 			'Wala akong nahanap na close match sa MovieLoom catalog, pero eto yung ilang well-regarded na movies na pwede mong i-browse:',
 		none: 'Sorry, wala akong nahanap na match sa MovieLoom catalog.',
@@ -188,7 +198,11 @@ export function fallback(lang: Lang, films: Candidate[], match: Match = { kind: 
 						? t.title
 						: match.kind === 'described'
 							? t.described
-							: t.loose;
+							: match.kind === 'personal'
+								? t.personal
+								: match.kind === 'general'
+									? t.general
+									: t.loose;
 	return {
 		reply: `${lead} ${top.map(line).join('; ')}.`,
 		// A franchise answer lists its entries; other answers stay a short shortlist.

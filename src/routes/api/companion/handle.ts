@@ -177,6 +177,7 @@ export async function handleCompanion(
 			notFound: answer.not_found || !picks.length,
 			mode,
 			...(hiddenMature ? { hiddenMature } : {}),
+			...(retrieved?.personal ? { personal: retrieved.personal } : {}),
 			...(why ? { why } : {}),
 			...(remaining === undefined ? {} : { remaining })
 		};

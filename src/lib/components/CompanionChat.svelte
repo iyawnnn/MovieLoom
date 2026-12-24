@@ -141,6 +141,13 @@
 						</p>
 					{/if}
 					{#if t.reply.picks.length}<CompanionPicks picks={t.reply.picks} />{/if}
+					{#if t.reply.personal && t.reply.picks.length}
+						<p class="mt-2 text-sm text-ink-muted">
+							{t.reply.personal === 'library'
+								? 'Chosen from your own library.'
+								: 'General picks, with films you have watched left out.'}
+						</p>
+					{/if}
 					{#if t.reply.hiddenMature && i === turns.length - 1 && turns[i - 1]?.role === 'user'}
 						<div class="mt-3">
 							<Button variant="secondary" onclick={() => showMature(turns[i - 1].text)}>

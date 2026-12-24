@@ -414,6 +414,18 @@
 			"cat": "vague",
 			"t": ["mind-bending movies about time travel"],
 			"k": { "minPicks": 3 }
+		},
+		{
+			"id": "pers-ph-like",
+			"cat": "personal",
+			"t": ["Something Filipino like Saving Sally"],
+			"k": { "anchor": ["Saving Sally", 2016], "country": "Philippines", "minPicks": 3 }
+		},
+		{
+			"id": "pers-bare",
+			"cat": "personal",
+			"t": ["recommend me something to watch"],
+			"k": { "minPicks": 3, "coldStartHonest": true }
 		}
 	]
 }

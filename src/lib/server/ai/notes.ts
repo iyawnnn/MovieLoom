@@ -12,6 +12,7 @@ const TEXT: Record<
 		noStory: string;
 		signIn: string;
 		done: string;
+		general: (signedIn: boolean) => string;
 	}
 > = {
 	en: {
@@ -24,7 +25,11 @@ const TEXT: Record<
 		noStory: 'I have no sourced story order for this one, so these are in release order instead.',
 		signIn:
 			'I can not see what you have watched, so this starts from the beginning. Sign in to have it pick up where you left off.',
-		done: 'You have watched every film of this one that the catalog holds, so here is the whole list.'
+		done: 'You have watched every film of this one that the catalog holds, so here is the whole list.',
+		general: (signedIn) =>
+			signedIn
+				? 'I do not know your taste yet (rate, favorite or mark at least 3 films as watched), so these are general picks, not personal ones.'
+				: 'These are general picks, not personal ones. Sign in and add films to your library to get picks that fit your taste.'
 	},
 	tl: {
 		hidden: (n) =>
@@ -37,7 +42,11 @@ const TEXT: Record<
 			'Wala akong may-sources na story order para dito, kaya ayon sa petsa ng labas ang pagkakasunod-sunod.',
 		signIn:
 			'Hindi ko nakikita kung ano ang napanood mo, kaya mula sa simula ito. Mag-sign in para ituloy ko kung saan ka huminto.',
-		done: 'Napanood mo na ang lahat ng pelikula nito na nasa katalogo, kaya narito ang buong listahan.'
+		done: 'Napanood mo na ang lahat ng pelikula nito na nasa katalogo, kaya narito ang buong listahan.',
+		general: (signedIn) =>
+			signedIn
+				? 'Hindi ko pa alam ang panlasa mo (mag-rate, mag-favorite o mag-mark ng hindi bababa sa 3 pelikula bilang napanood), kaya pangkalahatang mungkahi ito, hindi personal.'
+				: 'Pangkalahatang mungkahi ito, hindi personal. Mag-sign in at magdagdag ng mga pelikula sa library para sa mungkahing akma sa panlasa mo.'
 	},
 	taglish: {
 		hidden: (n) =>
@@ -50,7 +59,11 @@ const TEXT: Record<
 			'Wala akong sourced na story order para dito, kaya release order muna ang pagkakasunod.',
 		signIn:
 			'Hindi ko nakikita kung ano na yung napanood mo, kaya sa simula tayo magsisimula. Mag-sign in para ituloy ko kung saan ka huminto.',
-		done: 'Napanood mo na lahat ng movies nito na nasa catalog, kaya eto yung buong list.'
+		done: 'Napanood mo na lahat ng movies nito na nasa catalog, kaya eto yung buong list.',
+		general: (signedIn) =>
+			signedIn
+				? 'Hindi ko pa alam ang taste mo (mag-rate, mag-favorite o mag-mark ng at least 3 movies as watched), kaya general picks ito, hindi personal.'
+				: 'General picks ito, hindi personal. Mag-sign in at mag-add ng movies sa library para sa picks na bagay sa taste mo.'
 	}
 };
 
@@ -72,7 +85,9 @@ export function renderNotes(lang: Lang, notes: Note[]): string {
 								? t.signIn
 								: n.kind === 'franchise_done'
 									? t.done
-									: t.limited
+									: n.kind === 'not_personal'
+										? t.general(n.signedIn)
+										: t.limited
 		)
 		.join(' ');
 }

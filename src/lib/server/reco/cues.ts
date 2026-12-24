@@ -123,8 +123,30 @@ function afterCue(tokens: Token[]): number {
 		}
 		if (best) return i + best;
 	}
+	// "something Filipino like <title>": one descriptive word may sit between the noun and "like"; a pronoun there
+	// ("movies I like") makes it a taste statement instead.
+	for (let i = 0; i + 2 < tokens.length - 1; i++)
+		if (GAP_NOUN.has(tokens[i].n) && tokens[i + 2].n === 'like' && !GAP_STOP.has(tokens[i + 1].n))
+			return i + 3;
 	return -1;
 }
+const GAP_NOUN = new Set(['something', 'anything', 'stuff', 'movie', 'movies', 'film', 'films']);
+const GAP_STOP = new Set([
+	'i',
+	'you',
+	'we',
+	'they',
+	'people',
+	'he',
+	'she',
+	'ko',
+	'mo',
+	'natin',
+	'to',
+	'that',
+	'which',
+	'who'
+]);
 
 export interface TitleRequest {
 	/** What the request names, cleaned of trailing chatter. For a plain request it is the whole text. */
