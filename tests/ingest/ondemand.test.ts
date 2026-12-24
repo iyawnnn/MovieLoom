@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { films } from '../../src/lib/server/db/schema';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import { createResolver, findFilmIds, type Net } from '../../src/lib/server/ingest/ondemand';
@@ -142,6 +142,28 @@ describe('createResolver', () => {
 		await make(w)('Imported Thriller Two', { ipHash: 'h2' });
 		const [f] = await db.select().from(films).where(eq(films.id, 'Q101'));
 		expect(f).toMatchObject({ tier: 'B', mature: false });
+	});
+	it('stores nothing for an adult-labelled film, and nothing when the time box runs out before its evidence', async () => {
+		const adult = wikidata({
+			en: [{ id: 'Q300' }],
+			films: { Q300: 90 },
+			detail: [row('Q300', { genreLabel: 'erotic film', labelEn: 'Adult Title' })]
+		});
+		expect(await make(adult)('Adult Title', { ipHash: 'a1' })).toEqual({ status: 'miss' });
+		const late = wikidata({ en: [{ id: 'Q301' }], films: { Q301: 90 }, detail: [row('Q301')] });
+		const slow = createResolver({
+			db,
+			store: createDbUsageStore(db),
+			net: net(late.fetch),
+			now,
+			budgetMs: 0
+		});
+		expect(await slow('Late Title', { ipHash: 'a2' })).toEqual({ status: 'miss' });
+		const stored = await db
+			.select({ id: films.id })
+			.from(films)
+			.where(inArray(films.id, ['Q300', 'Q301']));
+		expect(stored).toEqual([]);
 	});
 	it('remembers a miss for the day and makes no call the second time', async () => {
 		const w = wikidata({});

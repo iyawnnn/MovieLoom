@@ -63,3 +63,15 @@ describe('fetchProfileImage', () => {
 		expect(await fetchProfileImage(GOOD, { fetch: f })).toEqual({ ok: false });
 	});
 });
+
+describe('avatar address', () => {
+	it('is versioned per picture, so two accounts never share a cached address', async () => {
+		const { avatarHref, avatarVersion } = await import('../../src/lib/server/avatar');
+		const a = 'https://lh3.googleusercontent.com/a/AAA=s96-c';
+		const b = 'https://lh3.googleusercontent.com/a/BBB=s96-c';
+		expect(avatarHref(a)).toBe(`/avatar?v=${avatarVersion(a)}`);
+		expect(avatarHref(a)).not.toBe(avatarHref(b));
+		expect(avatarHref('https://evil.example/x.png')).toBeNull();
+		expect(avatarHref(null)).toBeNull();
+	});
+});

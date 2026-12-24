@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import type { UsageStore } from '../ai/budget';
 import type { Db } from '../db/types';
 import { assignTiers } from '../enrich/tiers';
+import { isAdult } from '../policy/tier';
 import { evidenceQuery, parseEvidence, saveEvidence } from './evidence';
 import { norm } from './match';
 import {
@@ -117,16 +118,18 @@ export async function importFilms(
 ): Promise<string[]> {
 	const todo = ids.filter(isQid).slice(0, 3);
 	if (!todo.length) return [];
-	const films = normalizeBindings(await runSparql(qidBatchQuery(todo), o));
-	await upsertFilms(db, films);
+	// Adult-labelled films are never stored, and nothing is stored before its evidence is in hand: a lookup that cannot
+	// finish inside the time box imports nothing, so no film ever sits in the catalog unclassified.
+	const films = normalizeBindings(await runSparql(qidBatchQuery(todo), o)).filter(
+		(f) => !isAdult({ cert: null, genres: f.genres })
+	);
 	const got = films.map((f) => f.id);
-	// Evidence and tier are optional steps in the time box: a film that misses them stays tier B, which is the safe
-	// side (search and direct link only) until the nightly evidence and tier jobs reach it.
-	if (got.length && (o.deadline === undefined || o.now() < o.deadline)) {
-		const rows = await runSparql(evidenceQuery(got), o);
-		await saveEvidence(db, parseEvidence(rows, got), new Date(o.now()));
-		await assignTiers(db, { now: () => new Date(o.now()), only: got });
-	}
+	if (!got.length) return [];
+	if (o.deadline !== undefined && o.now() >= o.deadline) return [];
+	const evidence = parseEvidence(await runSparql(evidenceQuery(got), o), got);
+	await upsertFilms(db, films);
+	await saveEvidence(db, evidence, new Date(o.now()));
+	await assignTiers(db, { now: () => new Date(o.now()), only: got });
 	return got;
 }
 
@@ -208,6 +211,9 @@ export function createResolver(d: ResolverDeps) {
 		const net: Net = {
 			...d.net,
 			retries: 1,
+			// A retry's wait counts against the time box too.
+			sleep: (ms) =>
+				ms >= hard - d.net.now() ? Promise.reject(new Error('lookup time box')) : d.net.sleep(ms),
 			fetch: (url, init) => {
 				const left = hard - d.net.now();
 				if (left <= 0) return Promise.reject(new Error('lookup time box'));

@@ -1,6 +1,8 @@
 // The signed-in user's Google profile picture, served from our own origin. The CSP allows no third-party image host
 // (docs/ARTWORK.md), so the browser never contacts Google: the server fetches the one stored URL and the browser caches it.
 
+import { createHash } from 'node:crypto';
+
 /** Only Google's avatar CDN (lh3.googleusercontent.com and its siblings). */
 const HOST = /^lh\d\.googleusercontent\.com$/;
 const PATH = /^\/[A-Za-z0-9/._=-]+$/;
@@ -28,6 +30,15 @@ export function parseAvatarSource(raw: string | null | undefined): URL | null {
 		PATH.test(u.pathname);
 	return ok ? u : null;
 }
+
+/**
+ * The picture's address inside our own origin. The version is a hash of the stored URL, so two accounts never share a
+ * cached address on one browser and a changed picture gets a new one; the route refuses any other version.
+ */
+export const avatarVersion = (image: string) =>
+	createHash('sha256').update(image).digest('base64url').slice(0, 16);
+export const avatarHref = (image: string | null | undefined) =>
+	image && parseAvatarSource(image) ? `/avatar?v=${avatarVersion(image)}` : null;
 
 export type AvatarResult = { ok: true; bytes: Uint8Array; type: string } | { ok: false };
 
