@@ -265,18 +265,18 @@ Trigger: the beta answered "movies like Shutter Island" with no films. Root caus
 
 Scope: owner's "comprehensive product improvement" brief (search, recommendation engine, catalog, franchise system, personalization, redesign, audit, evaluation). Branch `v2` only. Checkpoints below are CP0 to CP9 of that brief, not the original build CPs. Resume from the first row not marked done.
 
-| CP  | Name                         | Status |
-| --- | ---------------------------- | ------ |
-| 0   | Baseline                     | done   |
-| 1   | Intelligent search           | done   |
-| 2   | Recommendation engine        | done   |
-| 3   | Catalog coverage, provenance | done   |
-| 4   | Franchise and universes      | done   |
-| 5   | Personalization              | done   |
-| 6   | UI redesign                  | todo   |
-| 7   | Architecture and cost audit  | done   |
-| 8   | Independent evaluation       | todo   |
-| 9   | Deploy and report            | todo   |
+| CP  | Name                         | Status                                     |
+| --- | ---------------------------- | ------------------------------------------ |
+| 0   | Baseline                     | done                                       |
+| 1   | Intelligent search           | done                                       |
+| 2   | Recommendation engine        | done                                       |
+| 3   | Catalog coverage, provenance | done                                       |
+| 4   | Franchise and universes      | done                                       |
+| 5   | Personalization              | done                                       |
+| 6   | UI redesign                  | todo                                       |
+| 7   | Architecture and cost audit  | done                                       |
+| 8   | Independent evaluation       | local done, deployed-preview tests pending |
+| 9   | Deploy and report            | todo                                       |
 
 ### CP0 baseline (2026-12-25, commit of this section)
 
@@ -364,3 +364,36 @@ Also found while running live: a model reply that ends "..., I recommend." with 
 - Not measured: Neon compute-hours under real traffic; cold-start latency on the deployed preview (CP8/CP9).
 
 **Limits to say out loud:** quotas are shared across all visitors, so a handful of accounts can exhaust AI, lookups or new artwork for a day (they degrade to templates and placeholders); rate limiting for `/search` and suggestions is only as good as the CDN cache and per-instance memory; the audit was static plus unit tests, with no live penetration test.
+
+## CP8: independent evaluation (2026-12-25)
+
+**What was run (all local, against the shared dev database; nothing on the deployed preview yet).**
+
+| Evaluation                                                                            | Cases          | Result                                                                                                                                                     |
+| ------------------------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Search bench (`scripts/eval/search-bench.ts`)                                         | 30             | Year 10/10, same-title 3/3, person 7/8, franchise 6/6 (5 top-1), natural-language 0/3. Misses: two Mature titles, one actress, three descriptive sentences |
+| Companion bench, catalog only (`companion-bench.ts --semantic`)                       | 69 (3 skipped) | 63 pass, 3 fail. Fails are catalog data, not logic: Scary Movie 4 tagged horror, only 2 Filipino horror films, one romcom mis-dated                        |
+| Companion bench with live Workers AI (`--ai --max-ai 12`)                             | 12 live turns  | Replies grounded, Tagalog and Taglish answered in kind, no invented titles. One defect found live ("..., I recommend." with no object) and fixed           |
+| Blind QA, 30 new requests graded by an independent subagent that saw only the answers | 30             | **First run 10 good / 9 partial / 11 bad. After fixes, two further independent grades: 8/9/13 and 7/11/12**                                                |
+| Playwright e2e on Chromium                                                            | 47             | 37 passed, 7 skipped, 3 failed locally. The 3 pass when run with CI's dummy database URL (two of them test a database outage, which a real `.env` hides)   |
+| Unit and integration                                                                  | 847            | 844 pass, 3 skipped                                                                                                                                        |
+
+**What the blind QA found and what was changed.** The grader changes between runs and is strict, so the three scores are one noisy measurement, not a trend. I do not claim an improvement in that number. Fixes made for the specific defects it named:
+
+- A person named inside a sentence ("movies directed by Christopher Nolan", "something with Keanu Reeves", "Clint Eastwood westerns", "pelikula ni Nora Aunor") returned an empty answer wrapped in a sentence. Names only resolved when the whole message was the name. Now resolved against the catalog's own people table (two words or more, 0.9 alike), narrowed by any genre in the same sentence. Tests: `tests/companion/person.test.ts`.
+- Requests whose distinctive word was dropped now say so: "I matched on genre, place and date only, so "paris" is not reflected in these picks." (English, Tagalog, Taglish). Before, the reply described only the surviving tags and looked like a match.
+- A word that is a one-word genre label in the catalog itself ("boxing film", "western film") now filters, with no genre list in code. Labels with more words ("martial arts film", "short film") are excluded after the first attempt matched "martial law" to martial-arts films.
+- Films wholly from the requested country rank before co-productions.
+
+**Still wrong, said plainly.**
+
+- Topical and plot requests ("courtroom drama", "set in Paris", "space exploration", "female detective", "like Arrival") are limited by the catalog: genre labels come from Wikidata and the only text per film is a one-line description. The system answers with the genre and says what it could not use. It cannot do better without richer text per film.
+- "Like Spirited Away but not animated" returns weak fantasy and family films with "related to" wording. Similarity has few non-animated neighbours.
+- Genre tags are unreliable ("drama" on The Dark Knight). Nothing here corrects Wikidata.
+- Mature films are hidden by default, so for some requests the strongest answers sit behind the "Show mature films" note (Keanu Reeves, war films).
+- Runtime ("under 90 minutes") works only when the parser reads it; "short" no longer reads as a genre.
+- 13 of 30 natural requests were still graded bad by the harshest grader; I would describe the catalog-only answer quality as adequate for title, person, franchise, genre, country and era requests and weak for topical ones.
+
+**Failure-mode coverage (existing automated tests, run in the 844).** AI disabled, kill switch, daily budget exhausted, circuit breaker on provider quota, provider error and timeout charged in full, usage store down, catalog unreachable, model inventing titles or returning invalid output, prompt-injection text, art breaker and per-IP limits, on-demand import cleanup after an interrupted import, missing images (placeholder component and e2e), database down on home, film, browse, series, search and the art route (e2e with a dummy database).
+
+**Not done yet:** browser tests on the deployed preview with real Google sign-in (needs the push in CP9); a tablet-width visual review and real-poster screenshots for CP6 (the art proxy's per-client daily cap was used up by this run's own bench and browsing, so local pages show placeholders until 00:00 UTC).

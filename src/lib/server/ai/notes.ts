@@ -13,9 +13,12 @@ const TEXT: Record<
 		signIn: string;
 		done: string;
 		general: (signedIn: boolean) => string;
+		unmatched: (w: string) => string;
 	}
 > = {
 	en: {
+		unmatched: (w) =>
+			`I matched on genre, place and date only, so "${w}" is not reflected in these picks.`,
 		hidden: (n) =>
 			`${n} more close ${n === 1 ? 'match is' : 'matches are'} marked Mature and hidden. Choose "Show mature films" below to include them.`,
 		imported: (t) => `I added "${t}" to the catalog just now from Wikidata.`,
@@ -32,6 +35,8 @@ const TEXT: Record<
 				: 'These are general picks, not personal ones. Sign in and add films to your library to get picks that fit your taste.'
 	},
 	tl: {
+		unmatched: (w) =>
+			`Genre, lugar at petsa lang ang natugma ko, kaya hindi nasasalamin sa mga ito ang "${w}".`,
 		hidden: (n) =>
 			`May ${n} pang malapit na tugma na may markang Mature at nakatago. Pindutin ang "Show mature films" sa ibaba para makita ito.`,
 		imported: (t) => `Idinagdag ko ang "${t}" sa katalogo mula sa Wikidata.`,
@@ -49,6 +54,8 @@ const TEXT: Record<
 				: 'Pangkalahatang mungkahi ito, hindi personal. Mag-sign in at magdagdag ng mga pelikula sa library para sa mungkahing akma sa panlasa mo.'
 	},
 	taglish: {
+		unmatched: (w) =>
+			`Genre, place at date lang ang na-match ko, kaya hindi reflected sa picks na ito ang "${w}".`,
 		hidden: (n) =>
 			`May ${n} pang close match na naka-mark na Mature at hidden. I-click mo ang "Show mature films" sa baba para makita.`,
 		imported: (t) => `Nag-add ako ng "${t}" sa catalog mula sa Wikidata.`,
@@ -87,7 +94,9 @@ export function renderNotes(lang: Lang, notes: Note[]): string {
 									? t.done
 									: n.kind === 'not_personal'
 										? t.general(n.signedIn)
-										: t.limited
+										: n.kind === 'unmatched'
+											? t.unmatched(n.words.map(clip).join(', '))
+											: t.limited
 		)
 		.join(' ');
 }

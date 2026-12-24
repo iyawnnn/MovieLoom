@@ -8,17 +8,17 @@ Files: `mcu.json`, `avengers.json`, `spider-man.json`, `x-men.json`, `fantastic-
 
 ## Sources actually read
 
-| Source | Publisher | Supported |
-|---|---|---|
-| https://en.wikipedia.org/wiki/Marvel_Cinematic_Universe_timeline (wikitext of the Timeline diagram + text) | Wikipedia | MCU story order, Disney+ placements of Loki / What If...? / Werewolf by Night, Sacred Timeline vs outside, Iron Man era conflict |
-| https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films | Wikipedia | 39 released films, US release dates, Phase and Saga membership, Spider-Man films owned/distributed by Sony |
-| https://en.wikipedia.org/wiki/Outline_of_the_Marvel_Cinematic_Universe | Wikipedia | Series, specials, Marvel One-Shots, premiere dates, phase of each series |
-| https://en.wikipedia.org/wiki/Spider-Man_in_film | Wikipedia | Spider-Man continuities, Beyond the Spider-Verse |
-| https://en.wikipedia.org/wiki/Sony%27s_Spider-Man_Universe | Wikipedia | SSU membership and its loose link to other continuities |
-| https://en.wikipedia.org/wiki/X-Men_(film_series) | Wikipedia | Fox film list/dates, Timeline section (original vs revised timeline, Logan, Deadpool, New Mutants) |
-| https://en.wikipedia.org/wiki/Fantastic_Four_in_film | Wikipedia | Five Fantastic Four films, unreleased 1990s film, Fox vs MCU |
-| https://www.wikidata.org (wbgetentities, wbsearchentities, SPARQL) | Wikimedia (CC0) | All QIDs, US release dates, item types |
-| Web search summaries (not fetched pages): trade press on Avengers: Doomsday (opened 2026-12-18), Spider-Man: Brand New Day (2026-07-31), Secret Wars date, Beyond the Spider-Verse date | various | Confirmed that Doomsday and Brand New Day are released; context for omitted/provisional entries |
+| Source                                                                                                                                                                                  | Publisher       | Supported                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| https://en.wikipedia.org/wiki/Marvel_Cinematic_Universe_timeline (wikitext of the Timeline diagram + text)                                                                              | Wikipedia       | MCU story order, Disney+ placements of Loki / What If...? / Werewolf by Night, Sacred Timeline vs outside, Iron Man era conflict |
+| https://en.wikipedia.org/wiki/List_of_Marvel_Cinematic_Universe_films                                                                                                                   | Wikipedia       | 39 released films, US release dates, Phase and Saga membership, Spider-Man films owned/distributed by Sony                       |
+| https://en.wikipedia.org/wiki/Outline_of_the_Marvel_Cinematic_Universe                                                                                                                  | Wikipedia       | Series, specials, Marvel One-Shots, premiere dates, phase of each series                                                         |
+| https://en.wikipedia.org/wiki/Spider-Man_in_film                                                                                                                                        | Wikipedia       | Spider-Man continuities, Beyond the Spider-Verse                                                                                 |
+| https://en.wikipedia.org/wiki/Sony%27s_Spider-Man_Universe                                                                                                                              | Wikipedia       | SSU membership and its loose link to other continuities                                                                          |
+| https://en.wikipedia.org/wiki/X-Men_(film_series)                                                                                                                                       | Wikipedia       | Fox film list/dates, Timeline section (original vs revised timeline, Logan, Deadpool, New Mutants)                               |
+| https://en.wikipedia.org/wiki/Fantastic_Four_in_film                                                                                                                                    | Wikipedia       | Five Fantastic Four films, unreleased 1990s film, Fox vs MCU                                                                     |
+| https://www.wikidata.org (wbgetentities, wbsearchentities, SPARQL)                                                                                                                      | Wikimedia (CC0) | All QIDs, US release dates, item types                                                                                           |
+| Web search summaries (not fetched pages): trade press on Avengers: Doomsday (opened 2026-12-18), Spider-Man: Brand New Day (2026-07-31), Secret Wars date, Beyond the Spider-Verse date | various         | Confirmed that Doomsday and Brand New Day are released; context for omitted/provisional entries                                  |
 
 ## What could not be verified
 

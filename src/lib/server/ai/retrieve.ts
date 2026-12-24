@@ -8,7 +8,7 @@
 //   2. A franchise named in the request (an acronym or words of a stored series name).
 //   3. Genre, origin and era words (reco/parse.ts), ranked by how documented the film is.
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
-import { searchFilms } from '../catalog';
+import { searchAll, searchFilms } from '../catalog';
 import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../catalog/semantic';
 import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common';
 import { credits, films, people, related, series, seriesMembers } from '../db/schema';
@@ -43,6 +43,8 @@ export type Note =
 	| { kind: 'imported'; title: string }
 	| { kind: 'corrected'; from: string; to: string }
 	| { kind: 'lookup_limited' }
+	/** Words of the request that a genre, place or date listing could not use (a city, a plot theme). */
+	| { kind: 'unmatched'; words: string[] }
 	| FranchiseNote
 	/** A request for "something to watch" that could not be personal: not signed in, or too little in the library. */
 	| { kind: 'not_personal'; signedIn: boolean };
@@ -80,6 +82,112 @@ const REWATCH =
 /** "Recommend me something": no film, person or genre named, so the viewer's own library is the only thing to go on. */
 const PICK_FOR_ME =
 	/\b(?:recommend\w*|suggest\w*|surprise me|what (?:should|can|to) i (?:watch|see)|something to watch|anything good|any good|i(?:'| a)?m bored|bored|movie (?:for|tonight)|ano (?:ang )?(?:maganda|panoorin)|irekomenda|mungkahi)\b/i;
+const PERSON_FILLER = new Set(
+	'movie movies film films something anything good best some any a an the by with from starring featuring directed stars star show watch see me please pls'.split(
+		' '
+	)
+);
+/**
+ * A person named inside a request ("movies directed by X", "something with X", "X westerns"). Bare names are already
+ * handled by title and person search; this is for names with other words around them. A candidate counts only when the
+ * catalog's own people table has that name (two words or more, 0.9 alike), so ordinary phrases never become people.
+ */
+async function namedPerson(db: Db, text: string): Promise<{ id: string; name: string } | null> {
+	const tails = (words: string[]) => [words, words.slice(0, -1)].filter((w) => w.length >= 2);
+	const spans: string[][] = [];
+	for (const m of text.matchAll(
+		/\b(?:directed by|starring|featuring|stars|with|by|from|ni|ng)\s+([\p{L}][\p{L}.'-]*(?:\s+[\p{L}][\p{L}.'-]*){1,3})/giu
+	))
+		spans.push(...tails(m[1].split(/\s+/)));
+	for (const m of text.matchAll(/\p{Lu}[\p{L}.'-]+(?:\s+\p{Lu}[\p{L}.'-]+){1,3}/gu))
+		spans.push(...tails(m[0].split(/\s+/)));
+	const rest = norm(text)
+		.split(' ')
+		.filter((w) => w && !PERSON_FILLER.has(w));
+	if (rest.length >= 2 && rest.length <= 4) spans.push(rest);
+	const seen = new Set<string>();
+	const all = norm(text);
+	for (const words of spans) {
+		const name = words.join(' ');
+		const key = norm(name);
+		// A bare name is the whole message: title and person search already serve it.
+		if (seen.has(key) || key === all) continue;
+		seen.add(key);
+		if (seen.size > 4) break;
+		const r = await searchAll(db, name, { limit: 1 });
+		const hit = r.people.find((p) => likeness(name, p.name) >= 0.9);
+		if (hit) return { id: hit.id, name: hit.name };
+	}
+	return null;
+}
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const UNUSED_STOP = new Set(
+	`about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
+		/\s+/
+	)
+);
+/**
+ * Content words of the request that the filter did not use, for the footnote on a plain genre listing. A word counts as
+ * used when parsing it alone gives a genre, place, era or runtime. Conservative: short, common and unrecognised-but-
+ * harmless words are skipped, at most three are named.
+ */
+function unusedWords(text: string, max = 3): string[] {
+	const out: string[] = [];
+	for (const w of norm(text).split(' ')) {
+		if (w.length < 4 || UNUSED_STOP.has(w) || out.includes(w)) continue;
+		const g = parseQuery(w);
+		const used =
+			g.genres.length ||
+			g.themes?.length ||
+			g.origin ||
+			g.countries?.length ||
+			g.excludeGenres?.length ||
+			g.maxRuntime ||
+			g.after !== null ||
+			g.before !== null ||
+			g.exclude.length;
+		if (!used) out.push(w);
+		if (out.length === max) break;
+	}
+	return out;
+}
+// The catalog's genre labels are Wikidata's ("boxing film", "courtroom drama"). Their words are a vocabulary the request
+// can use without anyone listing genres here. One copy per server instance, ten minutes.
+const GENERIC_LABEL_WORDS = new Set(
+	'short film films fiction drama dramas comedy fantasy movie movies television series based story feature'.split(
+		' '
+	)
+);
+let labelVocab: { at: number; words: Set<string> } | null = null;
+async function genreLabelWords(db: Db): Promise<Set<string>> {
+	if (labelVocab && Date.now() - labelVocab.at < 10 * 60_000) return labelVocab.words;
+	const r = (await db.execute(
+		sql`select distinct g from ${films}, unnest(${films.genres}) as g where ${films.tier} <> 'C'`
+	)) as { rows: { g: string }[] };
+	const words = new Set<string>();
+	// Only labels that are one word plus "film" ("boxing film"): the word then means the genre, where a word inside
+	// "martial arts film" or "short film" does not.
+	for (const { g } of r.rows) {
+		const m = /^(\p{L}{4,}) film$/u.exec(norm(g));
+		if (m && !GENERIC_LABEL_WORDS.has(m[1])) words.add(m[1]);
+	}
+	labelVocab = { at: Date.now(), words };
+	return words;
+}
+async function catalogGenreWords(db: Db, text: string, have: string[]): Promise<string[]> {
+	const words = unusedWords(text, 8).filter((w) => !have.includes(w));
+	if (!words.length) return [];
+	const vocab = await genreLabelWords(db);
+	const out: string[] = [];
+	for (const w of words) {
+		const hit = [w, w.replace(/(?:ies|s)$/, (m) => (m === 'ies' ? 'y' : ''))].find((x) =>
+			vocab.has(x)
+		);
+		if (hit && !out.includes(hit)) out.push(hit);
+		if (out.length === 2) break;
+	}
+	return out;
+}
 const POOL_LIMIT = 3000;
 const norm = (s: string) =>
 	s
@@ -382,6 +490,8 @@ export async function retrieveCandidates(
 		lastYears,
 		lastRuntimes: facts.runtimes
 	});
+	// Words the vocabulary does not know but the catalog's own genre labels do ("boxing", "western", "courtroom").
+	if (!req.similar) f.genres = [...f.genres, ...(await catalogGenreWords(db, text, f.genres))];
 	const opts = { includeMature: o.includeMature };
 	const found = new Map<string, FilmSummary>();
 	const reasons = new Map<string, string>();
@@ -515,6 +625,44 @@ export async function retrieveCandidates(
 		}
 	}
 
+	// ---- 2b. a person named inside the request: their films, narrowed by any genre, era or place also asked for
+	if (!match && !req.similar && !bare) {
+		const who = await namedPerson(db, text);
+		if (who) {
+			const credited = sql`exists (select 1 from ${credits} where ${credits.filmId} = ${films.id} and ${credits.personId} = ${who.id} and ${credits.role} in ('director', 'cast'))`;
+			// A name must not be read as genre words ("Maria" is one typo from "mafia"): genres come from the rest of the text.
+			const rest = text.replace(new RegExp(escapeRe(who.name), 'i'), ' ');
+			const parsed = parseQuery(rest).genres;
+			const genres = [...parsed, ...(await catalogGenreWords(db, rest, parsed))];
+			const genreWhere = genres.length
+				? [anyOf(genres.flatMap((g) => genreStems(g).map(like)))]
+				: [];
+			const rows = await db
+				.select(summaryCols)
+				.from(films)
+				.where(and(visible(opts), credited, ...genreWhere, ...where))
+				.orderBy(desc(NOTABLE), posterFirst, asc(films.id))
+				.limit(MAX_CANDIDATES);
+			if (rows.length) {
+				for (const r of rows) {
+					found.set(r.id, toSummary(r));
+					reasons.set(r.id, `With ${who.name}`);
+				}
+				if (!opts.includeMature) {
+					const [h] = await db
+						.select({ n: sql<number>`count(*)::int` })
+						.from(films)
+						.where(
+							and(visible({ includeMature: true }), eq(films.mature, true), credited, ...genreWhere)
+						);
+					if (h?.n) notes.push({ kind: 'hidden_mature', count: h.n });
+				}
+				match = { kind: 'person', name: who.name };
+				structured = true;
+			}
+		}
+	}
+
 	// ---- 3. genre, origin, era
 	const stems = (genre: string) => genreStems(genre).map(like);
 	const genrePreds = f.genres.map((g) => anyOf(stems(g)));
@@ -536,6 +684,8 @@ export async function retrieveCandidates(
 				.where(and(visible(opts), ...where))
 				.orderBy(
 					...(genrePreds.length ? [desc(rank), desc(purity)] : []),
+					// Co-productions list many countries: a film wholly from the requested one comes first.
+					...(f.countries?.length ? [asc(sql`cardinality(${films.countries})`)] : []),
 					desc(NOTABLE),
 					posterFirst,
 					asc(films.id)
@@ -700,6 +850,10 @@ export async function retrieveCandidates(
 		directors: dirs.get(s.id) ?? []
 	}));
 	const hit = (t: string) => t.length >= 2 && hasPhrase(req.query, t);
+	if (!match && structured && !req.similar) {
+		const words = unusedWords(text).filter((w) => !f.genres.includes(w));
+		if (words.length) notes.push({ kind: 'unmatched', words });
+	}
 	match ??= structured
 		? { kind: 'filter', terms: describe(f) }
 		: candidates.some((c) => [c.title, ...c.altTitles, ...c.directors].some(hit))
