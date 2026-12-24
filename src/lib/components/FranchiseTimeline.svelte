@@ -62,7 +62,7 @@
 					{#if e.watched}<span class="text-sm text-ink">Watched</span>{/if}
 				</span>
 				<span class="block text-sm text-ink-muted">
-					{#if e.type === 'film' && !e.film}Not in the catalog yet.{/if}
+					{#if e.type === 'film' && !e.film}Not in the catalog.{/if}
 					{#if e.confidence === 'uncertain'}Order uncertain.{/if}
 					{#if e.note}{e.note}{/if}
 				</span>
