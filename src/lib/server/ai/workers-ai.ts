@@ -60,6 +60,8 @@ export async function askCompanion(a: {
 	userText: string;
 	candidates: Candidate[];
 	timeoutMs?: number;
+	/** Candidates were pre-filtered to fit the request: a model that still picks nothing is not trusted (see below). */
+	structured?: boolean;
 }): Promise<CompanionResult> {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
 	const userText = clip(a.userText, MAX_USER_BYTES);
@@ -124,7 +126,13 @@ export async function askCompanion(a: {
 		}
 		const errs =
 			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, lang, candidates, userText);
-		if (!errs.length) return out(finalize(raw as Answer, lang, candidates), true);
+		if (!errs.length) {
+			const answer = finalize(raw as Answer, lang, candidates);
+			// A live eval showed the model answering not_found, or listing films only in cut-off prose, for requests whose
+			// candidates already matched by genre. Those candidates are the better answer: serve them, labelled as no AI.
+			if (a.structured && !answer.picks.length) return out(fallback(lang, candidates), false);
+			return out(answer, true);
+		}
 
 		messages.push(
 			{ role: 'assistant', content: JSON.stringify(raw ?? {}) },

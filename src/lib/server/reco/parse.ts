@@ -11,16 +11,71 @@ export interface Filter {
 	lastYears?: number[];
 }
 
+// Keys are substrings of Wikidata genre labels ("horror" matches "horror film"). A trailing * matches a word prefix,
+// so Tagalog affixed forms (nakakatakot, nakakatakutan, katatakut-takot) need one entry.
 const GENRE_WORDS: Record<string, string[]> = {
-	horror: ['horror', 'scary', 'katatakutan', 'nakakatakot', 'takot', 'multo', 'aswang'],
-	comedy: ['comedy', 'funny', 'komedya', 'nakakatawa', 'tawa', 'katatawanan'],
-	romance: ['romance', 'romantic', 'love', 'kilig', 'pag ibig', 'pagibig', 'romansa', 'hugot'],
-	drama: ['drama', 'madrama', 'iyak', 'nakakaiyak', 'sad'],
-	action: ['action', 'aksyon', 'bakbakan', 'fight'],
-	war: ['war', 'giyera', 'digmaan', 'history', 'historical', 'kasaysayan', 'bayani'],
-	documentary: ['documentary', 'dokumentaryo'],
-	animated: ['animated', 'animation', 'anime', 'cartoon'],
-	crime: ['crime', 'krimen', 'thriller', 'pulis', 'gangster'],
+	horror: [
+		'horror',
+		'scary',
+		'creepy',
+		'spooky',
+		'nakakatakot*',
+		'nakakakilabot*',
+		'katatakut*',
+		'katakut*',
+		'takot',
+		'multo',
+		'aswang',
+		'kilabot'
+	],
+	comedy: [
+		'comedy',
+		'funny',
+		'hilarious',
+		'komedya',
+		'komedi',
+		'nakakatawa*',
+		'katatawanan',
+		'tawa',
+		'patawa'
+	],
+	romance: [
+		'romance',
+		'romantic',
+		'love story',
+		'kilig',
+		'nakakakilig*',
+		'pag ibig',
+		'pagibig',
+		'romansa',
+		'romantiko',
+		'hugot'
+	],
+	drama: [
+		'drama',
+		'madrama',
+		'iyak',
+		'nakakaiyak*',
+		'umiiyak',
+		'sad',
+		'malungkot*',
+		'lungkot',
+		'madamdamin',
+		'emosyonal',
+		'tearjerker'
+	],
+	action: ['action', 'aksyon', 'aksiyon', 'bakbakan', 'fight'],
+	war: ['war', 'giyera', 'digmaan'],
+	historical: ['history', 'historical', 'kasaysayan', 'bayani'],
+	documentary: ['documentary', 'dokumentaryo', 'docu'],
+	animated: ['animated', 'animation', 'animasyon', 'anime', 'cartoon'],
+	// Not "thriller": that is its own genre below, so a thriller request never returns plain crime films.
+	crime: ['crime', 'krimen', 'pulis', 'gangster', 'mafia'],
+	thriller: ['thriller', 'suspense', 'suspenseful', 'kapanapanabik*', 'nakakakaba*', 'kakaba'],
+	mystery: ['mystery', 'misteryo', 'whodunit', 'detective', 'detektib'],
+	family: ['family', 'kids', 'pambata', 'pampamilya', 'pamilya'],
+	fantasy: ['fantasy', 'pantasya', 'engkanto*'],
+	adventure: ['adventure', 'pakikipagsapalaran'],
 	'science fiction': ['sci fi', 'science fiction', 'space', 'kalawakan'],
 	musical: ['musical', 'musikal', 'kanta']
 };
@@ -48,7 +103,8 @@ const norm = (s: string) =>
 
 export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
 	const t = ` ${norm(text)} `;
-	const has = (w: string) => t.includes(` ${w} `);
+	const has = (w: string) =>
+		w.endsWith('*') ? t.includes(` ${w.slice(0, -1)}`) : t.includes(` ${w} `);
 	const genres = Object.entries(GENRE_WORDS)
 		.filter(([, ws]) => ws.some(has))
 		.map(([g]) => g);

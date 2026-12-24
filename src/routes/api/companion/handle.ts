@@ -77,7 +77,15 @@ export async function handleCompanion(
 	const { message, history } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
-	const { candidates, films } = await retrieveCandidates(env.db, message, { previousText });
+	let retrieved: Awaited<ReturnType<typeof retrieveCandidates>> | null = null;
+	try {
+		retrieved = await retrieveCandidates(env.db, message, { previousText });
+	} catch {
+		// Catalog unreachable: say so, honestly, without an AI call (there is nothing to ground it on).
+	}
+	const candidates = retrieved?.candidates ?? [];
+	const films = retrieved?.films ?? new Map<string, CompanionPick['film']>();
+	const structured = retrieved?.structured ?? false;
 
 	const finish = (
 		answer: Answer,
@@ -91,7 +99,7 @@ export async function handleCompanion(
 			const film = films.get(p.id); // only retrieved films can be shown
 			if (film && !seen.has(p.id)) {
 				seen.add(p.id);
-				picks.push({ film, reason: p.reason });
+				picks.push({ film, reason: typeof p.reason === 'string' ? p.reason : '' });
 			}
 		}
 		return {
@@ -105,6 +113,7 @@ export async function handleCompanion(
 	};
 	const templated = () => fallback(detectLang(message), candidates);
 
+	if (!retrieved) return finish(templated(), 'fallback', 'failed');
 	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
 	if (!env.accountId || !env.token || !env.limits.enabled)
 		return finish(templated(), 'off', 'disabled');
@@ -133,7 +142,8 @@ export async function handleCompanion(
 		fetch: env.fetch,
 		history,
 		userText: message,
-		candidates
+		candidates,
+		structured
 	}).catch(() => null);
 	// Settle the books first: a cost we cannot see is charged in full, and a quota error stops AI for the day.
 	await budget
