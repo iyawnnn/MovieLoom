@@ -1,5 +1,6 @@
+import { createHmac } from 'node:crypto';
 import type { RequestHandler } from './$types';
-import { ART_ENABLED } from '$app/env/private';
+import { ART_ENABLED, BETTER_AUTH_SECRET } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { createDbUsageStore } from '#lib/server/ai/store.ts';
 import { createArtLookup } from '#lib/server/art/lookup.ts';
@@ -13,6 +14,19 @@ const serve = createArtServer({
 	lookup: createArtLookup(db)
 });
 
+// Raw addresses are never stored or used as a key: a keyed hash stands in for the client.
+const clientKey = (ip: string) =>
+	createHmac('sha256', BETTER_AUTH_SECRET!) // required at start; only undefined while building
+		.update(ip || 'unknown')
+		.digest('hex')
+		.slice(0, 32);
+
 // Artwork for the pages. The browser never loads a provider URL: this route fetches on a CDN miss and the CDN keeps the bytes.
 export const GET: RequestHandler = ({ params, url, getClientAddress }) =>
-	serve({ id: params.id, kind: params.kind, hasQuery: url.search !== '', ip: getClientAddress() });
+	serve({
+		id: params.id,
+		kind: params.kind,
+		pathname: url.pathname,
+		hasQuery: url.search !== '',
+		ip: clientKey(getClientAddress())
+	});

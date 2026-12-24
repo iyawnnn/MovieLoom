@@ -40,7 +40,7 @@ function rig(o: Partial<ArtDeps> & { status?: number; bytes?: number; type?: str
 		...o
 	});
 	const req = (id: string, kind = 'poster', extra: Record<string, unknown> = {}) =>
-		serve({ id, kind, hasQuery: false, ip: '1.1.1.1', ...extra });
+		serve({ id, kind, pathname: `/art/${id}/${kind}`, hasQuery: false, ip: '1.1.1.1', ...extra });
 	return { req, calls, store, looked, advance: (ms: number) => (clock = new Date(+clock + ms)) };
 }
 
@@ -74,6 +74,41 @@ describe('art server', () => {
 		}
 		expect(r.looked).toEqual([]);
 		expect(r.calls).toEqual([]);
+	});
+
+	it('serves only the canonical path: encoded aliases are one more cache key for the same image', async () => {
+		const r = rig();
+		for (const pathname of [
+			'/art/%511/poster', // decodes to Q1
+			'/art/Q1/%70oster', // decodes to poster
+			'/art/Q1/poster/',
+			'//art/Q1/poster',
+			'/art/q%31/poster'
+		]) {
+			const res = await r.req('Q1', 'poster', { pathname });
+			expect(res.status, pathname).toBe(404);
+			expect(res.headers.get('cache-control')).toMatch(/s-maxage=3600/);
+		}
+		expect(r.looked).toEqual([]);
+		expect(r.calls).toEqual([]);
+		expect(
+			(await r.req('ml:a-film', 'poster', { pathname: '/art/ml%3Aa-film/poster' })).status
+		).toBe(
+			404 // no such film in the rig, but the encoded colon form is an accepted spelling
+		);
+		expect(r.looked).toEqual(['ml:a-film/poster']);
+	});
+
+	it('limits the provider fetches one client can cause, without touching the shared budget', async () => {
+		const r = rig({ limits: { perIpDailyUpstream: 3 } });
+		const codes: number[] = [];
+		for (let n = 1; n <= 5; n++) codes.push((await r.req(`Q${n}`)).status);
+		expect(codes).toEqual([200, 200, 200, 404, 404]);
+		expect(r.calls).toHaveLength(3);
+		expect(r.store.m.get('art-up|2026-12-24')).toBe(3); // refused requests were rolled back
+		expect((await r.req('Q9', 'poster', { ip: '9.9.9.9' })).status).toBe(200); // another client is unaffected
+		r.advance(86_400_000);
+		expect((await r.req('Q10')).status).toBe(200);
 	});
 
 	it('answers a film without a stored image from the database alone', async () => {

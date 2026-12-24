@@ -3,13 +3,15 @@
 import type { UsageStore } from '../ai/budget';
 import { errorLabel } from '../security';
 import { fetchImage } from './fetch';
-import { isArtKind, type ArtKind } from './source';
+import { artPath, isArtKind, type ArtKind } from './source';
 
 export type ArtLimits = {
 	/** Upstream fetches per UTC day, across all visitors. */
 	dailyUpstream: number;
 	/** Upstream fetches per minute. */
 	perMinuteUpstream: number;
+	/** Upstream fetches one client address may cause per UTC day: one visitor cannot spend the shared budget. */
+	perIpDailyUpstream: number;
 	/** Invocations per client address per minute, per server instance (best effort; the CDN absorbs repeats). */
 	perIpPerMinute: number;
 	/** A 403/429 from the provider keeps the upstream closed until the end of this many minutes' window (at most this long). */
@@ -18,6 +20,7 @@ export type ArtLimits = {
 export const ART_LIMITS: ArtLimits = {
 	dailyUpstream: 1000,
 	perMinuteUpstream: 60,
+	perIpDailyUpstream: 200,
 	perIpPerMinute: 300,
 	breakerMinutes: 15
 };
@@ -31,7 +34,14 @@ export type ArtDeps = {
 	enabled?: boolean;
 	limits?: Partial<ArtLimits>;
 };
-export type ArtRequest = { id: string; kind: string; hasQuery: boolean; ip: string };
+/** `ip` is an opaque per-client key (the route passes a keyed hash, never the raw address). `pathname` is the raw, still percent-encoded path. */
+export type ArtRequest = {
+	id: string;
+	kind: string;
+	pathname: string;
+	hasQuery: boolean;
+	ip: string;
+};
 
 const FILM_ID = /^(Q\d{1,12}|ml:[a-z0-9-]{1,80})$/;
 export const CACHE_OK = 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400';
@@ -68,26 +78,26 @@ export function createArtServer(deps: ArtDeps) {
 		return ++cur.n > limits.perIpPerMinute;
 	}
 
-	/** Reserve one upstream fetch against the day and minute caps; roll back on refusal. */
-	async function reserve(t: Date) {
-		const d = await deps.store.increment('art-up', day(t), 1);
-		if (d > limits.dailyUpstream) {
-			await deps.store.increment('art-up', day(t), -1);
-			return false;
-		}
-		const m = await deps.store.increment('art-rate', minute(t), 1);
-		if (m > limits.perMinuteUpstream) {
-			await deps.store.increment('art-up', day(t), -1);
-			await deps.store.increment('art-rate', minute(t), -1);
-			return false;
-		}
-		return true;
+	/** Reserve one upstream fetch against the per-client, day and minute caps; roll back everything taken on refusal. */
+	async function reserve(t: Date, ip: string) {
+		const taken: Array<[string, string]> = [];
+		const take = async (scope: string, key: string, max: number) => {
+			const v = await deps.store.increment(scope, key, 1);
+			taken.push([scope, key]);
+			return v <= max;
+		};
+		const ok =
+			(await take(`art-ip:${ip}`, day(t), limits.perIpDailyUpstream)) &&
+			(await take('art-up', day(t), limits.dailyUpstream)) &&
+			(await take('art-rate', minute(t), limits.perMinuteUpstream));
+		if (!ok) for (const [s, k] of taken) await deps.store.increment(s, k, -1);
+		return ok;
 	}
 
-	async function upstream(id: string, kind: ArtKind, url: string): Promise<Response> {
+	async function upstream(id: string, kind: ArtKind, url: string, ip: string): Promise<Response> {
 		const t = now();
 		if ((await deps.store.get('art-breaker', bucket(t))) > 0) return none(CACHE_BACKOFF);
-		if (!(await reserve(t))) return none(CACHE_BACKOFF);
+		if (!(await reserve(t, ip))) return none(CACHE_BACKOFF);
 		const img = await fetchImage(url, { fetch: deps.fetch });
 		if (!img.ok) {
 			await deps.store.increment('art-fail', day(t), 1);
@@ -114,6 +124,10 @@ export function createArtServer(deps: ArtDeps) {
 		// Cheap shape checks first: nothing below runs for junk, and junk URLs are cached as misses.
 		if (req.hasQuery || !FILM_ID.test(req.id) || !isArtKind(req.kind)) return none(CACHE_MISSING);
 		const kind = req.kind;
+		// Only the canonical spelling of the path is served: an alias such as /art/%511/poster decodes to Q1 but would
+		// be a second CDN cache key, and so a second provider fetch, for the same image.
+		if (req.pathname !== `/art/${req.id}/${kind}` && req.pathname !== artPath(req.id, kind))
+			return none(CACHE_MISSING);
 		if (tooMany(req.ip, now())) return none('no-store', 429);
 
 		let url: string | null;
@@ -130,7 +144,7 @@ export function createArtServer(deps: ArtDeps) {
 		const key = `${req.id}/${kind}`;
 		let pending = inflight.get(key);
 		if (!pending) {
-			pending = upstream(req.id, kind, url).finally(() => inflight.delete(key));
+			pending = upstream(req.id, kind, url, req.ip).finally(() => inflight.delete(key));
 			inflight.set(key, pending);
 		}
 		return (await pending).clone();

@@ -6,7 +6,9 @@ test('art route refuses junk cheaply and never sets a cookie', async ({ request 
 		'/art/Q1/logo',
 		'/art/Q1/poster?x=1',
 		'/art/not-an-id/poster',
-		'/art/Q1;x/poster'
+		'/art/Q1;x/poster',
+		'/art/%511/poster', // an alias of Q1 would be a second cache key
+		'/art/Q1/%70oster'
 	]) {
 		const res = await request.get(path);
 		expect(res.status(), path).toBe(404);
