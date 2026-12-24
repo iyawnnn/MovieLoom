@@ -1,6 +1,6 @@
 // Tier evidence from Wikidata (CP-06 follow-up, docs/TIERS.md). Existing films only, looked up by QID in small VALUES batches.
 // Everything with side effects is injected, like wikidata.ts. Untrusted upstream text is validated before it is stored.
-import { and, asc, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { runSparql, type Binding, type SparqlOptions } from './wikidata';
@@ -25,6 +25,7 @@ export const emptyEvidence = (): Evidence => ({
 
 const QID = /^Q\d+$/;
 const MAX_PER_KIND = 40;
+const HARD_CAP = 400;
 const MAX_LABEL = 120;
 
 /** Roots of the adult classes. Any genre or instance-of that is (a subclass of) one of these is an adult signal. */
@@ -78,9 +79,12 @@ export function parseEvidence(rows: Binding[], ids: string[]): Map<string, Evide
 		const ev = out.get(film);
 		if (!ev || !kind || !(kind in KIND_KEY) || !QID.test(id)) continue; // unknown film, kind or value: dropped
 		const list = ev[KIND_KEY[kind]];
-		if (list.length >= MAX_PER_KIND || list.some((r) => r.id === id)) continue;
+		if (list.some((r) => r.id === id)) continue;
 		// Postgres jsonb cannot hold NUL; labels are display text only.
 		const label = (b.vLabel?.value ?? '').replaceAll('\u0000', '').trim().slice(0, MAX_LABEL);
+		// The size cap must never push out an adult signal (it would let the film reach A): those are kept up to a hard ceiling.
+		const adult = kind === 'adult' || isAdultLabel(label);
+		if (list.length >= (adult ? HARD_CAP : MAX_PER_KIND)) continue;
 		list.push({ id, label });
 	}
 	return out;
@@ -174,8 +178,34 @@ export type FetchOptions = Omit<SparqlOptions, 'endpoint'> & {
 	staleDays?: number;
 };
 
+/**
+ * Adult signals are sticky: a later refresh (a partial or odd Wikidata answer, a vandalised edit reverted) can add
+ * them but never remove them. Only a person clearing the row can.
+ */
+export function keepAdult(prev: Evidence | null, next: Evidence): Evidence {
+	if (!prev) return next;
+	const out = { ...next };
+	for (const k of Object.keys(out) as (keyof Evidence)[]) {
+		const have = new Set(out[k].map((r) => r.id));
+		const keep = prev[k].filter(
+			(r) => !have.has(r.id) && (k === 'adultClasses' || isAdultLabel(r.label))
+		);
+		if (keep.length) out[k] = [...out[k], ...keep];
+	}
+	return out;
+}
+
 export async function saveEvidence(db: Db, map: Map<string, Evidence>, at: Date) {
 	if (!map.size) return;
+	const old = await db
+		.select()
+		.from(s.filmEvidence)
+		.where(inArray(s.filmEvidence.filmId, [...map.keys()]));
+	for (const r of old) {
+		const prev = readEvidence(r);
+		const next = map.get(r.filmId);
+		if (prev && next) map.set(r.filmId, keepAdult(prev, next));
+	}
 	const ex = (c: string) => sql.raw(`excluded."${c}"`);
 	await db
 		.insert(s.filmEvidence)

@@ -11,6 +11,7 @@ import {
 	emptyEvidence,
 	evidenceQuery,
 	fetchEvidence,
+	keepAdult,
 	parseEvidence,
 	readEvidence,
 	type Evidence
@@ -182,6 +183,72 @@ describe('deriveMainstream', () => {
 
 const { db, close } = await testDb();
 afterAll(close);
+
+describe('adult signals survive the size cap and later refreshes', () => {
+	it('keeps an adult-labelled award that arrives after 40 ordinary ones', () => {
+		const rows = Array.from({ length: 45 }, (_, i) =>
+			b('Q1', 'award', `Q${1000 + i}`, `Prize ${i}`)
+		);
+		rows.push(b('Q1', 'award', 'Q99999', 'AVN Award for Best Film'));
+		rows.push(b('Q1', 'adult', 'Q599558', 'erotic film'));
+		const e = parseEvidence(rows, ['Q1']).get('Q1')!;
+		expect(e.awards).toHaveLength(41);
+		expect(adultSignals(e).length).toBe(2);
+	});
+
+	it('keepAdult: a refresh can add adult signals but never drop them', () => {
+		const prev = ev({
+			adultClasses: [{ id: 'Q599558', label: 'erotic film' }],
+			awards: [
+				{ id: 'Q1', label: 'AVN Award' },
+				{ id: 'Q2', label: 'Oscar' }
+			]
+		});
+		const next = ev({ awards: [{ id: 'Q3', label: 'BAFTA' }] }); // an answer that lost the adult facts
+		const out = keepAdult(prev, next);
+		expect(out.adultClasses).toEqual(prev.adultClasses);
+		expect(out.awards.map((r) => r.id)).toEqual(['Q3', 'Q1']); // benign Q2 is not kept, adult-labelled Q1 is
+		expect(keepAdult(null, next)).toBe(next);
+	});
+
+	it('fetchEvidence: an empty re-fetch leaves the stored adult signal in place', async () => {
+		await db.delete(s.films);
+		await db.insert(s.films).values({ id: 'Q1', titleOriginal: 'Q1' });
+		const rows = [b('Q1', 'adult', 'Q599558', 'erotic film')];
+		const run = (bindings: Binding[]) =>
+			fetchEvidence({
+				db,
+				fetch: async () => new Response(JSON.stringify({ results: { bindings } }), { status: 200 }),
+				sleep: async () => {},
+				now: () => Date.parse('2026-12-24T00:00:00Z'),
+				userAgent: 'MovieLoomTest/1.0 (https://example.org/contact)',
+				batchSize: 10,
+				maxQueries: 5,
+				staleDays: 0
+			});
+		await run(rows);
+		await run([]);
+		const [row] = await db.select().from(s.filmEvidence);
+		expect(row.adultClasses).toEqual([{ id: 'Q599558', label: 'erotic film' }]);
+	});
+
+	it('fetchEvidence: an answer without results.bindings is an error and writes nothing', async () => {
+		await db.delete(s.films);
+		await db.insert(s.films).values({ id: 'Q1', titleOriginal: 'Q1' });
+		await expect(
+			fetchEvidence({
+				db,
+				fetch: async () => new Response('{}', { status: 200 }),
+				sleep: async () => {},
+				now: () => Date.parse('2026-12-24T00:00:00Z'),
+				userAgent: 'MovieLoomTest/1.0 (https://example.org/contact)',
+				batchSize: 10,
+				maxQueries: 5
+			})
+		).rejects.toThrow(/bindings/);
+		expect(await db.select().from(s.filmEvidence)).toEqual([]);
+	});
+});
 
 describe('fetchEvidence', () => {
 	const UA = 'MovieLoomTest/1.0 (https://example.org/contact)';

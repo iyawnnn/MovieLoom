@@ -196,8 +196,18 @@ describe('Wikidata evidence (film_evidence)', () => {
 			changed: 0,
 			aToC: [],
 			aToB: [],
-			bToA: []
+			bToA: [],
+			heldC: []
 		});
+	});
+
+	it('a film already in C never leaves it automatically, even if its evidence later looks clean', async () => {
+		await film('Q1', { tier: 'C' });
+		await evidence('Q1', { awards: award }); // the adult facts are gone from a later refresh
+		const r = await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('C');
+		expect(r.heldC).toEqual(['Q1']);
+		expect(r.distribution).toMatchObject({ C: 1, A: 0 });
 	});
 
 	it('deleting a film deletes its evidence', async () => {

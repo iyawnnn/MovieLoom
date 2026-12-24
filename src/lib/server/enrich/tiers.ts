@@ -26,6 +26,8 @@ export type TierReport = {
 	aToB: string[];
 	/** Films that gained A in this run (tier B to A). */
 	bToA: string[];
+	/** Tier C films the rules would now release: they stay C until a person clears them (curated tier). */
+	heldC: string[];
 };
 
 // Same list as policy/tier.ts; only used to decide which films vouch for a company.
@@ -59,7 +61,8 @@ export async function assignTiers(
 		skippedCurated: 0,
 		aToC: [],
 		aToB: [],
-		bToA: []
+		bToA: [],
+		heldC: []
 	};
 	// Inputs first: mainstream companies are derived from the whole catalog before any film is classified.
 	const inputs = new Map<string, { input: TierInput; companies: string[] }>();
@@ -98,10 +101,15 @@ export async function assignTiers(
 			continue;
 		}
 		const { input, companies } = inputs.get(f.id)!;
-		const next = classifyFilm(
+		let next = classifyFilm(
 			{ ...input, distributors: companies },
 			{ canon, distributors: mainstream }
 		);
+		// Fail closed: leaving C is never automatic (the evidence that put a film there may be missing from a later refresh).
+		if (f.tier === 'C' && next.tier !== 'C') {
+			report.heldC.push(f.id);
+			next = { tier: 'C', mature: false };
+		}
 		report.distribution[next.tier]++;
 		if (next.tier === f.tier && next.mature === f.mature) continue;
 		report.changed++;

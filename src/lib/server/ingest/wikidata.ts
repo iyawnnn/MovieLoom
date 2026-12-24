@@ -55,7 +55,10 @@ export async function runSparql(query: string, o: SparqlOptions): Promise<Bindin
 		});
 		if (res.ok) {
 			const json = (await res.json()) as { results?: { bindings?: Binding[] } };
-			return json.results?.bindings ?? [];
+			// A body without a bindings array is a malformed answer, not "no results": treating it as empty would erase facts.
+			if (!Array.isArray(json.results?.bindings))
+				throw new Error('WDQS answer has no results.bindings');
+			return json.results.bindings;
 		}
 		if (![429, 502, 503, 504].includes(res.status))
 			throw new Error(
