@@ -210,6 +210,15 @@ describe('art server', () => {
 		expect(r.calls).toEqual([]);
 	});
 
+	it('stops calling the provider when the emergency stop row is set, without a redeploy', async () => {
+		const r = rig();
+		await r.store.increment('art-off', '2026-12-24', 1);
+		expect((await r.req('Q1')).status).toBe(404);
+		expect(r.calls).toEqual([]);
+		r.advance(86_400_000); // the stop lasts until the end of the UTC day
+		expect((await r.req('Q1')).status).toBe(200);
+	});
+
 	it('is switched off by the kill switch', async () => {
 		const r = rig({ enabled: false });
 		expect((await r.req('Q1')).status).toBe(404);

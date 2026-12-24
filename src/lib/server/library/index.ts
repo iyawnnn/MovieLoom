@@ -3,6 +3,8 @@
 import { and, count, desc, eq, max, sql, type SQL } from 'drizzle-orm';
 import { films, library, usage, user, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
+import { imageUrl } from '../catalog/images';
+import { posterKey } from '../catalog/common';
 
 const summary = {
 	id: films.id,
@@ -10,7 +12,8 @@ const summary = {
 	title_en: films.titleEn,
 	year: films.year,
 	tier: films.tier,
-	mature: films.mature
+	mature: films.mature,
+	poster: posterKey
 };
 
 async function assertFilm(db: Db, filmId: string) {
@@ -72,6 +75,15 @@ export async function undoWatched(
 	return true;
 }
 
+/** Removes every watched event for one film (the library's "unmark watched"). Returns how many were removed. */
+export async function unwatchFilm(db: Db, userId: string, filmId: string) {
+	const gone = await db
+		.delete(watchEvents)
+		.where(and(eq(watchEvents.userId, userId), eq(watchEvents.filmId, filmId)))
+		.returning({ id: watchEvents.id });
+	return gone.length;
+}
+
 export async function getLibrary(db: Db, userId: string) {
 	const flagged = (flag: SQL) =>
 		db
@@ -92,7 +104,15 @@ export async function getLibrary(db: Db, userId: string) {
 			.groupBy(films.id)
 			.orderBy(desc(max(watchEvents.createdAt)))
 	]);
-	return { watchlist, favorites, rated, watched };
+	// Same-origin /art path (or null for the placeholder), never the provider URL.
+	const withArt = <T extends { id: string; poster: number | null }>(rows: T[]) =>
+		rows.map(({ poster, ...r }) => ({ ...r, posterUrl: imageUrl(r.id, 'poster', poster) }));
+	return {
+		watchlist: withArt(watchlist),
+		favorites: withArt(favorites),
+		rated: withArt(rated),
+		watched: withArt(watched)
+	};
 }
 
 export async function exportUser(db: Db, userId: string) {

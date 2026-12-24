@@ -17,6 +17,10 @@ describe('parseLibraryAction', () => {
 		expect(
 			parseLibraryAction({ action: 'watched', filmId: 'Q1', watchedOn: '2026-01-02' })
 		).toMatchObject({ watchedOn: '2026-01-02' });
+		expect(parseLibraryAction({ action: 'unwatch', filmId: 'Q1', userId: 'b' })).toEqual({
+			action: 'unwatch',
+			filmId: 'Q1'
+		});
 		expect(parseLibraryAction({ action: 'undo-watched', eventId: 3 })).toEqual({
 			action: 'undo-watched',
 			eventId: 3,
@@ -38,7 +42,9 @@ describe('parseLibraryAction', () => {
 		[{ action: 'watched', filmId: 'Q1', watchedOn: '2026-13-45' }],
 		[{ action: 'watched', filmId: 'Q1', watchedOn: 'yesterday' }],
 		[{ action: 'undo-watched', eventId: -1 }],
-		[{ action: 'undo-watched', eventId: '2' }]
+		[{ action: 'undo-watched', eventId: '2' }],
+		[{ action: 'unwatch' }],
+		[{ action: 'unwatch', filmId: 'nope' }]
 	])('rejects %j', (body) => {
 		expect(() => parseLibraryAction(body)).toThrow(BadRequest);
 	});
@@ -57,5 +63,33 @@ describe('runLibraryAction', async () => {
 		await runLibraryAction(db, 'a', parseLibraryAction(evil));
 		expect((await getLibrary(db, 'a')).watchlist).toHaveLength(1);
 		expect((await getLibrary(db, 'b')).watchlist).toHaveLength(0);
+	});
+
+	it('unwatch removes only the session user events for that film', async () => {
+		await runLibraryAction(db, 'a', parseLibraryAction({ action: 'watched', filmId: 'Q1' }));
+		await runLibraryAction(db, 'a', parseLibraryAction({ action: 'watched', filmId: 'Q1' }));
+		await runLibraryAction(db, 'b', parseLibraryAction({ action: 'watched', filmId: 'Q1' }));
+		const r = await runLibraryAction(
+			db,
+			'a',
+			parseLibraryAction({ action: 'unwatch', filmId: 'Q1', userId: 'b' })
+		);
+		expect(r).toEqual({ ok: true, removed: 2 });
+		expect((await getLibrary(db, 'a')).watched).toHaveLength(0);
+		expect((await getLibrary(db, 'b')).watched).toHaveLength(1);
+	});
+	it('rating null clears a rating', async () => {
+		await runLibraryAction(
+			db,
+			'a',
+			parseLibraryAction({ action: 'rating', filmId: 'Q1', rating: 8 })
+		);
+		expect((await getLibrary(db, 'a')).rated).toHaveLength(1);
+		await runLibraryAction(
+			db,
+			'a',
+			parseLibraryAction({ action: 'rating', filmId: 'Q1', rating: null })
+		);
+		expect((await getLibrary(db, 'a')).rated).toHaveLength(0);
 	});
 });

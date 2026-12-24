@@ -1,11 +1,19 @@
 // Request parsing and dispatch for the library API. The userId comes from the server session, never from the body.
 import type { Db } from '../db/types';
-import { markWatched, setFavorite, setRating, setWatchlist, undoWatched } from './index';
+import {
+	markWatched,
+	setFavorite,
+	setRating,
+	setWatchlist,
+	undoWatched,
+	unwatchFilm
+} from './index';
 
 export type LibraryAction =
 	| { action: 'watchlist' | 'favorite'; filmId: string; on: boolean }
 	| { action: 'rating'; filmId: string; rating: number | null }
 	| { action: 'watched'; filmId: string; watchedOn?: string }
+	| { action: 'unwatch'; filmId: string }
 	| { action: 'undo-watched'; eventId: number; restoreWatchlist: boolean };
 
 export class BadRequest extends Error {}
@@ -42,6 +50,8 @@ export function parseLibraryAction(body: unknown): LibraryAction {
 				throw new BadRequest('watchedOn');
 			return { action: 'watched', filmId: filmId(), watchedOn: d };
 		}
+		case 'unwatch':
+			return { action: 'unwatch', filmId: filmId() };
 		case 'undo-watched':
 			if (!Number.isInteger(b.eventId) || (b.eventId as number) < 1)
 				throw new BadRequest('eventId');
@@ -72,6 +82,8 @@ export async function runLibraryAction(
 			return { ok: true };
 		case 'watched':
 			return { ok: true, ...(await markWatched(db, userId, a.filmId, a.watchedOn)) };
+		case 'unwatch':
+			return { ok: true, removed: await unwatchFilm(db, userId, a.filmId) };
 		case 'undo-watched':
 			return {
 				ok: await undoWatched(db, userId, a.eventId, { restoreWatchlist: a.restoreWatchlist })

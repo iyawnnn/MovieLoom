@@ -114,3 +114,39 @@ describe('forYou', () => {
 		expect(forYou(user, cat, [], { limit: 1 })).toHaveLength(1);
 	});
 });
+
+describe('forYou library duplicates', () => {
+	it('never returns a film that is already rated, favorited or on the watchlist', () => {
+		const events = [
+			...seen,
+			row('r1', { rating: 9 }),
+			row('f1', { favorite: true }),
+			row('l1', { watchlist: true })
+		];
+		const cat = [
+			...base,
+			c('r1', { genres: ['g1'] }),
+			c('f1', { genres: ['g1'] }),
+			c('l1', { genres: ['g1'] }),
+			c('n1', { genres: ['g1'] })
+		];
+		expect(ids(forYou({ events }, cat, []))).toEqual(['n1']);
+	});
+
+	it('names a favourited director when only the director matches', () => {
+		const events = [
+			row('w1', { favorite: true }),
+			row('w2', { rating: 8 }),
+			row('w3', { rating: 8 })
+		];
+		const cat = [
+			c('w1', { genres: ['g1'], directors: ['Dee'], title: 'Alpha' }),
+			c('w2', { genres: ['g1'] }),
+			c('w3', { genres: ['g1'] }),
+			c('n1', { genres: ['g9'], directors: ['Dee'] })
+		];
+		expect(forYou({ events }, cat, [])[0].reason).toBe(
+			'More from Dee, because you favorited Alpha'
+		);
+	});
+});

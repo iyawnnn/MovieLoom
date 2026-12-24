@@ -8,11 +8,13 @@ import {
 	setFavorite,
 	setRating,
 	setWatchlist,
-	undoWatched
+	undoWatched,
+	unwatchFilm
 } from '../../src/lib/server/library';
 import * as s from '../../src/lib/server/db/schema';
 import type { Db } from '../../src/lib/server/db/types';
 import { testDb } from '../helpers/db';
+import { addImage } from '../catalog/seed';
 
 let db: Db;
 
@@ -177,5 +179,36 @@ describe('deleteAccount', () => {
 		expect(await db.select().from(s.user).where(eq(s.user.id, 'B'))).toHaveLength(1);
 		const scopes = (await db.select().from(s.usage)).map((r) => r.scope).sort();
 		expect(scopes).toEqual(['ip:abc', 'user:B']);
+	});
+});
+
+describe('library artwork and unwatch', () => {
+	it('carries the same-origin art path for films with a stored poster, null otherwise', async () => {
+		await addImage(db, 'Q1', 'poster');
+		for (const f of ['Q1', 'Q2']) {
+			await markWatched(db, 'A', f);
+			await setWatchlist(db, 'A', f, true);
+			await setFavorite(db, 'A', f, true);
+			await setRating(db, 'A', f, 7);
+		}
+		const lib = await getLibrary(db, 'A');
+		for (const list of [lib.watchlist, lib.favorites, lib.rated, lib.watched]) {
+			const byId = Object.fromEntries(list.map((r) => [r.id, r.posterUrl]));
+			expect(byId.Q1).toMatch(/^\/art\//);
+			expect(byId.Q1).not.toContain('example.test');
+			expect(byId.Q2).toBeNull();
+			expect(list.every((r) => !('poster' in r))).toBe(true);
+		}
+	});
+
+	it('unwatchFilm removes all of one film events for that user only', async () => {
+		await markWatched(db, 'A', 'Q1');
+		await markWatched(db, 'A', 'Q1');
+		await markWatched(db, 'A', 'Q2');
+		await markWatched(db, 'B', 'Q1');
+		expect(await unwatchFilm(db, 'A', 'Q1')).toBe(2);
+		expect(await unwatchFilm(db, 'A', 'Q1')).toBe(0);
+		expect((await getLibrary(db, 'A')).watched.map((r) => r.id)).toEqual(['Q2']);
+		expect((await getLibrary(db, 'B')).watched).toHaveLength(1);
 	});
 });

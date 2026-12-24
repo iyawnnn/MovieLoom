@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { invalidateAll } from '$app/navigation';
+	import { postLibrary } from '#lib/library-client.ts';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -15,6 +17,7 @@
 		tier: 'A' | 'B' | 'C';
 		mature: boolean;
 		rating?: number | null;
+		posterUrl: string | null;
 	};
 	const tabs = [
 		{ id: 'watchlist', label: 'Watchlist', empty: 'Nothing on your watchlist yet.' },
@@ -40,7 +43,6 @@
 		if (sort === 'year') list.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 		return list;
 	});
-	// The library query returns no image URLs; posters fall back to the placeholder tile until it does.
 	const toFilm = (r: Row): FilmSummary => ({
 		id: r.id,
 		title: r.title_original,
@@ -49,10 +51,26 @@
 		genres: [],
 		tier: r.tier,
 		mature: r.mature,
-		posterUrl: null,
+		posterUrl: r.posterUrl,
 		backdropUrl: null
 	});
 	const active = $derived(tabs.find((t) => t.id === tab)!);
+
+	let busy = $state<string | null>(null);
+	let error = $state('');
+	// Server-side the userId comes from the session; the page only names the film.
+	async function undo(body: Record<string, unknown>, id: string) {
+		busy = id;
+		error = '';
+		try {
+			await postLibrary(body);
+			await invalidateAll();
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'That did not save. Try again.';
+		} finally {
+			busy = null;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -92,6 +110,10 @@
 		{/each}
 	</div>
 
+	{#if error}
+		<p role="alert" class="text-sm text-danger">{error}</p>
+	{/if}
+
 	{#if shown.length}
 		<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
 			{#each shown as r (r.id)}
@@ -99,6 +121,19 @@
 					<FilmCard film={toFilm(r)} />
 					{#if tab === 'rated' && r.rating}
 						<p class="text-sm text-ink-muted">Your rating: {r.rating}/10</p>
+						<Button
+							disabled={busy === r.id}
+							onclick={() => undo({ action: 'rating', filmId: r.id, rating: null }, r.id)}
+						>
+							Clear rating<span class="sr-only"> for {r.title_original}</span>
+						</Button>
+					{:else if tab === 'watched'}
+						<Button
+							disabled={busy === r.id}
+							onclick={() => undo({ action: 'unwatch', filmId: r.id }, r.id)}
+						>
+							Unmark watched<span class="sr-only"> for {r.title_original}</span>
+						</Button>
 					{/if}
 				</li>
 			{/each}

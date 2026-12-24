@@ -108,6 +108,8 @@ export function createArtServer(deps: ArtDeps) {
 
 	async function upstream(id: string, kind: ArtKind, url: string, ip: string): Promise<Outcome> {
 		const t = now();
+		// 'art-off' is the emergency stop (pnpm ops stop art): it works without a redeploy, and cached images keep being served.
+		if ((await deps.store.get('art-off', day(t))) > 0) return { res: none(CACHE_BACKOFF) };
 		if ((await deps.store.get('art-breaker', bucket(t))) > 0) return { res: none(CACHE_BACKOFF) };
 		const verdict = await reserve(t, ip);
 		if (verdict === 'client') return { refused: 'client' };

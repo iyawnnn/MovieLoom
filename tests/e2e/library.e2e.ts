@@ -19,7 +19,11 @@ const FILM = `ml:e2e-${run}`;
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 const q = (text: string, params: unknown[] = []) => sql!.query(text, params);
 
-const users = { a: `e2e-a-${run}`, b: `e2e-b-${run}` };
+const users = { a: `e2e-a-${run}`, b: `e2e-b-${run}`, c: `e2e-c-${run}` };
+// A genre only these synthetic films carry, so the For you reason is deterministic on a shared dev database.
+const GENRE = `E2E Genre ${run}`;
+const LIKED = [1, 2, 3].map((n) => `ml:e2e-${run}-liked${n}`);
+const CANDIDATE = `ml:e2e-${run}-cand`;
 
 async function signIn(context: BrowserContext, userId: string) {
 	const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 8);
@@ -46,12 +50,18 @@ test.beforeAll(async () => {
 		`insert into films (id, title_original, tier, mature, search_text) values ($1, $2, 'A', false, $3)`,
 		[FILM, `E2E Film ${run}`, `e2e film ${run}`]
 	);
+	for (const id of [...LIKED, CANDIDATE]) {
+		await q(
+			`insert into films (id, title_original, tier, mature, genres, search_text) values ($1, $2, 'A', false, $3, $4)`,
+			[id, `E2E ${id.slice(-8)}`, [GENRE], `e2e ${id}`]
+		);
+	}
 });
 
 test.afterAll(async () => {
 	if (!sql) return;
-	await q(`delete from "user" where id = any($1)`, [[users.a, users.b]]);
-	await q(`delete from films where id = $1`, [FILM]);
+	await q(`delete from "user" where id = any($1)`, [Object.values(users)]);
+	await q(`delete from films where id = any($1)`, [[FILM, CANDIDATE, ...LIKED]]);
 });
 
 test('anonymous visitors are sent to login with a safe next, and the API refuses them', async ({
@@ -162,4 +172,51 @@ test('deleting the account needs the typed word and removes the user', async ({
 	await expect(page).toHaveURL(BASE + '/');
 	const rows = await q(`select id from "user" where id = $1`, [users.b]);
 	expect(rows).toHaveLength(0);
+});
+
+test('library unmarks watched and clears a rating', async ({ page, context }) => {
+	await signIn(context, users.a);
+	const post = (data: Record<string, unknown>) => page.request.post('/api/library', { data });
+	await post({ action: 'watched', filmId: FILM });
+	await post({ action: 'rating', filmId: FILM, rating: 6 });
+	await page.goto('/library');
+	await page.getByRole('button', { name: /^Watched/ }).click();
+	await page.getByRole('button', { name: /Unmark watched/ }).click();
+	await expect(page.getByText('You have not marked any film as watched.')).toBeVisible();
+	await page.getByRole('button', { name: /^Rated/ }).click();
+	await expect(page.getByText('Your rating: 6/10')).toBeVisible();
+	await page.getByRole('button', { name: /Clear rating/ }).click();
+	await expect(page.getByText('You have not rated any film.')).toBeVisible();
+});
+
+test('For you appears only for signed-in users with enough signals, with a reason, and stays private', async ({
+	page,
+	context,
+	request
+}) => {
+	// Anonymous: no shelf, shared-cacheable.
+	const anon = await request.get('/');
+	expect(anon.headers()['cache-control']).toContain('s-maxage');
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'For you' })).toHaveCount(0);
+
+	await signIn(context, users.c);
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'For you' })).toHaveCount(0); // new account: no filler
+
+	for (const [i, id] of LIKED.entries()) {
+		const r = await page.request.post('/api/library', {
+			data:
+				i === 0
+					? { action: 'favorite', filmId: id, on: true }
+					: { action: 'rating', filmId: id, rating: 9 }
+		});
+		expect(r.ok()).toBe(true);
+	}
+	const res = await page.goto('/');
+	expect(res?.headers()['cache-control']).toContain('no-store');
+	const shelf = page.getByRole('region', { name: 'For you' });
+	await expect(shelf.getByRole('link', { name: new RegExp(CANDIDATE.slice(-8)) })).toBeVisible();
+	await expect(shelf.getByText(`Because you like ${GENRE}`)).toBeVisible();
+	for (const id of LIKED) await expect(shelf.locator(`a[href="/film/${id}"]`)).toHaveCount(0);
 });

@@ -3,6 +3,10 @@
 	"ignoreCommand": "[ -n \"$VERCEL_PROJECT_ID\" ] && [ \"$VERCEL_PROJECT_ID\" != \"prj_7lR9AQZ7OiHNgCqZVDGbZHMTs1if\" ] && exit 1; exit 0",
 	"headers": [
 		{
+			"source": "/fonts/(.*)",
+			"headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+		},
+		{
 			"source": "/(.*)",
 			"headers": [
 				{ "key": "X-Content-Type-Options", "value": "nosniff" },

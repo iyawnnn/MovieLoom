@@ -31,7 +31,7 @@ const COLD_REASON = 'Popular in the catalog';
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** "For you" shelf: tier A only, no watched films, at most 2 per director, deterministic. */
+/** "For you" shelf: tier A only, no films already in the library, at most 2 per director, deterministic. */
 export function forYou(
 	user: { events: LibraryRow[] },
 	catalog: CatalogFilm[],
@@ -40,9 +40,10 @@ export function forYou(
 ): ShelfItem[] {
 	const { includeMature = false, limit = 20, minSignals = 3 } = opts;
 	const byId = new Map(catalog.map((f) => [f.id, f]));
-	const watched = new Set(user.events.filter((e) => e.watched).map((e) => e.filmId));
+	// Anything already in the user's library (watched, rated, favorited, watchlisted) is not a recommendation.
+	const known = new Set(user.events.map((e) => e.filmId));
 	const candidates = catalog
-		.filter((f) => f.tier === 'A' && (includeMature || !f.mature) && !watched.has(f.id))
+		.filter((f) => f.tier === 'A' && (includeMature || !f.mature) && !known.has(f.id))
 		.sort((a, b) => cmp(a.id, b.id));
 
 	const aff = buildAffinity(user.events, byId);
@@ -67,22 +68,24 @@ export function forYou(
 				anchor ??= x;
 			}
 		}
+		const verb = (x: (typeof liked)[number]) =>
+			x.e.rating !== null && x.e.rating >= 7
+				? `rated ${x.film.title} highly`
+				: x.e.favorite
+					? `favorited ${x.film.title}`
+					: `watched ${x.film.title}`;
 		let reason = '';
 		if (anchor) {
-			const t = anchor.film.title;
-			reason =
-				anchor.e.rating !== null && anchor.e.rating >= 7
-					? `Because you rated ${t} highly`
-					: anchor.e.favorite
-						? `Because you favorited ${t}`
-						: `Because you watched ${t}`;
+			reason = `Because you ${verb(anchor)}`;
 		} else {
+			// Strongest liked film by a shared director, so the reason names a person the user already rewarded.
+			const byDirector = liked.find((x) => x.film.directors.some((d) => f.directors.includes(d)));
+			const dir = byDirector && byDirector.film.directors.find((d) => f.directors.includes(d));
 			const g = f.genres
 				.filter((x) => (aff.genres.get(x) ?? 0) > 0)
 				.sort((a, b) => (aff.genres.get(b) ?? 0) - (aff.genres.get(a) ?? 0) || cmp(a, b))[0];
-			if (g) reason = `Because you like ${g}`;
-			else if (f.directors.some((d) => (aff.directors.get(d) ?? 0) > 0))
-				reason = `Because you like ${f.directors.find((d) => (aff.directors.get(d) ?? 0) > 0)}`;
+			if (byDirector && dir) reason = `More from ${dir}, because you ${verb(byDirector)}`;
+			else if (g) reason = `Because you like ${g}`;
 		}
 		return { f, score, reason };
 	});
