@@ -34,6 +34,11 @@ export const variables = defineEnvVars({
 
 	GOOGLE_CLIENT_ID: { schema: optional },
 	GOOGLE_CLIENT_SECRET: { schema: optional },
+	UA_CONTACT: {
+		description:
+			'A contact URL (never a personal email) put in the User-Agent of Wikidata lookups, per their policy.',
+		schema: optional
+	},
 	ADMIN_USER_IDS: {
 		description: 'Comma-separated user ids allowed into /admin.',
 		schema: optional

@@ -216,4 +216,36 @@ describe('askCompanion with pre-filtered (structured) candidates', () => {
 		const u = await run(false);
 		expect(u).toMatchObject({ usedAi: true, answer: { not_found: true, picks: [] } });
 	});
+
+	it('asks once more when the model gives up, and uses the second answer when it picks', async () => {
+		const answers = [
+			{ reply: 'Nothing.', picks: [], not_found: true },
+			{ reply: 'Try these.', picks: [{ id: 'Q2', reason: 'fits' }], not_found: false }
+		];
+		const bodies: string[] = [];
+		const f = ((_u: unknown, init?: RequestInit) => {
+			bodies.push(typeof init?.body === 'string' ? init.body : '');
+			const response = answers[Math.min(bodies.length - 1, 1)];
+			return Promise.resolve(
+				new Response(
+					JSON.stringify({
+						success: true,
+						result: { response, usage: { prompt_tokens: 900, completion_tokens: 50 } }
+					})
+				)
+			);
+		}) as unknown as typeof fetch;
+		const r = await askCompanion({
+			accountId: 'a',
+			token: 't',
+			fetch: f,
+			history: [],
+			userText: 'a thriller',
+			candidates: cands,
+			structured: true
+		});
+		expect(bodies).toHaveLength(2);
+		expect(bodies[1]).toContain('already fits');
+		expect(r).toMatchObject({ usedAi: true, answer: { picks: [{ id: 'Q2' }] } });
+	});
 });

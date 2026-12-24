@@ -30,6 +30,8 @@ export interface CompanionReply {
 	why?: CompanionWhy;
 	/** AI turns left today for this user or IP; absent when AI is off. */
 	remaining?: number;
+	/** Close matches held back by the Mature setting (a count; never named). Absent when none or when it is on. */
+	hiddenMature?: number;
 }
 export interface HistoryTurn {
 	role: 'user' | 'assistant';

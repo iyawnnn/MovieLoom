@@ -18,7 +18,7 @@ Fail closed: no evidence means B, never A. Adult is checked first, before canon,
 1. **Adult signal gives C**: an adult rating (NC-17, R-18, X, XXX), an adult genre label, or any `adultSignals` entry from the evidence table. Beats canon.
 2. Canon gives A (with the canon row's own `mature` flag).
 3. A rating we do not recognise gives B, whatever else is true.
-4. Otherwise A when one of: at least one usable award or nomination; an allowed rating (G, PG, PG-13, R-13, R-16, SPG); a company from the derived mainstream set (off, see section 5). A company alone never promotes a film rated bare `R` or `NR`.
+4. Otherwise A when one of: at least one usable award or nomination; **notability** (covered by at least `NOTABLE_SITELINKS` = 40 Wikipedia language editions, from `films.src.sitelinks`, a measured fact and not a title list); an allowed rating (G, PG, PG-13, R-13, R-16, SPG); a company from the derived mainstream set (off, see section 5). A company alone never promotes a film rated bare `R` or `NR`.
 5. Everything else is B.
 
 The rating used is the most restrictive of the Trakt pointer (`films.src.cert`, policy evidence only, never text) and the Wikidata ratings (`worstCert`): adult, then unrecognised, then `R`, then other bare ratings, then allowed. A conflict can therefore only lower a film, never raise it.
@@ -71,6 +71,15 @@ An explicit film rating is stronger evidence than a studio name. The canon impor
 Six films moved into default discovery from published MTRCB classifications. [Never Not Love You (PG)](https://www.philstar.com/pang-masa/pang-movies/2018/04/02/1801955/marian-dingdong-binisita-ang-sikat-na-portuguese-fashion-designer) · [Miss Granny (PG)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2018/08/25/1845631/granny-nag-victory-party-sinehan-nadadagdagan) · [Sid & Aya (PG)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2018/05/30/1819997/anne-dingdong-pinanghinayangang-20-years-ang-pinalipas) · [The Boy Foretold by the Stars (G)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2020/12/25/2066074/magikland-boy-dumaan-sa-mtrcb-ipapalabas-sa-mga-sinehan/) · [John Denver Trending (PG)](https://www.pep.ph/pepalerts/cabinet-files/john-denver-trending-director-kinuwestiyon-ang-alegasyon-ng-antique-mayor-a734-20190929) · [Cry No Fear (R-16)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2018/06/19/1825787/pokwang-nagwala-sa-punang-binubuhay-ang-dyowang-amerikano)
 
 The browser walkthrough surfaced Kinatay, which had a canon entry and no stored rating evidence. The Philippine premiere reporting cites an MTRCB R-18 classification. That evidence is in [the reviewed ratings data](../data/adult-ratings.json), and `pnpm enrich:tiers` applies the existing adult hold. The six additions and one hold bring the default pool to 125. Twenty-five of the 81 opt-in films are Philippine. Expanding the default pool further requires film-level evidence because awards and studio names do not establish audience suitability. [Philippine premiere and classification](https://www.pep.ph/news/local/4398/celebrities-grace-philippine-premiere-of-kinatay)
+
+## 6a. Notability and the bulk international load (2026-12-24)
+
+The catalog held about 1,650 films, almost all Philippine, plus a fixed benchmark list, so ordinary requests ("movies like a famous thriller") found nothing. Two additions:
+
+- `pnpm ingest:wikidata -- --mode intl --min-links 30` loads every film covered by at least 30 Wikipedia editions (about 4,100), most documented first. No title list exists anywhere; the bar is a count. Films whose own genre label is adult are dropped as they are read (`skipAdultGenres`) and every film still goes through `ingest:evidence` and `enrich:tiers` before it can be shown.
+- `--mode refresh` backfills `sitelinks` on rows loaded before the field existed.
+
+A film with 40 or more editions is **A with `mature = true`** unless an allowed rating or canon row already clears it: widely documented is evidence of notability, not of suitability for all ages. It is recommendable to viewers who turned on "Show mature films" and never reaches the default shelves on notability alone. Adult signals and unrecognised ratings still win over it (rules 1 and 3). The companion tells a viewer how many close matches it hid and how to include them.
 
 ## 7. Known limits
 

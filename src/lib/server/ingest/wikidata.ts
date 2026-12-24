@@ -4,6 +4,7 @@ import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
+import { isAdult } from '../policy/tier';
 import { norm } from './match';
 
 export const WDQS_ENDPOINT = 'https://query.wikidata.org/sparql';
@@ -54,7 +55,15 @@ export async function runSparql(query: string, o: SparqlOptions): Promise<Bindin
 			body: new URLSearchParams({ query }).toString()
 		});
 		if (res.ok) {
-			const json = (await res.json()) as { results?: { bindings?: Binding[] } };
+			let json: { results?: { bindings?: Binding[] } };
+			try {
+				json = (await res.json()) as typeof json;
+			} catch (e) {
+				// A body cut off mid-stream is transient, like a 5xx: retry the same query.
+				if (attempt >= retries) throw e;
+				await o.sleep(BACKOFF_BASE_MS * 2 ** attempt);
+				continue;
+			}
 			// A body without a bindings array is a malformed answer, not "no results": treating it as empty would erase facts.
 			if (!Array.isArray(json.results?.bindings))
 				throw new Error('WDQS answer has no results.bindings');
@@ -91,11 +100,12 @@ const detailBlocks = `
   UNION { ?film wdt:P161 ?cast. ?cast rdfs:label ?castLabel FILTER(lang(?castLabel) = "en") }
   UNION { ?film wdt:P179 ?series. ?series rdfs:label ?seriesLabel FILTER(lang(?seriesLabel) = "en") }
   UNION { ?film wdt:P166 ?a. ?a rdfs:label ?awardLabel FILTER(lang(?awardLabel) = "en") }
-  UNION { ?film wdt:P750 ?d. ?d rdfs:label ?distributorLabel FILTER(lang(?distributorLabel) = "en") }`;
+  UNION { ?film wdt:P750 ?d. ?d rdfs:label ?distributorLabel FILTER(lang(?distributorLabel) = "en") }
+  UNION { ?film wikibase:sitelinks ?sitelinks }`;
 
 const SELECT =
 	'SELECT ?film ?imdb ?titleOriginal ?labelEn ?labelTl ?alt ?desc ?date ?runtime ?countryLabel ?languageLabel ?genreLabel ' +
-	'?director ?directorLabel ?cast ?castLabel ?series ?seriesLabel ?awardLabel ?distributorLabel ?modified';
+	'?director ?directorLabel ?cast ?castLabel ?series ?seriesLabel ?awardLabel ?distributorLabel ?sitelinks ?modified';
 
 /** (a) Films by QID batch: the benchmark ids, or a weekly PH full sweep chunked by the caller. */
 export function qidBatchQuery(ids: string[]): string {
@@ -123,7 +133,7 @@ export function incrementalQuery(
 // ---- normalisation -------------------------------------------------------------------------------------------------
 
 type Person = { id: string; name: string };
-type Prov = { source: 'wikidata'; at: string };
+type Prov = { source: 'wikidata'; at: string; value?: number };
 export type NormalizedFilm = {
 	id: string;
 	imdb?: string;
@@ -141,6 +151,8 @@ export type NormalizedFilm = {
 	seriesNames: Record<string, string>;
 	awards: string[];
 	distributors: string[];
+	/** Wikipedia editions covering the film (policy evidence, see TierInput.sitelinks). */
+	sitelinks?: number;
 	/** Latest schema:dateModified seen; the incremental cursor. */
 	modified?: string;
 	src: Record<string, Prov>;
@@ -229,6 +241,8 @@ export function normalizeBindings(
 		addUnique(f.genres, v('genreLabel'));
 		addUnique(f.awards, v('awardLabel'));
 		addUnique(f.distributors, v('distributorLabel'));
+		const links = Math.trunc(Number(v('sitelinks')));
+		if (v('sitelinks') && links >= 0 && links <= 1000) f.sitelinks = links;
 		addPerson(p.directors, b, 'director', 'directorLabel');
 		addPerson(p.cast, b, 'cast', 'castLabel');
 		const sid = qid(v('series'));
@@ -262,6 +276,8 @@ export function normalizeBindings(
 			distributors: !!f.distributors.length
 		};
 		for (const [k, on] of Object.entries(has)) if (on) f.src[k] = { source: 'wikidata', at };
+		// The count itself is policy evidence (enrich/tiers.ts reads it back), so it is stored with its provenance.
+		if (f.sitelinks !== undefined) f.src.sitelinks = { source: 'wikidata', at, value: f.sitelinks };
 	}
 	return [...films.values()];
 }
@@ -488,6 +504,8 @@ export type IngestOptions = Omit<SparqlOptions, 'endpoint'> & {
 	since?: string;
 	/** Incremental mode only: restrict to films with an IMDb id or an English Wikipedia article. */
 	linked?: boolean;
+	/** Do not store films whose own genre labels are adult (erotic, pornographic ...): bulk sweeps never need them. */
+	skipAdultGenres?: boolean;
 };
 type Cursor = { offset: number } | { since: string };
 
@@ -557,7 +575,9 @@ export async function runIngest(
 					}
 				}
 			}
-			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10));
+			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10)).filter(
+				(f) => !o.skipAdultGenres || !isAdult({ cert: null, genres: f.genres })
+			);
 			let quarantined = 0;
 			try {
 				await upsertFilms(db, found);

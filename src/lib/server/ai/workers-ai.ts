@@ -5,6 +5,7 @@ import {
 	companionSchema,
 	correctionMessage,
 	detectLang,
+	emptyPicksMessage,
 	fallback,
 	boundCandidates,
 	finalize,
@@ -139,8 +140,17 @@ export async function askCompanion(a: {
 			const answer = finalize(raw as Answer, lang, candidates, a.match);
 			// A live eval showed the model answering not_found, or listing films only in cut-off prose, for requests whose
 			// candidates already matched by genre. Those candidates are the better answer: serve them, labelled as no AI.
-			if (a.structured && !answer.picks.length)
+			if (a.structured && !answer.picks.length) {
+				if (attempt === 0) {
+					// One retry: the model sometimes gives up on a CATALOG that fits (seen live for Tagalog requests).
+					messages.push(
+						{ role: 'assistant', content: JSON.stringify(raw) },
+						{ role: 'user', content: emptyPicksMessage(lang) }
+					);
+					continue;
+				}
 				return out(fallback(lang, candidates, a.match), false);
+			}
 			return out(answer, true);
 		}
 

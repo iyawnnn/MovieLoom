@@ -1,4 +1,5 @@
 // Text -> structured filter for English, Tagalog and Taglish. Vocabulary only; no film data lives here.
+import { typoOf } from './cues';
 
 export interface Filter {
 	genres: string[];
@@ -7,6 +8,8 @@ export interface Filter {
 	before: number | null;
 	after: number | null;
 	exclude: string[];
+	/** Mood and subgenre words ("psychological", "slasher"): they rank films that carry a matching label, never filter. */
+	themes?: string[];
 	/** Release years of the previous answer, used to resolve "older" / "newer". */
 	lastYears?: number[];
 }
@@ -26,7 +29,15 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'takot',
 		'multo',
 		'aswang',
-		'kilabot'
+		'kilabot',
+		'slasher',
+		'ghost',
+		'haunted',
+		'haunting',
+		'terrifying',
+		'frightening',
+		'scares',
+		'nakakatakot*'
 	],
 	comedy: [
 		'comedy',
@@ -37,7 +48,16 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'nakakatawa*',
 		'katatawanan',
 		'tawa',
-		'patawa'
+		'patawa',
+		'laugh',
+		'lighthearted',
+		'feel good',
+		'feelgood',
+		'rom com',
+		'romcom',
+		'romcoms',
+		'nakakatuwa*',
+		'katuwa*'
 	],
 	romance: [
 		'romance',
@@ -49,7 +69,12 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'pagibig',
 		'romansa',
 		'romantiko',
-		'hugot'
+		'hugot',
+		'rom com',
+		'romcom',
+		'romcoms',
+		'nakakakilig*',
+		'kinikilig'
 	],
 	drama: [
 		'drama',
@@ -62,7 +87,10 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'lungkot',
 		'madamdamin',
 		'emosyonal',
-		'tearjerker'
+		'tearjerker',
+		'iyakan',
+		'heartbreaking',
+		'emotional'
 	],
 	action: ['action', 'aksyon', 'aksiyon', 'bakbakan', 'fight'],
 	war: ['war', 'giyera', 'digmaan'],
@@ -71,13 +99,54 @@ const GENRE_WORDS: Record<string, string[]> = {
 	animated: ['animated', 'animation', 'animasyon', 'anime', 'cartoon'],
 	// Not "thriller": that is its own genre below, so a thriller request never returns plain crime films.
 	crime: ['crime', 'krimen', 'pulis', 'gangster', 'mafia'],
-	thriller: ['thriller', 'suspense', 'suspenseful', 'kapanapanabik*', 'nakakakaba*', 'kakaba'],
-	mystery: ['mystery', 'misteryo', 'whodunit', 'detective', 'detektib'],
+	thriller: [
+		'thriller',
+		'thrillers',
+		'suspense',
+		'suspenseful',
+		'psychological',
+		'mind bending',
+		'mindbending',
+		'plot twist',
+		'twist',
+		'twists',
+		'kapanapanabik*',
+		'nakakakaba*',
+		'kakaba',
+		'may twist'
+	],
+	mystery: ['mystery', 'misteryo', 'whodunit', 'detective', 'detektib', 'puzzle', 'mind bending'],
 	family: ['family', 'kids', 'pambata', 'pampamilya', 'pamilya'],
 	fantasy: ['fantasy', 'pantasya', 'engkanto*'],
 	adventure: ['adventure', 'pakikipagsapalaran'],
-	'science fiction': ['sci fi', 'science fiction', 'space', 'kalawakan'],
+	'science fiction': ['sci fi', 'scifi', 'science fiction', 'space', 'kalawakan', 'futuristic'],
+	superhero: ['superhero', 'superheroes', 'super hero'],
 	musical: ['musical', 'musikal', 'kanta']
+};
+
+// Wikidata genre labels spell some ideas differently from the request word ("romantic comedy film", "animated film").
+const STEMS: Record<string, string[]> = {
+	romance: ['romanc', 'romanti'],
+	historical: ['histor'],
+	animated: ['animat'],
+	documentary: ['documentar'],
+	family: ['family', 'children'],
+	war: ['war film', 'war drama', 'anti-war']
+};
+/** Label fragments that a genre key matches in the catalog (case-insensitive substring). */
+export const genreStems = (genre: string): string[] => STEMS[genre] ?? [genre];
+
+// Words that sharpen a genre request. Matched against genre labels only to rank, so a word no film carries does nothing.
+const THEME_WORDS: Record<string, string[]> = {
+	psychological: ['psychological', 'mind bending', 'mindbending', 'paranoid', 'paranoia', 'baliw'],
+	supernatural: ['supernatural', 'paranormal', 'ghost', 'haunted', 'multo', 'engkanto*'],
+	slasher: ['slasher'],
+	zombie: ['zombie', 'zombies'],
+	noir: ['noir'],
+	heist: ['heist'],
+	dystopian: ['dystopian', 'dystopia'],
+	'coming-of-age': ['coming of age'],
+	romantic: ['romcom', 'rom com', 'romcoms']
 };
 const PH_WORDS = ['filipino', 'pinoy', 'pilipino', 'tagalog', 'philippine', 'local', 'atin'];
 const FOREIGN_WORDS = [
@@ -103,8 +172,13 @@ const norm = (s: string) =>
 
 export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
 	const t = ` ${norm(text)} `;
+	const words = norm(text).split(' ');
 	const has = (w: string) =>
-		w.endsWith('*') ? t.includes(` ${w.slice(0, -1)}`) : t.includes(` ${w} `);
+		w.endsWith('*')
+			? t.includes(` ${w.slice(0, -1)}`)
+			: t.includes(` ${w} `) ||
+				// One-word vocabulary tolerates a typo ("horor", "comdey", "thirller"); phrases must be exact.
+				(!w.includes(' ') && w.length >= 5 && words.some((x) => typoOf(x, w)));
 	const genres = Object.entries(GENRE_WORDS)
 		.filter(([, ws]) => ws.some(has))
 		.map(([g]) => g);
@@ -116,6 +190,11 @@ export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
 		after: genres.length ? null : (prev.after ?? null),
 		exclude: prev.exclude ?? []
 	};
+	const themes = Object.entries(THEME_WORDS)
+		.filter(([, ws]) => ws.some(has))
+		.map(([k]) => k);
+	if (themes.length) q.themes = themes;
+	else if (prev.themes?.length && !genres.length) q.themes = prev.themes;
 	const decade = t.match(/ ((?:19|20)\d\d)s /);
 	if (decade) {
 		const y = Number(decade[1]);

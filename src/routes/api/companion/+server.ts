@@ -4,6 +4,9 @@ import { db } from '#lib/server/db/index.ts';
 import { createDbUsageStore } from '#lib/server/ai/store.ts';
 import { DEFAULT_LIMITS } from '#lib/server/ai/budget.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
+import { createResolver } from '#lib/server/ingest/ondemand.ts';
+import { catalogOptions } from '#lib/seo.ts';
+import { UA_CONTACT } from '$app/env/private';
 import {
 	AI_DAILY_NEURON_BUDGET,
 	AI_ENABLED,
@@ -15,7 +18,14 @@ import {
 } from '$app/env/private';
 import { assertSameOriginJson, handleCompanion } from './handle';
 
-export const POST: RequestHandler = async ({ request, locals, url, getClientAddress, fetch }) => {
+export const POST: RequestHandler = async ({
+	request,
+	locals,
+	url,
+	getClientAddress,
+	fetch,
+	cookies
+}) => {
 	assertSameOriginJson(request.headers, url.origin);
 	let body: unknown;
 	try {
@@ -24,10 +34,22 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 		error(400, 'Invalid request');
 	}
 	try {
+		const store = createDbUsageStore(db);
 		const reply = await handleCompanion(
 			{
 				db,
-				store: createDbUsageStore(db),
+				store,
+				lookup: createResolver({
+					db,
+					store,
+					now: () => new Date(),
+					net: {
+						fetch,
+						userAgent: `MovieLoom/2.0 (${UA_CONTACT ?? url.origin}) companion`,
+						sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+						now: () => Date.now()
+					}
+				}),
 				limits: {
 					...DEFAULT_LIMITS,
 					enabled: AI_ENABLED,
@@ -40,7 +62,12 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 				ipSecret: BETTER_AUTH_SECRET!, // required at start; only undefined while building
 				fetch
 			},
-			{ body, ip: getClientAddress(), userId: locals.user?.id }
+			{
+				body,
+				ip: getClientAddress(),
+				userId: locals.user?.id,
+				...catalogOptions(cookies)
+			}
 		);
 		return json(reply, { headers: { 'cache-control': 'no-store' } });
 	} catch (e) {

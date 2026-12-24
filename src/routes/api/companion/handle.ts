@@ -15,6 +15,8 @@ import {
 } from '#lib/server/ai/companion.ts';
 import { createBudget, type BudgetLimits, type UsageStore } from '#lib/server/ai/budget.ts';
 import { retrieveCandidates } from '#lib/server/ai/retrieve.ts';
+import { renderNotes } from '#lib/server/ai/notes.ts';
+import type { LookupResult } from '#lib/server/ingest/ondemand.ts';
 import type { Db } from '#lib/server/db/types.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
 import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
@@ -31,6 +33,8 @@ export interface CompanionEnv {
 	ipSecret: string;
 	fetch: typeof fetch;
 	now?: () => Date;
+	/** Imports a film the catalog lacks, within its own daily limits. Absent: only what the catalog holds is used. */
+	lookup?: (title: string, who: { userId?: string; ipHash: string }) => Promise<LookupResult>;
 }
 
 /** SvelteKit's CSRF check only covers form content types, so a JSON endpoint checks Origin and type itself. */
@@ -88,7 +92,7 @@ const ipHash = (ip: string, secret: string) =>
 
 export async function handleCompanion(
 	env: CompanionEnv,
-	req: { body: unknown; ip: string; userId?: string }
+	req: { body: unknown; ip: string; userId?: string; includeMature?: boolean }
 ): Promise<CompanionReply> {
 	const { message, history, lastYears } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
@@ -102,9 +106,16 @@ export async function handleCompanion(
 			mode: 'fallback',
 			why: 'declined'
 		};
+	const who = { userId: req.userId, ipHash: ipHash(req.ip, env.ipSecret) };
+	const lang = detectLang(message);
 	let retrieved: Awaited<ReturnType<typeof retrieveCandidates>> | null = null;
 	try {
-		retrieved = await retrieveCandidates(env.db, message, { previousText, lastYears });
+		retrieved = await retrieveCandidates(env.db, message, {
+			previousText,
+			lastYears,
+			includeMature: req.includeMature,
+			lookup: env.lookup ? (title) => env.lookup!(title, who) : undefined
+		});
 	} catch {
 		// Catalog unreachable: say so, honestly, without an AI call (there is nothing to ground it on).
 	}
@@ -130,16 +141,19 @@ export async function handleCompanion(
 				picks.push({ film, reason });
 			}
 		}
+		const notes = retrieved ? renderNotes(lang, retrieved.notes) : '';
+		const hiddenMature = retrieved?.notes.find((n) => n.kind === 'hidden_mature')?.count;
 		return {
-			reply: answer.reply,
+			reply: notes ? `${answer.reply} ${notes}` : answer.reply,
 			picks,
 			notFound: answer.not_found || !picks.length,
 			mode,
+			...(hiddenMature ? { hiddenMature } : {}),
 			...(why ? { why } : {}),
 			...(remaining === undefined ? {} : { remaining })
 		};
 	};
-	const templated = () => fallback(detectLang(message), candidates, match);
+	const templated = () => fallback(lang, candidates, match);
 
 	if (!retrieved) return finish(templated(), 'fallback', 'failed');
 	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
@@ -147,7 +161,6 @@ export async function handleCompanion(
 		return finish(templated(), 'off', 'disabled');
 
 	const budget = createBudget(env.store, env.limits, now);
-	const who = { userId: req.userId, ipHash: ipHash(req.ip, env.ipSecret) };
 	const day = now().toISOString().slice(0, 10);
 	const turnScope = who.userId ? `user:${who.userId}` : `ip:${who.ipHash}`;
 	const turnMax = who.userId ? env.limits.userTurnsPerDay : env.limits.ipTurnsPerDay;

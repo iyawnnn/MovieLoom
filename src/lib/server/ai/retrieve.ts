@@ -1,11 +1,21 @@
 // Candidate retrieval for the companion: only films that exist in the catalog, from Wikidata-sourced columns.
-// Trakt and YouTube data never enter here (SPEC FR-AI2): Candidate is built field by field from `films` and `credits`.
-import { and, asc, desc, eq, inArray, ne, notInArray, sql, type SQL } from 'drizzle-orm';
+// Candidate is built field by field from `films` and `credits`; YouTube data never enters here. Trakt contributes only
+// ids of its `related` edges, as a small ranking boost (no Trakt text is read, shown or sent to a model).
+//
+// Three ways in, tried in this order:
+//   1. "like X": X is found in the catalog (under a typo too) or imported from Wikidata on demand, then the closest
+//      films are ranked from verified genres, director, cast and franchise (reco/similar.ts).
+//   2. A franchise named in the request (an acronym or words of a stored series name).
+//   3. Genre, origin and era words (reco/parse.ts), ranked by how documented the film is.
+import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { searchFilms } from '../catalog';
 import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common';
-import { credits, films, people } from '../db/schema';
+import { credits, films, people, related, series, seriesMembers } from '../db/schema';
 import type { Db } from '../db/types';
-import { parseQuery } from '../reco/parse';
+import type { LookupResult } from '../ingest/ondemand';
+import { editDistance, titleRequest } from '../reco/cues';
+import { genreStems, parseQuery, type Filter } from '../reco/parse';
+import { describeLink, genreWords, rankSimilar, type Traits } from '../reco/similar';
 import type { FilmSummary } from '../../types';
 import { MAX_CANDIDATES, type Candidate, type Match } from './companion';
 
@@ -14,35 +24,38 @@ export interface RetrieveOptions {
 	previousText?: string;
 	lastYears?: number[];
 	includeMature?: boolean;
+	/** Imports a film the catalog lacks (quota-aware, see ingest/ondemand.ts). Absent: the catalog alone answers. */
+	lookup?: (title: string) => Promise<LookupResult>;
 }
+
+/** Things the viewer should be told about how the answer was made. Rendered in their language by the handler. */
+export type Note =
+	| { kind: 'hidden_mature'; count: number }
+	| { kind: 'imported'; title: string }
+	| { kind: 'corrected'; from: string; to: string }
+	| { kind: 'lookup_limited' };
+
 export interface Retrieved {
 	candidates: Candidate[];
 	/** Display summaries of the same films, for the response. */
 	films: Map<string, FilmSummary>;
-	/** True when the candidates were chosen by genre, origin, era or a "similar to" anchor, so each already fits the request. */
+	/** True when the candidates were chosen by genre, origin, era, franchise or a "similar to" anchor, so each already fits. */
 	structured: boolean;
 	/** What retrieval matched; the template fallback words its lead-in from this. */
 	match: Match;
-	/** Fixed "why" text for picks chosen through an anchor ("Related to X"); the model cannot know it. */
+	/** Fixed "why" text for picks chosen through an anchor ("Like X: ..."); the model cannot know it. */
 	reasons: Map<string, string>;
+	notes: Note[];
 }
-
-const QUOTED = /"([^"]{2,})"|\u201c([^\u201d]{2,})\u201d/;
-// "Bare like" is left out on purpose: "I like scary movies" is a genre request, not a title.
-const CUE =
-	/\b(?:similar(?: movies?| films?)? to|something like|movies? like|films? like|such as|parang|tulad ng|kagaya ng|gaya ng)\s+(.+)$/i;
 
 /** The part of a sentence that names a film: a quoted span, else what follows "similar to" and friends. */
 export function titleQuery(text: string): { query: string; similar: boolean } {
-	const similar = CUE.test(text);
-	const quoted = QUOTED.exec(text);
-	if (quoted) return { query: (quoted[1] ?? quoted[2]).trim(), similar };
-	const cue = CUE.exec(text);
-	if (cue) return { query: cue[1].replace(/[?.!\s]+$/, '').trim(), similar };
-	return { query: text, similar: false };
+	const { query, similar } = titleRequest(text);
+	return { query, similar };
 }
 
-const NEEDED = 10;
+const NEEDED = 12;
+const POOL_LIMIT = 3000;
 const norm = (s: string) =>
 	s
 		.normalize('NFD')
@@ -53,16 +66,234 @@ const norm = (s: string) =>
 		.trim();
 const hasPhrase = (text: string, phrase: string) => ` ${norm(text)} `.includes(` ${norm(phrase)} `);
 
-/** The catalog film a "similar to X" request names. Strict: the title must appear in the request, never a fuzzy guess. */
-async function resolveAnchor(db: Db, query: string, opts: { includeMature?: boolean }) {
-	for (const s of await searchFilms(db, query, { ...opts, limit: 5 }))
-		if ([s.title, s.titleEn].some((t) => t && norm(t).length >= 2 && hasPhrase(query, t))) return s;
+/** 1 for identical, 0 for nothing alike, on normalised text: 0.8 forgives about two typos in a short title. */
+export function likeness(a: string, b: string): number {
+	const [x, y] = [norm(a), norm(b)];
+	const long = Math.max(x.length, y.length);
+	return long ? 1 - editDistance(x, y, long) / long : 0;
+}
+const SAME_TITLE = 0.8;
+
+const NOTABLE = sql<number>`coalesce((${films.src}->'sitelinks'->>'value')::int, 0)`;
+
+// ---- anchor ("like X") ---------------------------------------------------------------------------------------------
+
+/**
+ * The catalog film a "like X" request names. The title must appear in the request, or be a near spelling of it:
+ * the answer always says which film it took, so a wrong guess shows and can be corrected. Mature and unrated films
+ * are found too (the viewer named it); what is recommended is filtered separately.
+ */
+async function resolveAnchor(db: Db, variants: string[]) {
+	for (const v of variants) {
+		const hits = await searchFilms(db, v, { includeMature: true, limit: 6 });
+		let best: { s: FilmSummary; like: number } | null = null;
+		for (const s of hits) {
+			const titles = [s.title, s.titleEn].filter((t): t is string => !!t && norm(t).length >= 2);
+			const like = Math.max(
+				0,
+				...titles.map((t) => (hasPhrase(v, t) || hasPhrase(t, v) ? 1 : likeness(v, t)))
+			);
+			if (like >= SAME_TITLE && (!best || like > best.like)) best = { s, like };
+		}
+		if (best) return { film: best.s, variant: v };
+	}
 	return null;
 }
 
+async function loadTraits(
+	db: Db,
+	id: string
+): Promise<Traits & { title: string; genres: string[] }> {
+	const [f] = await db
+		.select({
+			id: films.id,
+			title: films.titleOriginal,
+			titleEn: films.titleEn,
+			year: films.year,
+			genres: films.genres
+		})
+		.from(films)
+		.where(eq(films.id, id));
+	const people_ = await db
+		.select({ personId: credits.personId, role: credits.role })
+		.from(credits)
+		.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])));
+	const sm = await db
+		.select({ seriesId: seriesMembers.seriesId })
+		.from(seriesMembers)
+		.where(eq(seriesMembers.filmId, id));
+	const lists = await listSeriesIds(db);
+	return {
+		id,
+		title: f.titleEn ?? f.title,
+		year: f.year,
+		genres: f.genres,
+		directors: people_.filter((p) => p.role === 'director').map((p) => p.personId),
+		cast: people_.filter((p) => p.role === 'cast').map((p) => p.personId),
+		seriesIds: sm.map((m) => m.seriesId).filter((x) => !lists.has(x))
+	};
+}
+
+const like = (stem: string) =>
+	sql`exists (select 1 from unnest(${films.genres}) as g where g ilike ${'%' + stem.replace(/[%_\\]/g, '') + '%'})`;
+const anyOf = (preds: SQL[]) => sql`(${sql.join(preds, sql` or `)})`;
+const idList = (ids: string[]) =>
+	sql.join(
+		ids.map((i) => sql`${i}`),
+		sql`, `
+	);
+
+/** Films that could be "like" the anchor: they share one of its rarer genre words, a person or a franchise. */
+async function loadPool(
+	db: Db,
+	a: Traits,
+	extra: SQL[]
+): Promise<Array<{ s: FilmSummary; t: Traits }>> {
+	const words = [...new Set(a.genres.flatMap(genreWords))];
+	// A word on most films ("drama") would pull in the whole catalog and says little: use it only when it is rare enough.
+	const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(films);
+	const counts: Record<string, number> = words.length
+		? await db
+				.select(
+					Object.fromEntries(
+						words.map((w, i) => [
+							'c' + i,
+							sql<number>`count(*) filter (where exists (select 1 from unnest(${films.genres}) as g where g ilike ${'%' + w.replace(/[%_\\]/g, '') + '%'}))::int`
+						])
+					)
+				)
+				.from(films)
+				.then((r) => r[0] as Record<string, number>)
+		: {};
+	const usable = words.filter((_, i) => (counts['c' + i] ?? 0) <= Math.max(60, n * 0.25));
+	const preds: SQL[] = usable.map(like);
+	const people_ = [...a.directors, ...a.cast].slice(0, 40);
+	if (people_.length)
+		preds.push(
+			sql`exists (select 1 from ${credits} where ${credits.filmId} = ${films.id} and ${credits.personId} in (${idList(people_)}))`
+		);
+	if (a.seriesIds.length)
+		preds.push(
+			sql`exists (select 1 from ${seriesMembers} where ${seriesMembers.filmId} = ${films.id} and ${seriesMembers.seriesId} in (${idList(a.seriesIds)}))`
+		);
+	if (!preds.length) return [];
+	const lists = await listSeriesIds(db);
+	const rows = await db
+		.select({
+			...summaryCols,
+			dirs: sql<
+				string[]
+			>`array(select ${credits.personId} from ${credits} where ${credits.filmId} = ${films.id} and ${credits.role} = 'director')`,
+			cast: people_.length
+				? sql<
+						string[]
+					>`array(select ${credits.personId} from ${credits} where ${credits.filmId} = ${films.id} and ${credits.role} = 'cast' and ${credits.personId} in (${idList(people_)}))`
+				: sql<string[]>`'{}'::text[]`,
+			ser: sql<
+				string[]
+			>`array(select ${seriesMembers.seriesId} from ${seriesMembers} where ${seriesMembers.filmId} = ${films.id})`
+		})
+		.from(films)
+		.where(and(visible({ includeMature: true }), ne(films.id, a.id), anyOf(preds), ...extra))
+		.orderBy(desc(NOTABLE), asc(films.id))
+		.limit(POOL_LIMIT);
+	return rows.map(({ dirs, cast, ser, ...r }) => ({
+		s: toSummary(r),
+		t: {
+			id: r.id,
+			year: r.year,
+			genres: r.genres,
+			directors: dirs ?? [],
+			cast: cast ?? [],
+			seriesIds: (ser ?? []).filter((x) => !lists.has(x))
+		}
+	}));
+}
+
+// ---- franchise -----------------------------------------------------------------------------------------------------
+
+let seriesCache: { at: number; rows: Array<{ id: string; name: string }> } | null = null;
+async function allSeries(db: Db) {
+	if (!seriesCache || Date.now() - seriesCache.at > 10 * 60_000)
+		seriesCache = {
+			at: Date.now(),
+			rows: await db.select({ id: series.id, name: series.name }).from(series)
+		};
+	return seriesCache.rows;
+}
+const listSeriesIds = async (db: Db) =>
+	new Set((await allSeries(db)).filter((x) => isListSeries(x.name)).map((x) => x.id));
+/** Test hook: the series list is cached per process. */
+export const resetSeriesCache = () => (seriesCache = null);
+
+/** Wikidata "part of the series" also holds rankings and catalogues ("100 Greatest Films", "list of ... films"): not franchises. */
+export const isListSeries = (name: string) =>
+	/^list of\b|\bgreatest\b|\bbest (?:films|movies)\b|\btop \d+|\branking\b|\b\d+ (?:films|movies)\b/i.test(
+		name
+	);
+
+const SERIES_NOISE = new Set([
+	'the',
+	'of',
+	'a',
+	'an',
+	'and',
+	'list',
+	'series',
+	'films',
+	'film',
+	'movies',
+	'trilogy',
+	'collection',
+	'saga',
+	'franchise'
+]);
+
+/** Initials of each leading run of three or more words: "Marvel Cinematic Universe Phase Three" -> mcu, mcup, mcupt. */
+function acronyms(name: string): string[] {
+	const w = norm(name)
+		.split(' ')
+		.filter((x) => x && !SERIES_NOISE.has(x));
+	const out: string[] = [];
+	for (let k = 3; k <= w.length; k++)
+		out.push(
+			w
+				.slice(0, k)
+				.map((x) => x[0])
+				.join('')
+		);
+	return out;
+}
+
+/** Stored series the request names: its words appear in the name, or it is the name's initials. */
+async function namedSeries(
+	db: Db,
+	text: string,
+	query = ''
+): Promise<Array<{ id: string; name: string }>> {
+	const t = ` ${norm(text)} `;
+	const tokens = new Set(norm(text).split(' '));
+	// A request that is only one word ("<brand> movies") names a series by its first word.
+	const lone = norm(query)
+		.split(' ')
+		.filter((w) => !SERIES_NOISE.has(w));
+	const first = lone.length === 1 && lone[0].length >= 5 ? lone[0] : null;
+	return (await allSeries(db)).filter(({ name }) => {
+		const core = norm(name)
+			.split(' ')
+			.filter((x) => !SERIES_NOISE.has(x))
+			.join(' ');
+		if (core.length >= 4 && t.includes(` ${core} `)) return true;
+		if (first && core.split(' ')[0] === first) return true;
+		return acronyms(name).some((a) => a.length >= 3 && tokens.has(a));
+	});
+}
+
+// ---- main ----------------------------------------------------------------------------------------------------------
+
 /** Words for what a filter matched ("horror", "Filipino", "1990s"): nothing the request did not say. */
-function describe(f: ReturnType<typeof parseQuery>): string[] {
-	const terms = [...f.genres];
+function describe(f: Filter): string[] {
+	const terms = [...f.genres, ...(f.themes ?? [])];
 	if (f.origin) terms.push(f.origin === 'PH' ? 'Filipino' : 'international');
 	if (f.after !== null && f.before !== null && f.before - f.after === 11)
 		terms.push(`${f.after + 1}s`);
@@ -73,100 +304,182 @@ function describe(f: ReturnType<typeof parseQuery>): string[] {
 	return terms;
 }
 
-// A genre predicate: a word stem against the catalog's labels, or an exact label (taken from a film already found).
-const genreLike = (stem: string) =>
-	sql`exists (select 1 from unnest(${films.genres}) as g where g ilike ${'%' + stem + '%'})`;
-const genreIs = (label: string) => sql`${label} = any(${films.genres})`;
-
 export async function retrieveCandidates(
 	db: Db,
 	text: string,
 	o: RetrieveOptions = {}
 ): Promise<Retrieved> {
-	const title = titleQuery(text);
-	const prev = o.previousText && !title.similar ? parseQuery(o.previousText) : {};
-	const f = parseQuery(text, title.similar ? {} : { ...prev, lastYears: o.lastYears });
+	const req = titleRequest(text);
+	const prev = o.previousText && !req.similar ? parseQuery(o.previousText) : {};
+	const f = parseQuery(text, req.similar ? {} : { ...prev, lastYears: o.lastYears });
 	const opts = { includeMature: o.includeMature };
 	const found = new Map<string, FilmSummary>();
-
-	// "Something like X": X is a catalog film when its title is in the request. It beats genre words that sit inside the title.
-	const anchor = title.similar ? await resolveAnchor(db, title.query, opts) : null;
 	const reasons = new Map<string, string>();
+	const notes: Note[] = [];
 
-	// Genre predicates are any-of, but a film must match at least one, and the more it matches the earlier it ranks.
-	const preds: SQL[] = anchor ? anchor.genres.slice(0, 5).map(genreIs) : f.genres.map(genreLike);
-
-	// The more of the wanted genres a film has, the earlier it ranks.
-	const rank = sql`(${sql.join(
-		preds.map((p) => sql`(case when ${p} then 1 else 0 end)`),
-		sql` + `
-	)})`;
 	const where: SQL[] = [];
 	if (f.origin === 'PH') where.push(sql`'Philippines' = any(${films.countries})`);
 	if (f.origin === 'INTL') where.push(sql`not ('Philippines' = any(${films.countries}))`);
 	if (f.after !== null) where.push(sql`${films.year} > ${f.after}`);
 	if (f.before !== null) where.push(sql`${films.year} < ${f.before}`);
 
-	if (anchor) {
-		// The related-films graph first (tier A, never the anchor), best score first; shared genres only top it up.
-		const edge = sql`from related r where r.film_id = ${anchor.id} and r.related_id = ${films.id}`;
-		const rel = await db
-			.select(summaryCols)
-			.from(films)
-			.where(and(visible(opts), ne(films.id, anchor.id), sql`exists (select 1 ${edge})`, ...where))
-			.orderBy(desc(sql`(select max(r.score) ${edge})`), asc(films.id))
-			.limit(MAX_CANDIDATES);
-		for (const r of rel) {
-			found.set(r.id, toSummary(r));
-			reasons.set(r.id, `Related to ${anchor.title}`);
+	// ---- 1. "like X"
+	let anchor: Awaited<ReturnType<typeof resolveAnchor>> = null;
+	if (req.similar) {
+		anchor = await resolveAnchor(db, req.variants);
+		if (!anchor && o.lookup) {
+			const r = await o.lookup(req.query);
+			if (r.status === 'imported') {
+				anchor = await resolveAnchor(db, req.variants);
+				if (anchor)
+					notes.push({ kind: 'imported', title: anchor.film.titleEn ?? anchor.film.title });
+			} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
+				notes.push({ kind: 'lookup_limited' });
 		}
-		if (found.size < NEEDED && preds.length) {
-			const more = await db
+	}
+	let match: Match | null = null;
+	let structured = false;
+	if (anchor) {
+		const a = await loadTraits(db, anchor.film.id);
+		const anchorTitle = a.title;
+		if (
+			likeness(anchor.variant, anchor.film.title) < 0.98 &&
+			!hasPhrase(anchor.variant, anchorTitle)
+		)
+			notes.push({ kind: 'corrected', from: anchor.variant, to: anchorTitle });
+		const pool = await loadPool(db, a, where);
+		const trakt = (
+			await db
+				.select({ id: related.relatedId })
+				.from(related)
+				.where(and(eq(related.filmId, a.id), eq(related.source, 'trakt')))
+		).map((r) => r.id);
+		const ranked = rankSimilar(
+			a,
+			pool.map((p) => p.t),
+			{
+				limit: NEEDED * 3,
+				boost: new Map(trakt.map((id) => [id, 0.25]))
+			}
+		);
+		const byId = new Map(pool.map((p) => [p.s.id, p.s]));
+		const shown = ranked.filter((r) => opts.includeMature || !byId.get(r.id)!.mature);
+		const hidden = ranked.slice(0, NEEDED * 2).filter((r) => !shown.includes(r)).length;
+		if (hidden) notes.push({ kind: 'hidden_mature', count: hidden });
+		for (const r of shown.slice(0, NEEDED)) {
+			found.set(r.id, byId.get(r.id)!);
+			const why = describeLink(r);
+			reasons.set(r.id, why ? `Like ${anchorTitle}: ${why}` : `Related to ${anchorTitle}`);
+		}
+		match = { kind: 'anchor', title: anchorTitle };
+		structured = true;
+	}
+
+	// ---- 2. franchise
+	if (!match && !req.similar) {
+		const named = await namedSeries(db, text, req.query);
+		if (named.length) {
+			const rows = await db
 				.select(summaryCols)
 				.from(films)
 				.where(
 					and(
 						visible(opts),
-						ne(films.id, anchor.id),
-						sql`(${sql.join(preds, sql` or `)})`,
-						found.size ? notInArray(films.id, [...found.keys()]) : undefined,
+						sql`exists (select 1 from ${seriesMembers} where ${seriesMembers.filmId} = ${films.id} and ${seriesMembers.seriesId} in (${idList(named.map((n) => n.id))}))`,
 						...where
 					)
 				)
-				.orderBy(desc(rank), posterFirst, asc(films.year), asc(films.id))
-				.limit(NEEDED - found.size);
-			for (const r of more) {
-				found.set(r.id, toSummary(r));
-				reasons.set(r.id, `Shares genres with ${anchor.title}`);
+				.orderBy(asc(films.year), asc(films.id))
+				.limit(MAX_CANDIDATES);
+			if (rows.length) {
+				// The base series ("X Universe") is the shortest name; its phases and sub-series extend it.
+				const base = [...named].sort((x, y) => x.name.length - y.name.length)[0];
+				const name = base.name.replace(/^list of /i, '');
+				for (const r of rows) {
+					found.set(r.id, toSummary(r));
+					reasons.set(r.id, `Part of ${name}`);
+				}
+				match = { kind: 'franchise', name };
+				structured = true;
 			}
 		}
-	} else if (!title.similar) {
-		if (f.genres.length) where.unshift(sql`(${sql.join(preds, sql` or `)})`);
+	}
+
+	// ---- 3. genre, origin, era
+	const stems = (genre: string) => genreStems(genre).map(like);
+	const genrePreds = f.genres.map((g) => anyOf(stems(g)));
+	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
+	if (!match && !req.similar) {
+		if (f.genres.length) where.unshift(anyOf(genrePreds));
 		if (where.length) {
-			// Structured request: tier A only, like shelves and browse.
+			const rank = sql`(${sql.join(
+				[...genrePreds, ...themePreds].map((p) => sql`(case when ${p} then 1 else 0 end)`),
+				sql` + `
+			)})`;
+			// Among equal matches a film whose labels are mostly the requested genre beats one that merely carries it among many
+			// (Wikidata genre lists are long and uneven).
+			const purity = sql`(${rank})::float / greatest(cardinality(${films.genres}), 1)`;
 			const rows = await db
 				.select(summaryCols)
 				.from(films)
 				.where(and(visible(opts), ...where))
-				.orderBy(...(preds.length ? [desc(rank)] : []), posterFirst, asc(films.year), asc(films.id))
+				.orderBy(
+					...(genrePreds.length ? [desc(rank), desc(purity)] : []),
+					desc(NOTABLE),
+					posterFirst,
+					asc(films.id)
+				)
 				.limit(MAX_CANDIDATES);
-			for (const r of rows) found.set(r.id, toSummary(r));
+			// The reason shown is the catalog's own labels that matched, never model prose (which can invent plot).
+			const wanted = [...f.genres, ...(f.themes ?? [])].flatMap(genreStems);
+			for (const r of rows) {
+				found.set(r.id, toSummary(r));
+				const hit = r.genres.filter((g) => wanted.some((st) => g.toLowerCase().includes(st)));
+				if (hit.length) reasons.set(r.id, `Genres: ${hit.slice(0, 3).join(', ')}`);
+			}
+			// How many closer matches the Mature setting is hiding: counted, never named.
+			if (!opts.includeMature) {
+				const [h] = await db
+					.select({ n: sql<number>`count(*)::int` })
+					.from(films)
+					.where(and(visible({ includeMature: true }), eq(films.mature, true), ...where));
+				if (h?.n) notes.push({ kind: 'hidden_mature', count: h.n });
+			}
 			// A title that holds a genre word ("Scary Movie") may be tier B, which only title search reaches. Such a hit is kept
-			// only if it still has the requested genre and date: a trigram match on a whole sentence is noise, and it is how an
-			// off-genre film could slip into a genre answer.
+			// only if it still has the requested genre and date.
 			if (f.genres.length && !f.origin)
-				for (const s of await searchFilms(db, title.query, { ...opts, limit: MAX_CANDIDATES })) {
-					const genreOk = s.genres.some((g) => f.genres.some((w) => g.toLowerCase().includes(w)));
+				for (const s of await searchFilms(db, req.query, { ...opts, limit: MAX_CANDIDATES })) {
+					const genreOk = s.genres.some((g) =>
+						f.genres.some((w) => genreStems(w).some((st) => g.toLowerCase().includes(st)))
+					);
 					const yearOk =
 						(f.after === null || (s.year !== null && s.year > f.after)) &&
 						(f.before === null || (s.year !== null && s.year < f.before));
 					if (found.size < MAX_CANDIDATES && genreOk && yearOk && !found.has(s.id))
 						found.set(s.id, s);
 				}
+			structured = true;
 		} else {
-			// Title or person search reaches tier A and B.
-			for (const s of await searchFilms(db, title.query, { ...opts, limit: MAX_CANDIDATES }))
-				found.set(s.id, s);
+			// Title or person search reaches tier A and B; a name that is not in the catalog is looked up once.
+			let hits = await searchFilms(db, req.query, { ...opts, limit: MAX_CANDIDATES });
+			const known = (s: FilmSummary) =>
+				[s.title, s.titleEn].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
+			// Chat is not a title: only a short, question-free text is worth a lookup, which costs a daily quota unit.
+			const titleLike =
+				req.query.length >= 2 &&
+				req.query.length <= 60 &&
+				req.query.split(/\s+/).length <= 5 &&
+				!/[?!]/.test(text);
+			if (!hits.some(known) && o.lookup && titleLike) {
+				const r = await o.lookup(req.query);
+				if (r.status === 'imported') {
+					hits = await searchFilms(db, req.query, { ...opts, limit: MAX_CANDIDATES });
+					const top = hits.find((s) => r.ids.includes(s.id));
+					if (top) notes.push({ kind: 'imported', title: top.titleEn ?? top.title });
+				} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
+					notes.push({ kind: 'lookup_limited' });
+			}
+			for (const s of hits) found.set(s.id, s);
 		}
 	}
 
@@ -189,19 +502,17 @@ export async function retrieveCandidates(
 		genres: s.genres,
 		directors: dirs.get(s.id) ?? []
 	}));
-	const hit = (t: string) => t.length >= 2 && hasPhrase(title.query, t);
-	let match: Match = anchor
-		? { kind: 'anchor', title: anchor.title }
-		: where.length
-			? { kind: 'filter', terms: describe(f) }
-			: candidates.some((c) => [c.title, ...c.altTitles, ...c.directors].some(hit))
-				? { kind: 'title' }
-				: { kind: 'loose' };
+	const hit = (t: string) => t.length >= 2 && hasPhrase(req.query, t);
+	match ??= structured
+		? { kind: 'filter', terms: describe(f) }
+		: candidates.some((c) => [c.title, ...c.altTitles, ...c.directors].some(hit))
+			? { kind: 'title' }
+			: { kind: 'loose' };
 	if (match.kind === 'loose') {
 		// Nothing was understood, so the fuzzy hits are offered as "well-regarded films": only rated (tier A) ones are.
 		candidates = candidates.filter((c) => found.get(c.id)?.tier === 'A');
 		for (const [id, s] of found) if (s.tier !== 'A') found.delete(id);
 	}
-	if (title.similar && !anchor) match = { kind: 'missing', title: title.query.slice(0, 80) };
-	return { candidates, films: found, structured: !!anchor || where.length > 0, match, reasons };
+	if (req.similar && !anchor) match = { kind: 'missing', title: req.query.slice(0, 80) };
+	return { candidates, films: found, structured, match, reasons, notes };
 }

@@ -195,3 +195,23 @@ describe('adult evidence from Wikidata (docs/TIERS.md)', () => {
 		expect(isAdult({ cert: null, genres: [], adultSignals: ['x'] })).toBe(true);
 	});
 });
+
+describe('classifyFilm: notability', () => {
+	it('treats a widely documented film (many Wikipedia editions) like an awarded one: A, but opt-in only', () => {
+		expect(classifyFilm(film({ sitelinks: 60 }), ctx)).toEqual({ tier: 'A', mature: true });
+		expect(classifyFilm(film({ sitelinks: 60, cert: 'PG-13' }), ctx)).toEqual({
+			tier: 'A',
+			mature: false
+		});
+	});
+	it('does not promote a thinly documented film', () => {
+		expect(tier({ sitelinks: 12 })).toBe('B');
+		expect(tier({ sitelinks: undefined })).toBe('B');
+	});
+	it('never outweighs an adult signal, an adult rating or an unrecognised rating', () => {
+		expect(tier({ sitelinks: 90, cert: 'NC-17' })).toBe('C');
+		expect(tier({ sitelinks: 90, genres: ['erotic film'] })).toBe('C');
+		expect(tier({ sitelinks: 90, adultSignals: ['sexploitation film'] })).toBe('C');
+		expect(tier({ sitelinks: 90, cert: 'M18' })).toBe('B');
+	});
+});

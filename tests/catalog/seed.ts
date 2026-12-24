@@ -63,8 +63,13 @@ export const addTrailer = (
 export const addCanon = (db: Db, filmId: string, reason = 'Listed in a canon source') =>
 	db.insert(canon).values({ filmId, reason, sourceUrl: 'https://example.test/canon' });
 
-export const addRelated = (db: Db, filmId: string, relatedId: string, score = 1) =>
-	db.insert(related).values({ filmId, relatedId, source: 'wikidata', score });
+export const addRelated = (
+	db: Db,
+	filmId: string,
+	relatedId: string,
+	score = 1,
+	source: 'wikidata' | 'trakt' = 'wikidata'
+) => db.insert(related).values({ filmId, relatedId, source, score });
 
 export async function addSeries(
 	db: Db,

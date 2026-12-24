@@ -92,6 +92,7 @@ const LANG_RULE: Record<Lang, string> = {
 export type Match =
 	| { kind: 'anchor'; title: string }
 	| { kind: 'filter'; terms: string[] }
+	| { kind: 'franchise'; name: string }
 	| { kind: 'title' }
 	| { kind: 'loose' }
 	| { kind: 'missing'; title: string };
@@ -101,6 +102,7 @@ const TEMPLATE: Record<
 	{
 		anchor: (t: string) => string;
 		filter: (t: string) => string;
+		franchise: (t: string) => string;
 		title: string;
 		loose: string;
 		none: string;
@@ -111,6 +113,7 @@ const TEMPLATE: Record<
 	en: {
 		anchor: (t) => `Here are films from the MovieLoom catalog related to ${t}:`,
 		filter: (t) => `Here are films from the MovieLoom catalog that match ${t}:`,
+		franchise: (t) => `Here are films from the ${t} franchise in the MovieLoom catalog:`,
 		title: 'Here is what the MovieLoom catalog has for that:',
 		loose:
 			"I couldn't find a close match in the MovieLoom catalog, but these are well-regarded films you can browse:",
@@ -122,6 +125,7 @@ const TEMPLATE: Record<
 	tl: {
 		anchor: (t) => `Narito ang mga pelikula sa katalogo ng MovieLoom na kaugnay ng ${t}:`,
 		filter: (t) => `Narito ang mga pelikula mula sa katalogo ng MovieLoom na tugma sa ${t}:`,
+		franchise: (t) => `Narito ang mga pelikula ng ${t} sa katalogo ng MovieLoom:`,
 		title: 'Narito ang mayroon sa katalogo ng MovieLoom para diyan:',
 		loose:
 			'Wala akong nahanap na malapit na tugma sa katalogo ng MovieLoom, pero ito ang ilang kilalang pelikula na maaari mong tingnan:',
@@ -133,6 +137,7 @@ const TEMPLATE: Record<
 	taglish: {
 		anchor: (t) => `Eto yung mga movies sa MovieLoom na related sa ${t}:`,
 		filter: (t) => `Eto yung mga movies sa MovieLoom catalog na match sa ${t}:`,
+		franchise: (t) => `Eto yung mga movies ng ${t} sa MovieLoom catalog:`,
 		title: 'Eto yung meron sa MovieLoom catalog para diyan:',
 		loose:
 			'Wala akong nahanap na close match sa MovieLoom catalog, pero eto yung ilang well-regarded na movies na pwede mong i-browse:',
@@ -172,9 +177,11 @@ export function fallback(lang: Lang, films: Candidate[], match: Match = { kind: 
 			? t.anchor(match.title)
 			: match.kind === 'filter'
 				? t.filter(match.terms.join(', '))
-				: match.kind === 'title'
-					? t.title
-					: t.loose;
+				: match.kind === 'franchise'
+					? t.franchise(match.name)
+					: match.kind === 'title'
+						? t.title
+						: t.loose;
 	return {
 		reply: `${lead} ${top.map(line).join('; ')}.`,
 		picks: top.map((f) => ({ id: f.id, reason: '' })),
@@ -292,6 +299,9 @@ export function buildMessages(a: {
 
 export const correctionMessage = (errs: string[], lang: Lang) =>
 	`Your last answer was rejected: ${errs.join('; ')}. Answer again, fixing that. ${LANG_RULE[lang]}`;
+
+export const emptyPicksMessage = (lang: Lang) =>
+	`CATALOG already fits the request. Choose up to 5 films from CATALOG for "picks" and say why in the reply. ${LANG_RULE[lang]}`;
 
 const SPANS = /\*\*([^*]{2,80})\*\*|"([^"]{2,80})"|\u201c([^\u201d]{2,80})\u201d/g;
 

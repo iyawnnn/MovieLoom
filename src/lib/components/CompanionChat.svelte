@@ -41,6 +41,13 @@
 		failed: "The AI companion couldn't answer just now. These come straight from the catalog."
 	};
 
+	// The Mature setting is a display preference kept in a cookie (same one the account toggle writes), so it can be
+	// switched on here without signing in; the server reads it on the next request.
+	async function showMature(message: string) {
+		document.cookie = 'ml_mature=1; Path=/; Max-Age=31536000; SameSite=Lax';
+		await send(message);
+	}
+
 	let turns = $state<Turn[]>([]);
 	let text = $state('');
 	let pending = $state(false);
@@ -131,6 +138,17 @@
 						</p>
 					{/if}
 					{#if t.reply.picks.length}<CompanionPicks picks={t.reply.picks} />{/if}
+					{#if t.reply.hiddenMature && i === turns.length - 1 && turns[i - 1]?.role === 'user'}
+						<div class="mt-3">
+							<Button variant="secondary" onclick={() => showMature(turns[i - 1].text)}>
+								Show mature films ({t.reply.hiddenMature} more)
+							</Button>
+							<p class="mt-1 text-sm text-ink-muted">
+								Mature means no all-ages rating is on record. You can change this any time on your
+								Account page.
+							</p>
+						</div>
+					{/if}
 				</div>
 			{/if}
 		{/each}

@@ -15,7 +15,15 @@ export interface TierInput {
 	 * Checked before canon, awards, ratings and distributors. Missing means none were seen, never that the film is safe.
 	 */
 	adultSignals?: string[];
+	/**
+	 * Wikipedia language editions that cover the film (Wikidata sitelinks). Many editions mean a widely documented work.
+	 * Like an award this says "not adult", never "for everyone": it cannot make a film visible by default.
+	 */
+	sitelinks?: number;
 }
+
+/** About the top 1,900 of all films on Wikidata (2026-12). A data-derived bar, not a list of titles. */
+export const NOTABLE_SITELINKS = 40;
 
 export interface TierContext {
 	/** Curated canon keyed by film id; `mature` canon is A but hidden from default shelves. */
@@ -85,6 +93,7 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 		return { tier: 'B', mature: false };
 	if (
 		film.awards > 0 ||
+		(film.sitelinks ?? 0) >= NOTABLE_SITELINKS ||
 		(cert !== null && ALLOWED_CERT.has(cert)) ||
 		// A company alone never promotes a film the rating calls mature (bare R/NR).
 		(!(cert !== null && BARE_CERT.has(cert)) &&

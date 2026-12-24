@@ -14,7 +14,11 @@ import {
 	type TierInput
 } from '../policy/tier';
 
-type Src = { cert?: { value?: unknown }; tier?: { source?: string } };
+type Src = {
+	cert?: { value?: unknown };
+	sitelinks?: { value?: unknown };
+	tier?: { source?: string };
+};
 
 export type TierReport = {
 	distribution: Record<Tier, number>;
@@ -41,6 +45,8 @@ export async function assignTiers(
 		dryRun?: boolean;
 		companies?: boolean;
 		reviewedAdultRatings?: ReadonlyMap<string, string>;
+		/** Classify only these films (a film just imported on demand). Everything else is left exactly as it is. */
+		only?: string[];
 	}
 ): Promise<TierReport> {
 	const canon = new Map(
@@ -59,7 +65,8 @@ export async function assignTiers(
 			evidence: s.filmEvidence
 		})
 		.from(s.films)
-		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id));
+		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
+		.where(o.only ? inArray(s.films.id, o.only) : undefined);
 	const report: TierReport = {
 		distribution: { A: 0, B: 0, C: 0 },
 		changed: 0,
@@ -87,6 +94,10 @@ export async function assignTiers(
 			cert,
 			genres: f.genres,
 			awards: ev ? awardCount(ev) : 0,
+			sitelinks:
+				typeof (f.src as Src).sitelinks?.value === 'number'
+					? ((f.src as Src).sitelinks!.value as number)
+					: undefined,
 			distributors: [],
 			adultSignals: signals
 		};

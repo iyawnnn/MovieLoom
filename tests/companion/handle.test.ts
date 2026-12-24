@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	assertSameOriginJson,
 	handleCompanion,
@@ -8,7 +8,8 @@ import {
 import { BadRequest } from '../../src/lib/server/library/api';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import { DEFAULT_LIMITS, type BudgetLimits } from '../../src/lib/server/ai/budget';
-import { usage } from '../../src/lib/server/db/schema';
+import { inArray } from 'drizzle-orm';
+import { films, usage } from '../../src/lib/server/db/schema';
 import { testDb } from '../helpers/db';
 import { addFilm } from '../catalog/seed';
 
@@ -115,13 +116,63 @@ describe('assertSameOriginJson', () => {
 	});
 });
 
+describe('handleCompanion: mature opt-in and on-demand lookup', () => {
+	// These tests add films; the other tests share this catalog, so take them out again.
+	afterEach(async () => {
+		await db.delete(films).where(inArray(films.id, ['M9', 'N1']));
+	});
+	it('tells the viewer how many close matches the mature setting hides, and honours the opt-in', async () => {
+		await addFilm(db, 'M9', {
+			titleOriginal: 'Scary Mature',
+			genres: ['horror film'],
+			mature: true,
+			year: 1999
+		});
+		const e = env({}, { enabled: false });
+		const hidden = await ask(e, 'a scary movie');
+		expect(hidden.reply).toMatch(/1 more close match is marked Mature/);
+		expect(hidden.hiddenMature).toBe(1);
+		expect(hidden.picks.map((p) => p.film.id)).not.toContain('M9');
+		const open = await handleCompanion(e, {
+			body: { message: 'a scary movie' },
+			ip: '203.0.113.9',
+			includeMature: true
+		});
+		expect(open.picks.map((p) => p.film.id)).toContain('M9');
+		expect(open.reply).not.toMatch(/Mature and hidden/);
+		expect(open.hiddenMature).toBeUndefined();
+	});
+	it('looks up a film the catalog lacks, with the visitor identity, and says it was added', async () => {
+		const lookup = vi.fn((title: string) => {
+			expect(title).toBe('Brand New Picture');
+			return addFilm(db, 'N1', {
+				titleOriginal: 'Brand New Picture',
+				genres: ['horror film'],
+				year: 2001
+			}).then(() => ({ status: 'imported' as const, ids: ['N1'] }));
+		});
+		const e = env({ lookup }, { enabled: false });
+		const r = await handleCompanion(e, {
+			body: { message: 'movies like Brand New Picture' },
+			ip: '203.0.113.9',
+			userId: 'u1'
+		});
+		expect(lookup).toHaveBeenCalledWith('Brand New Picture', {
+			userId: 'u1',
+			ipHash: expect.stringMatching(/./) as string
+		});
+		expect(r.reply).toContain('I added "Brand New Picture" to the catalog just now from Wikidata.');
+		expect(r.picks.length).toBeGreaterThan(0);
+	});
+});
+
 describe('handleCompanion', () => {
 	it('answers with a grounded pick and reconciles the spent neurons', async () => {
 		const e = env();
 		const r = await ask(e, 'a scary movie');
 		expect(r).toMatchObject({ mode: 'ai', notFound: false, remaining: 2 });
 		expect(r.picks.map((p) => [p.film.id, p.film.title, p.reason])).toEqual([
-			['Q1', 'Scary One', 'Horror.']
+			['Q1', 'Scary One', expect.stringContaining('Genres:')]
 		]);
 		// (1000 * 26668 + 100 * 204805) / 1e6 = 47.1485 neurons, replacing the 350 reserved
 		expect(await e.store.get('neurons', '2026-12-24')).toBeCloseTo(47.15, 1);

@@ -91,3 +91,14 @@ Standing rules for every checkpoint:
 2. Shelves, "Tonight", similar and "For you" are queries over tiered catalog data. Franchise order comes from `series_members` rows only.
 3. **Enforced by a test from CP-01** (`tests/no-hardcoded-catalog.test.ts`): it fails if any non-test source under `src/routes` or `src/lib/components` contains a Wikidata QID literal (`Q\d{3,}`), an `ml:` slug, or a film title from `data/benchmark-curated.csv`. Seeds and fixtures live only under `data/` and `tests/`.
 4. The AI may only pick IDs from retrieved candidates (schema enum), and Trakt/YouTube data never enters a prompt.
+
+## 6. On-demand film lookup from the companion (2026-12-24)
+
+When a viewer names a film the catalog lacks, the companion may import it from Wikidata (CC0) for that request (`src/lib/server/ingest/ondemand.ts`).
+
+- Source: the Wikidata search API and the query service only, the same permitted source as the bulk ingest, with the contact User-Agent (`UA_CONTACT`, a URL) and the shared pacing limiter. At most 5 candidate films are checked and 3 imported per lookup, inside a 7 second time box.
+- Quota: 60 lookups a day for the whole site, 10 per signed-in user, 4 per anonymous visitor (hashed IP, as for AI turns). Counters live in the `usage` table (`lookup:site`, `lookup:user:<id>`, `lookup:ip:<hash>`). Over a limit the companion still answers from what the catalog holds and says so.
+- A title Wikidata does not know is remembered for the day (`lookup_miss:<hash of the normalised text>`), so repeats and typo retries cost nothing.
+- Imported films pass the same evidence and tier rules as bulk ones. An imported film with no rating is tier A mature or tier B, never shown on default shelves. Nothing the viewer typed is stored beyond the hash.
+- Similar-film ranking is computed live from verified catalog fields (genres, director, cast, series, year); Trakt data adjusts the order only, and neither Trakt nor Wikidata text enters an AI prompt.
+- Avatars: Google profile images are fetched by the server (`/avatar`) from `lh*.googleusercontent.com` only, with no redirects, a 5 second timeout, image types only and a 300 KB cap, so the page's `img-src 'self'` policy stays unchanged.

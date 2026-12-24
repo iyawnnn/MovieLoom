@@ -88,7 +88,7 @@
 	>
 		{#if user.image}
 			<img
-				src={user.image}
+				src="/avatar"
 				alt=""
 				width="36"
 				height="36"

@@ -1,10 +1,13 @@
-// Live Wikidata ingest. Run: pnpm ingest:wikidata -- --mode benchmark|ph [--batch 40] [--max-batches N] [--limit 1500]
+// Live Wikidata ingest. Run: pnpm ingest:wikidata -- --mode benchmark|ph|intl|refresh [--batch 40] [--max-batches N] [--limit 1500] [--min-links 40]
+// intl: films covered by at least --min-links Wikipedia editions (a measured notability bar, no title list).
+// refresh: every film already in the catalog, to backfill fields added to the query later (e.g. sitelinks).
 // benchmark: the QIDs in data/benchmark-qids.csv (the lab's verified identity set). ph: Philippine films modified
 // since the cursor that have an IMDb id or an English Wikipedia article, capped at --limit films.
 import { readFileSync } from 'node:fs';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { runIngest } from '../../src/lib/server/ingest/wikidata';
+import { notableFilmIds } from '../../src/lib/server/ingest/notable';
 import { arg, connect, live, peakPerMinute, userAgent } from './lib';
 
 const mode = arg('mode', 'benchmark');
@@ -21,6 +24,22 @@ if (mode === 'benchmark') {
 	job = 'wikidata-benchmark';
 	const rows = readFileSync('data/benchmark-qids.csv', 'utf8').trim().split(/\r?\n/).slice(1);
 	ids = [...new Set(rows.map((r) => r.split(',')[2]).filter(Boolean))];
+} else if (mode === 'intl') {
+	job = 'wikidata-intl';
+	ids = await notableFilmIds(Number(arg('min-links', '40')), { ...l, userAgent: userAgent() });
+	console.log(JSON.stringify({ notableFilms: ids.length }));
+} else if (mode === 'refresh') {
+	job = 'wikidata-refresh';
+	// Only films that do not have the field yet: a rerun after an interruption does not repeat finished work.
+	ids = (
+		await db
+			.select({ id: s.films.id })
+			.from(s.films)
+			.where(sql`not (${s.films.src} ? 'sitelinks')`)
+			.orderBy(s.films.id)
+	)
+		.map((r) => r.id)
+		.filter((id) => /^Q\d+$/.test(id));
 } else if (mode === 'ph') {
 	job = 'wikidata-ph';
 	linked = true;
@@ -48,7 +67,8 @@ const r = await runIngest({
 	batchSize,
 	maxBatches,
 	ids,
-	linked
+	linked,
+	skipAdultGenres: mode === 'intl'
 });
 console.log(
 	JSON.stringify({
