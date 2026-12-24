@@ -192,3 +192,36 @@ describe('askCompanion input and cost bounds (security review)', () => {
 		expect(r.spent).toBeGreaterThan(0); // the first, billed call
 	});
 });
+
+describe('askCompanion echo guard and anchor', () => {
+	const echo = { reply: 'Scary Movie', picks: [], not_found: false };
+	it('treats a reply that only repeats the user as invalid: retries once, then serves the template', async () => {
+		const { f, calls } = fakeFetch(ok(echo), ok(echo));
+		const r = await run(f, 'scary movie');
+		expect(calls).toHaveLength(2);
+		expect(sentBody(calls[1].init).messages.at(-1)!.content).toMatch(
+			/only repeats the user message/
+		);
+		expect(r.usedAi).toBe(false);
+		expect(r.answer.reply).toMatch(/^I couldn't find a close match/);
+	});
+	it('recovers when the retry gives a real answer', async () => {
+		const { f } = fakeFetch(ok(echo), ok(good));
+		expect(await run(f, 'scary movie')).toMatchObject({ answer: good, usedAi: true });
+	});
+	it('tells the model which film the catalog is related to, and words the template to match', async () => {
+		const { f, calls } = fakeFetch(ok({ reply: 'Nothing.', picks: [], not_found: true }));
+		const r = await askCompanion({
+			accountId: 'acc',
+			token: 'tok',
+			fetch: f,
+			history: [],
+			userText: 'similar to Film f9',
+			candidates: cands,
+			structured: true,
+			match: { kind: 'anchor', title: 'Film f9' }
+		});
+		expect(sentBody(calls[0].init).messages.at(-1)!.content).toContain('RELATED TO: Film f9');
+		expect(r.answer.reply).toMatch(/related to Film f9:/);
+	});
+});

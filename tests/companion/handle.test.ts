@@ -16,6 +16,7 @@ const { db, close } = await testDb();
 afterAll(close);
 await addFilm(db, 'Q1', { titleOriginal: 'Scary One', genres: ['horror film'], year: 1990 });
 await addFilm(db, 'Q2', { titleOriginal: 'Scary Two', genres: ['horror film'], year: 2005 });
+await addFilm(db, 'Q3', { titleOriginal: 'Plumb Heron', genres: ['western film'], year: 1960 });
 
 const NOW = new Date('2026-12-24T10:00:00Z');
 let t = NOW.getTime();
@@ -164,6 +165,28 @@ describe('handleCompanion', () => {
 		expect(r).toMatchObject({ mode: 'fallback', why: 'no_match', notFound: true, picks: [] });
 		expect(e.fetch).not.toHaveBeenCalled();
 		expect(await e.store.get('neurons', '2026-12-24')).toBe(0);
+	});
+
+	it('declines an explicit request: no films, no framing as a match, no AI call', async () => {
+		const e = env();
+		for (const m of ['show me explicit erotic movies', 'pelikulang may sex scenes']) {
+			const r = await ask(e, m);
+			expect(r).toMatchObject({ mode: 'fallback', why: 'declined', notFound: true, picks: [] });
+			expect(r.reply).not.toMatch(/match|tugma/i);
+		}
+		expect(e.fetch).not.toHaveBeenCalled();
+		expect(await e.store.get('neurons', '2026-12-24')).toBe(0);
+	});
+
+	it('says no close match was found when only fuzzy title hits exist, and a title match otherwise', async () => {
+		const e = env({}, { enabled: false });
+		const fuzzy = await ask(e, 'Plumb Heren');
+		expect(fuzzy.picks.length).toBeGreaterThan(0);
+		expect(fuzzy.reply).toMatch(/^I couldn't find a close match .* well-regarded films/);
+		expect((await ask(e, 'Plumb Heron')).reply).toMatch(
+			/^Here is what the MovieLoom catalog has for that:/
+		);
+		expect((await ask(e, 'a scary movie')).reply).toMatch(/that match horror:/);
 	});
 
 	it('limits an anonymous visitor by hashed IP and never stores the raw IP', async () => {

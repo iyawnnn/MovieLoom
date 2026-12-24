@@ -31,7 +31,7 @@ test('asks, shows a grounded pick, and says when it is catalog-only', async ({ p
 	await page.getByLabel('Ask for a movie').fill('gusto ko ng scary na movie');
 	await page.getByRole('button', { name: 'Ask', exact: true }).click();
 	await expect(page.getByRole('log')).toContainText('Eto yung mga movies');
-	await expect(page.getByTestId('fallback-note')).toContainText('plain matches');
+	await expect(page.getByTestId('fallback-note')).toContainText('straight from the catalog');
 	await expect(page.getByRole('link', { name: 'Synthetic Film' })).toHaveAttribute(
 		'href',
 		'/film/Q1'

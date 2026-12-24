@@ -5,7 +5,15 @@ import type { FilmSummary } from '#lib/types.ts';
 export type CompanionMode = 'ai' | 'fallback' | 'off';
 /** Why mode is not 'ai'. 'no_match' means nothing in the catalog fit, so no AI call was made. */
 export type CompanionWhy =
-	'disabled' | 'breaker' | 'user_limit' | 'ip_limit' | 'rate' | 'budget' | 'failed' | 'no_match';
+	| 'disabled'
+	| 'declined'
+	| 'breaker'
+	| 'user_limit'
+	| 'ip_limit'
+	| 'rate'
+	| 'budget'
+	| 'failed'
+	| 'no_match';
 
 export interface CompanionPick {
 	film: FilmSummary;

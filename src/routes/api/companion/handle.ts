@@ -4,8 +4,10 @@ import { error } from '@sveltejs/kit';
 import { askCompanion } from '#lib/server/ai/workers-ai.ts';
 import {
 	byteLength,
+	decline,
 	detectLang,
 	fallback,
+	isAdultRequest,
 	MAX_HISTORY,
 	MAX_HISTORY_BYTES,
 	MAX_USER_BYTES,
@@ -77,6 +79,15 @@ export async function handleCompanion(
 	const { message, history } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
+	// Explicit or adult requests are not served: no retrieval, no AI call, no films.
+	if (isAdultRequest(message))
+		return {
+			reply: decline(detectLang(message)).reply,
+			picks: [],
+			notFound: true,
+			mode: 'fallback',
+			why: 'declined'
+		};
 	let retrieved: Awaited<ReturnType<typeof retrieveCandidates>> | null = null;
 	try {
 		retrieved = await retrieveCandidates(env.db, message, { previousText });
@@ -86,6 +97,7 @@ export async function handleCompanion(
 	const candidates = retrieved?.candidates ?? [];
 	const films = retrieved?.films ?? new Map<string, CompanionPick['film']>();
 	const structured = retrieved?.structured ?? false;
+	const match = retrieved?.match;
 
 	const finish = (
 		answer: Answer,
@@ -99,7 +111,9 @@ export async function handleCompanion(
 			const film = films.get(p.id); // only retrieved films can be shown
 			if (film && !seen.has(p.id)) {
 				seen.add(p.id);
-				picks.push({ film, reason: typeof p.reason === 'string' ? p.reason : '' });
+				const reason =
+					retrieved?.reasons.get(p.id) ?? (typeof p.reason === 'string' ? p.reason : '');
+				picks.push({ film, reason });
 			}
 		}
 		return {
@@ -111,7 +125,7 @@ export async function handleCompanion(
 			...(remaining === undefined ? {} : { remaining })
 		};
 	};
-	const templated = () => fallback(detectLang(message), candidates);
+	const templated = () => fallback(detectLang(message), candidates, match);
 
 	if (!retrieved) return finish(templated(), 'fallback', 'failed');
 	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
@@ -143,7 +157,8 @@ export async function handleCompanion(
 		history,
 		userText: message,
 		candidates,
-		structured
+		structured,
+		match
 	}).catch(() => null);
 	// Settle the books first: a cost we cannot see is charged in full, and a quota error stops AI for the day.
 	await budget

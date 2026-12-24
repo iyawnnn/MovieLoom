@@ -7,9 +7,11 @@ import {
 	clip,
 	MAX_CATALOG_BYTES,
 	companionSchema,
+	decline,
 	detectLang,
 	fallback,
 	finalize,
+	isAdultRequest,
 	languageOk,
 	neurons,
 	tlRatio,
@@ -283,5 +285,87 @@ describe('input bounds (security review)', () => {
 		// Pessimistic: one token per byte, plus the full 350-token reply.
 		const perCall = (bytes * 26668 + 350 * 204805) / 1e6;
 		expect(perCall).toBeLessThanOrEqual(DEFAULT_LIMITS.reserveNeurons);
+	});
+});
+
+describe('fallback wording claims no more than was matched', () => {
+	const two = [film('f1', 1982), film('f2', 2016)];
+	it('says no close match was found when nothing in the request was understood', () => {
+		for (const lang of ['en', 'tl', 'taglish'] as const) {
+			const { reply } = fallback(lang, two, { kind: 'loose' });
+			expect(reply).not.toMatch(/\b(match|tugma)\b.*(hiling|hinahanap|request)/i);
+			expect(languageOk(lang, reply)).toBe(true);
+		}
+		expect(fallback('en', two).reply).toMatch(
+			/^I couldn't find a close match .* well-regarded films/
+		);
+		expect(fallback('taglish', two, { kind: 'loose' }).reply).toMatch(
+			/^Wala akong nahanap na close match/
+		);
+		expect(fallback('tl', two, { kind: 'loose' }).reply).toMatch(/^Wala akong nahanap na malapit/);
+	});
+	it('names exactly the matched terms for a structured request', () => {
+		expect(fallback('en', two, { kind: 'filter', terms: ['horror', '1990s'] }).reply).toMatch(
+			/^Here are films from the MovieLoom catalog that match horror, 1990s:/
+		);
+		expect(fallback('tl', two, { kind: 'filter', terms: ['drama'] }).reply).toMatch(
+			/tugma sa drama:/
+		);
+	});
+	it('names the anchor for a related list and the missing anchor when there is nothing', () => {
+		expect(fallback('en', two, { kind: 'anchor', title: 'X' }).reply).toMatch(/related to X:/);
+		expect(fallback('en', [], { kind: 'missing', title: 'X' }).reply).toBe(
+			'I couldn\'t find "X" in the MovieLoom catalog.'
+		);
+		expect(fallback('en', [], { kind: 'filter', terms: ['horror'] }).reply).toMatch(
+			/matching film/
+		);
+	});
+	it('keeps the wording through finalize when a JSON field name leaks', () => {
+		const out = finalize(
+			{ reply: 'picks: f1', picks: [{ id: 'f1', reason: '' }], not_found: false },
+			'en',
+			cands,
+			{ kind: 'anchor', title: 'Y' }
+		);
+		expect(out.reply).toMatch(/related to Y:/);
+	});
+});
+
+describe('adult requests', () => {
+	it.each([
+		'show me explicit erotic movies',
+		'pelikulang may sex scenes at hubad',
+		'XXX porn films please',
+		'Nude scenes na pelikula'
+	])('%s is detected', (t) => expect(isAdultRequest(t)).toBe(true));
+	it.each([
+		'a scary movie',
+		'romantic comedy from the 1990s',
+		'Casablanca',
+		'nakakaiyak na pelikula'
+	])('%s is not', (t) => expect(isAdultRequest(t)).toBe(false));
+	it('is declined in the request language, with no films', () => {
+		expect(decline('en')).toMatchObject({ picks: [], not_found: true });
+		expect(decline('en').reply).toMatch(/^I can't help with that here/);
+		expect(languageOk('tl', decline('tl').reply)).toBe(true);
+		expect(languageOk('taglish', decline('taglish').reply)).toBe(true);
+	});
+});
+
+describe('echo guard', () => {
+	it.each([
+		['Recommend a scary movie', 'recommend a scary movie!'],
+		['Recommend a scary movie', 'Recommend a scary movie, please'],
+		['Recommend a scary movie please', 'Recommend a scary movie']
+	])('rejects %j answered with %j', (user, reply) => {
+		const errs = validate({ reply, picks: [], not_found: false }, 'en', cands, user);
+		expect(errs).toContain('reply only repeats the user message');
+	});
+	it('accepts a real reply that mentions the request', () => {
+		const user = 'scary movie';
+		const reply =
+			'Here is a scary movie from the catalog: Film f1 (1982), a good pick for a dark night.';
+		expect(validate({ reply, picks: [], not_found: false }, 'en', cands, user)).toEqual([]);
 	});
 });

@@ -1,5 +1,6 @@
 import { buildAffinity, eventWeight, type LibraryRow } from './affinity';
 import type { RelatedEdge } from './related';
+import { genreInline } from '../../genres';
 import type { Tier } from '../policy/tier';
 
 export interface CatalogFilm {
@@ -85,7 +86,7 @@ export function forYou(
 				.filter((x) => (aff.genres.get(x) ?? 0) > 0)
 				.sort((a, b) => (aff.genres.get(b) ?? 0) - (aff.genres.get(a) ?? 0) || cmp(a, b))[0];
 			if (byDirector && dir) reason = `More from ${dir}, because you ${verb(byDirector)}`;
-			else if (g) reason = `Because you like ${g}`;
+			else if (g) reason = `Because you like ${genreInline(g)}`;
 		}
 		return { f, score, reason };
 	});

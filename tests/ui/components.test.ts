@@ -11,6 +11,7 @@ import Rating from '../../src/lib/components/Rating.svelte';
 import WatchActions from '../../src/lib/components/WatchActions.svelte';
 import SiteHeader from '../../src/lib/components/SiteHeader.svelte';
 import SiteFooter from '../../src/lib/components/SiteFooter.svelte';
+import SourcesList from '../../src/lib/components/SourcesList.svelte';
 import EmptyState from '../../src/lib/components/EmptyState.svelte';
 import ErrorState from '../../src/lib/components/ErrorState.svelte';
 
@@ -131,6 +132,20 @@ describe('shell', () => {
 		expect(out).toContain('name="q"');
 		for (const l of ['Browse', 'Series', 'Library']) expect(out).toContain(l);
 		expect(out).toContain('aria-current="page"');
+	});
+	it('sources list reads as words, not field names', () => {
+		const out = html(SourcesList, {
+			canon: null,
+			sources: {
+				cert: { source: 'trakt', at: '2026-12-01' },
+				trakt: { source: 'trakt', at: '2026-12-01' },
+				tier: { source: 'rule', at: '2026-12-02' },
+				name: { source: 'wikidata', at: '2026-12-03' }
+			}
+		});
+		expect(out).toContain('Trakt: certification, record');
+		expect(out).toContain('MovieLoom rules: tier');
+		expect(out).toContain('Wikidata (CC0): name');
 	});
 	it('footer carries the required attribution and links', () => {
 		const out = html(SiteFooter);

@@ -8,6 +8,7 @@
 	import SeriesOrder from '#lib/components/SeriesOrder.svelte';
 	import SourcesList from '#lib/components/SourcesList.svelte';
 	import Shelf from '#lib/components/Shelf.svelte';
+	import { genreLabel } from '#lib/genres.ts';
 	import { clip } from '#lib/seo.ts';
 	import type { PageProps } from './$types';
 
@@ -17,7 +18,7 @@
 		[
 			f.year ? String(f.year) : null,
 			f.runtime ? `${f.runtime} min` : null,
-			f.genres.join(', ') || null,
+			f.genres.map(genreLabel).join(', ') || null,
 			f.countries.join(', ') || null
 		].filter((x): x is string => !!x)
 	);

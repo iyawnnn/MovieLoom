@@ -53,7 +53,7 @@ describe('getForYou', () => {
 		expect(ids(out)).not.toEqual(expect.arrayContaining(['Q1', 'Q2', 'Q3', 'Q13', 'Q14', 'Q15']));
 		const q12 = out.find((x) => x.film.id === 'Q12')!;
 		expect(q12.reason).toMatch(/^More from Director One, because you /);
-		expect(out.find((x) => x.film.id === 'Q10')!.reason).toBe('Because you like Drama');
+		expect(out.find((x) => x.film.id === 'Q10')!.reason).toBe('Because you like drama');
 		expect(out.find((x) => x.film.id === 'Q10')!.film.posterUrl).toMatch(/^\/art\//);
 		expect(out.every((x) => x.reason.length > 0)).toBe(true);
 	});

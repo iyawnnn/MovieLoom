@@ -26,7 +26,15 @@
 			}, {})
 		)
 	);
-	const label = (s: string) => (s === 'wikidata' ? 'Wikidata (CC0)' : s);
+	const SOURCES: Record<string, string> = {
+		wikidata: 'Wikidata (CC0)',
+		trakt: 'Trakt',
+		rule: 'MovieLoom rules',
+		curated: 'MovieLoom curation'
+	};
+	const FIELDS: Record<string, string> = { cert: 'certification', trakt: 'record' };
+	const label = (s: string) => SOURCES[s] ?? s;
+	const fieldLabel = (f: string) => FIELDS[f] ?? f;
 	const safeUrl = (u: string) => /^https?:\/\//i.test(u);
 </script>
 
@@ -38,7 +46,7 @@
 		<ul class="mt-3 grid gap-2 text-sm text-ink-muted">
 			{#each bySource as [source, e] (source)}
 				<li>
-					{label(source)}: {e.fields.join(', ')}{e.at ? `, retrieved ${e.at}` : ''}.
+					{label(source)}: {e.fields.map(fieldLabel).join(', ')}{e.at ? `, retrieved ${e.at}` : ''}.
 				</li>
 			{/each}
 			{#if canon}

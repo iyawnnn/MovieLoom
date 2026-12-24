@@ -20,6 +20,14 @@ describe('getHomeShelves', () => {
 		expect(await getHomeShelves(db)).toEqual([]);
 	});
 
+	it('titles a genre shelf with the display label, not the raw Wikidata label', async () => {
+		for (let i = 1; i <= 3; i++)
+			await addFilm(db, `W${i}`, { titleOriginal: `Wd ${i}`, genres: ['science fiction film'] });
+		const shelf = (await getHomeShelves(db)).find((s) => s.id === 'genre-science-fiction-film');
+		expect(shelf?.title).toBe('Science fiction');
+		expect(shelf?.reason).toContain('tagged Science fiction');
+	});
+
 	it('derives every shelf from data with a reason, deterministically', async () => {
 		for (let i = 1; i <= 30; i++) {
 			await addFilm(db, `Q${i}`, { year: 1980 + (i % 3), genres: i % 2 ? ['Drama'] : ['Comedy'] });

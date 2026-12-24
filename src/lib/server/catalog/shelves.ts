@@ -1,5 +1,6 @@
 // Home shelves. Each shelf is a query over catalog data with a reason derived from that data: nothing is hand-picked.
 import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
+import { genreLabel } from '../../genres';
 import type { FilmSummary, Shelf } from '../../types';
 import { canon, films, series, seriesMembers } from '../db/schema';
 import type { Db } from '../db/types';
@@ -73,8 +74,8 @@ export async function getHomeShelves(db: Db, o: ShelfOptions = {}): Promise<Shel
 	for (const { g, n } of genres) {
 		add(
 			`genre-${slug(g)}`,
-			g,
-			`${n} films tagged ${g}, one of the most-populated genres in the catalog.`,
+			genreLabel(g),
+			`${n} films tagged ${genreLabel(g)}, one of the most-populated genres in the catalog.`,
 			await pick(sql`${g} = any(${films.genres})`, [
 				posterFirst,
 				sql`${films.year} desc nulls last`

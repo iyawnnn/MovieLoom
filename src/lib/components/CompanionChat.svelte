@@ -28,18 +28,16 @@
 		'Something funny from the 1990s'
 	];
 	const NOTES: Partial<Record<CompanionWhy, string>> = {
-		disabled:
-			'The AI companion is switched off right now. These are plain matches from the catalog.',
+		disabled: 'The AI companion is switched off right now. These come straight from the catalog.',
 		breaker:
-			'The AI companion is resting until 8:00 am Philippine time. These are plain matches from the catalog.',
-		budget:
-			'The AI companion has reached its daily limit. These are plain matches from the catalog.',
-		rate: 'The AI companion is busy. These are plain matches from the catalog.',
+			'The AI companion is resting until 8:00 am Philippine time. These come straight from the catalog.',
+		budget: 'The AI companion has reached its daily limit. These come straight from the catalog.',
+		rate: 'The AI companion is busy. These come straight from the catalog.',
 		user_limit:
-			"You've used today's AI turns (they reset at 8:00 am Philippine time). These are plain matches from the catalog.",
+			"You've used today's AI turns (they reset at 8:00 am Philippine time). These come straight from the catalog.",
 		ip_limit:
-			"You've used today's free AI turns. Sign in for more, or come back after 8:00 am Philippine time. These are plain matches from the catalog.",
-		failed: "The AI companion couldn't answer just now. These are plain matches from the catalog."
+			"You've used today's free AI turns. Sign in for more, or come back after 8:00 am Philippine time. These come straight from the catalog.",
+		failed: "The AI companion couldn't answer just now. These come straight from the catalog."
 	};
 
 	let turns = $state<Turn[]>([]);

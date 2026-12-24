@@ -14,6 +14,7 @@ import {
 	type Answer,
 	type Candidate,
 	type ChatMessage,
+	type Match,
 	type Usage
 } from './companion';
 
@@ -62,12 +63,20 @@ export async function askCompanion(a: {
 	timeoutMs?: number;
 	/** Candidates were pre-filtered to fit the request: a model that still picks nothing is not trusted (see below). */
 	structured?: boolean;
+	/** What retrieval matched, so the template fallback claims no more than that. */
+	match?: Match;
 }): Promise<CompanionResult> {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
 	const userText = clip(a.userText, MAX_USER_BYTES);
 	const candidates = boundCandidates(a.candidates);
 	const lang = detectLang(userText);
-	const messages = buildMessages({ history: a.history, userText, candidates, lang });
+	const messages = buildMessages({
+		history: a.history,
+		userText,
+		candidates,
+		lang,
+		anchor: a.match?.kind === 'anchor' ? a.match.title : undefined
+	});
 	const response_format = {
 		type: 'json_schema',
 		json_schema: companionSchema(candidates.map((c) => c.id))
@@ -104,11 +113,11 @@ export async function askCompanion(a: {
 			// Timeout or network failure: a retry would only burn more of the 12 s budget, and the request
 			// may still have been processed and billed, so the cost is unknown.
 			unknownAttempts++;
-			return out(fallback(lang, candidates), false);
+			return out(fallback(lang, candidates, a.match), false);
 		} finally {
 			clearTimeout(timer);
 		}
-		if (isQuotaError(call)) return out(fallback(lang, candidates), false, true);
+		if (isQuotaError(call)) return out(fallback(lang, candidates, a.match), false, true);
 
 		const result = call.json?.result;
 		const usage: Usage | undefined = result?.usage;
@@ -127,10 +136,11 @@ export async function askCompanion(a: {
 		const errs =
 			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, lang, candidates, userText);
 		if (!errs.length) {
-			const answer = finalize(raw as Answer, lang, candidates);
+			const answer = finalize(raw as Answer, lang, candidates, a.match);
 			// A live eval showed the model answering not_found, or listing films only in cut-off prose, for requests whose
 			// candidates already matched by genre. Those candidates are the better answer: serve them, labelled as no AI.
-			if (a.structured && !answer.picks.length) return out(fallback(lang, candidates), false);
+			if (a.structured && !answer.picks.length)
+				return out(fallback(lang, candidates, a.match), false);
 			return out(answer, true);
 		}
 
@@ -139,5 +149,5 @@ export async function askCompanion(a: {
 			{ role: 'user', content: correctionMessage(errs, lang) }
 		);
 	}
-	return out(fallback(lang, candidates), false);
+	return out(fallback(lang, candidates, a.match), false);
 }

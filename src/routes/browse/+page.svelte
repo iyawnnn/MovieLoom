@@ -6,6 +6,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
+	import { genreLabel } from '#lib/genres.ts';
 	import { SORTS } from './params.ts';
 	import type { PageProps } from './$types';
 
@@ -27,7 +28,7 @@
 </script>
 
 <SeoHead
-	title={data.params.genre ? `${data.params.genre} films` : 'Browse films'}
+	title={data.params.genre ? `${genreLabel(data.params.genre)} films` : 'Browse films'}
 	description="Browse the MovieLoom catalog by genre, decade, country and language."
 	url={page.url.origin + '/browse'}
 />
@@ -45,7 +46,7 @@
 			<select id="f-genre" name="genre" class={select}>
 				<option value="">All genres</option>
 				{#each data.facets.genres as g (g)}
-					<option value={g} selected={g === data.params.genre}>{g}</option>
+					<option value={g} selected={g === data.params.genre}>{genreLabel(g)}</option>
 				{/each}
 			</select>
 		</div>
