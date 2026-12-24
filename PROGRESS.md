@@ -13,23 +13,23 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 ## Checkpoints
 
-| CP  | Name                          | Status                         | Notes                                                                                                                               |
-| --- | ----------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
-| 00  | Accounts and repo setup       | **done except OAuth**          | Neon, Vercel, Blob, keys done. Google and GitHub OAuth apps are manual (see blockers)                                               |
-| 01  | Scaffold                      | **done**                       | CI green on `af032a7`; protected preview builds on push                                                                             |
-| 02  | Schema and migrations         | **done**                       | Applied to Neon `dev` only; `preview` and `main` branches not migrated                                                              |
-| 03  | Wikidata ingest               | **done (local runs)**          | Live: 199/207 benchmark identities, 0 x 429, resume proven. Scheduled Action needs `main`                                           |
-| 04  | Trakt enrichment and images   | **done; art redesigned**       | 1,367 Trakt ids; artwork is now on-demand and CDN-cached from references in Postgres (`docs/ARTWORK.md`), no Blob                   |
-| 05  | Trailers                      | **done, partial**              | 49 of 121 tier A have a validated trailer; YouTube search quota hit (429), rerun after reset                                        |
-| 06  | Discovery policy and canon    | **done, thin tier A**          | A 121 / B 1,522 / C 11; awards and distributors not stored, so non-canon films stay B                                               |
-| 07  | Catalog UI                    | **done**                       | Home, browse, search, film, series, design system; axe clean at 360 and 1280 px                                                     |
-| 08  | Auth and library              | **done except real OAuth**     | Library e2e 5/5 on dev DB with a signed test session; Google/GitHub round trip untested                                             |
-| 09  | Similar and personalization   | **related done, For you open** | `enrich:related` filled 19,635 edges for 1,247 films on dev; the For you shelf is not on the home page yet (needs a signed-in user) |
-| 10  | AI companion                  | **done**                       | Route, store, Ask page, no-AI fallback; live eval 6 calls, 15/15 grounded; quota error untested                                     |
-| 11  | Franchise viewing order       | **done**                       | Series pages with verified and unverified order; verified order only PGlite-tested                                                  |
-| 12  | Legal, attribution, hardening | **done, pre-launch**           | CSP, headers, legal pages, noindex switch; launch gate L1 to L8 still open                                                          |
-| 13  | Private beta                  | todo                           | needs owner approval                                                                                                                |
-| 14  | Cutover                       | todo                           | needs owner approval                                                                                                                |
+| CP  | Name                          | Status                     | Notes                                                                                                                                                           |
+| --- | ----------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 00  | Accounts and repo setup       | **done except OAuth**      | Neon, Vercel, Blob, keys done. Google and GitHub OAuth apps are manual (see blockers)                                                                           |
+| 01  | Scaffold                      | **done**                   | CI green on `af032a7`; protected preview builds on push                                                                                                         |
+| 02  | Schema and migrations         | **done**                   | Applied to Neon `dev` only; `preview` and `main` branches not migrated                                                                                          |
+| 03  | Wikidata ingest               | **done (local runs)**      | Live: 199/207 benchmark identities, 0 x 429, resume proven. Scheduled Action needs `main`                                                                       |
+| 04  | Trakt enrichment and images   | **done; art redesigned**   | 1,367 Trakt ids; artwork is now on-demand and CDN-cached from references in Postgres (`docs/ARTWORK.md`), no Blob                                               |
+| 05  | Trailers                      | **done, partial**          | 49 of 121 tier A have a validated trailer; YouTube search quota hit (429), rerun after reset                                                                    |
+| 06  | Discovery policy and canon    | **done, thin tier A**      | A 121 / B 1,522 / C 11; awards and distributors not stored, so non-canon films stay B                                                                           |
+| 07  | Catalog UI                    | **done**                   | Home, browse, search, film, series, design system; axe clean at 360 and 1280 px                                                                                 |
+| 08  | Auth and library              | **done except real OAuth** | Library e2e 7/7 on dev DB (signed test session), posters, unmark watched, clear rating; Google/GitHub round trip untested (no client ids)                       |
+| 09  | Similar and personalization   | **done**                   | 19,635 related edges; For you shelf on home for signed-in users (reasons, tier A only, 3+ signals, no filler); e2e 7/7; ranking quality on real data unmeasured |
+| 10  | AI companion                  | **done, thin catalog**     | Taglish and genre retrieval fixed, prose-only picks grounded, deterministic fallback; live 8 calls; quota error shape unverified; tier A only (121 films)       |
+| 11  | Franchise viewing order       | **done**                   | Series pages with verified and unverified order; verified order only PGlite-tested                                                                              |
+| 12  | Legal, attribution, hardening | **done, pre-launch**       | CSP, headers, legal pages, noindex switch; launch gate L1 to L8 still open                                                                                      |
+| 13  | Private beta                  | todo                       | needs owner approval                                                                                                                                            |
+| 14  | Cutover                       | todo                       | needs owner approval                                                                                                                                            |
 
 ## CP-00 detail
 
@@ -106,6 +106,28 @@ Full write-up: [docs/ARTWORK.md](docs/ARTWORK.md). Summary of what was run:
 - CI: the first two pushes of this work failed `prettier --check` on `docs/SECURITY.md` (my edit was not formatted); fixed in `daa24d2`, CI green.
 - Two automated security reviews of the route found real issues, both fixed with tests: encoded path aliases (second cache key and provider fetch for one image) and per-client refusals that were cached and shareable; plus IPv6 /64 client keys and pruning of old per-client rows.
 - Not measured: HIT ratio under real traffic, Vercel's own CDN Requests counter (no API in this session), Trakt's reaction to server-side fetches over time.
+
+## Round 3: cost audit, remaining features, QA (2026-12-24, commits bec5683, 1fec88b, 4932b70)
+
+Cost and reliability
+
+- Added `pnpm ops report` (today's counters against budgets), `pnpm ops stop|resume art|ai` (emergency stop until 00:00 UTC, no redeploy; cached images keep serving), and `scripts/enrich/verify-budgets.ts`. The last ran 9 concurrency checks against real Neon from 4 simulated instances (bursts of 25 to 80): daily, per-minute and per-client artwork caps and the AI per-address and neuron budgets were never exceeded, refusals roll back, one image requested 40 times made 4 provider fetches. All 9 PASS.
+- Fonts were revalidated on every view (`max-age=0`); now `immutable` for a year via `vercel.json`.
+- Cold pages cost 23 to 28 static requests (1 document, 19 to 24 JS chunks, CSS, fonts) on top of images. `bundleStrategy: 'single'` makes it 5 (one 249 KB raw JS file, about 75 KB brotli). Vercel Hobby counts each as a CDN request, so this roughly halves the per-session cost. Measured locally with Playwright; e2e still 37 passed, 7 skipped.
+- Shared pools: Neon Free limits are per project (100 CU-hours, 1 GB; MovieLoom uses 18 MB). Vercel Hobby CDN requests, data transfer and function invocations are shared by all 11 projects on the team; the billing API returned nothing, so no baseline for the other projects is known. Workers AI 10,000 neurons per day is shared with the lab; the app budget is 5,000.
+
+Measured (frontend worker, caching-proxy harness, Hobby-like brotli; 40 real Trakt fetches, 34 stand-in images of the same kind)
+
+- Cold load, 1280 px: home 50 requests / 1.7 MB, browse 43 / 1.6 MB, film 33 / 0.6 MB, search 40 / 1.2 MB, series 23 / 0.15 MB (before the bundle change). Poster average 72 KB. At 360 px: browse 33 / 0.7 MB, search 30 / 0.4 MB.
+- LCP under 1.6 Mbps, 4x CPU: 2.1 to 3.8 s (backdrop or first poster). CLS at most 0.012.
+- 30 image-failure scenarios (all aborted, half, 404, 429, 3 s hang): 0 broken images, 0 horizontal scroll, 0 failed navigations, CLS at most 0.0105.
+- a11y e2e in chromium, firefox and webkit: 71 passed, 1 skipped (Safari does not Tab to links). AccountMenu rebuilt as a disclosure: 14 keyboard checks in chromium and firefox (webkit not run).
+
+AI live check (8 of 8 calls, 283 of 5,000 neurons): Taglish horror finds the 4 tier A horror films; Taglish drama returned 5 of 5 grounded picks; in the first run the model returned not_found or no picks for 5 of 6 prompts with candidates, now covered by the deterministic fallback.
+
+Not verified: real Google/GitHub sign-in; screen readers and real-device Safari; Vercel's CDN Requests counter; second-page cold cost; second-run prompt hit rate; prompt-injection behaviour at the model; Lighthouse.
+
+Open for the owner: Trakt questions (`docs/TRAKT-QUESTIONS.md`, drafted, not sent); OAuth client ids; tier B for the companion and For you (product and licensing call).
 
 ## CP-04/05/06 live evidence (2026-12-24, Neon `dev` branch)
 
