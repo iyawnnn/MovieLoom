@@ -11,7 +11,7 @@ const dryRun = process.argv.includes('--dry-run');
 const reviewedAdultRatings = new Map<string, string>();
 for (const { filmId, rating, sourceUrl } of JSON.parse(
 	readFileSync('data/adult-ratings.json', 'utf8')
-)) {
+) as Array<{ filmId: string; rating: string; sourceUrl: string }>) {
 	if (!/^Q\d+$/.test(filmId) || !isAdultCert(rating) || new URL(sourceUrl).protocol !== 'https:')
 		throw new Error(`Invalid reviewed adult rating for ${filmId}`);
 	reviewedAdultRatings.set(filmId, `${rating}: ${sourceUrl}`);

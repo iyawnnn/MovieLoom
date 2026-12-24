@@ -1,6 +1,5 @@
 // Curated franchise orders are data, not UI code. A group is imported only when it accounts for every stored member.
 import { sql } from 'drizzle-orm';
-import * as s from '../db/schema';
 import type { Db } from '../db/types';
 
 export type SeriesOrderRow = {

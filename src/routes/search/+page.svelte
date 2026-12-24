@@ -10,6 +10,8 @@
 	let { data }: PageProps = $props();
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
+
 <SeoHead
 	title={data.q ? `Search: ${data.q}` : 'Search'}
 	description="Search MovieLoom by title, original title, director or cast."

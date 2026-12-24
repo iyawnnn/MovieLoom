@@ -83,7 +83,7 @@ describe('migrations', () => {
 			sql`select count(*)::int as n from drizzle.__drizzle_migrations`
 		);
 		expect(after.rows[0].n).toBe(before.rows[0].n);
-		expect(before.rows[0].n).toBe(4);
+		expect(before.rows[0].n).toBe(5);
 	});
 });
 

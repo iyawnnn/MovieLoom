@@ -6,7 +6,7 @@
 
 	let { data }: PageProps = $props();
 	const s = $derived(data.series);
-	const release = $derived(s.members.map(({ storyOrdinal, storySourceUrl, ...m }) => m));
+	const release = $derived(s.members);
 	const story = $derived(
 		s.members
 			.flatMap(({ storyOrdinal, storySourceUrl, film }) =>
