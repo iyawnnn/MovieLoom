@@ -249,3 +249,14 @@ Trigger: the beta answered "movies like Shutter Island" with no films. Root caus
 - **Avatar**: `/avatar` serves the signed-in user's Google picture from the server (allowlisted host, no redirects, 300 KB cap); the CSP is unchanged.
 - **Evaluation**: `scripts/ingest/eval-recs.ts` (inputs only, no recommendations). Run: `node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/eval-recs.ts [--no-ai] [--mature] [--lookup] [--q "text"]`.
 - **Known limits**: Wikidata genre lists are long and uneven (a film can carry "horror" for a thriller); 852 films, mostly Philippine stubs, have no genre and only appear in title searches; ratings (`R`) keep many acclaimed adult-audience films behind the mature opt-in; a title added on demand has no poster until Trakt enrichment is allowed again.
+
+### Deployed verification (2026-12-25, commits f38e451 and 7e244db, protected preview)
+
+- CI green on both (lint, unit, build, bundle check, Playwright). Preview deployments READY; production domain and `main` untouched.
+- Shutter Island request (anonymous, real model): five picks with reasons such as "Like Shutter Island: suspense, psychological drama, psychological horror" and "17 more close matches are marked Mature and hidden". The in-page "Show mature films (17 more)" button set the cookie and re-asked, which returned the R-rated neighbours (a different set, no model call left for the IP). Cookie reset afterwards.
+- Interstellar (Tagalog), Inception with two typos, romantic comedy, Marvel MCU, Filipino horror: catalog results as expected; after the anonymous AI limit (3 turns per IP) the catalog fallback answered with the same retrieval.
+- Dynamic lookup: "movies like Coherence" imported the film from Wikidata during the request and said so; "Moonlite Kingdm" was read as the right title and said so.
+- Franchises: the MCU series page lists 38 films by release year and states that no source confirms a numbered viewing order. Numbered orders exist only for series with an imported, sourced order.
+- Signed in as the owner on the preview: the header shows the Google picture (`/avatar?v=...`, 200 image/jpeg, loaded 96 px); a wrong or missing version returns 404. Signed out afterwards.
+- Signed-in AI path: Taglish romantic comedy and an English psychological-thriller request both answered with the model, with catalog-derived reasons.
+- Not verified: Trakt posters for the 3,000 or so imported films that lack them (enrichment paused); a Windows-side Playwright run (CI covers it).
