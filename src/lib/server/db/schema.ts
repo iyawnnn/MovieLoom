@@ -52,6 +52,11 @@ export const films = pgTable(
 			.default(sql`'{}'::text[]`),
 		/** unaccent + lower-cased concatenation of every title, maintained by ingest; backs the trigram search. */
 		searchText: text('search_text').notNull().default(''),
+		/** Normalised distinct titles (original, English, Tagalog, alternatives): exact-title lookups. Maintained by a trigger (migration 0005). */
+		titleKeys: text('title_keys')
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
 		year: integer('year'),
 		releaseDate: date('release_date'),
 		runtime: integer('runtime'),
@@ -81,6 +86,7 @@ export const films = pgTable(
 		uniqueIndex('films_imdb_id_uq').on(t.imdbId),
 		uniqueIndex('films_trakt_id_uq').on(t.traktId),
 		index('films_search_trgm').using('gin', t.searchText.op('gin_trgm_ops')),
+		index('films_title_keys_gin').using('gin', t.titleKeys),
 		index('films_tier_year_idx').on(t.tier, t.year)
 	]
 );
@@ -236,6 +242,23 @@ export const filmEvidence = pgTable('film_evidence', {
 	adultClasses: jsonb('adult_classes')
 		.notNull()
 		.default(sql`'[]'::jsonb`),
+	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+/**
+ * A short description of the film from a licensed source, with its provenance. Wikipedia lead sections are CC BY-SA 4.0:
+ * shown with attribution and a link, and used (as text and as embeddings) for similarity. Never Trakt text.
+ */
+export const filmText = pgTable('film_text', {
+	filmId: text('film_id')
+		.primaryKey()
+		.references(() => films.id, { onDelete: 'cascade' }),
+	lead: text('lead').notNull(),
+	source: text('source').notNull().default('wikipedia'),
+	lang: text('lang').notNull().default('en'),
+	pageTitle: text('page_title').notNull(),
+	pageUrl: text('page_url').notNull(),
+	license: text('license').notNull().default('CC BY-SA 4.0'),
 	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 });
 

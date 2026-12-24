@@ -1,12 +1,14 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { searchFilms } from '../../src/lib/server/catalog';
+import { parseQuery, searchAll, searchFilms, suggest } from '../../src/lib/server/catalog';
 import { testDb } from '../helpers/db';
 import { addCredit, addFilm, addPerson } from './seed';
+import { series, seriesMembers } from '../../src/lib/server/db/schema';
 
 const { db, close } = await testDb();
 afterAll(close);
 
-await addFilm(db, 'Q1', { titleOriginal: 'Amélie', searchText: 'amelie' });
+const popular = (n: number) => ({ src: { sitelinks: { value: n } } });
+await addFilm(db, 'Q1', { titleOriginal: 'Amélie', searchText: 'amelie', titleEn: 'Amelie' });
 await addFilm(db, 'Q2', { titleOriginal: 'Himala', searchText: 'himala', year: 1982 });
 await addFilm(db, 'Q3', { titleOriginal: 'Himala', searchText: 'himala', year: 2010 });
 await addFilm(db, 'Q4', { titleOriginal: 'Adult Himala', searchText: 'adult himala', tier: 'C' });
@@ -21,41 +23,109 @@ await addFilm(db, 'Q6', {
 	tier: 'B'
 });
 await addFilm(db, 'Q7', { titleOriginal: 'Zebra Tale', searchText: 'zebra tale' });
+await addFilm(db, 'Q8', {
+	titleOriginal: '기생충',
+	titleEn: 'Parasite',
+	altTitles: ['Gisaengchung'],
+	searchText: 'parasite gisaengchung',
+	mature: true,
+	year: 2019
+});
+await addFilm(db, 'Q9', {
+	titleOriginal: 'The Prestige Hour',
+	searchText: 'the prestige hour',
+	year: 2001,
+	...popular(2)
+});
+await addFilm(db, 'Q10', {
+	titleOriginal: 'The Prestige',
+	searchText: 'the prestige',
+	year: 2006,
+	...popular(90)
+});
+await addFilm(db, 'Q11', { titleOriginal: 'Dune', searchText: 'dune', year: 1984 });
+await addFilm(db, 'Q12', { titleOriginal: 'Dune', searchText: 'dune', year: 2021 });
 await addPerson(db, 'P1', 'Agnès Varda');
 await addCredit(db, 'Q7', 'P1', 'director');
+await addPerson(db, 'P2', 'Ana Cardoza');
+await addCredit(db, 'Q2', 'P2', 'cast');
+await addFilm(db, 'Q13', { titleOriginal: 'Space Epic', searchText: 'space epic' });
+await db.insert(series).values({ id: 'S1', name: 'Space Epic Saga' });
+await db.insert(seriesMembers).values({ seriesId: 'S1', filmId: 'Q13' });
 
 const ids = async (q: string, o = {}) => (await searchFilms(db, q, o)).map((f) => f.id);
+
+describe('parseQuery', () => {
+	it('normalises, separates a year and drops edge filler words', () => {
+		expect(parseQuery('Dune (1984)')).toMatchObject({ key: 'dune', year: 1984 });
+		expect(parseQuery('the Prestige movie')?.key).toBe('the prestige');
+		expect(parseQuery('the prestige')?.keyBare).toBe('prestige');
+		expect(parseQuery('Amélie')?.key).toBe('amelie');
+	});
+	it('keeps a number-only query as a title and rejects too-short ones', () => {
+		expect(parseQuery('1982')).toMatchObject({ key: '1982', year: null });
+		expect(parseQuery('a')).toBeNull();
+		expect(parseQuery('')).toBeNull();
+	});
+});
 
 describe('searchFilms', () => {
 	it('is accent-insensitive in both directions', async () => {
 		expect(await ids('amelie')).toEqual(['Q1']);
 		expect(await ids('Amélie')).toEqual(['Q1']);
 	});
-	it('tolerates typos', async () => {
+	it('ranks an exact title above longer titles that contain it', async () => {
+		const r = await ids('prestige');
+		expect(r[0]).toBe('Q10');
+		expect(r).toContain('Q9');
+	});
+	it('finds a film by its English or alternative title when the original is another script', async () => {
+		expect(await ids('parasite')).toEqual(['Q8']);
+		expect(await ids('Gisaengchung')).toEqual(['Q8']);
+		// Hangul and kana keys work on Neon (en_US.UTF-8, checked); PGlite's C locale does not treat them as letters.
+	});
+	it('matches partial titles by word starts', async () => {
+		expect((await ids('prest ho'))[0]).toBe('Q9');
+		expect((await ids('zeb'))[0]).toBe('Q7');
+	});
+	it('tolerates a typo by edit distance, not loose overlap', async () => {
 		expect(await ids('himla')).toContain('Q2');
+		expect((await ids('the prestidge'))[0]).toBe('Q10');
+		expect(await ids('zxqv nonexistent picture')).toEqual([]);
+		expect(await ids('the last tale of mars colony')).toEqual([]);
 	});
-	it('finds films by director name', async () => {
+	it('finds films by director or cast name and reports the person', async () => {
 		expect(await ids('agnes varda')).toEqual(['Q7']);
+		const r = await searchAll(db, 'ana cardoza');
+		expect(r.people.map((p) => p.name)).toEqual(['Ana Cardoza']);
+		expect(r.films.map((f) => f.id)).toEqual(['Q2']);
+		expect(r.films[0].match).toBe('person');
 	});
-	it('uses a year hint to rank the matching year first', async () => {
-		const r = await ids('himala 1982');
-		expect(r[0]).toBe('Q2');
-		expect(r).toContain('Q3');
+	it('uses a year hint to separate same-title films', async () => {
+		expect((await ids('dune 1984'))[0]).toBe('Q11');
+		expect((await ids('dune 2021'))[0]).toBe('Q12');
+		expect(await ids('dune 1984')).toContain('Q12');
+		expect((await ids('himala 1982'))[0]).toBe('Q2');
+		expect(await ids('himala 1982')).toContain('Q3');
 	});
-	it('never returns tier C, even when mature is allowed', async () => {
+	it('never returns tier C', async () => {
 		expect(await ids('himala', { includeMature: true })).not.toContain('Q4');
 	});
-	it('hides mature films by default and shows them on opt-in', async () => {
-		expect(await ids('himala')).not.toContain('Q5');
-		expect(await ids('himala', { includeMature: true })).toContain('Q5');
+	it('finds a Mature film by name without the setting, and marks it', async () => {
+		const r = await searchFilms(db, 'mature himala');
+		expect(r[0].id).toBe('Q5');
+		expect(r[0].mature).toBe(true);
 	});
 	it('reaches tier B films (search and direct link only)', async () => {
 		expect(await ids('himala')).toContain('Q6');
 	});
-	it('returns [] for empty, short or year-only queries', async () => {
+	it('finds a title inside a sentence, but not a short title', async () => {
+		expect(await ids('a scary movie called Zebra Tale please')).toContain('Q7');
+		expect(await ids('is there any dune in here')).not.toContain('Q11');
+	});
+	it('returns [] for empty and one-letter queries', async () => {
 		expect(await ids('')).toEqual([]);
 		expect(await ids('a')).toEqual([]);
-		expect(await ids('1982')).toEqual([]);
 	});
 	it('treats injection-looking input as plain text', async () => {
 		for (const q of [
@@ -64,6 +134,7 @@ describe('searchFilms', () => {
 			'_%_',
 			'a\\',
 			'" OR 1=1 --',
+			'(((',
 			'x'.repeat(5000)
 		]) {
 			await expect(searchFilms(db, q)).resolves.toBeInstanceOf(Array);
@@ -71,7 +142,23 @@ describe('searchFilms', () => {
 		expect(await ids('himala')).toContain('Q2');
 	});
 	it('paginates with limit and offset', async () => {
-		const all = await ids('himala', { includeMature: true });
-		expect(await ids('himala', { includeMature: true, limit: 1, offset: 1 })).toEqual([all[1]]);
+		const all = await ids('himala');
+		expect(await ids('himala', { limit: 1, offset: 1 })).toEqual([all[1]]);
+	});
+});
+
+describe('searchAll and suggest', () => {
+	it('lists matching series and says whether a title match exists', async () => {
+		const r = await searchAll(db, 'space epic');
+		expect(r.series.map((s) => s.id)).toEqual(['S1']);
+		expect(r.strong).toBe(true);
+		expect((await searchAll(db, 'zzzz qqqq')).strong).toBe(false);
+	});
+	it('returns text-only suggestions with year and director', async () => {
+		const s = await suggest(db, 'zebra');
+		expect(s[0]).toMatchObject({ kind: 'film', id: 'Q7', href: '/film/Q7' });
+		expect(s[0].detail).toContain('Agnès Varda');
+		expect(Object.keys(s[0]).sort()).toEqual(['detail', 'href', 'id', 'kind', 'label']);
+		expect(await suggest(db, 'q')).toEqual([]);
 	});
 });

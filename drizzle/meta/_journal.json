@@ -36,6 +36,20 @@
       "when": 1798150400000,
       "tag": "0004_series_order_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798150500000,
+      "tag": "0005_search_text_embeddings",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798150600000,
+      "tag": "0006_fuzzystrmatch",
+      "breakpoints": true
     }
   ]
 }

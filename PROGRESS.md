@@ -265,18 +265,18 @@ Trigger: the beta answered "movies like Shutter Island" with no films. Root caus
 
 Scope: owner's "comprehensive product improvement" brief (search, recommendation engine, catalog, franchise system, personalization, redesign, audit, evaluation). Branch `v2` only. Checkpoints below are CP0 to CP9 of that brief, not the original build CPs. Resume from the first row not marked done.
 
-| CP  | Name                         | Status      |
-| --- | ---------------------------- | ----------- |
-| 0   | Baseline                     | done        |
-| 1   | Intelligent search           | in progress |
-| 2   | Recommendation engine        | todo        |
-| 3   | Catalog coverage, provenance | todo        |
-| 4   | Franchise and universes      | todo        |
-| 5   | Personalization              | todo        |
-| 6   | UI redesign                  | todo        |
-| 7   | Architecture and cost audit  | todo        |
-| 8   | Independent evaluation       | todo        |
-| 9   | Deploy and report            | todo        |
+| CP  | Name                         | Status |
+| --- | ---------------------------- | ------ |
+| 0   | Baseline                     | done   |
+| 1   | Intelligent search           | done   |
+| 2   | Recommendation engine        | todo   |
+| 3   | Catalog coverage, provenance | todo   |
+| 4   | Franchise and universes      | todo   |
+| 5   | Personalization              | todo   |
+| 6   | UI redesign                  | todo   |
+| 7   | Architecture and cost audit  | todo   |
+| 8   | Independent evaluation       | todo   |
+| 9   | Deploy and report            | todo   |
 
 ### CP0 baseline (2026-12-25, commit of this section)
 
@@ -287,3 +287,13 @@ Benchmarks (inputs and property checks only, no recommendations stored): `data/b
 - **Catalog** (Neon dev, shared by the preview): 5,630 films (31 tier C hidden), 1,547 Philippine, 852 with no genre, 317 with no year; synopsis is only Wikidata's one-line description ("2019 film directed by ..."), which carries almost no theme or tone; 4,849 films have a poster reference (86%), only 49 have a validated trailer; 5,091 films have a director and 4,679 cast; 316 series with 1,084 members, only 6 verified order positions and 3 story positions. pgvector is available on the Neon project but not installed; database is 51 MB.
 - **Deployed preview timings** (authenticated Chrome, cache bypass): document 56 to 150 ms; home HTML 233 KB (many poster tags), browse 67 KB, search 12 KB, series list 111 KB; browse cold load 2.0 s with 41 resources.
 - **Identity baseline** (from `main`): logo `public/LOGO.svg` (white wordmark, red `#c60505` on "Loom"), page background `#0a0a0a`, system sans, red accents `#ec1b1b`, poster carousel home. v2 currently uses a warm brown and amber palette with Fraunces serif headings.
+
+### CP1 intelligent search (2026-12-25)
+
+- **What changed.** `catalog/search.ts` rewritten around `films.title_keys` (normalised original/English/Tagalog/alternative titles plus article-stripped variants, kept by trigger, GIN-indexed; migrations 0005, 0006 `fuzzystrmatch`). Ranking: exact > prefix > all-words-start > contains > title inside a sentence > typo (edit distance, also while still typing) > person; year in the query separates same-title films; popularity (Wikipedia editions) breaks ties. People (director/cast) and series are matched too. Pagination via limit/offset.
+- **Autocomplete.** `/api/suggest` is text-only (no artwork, no provider call), cacheable, per-IP limited; `SearchBox` is a keyboard/ARIA combobox with 160 ms debounce, request cancellation and a small cache (`suggest-client.ts`).
+- **On-demand lookup.** The search page offers "Look it up" when there is no strong title match: POST `/api/lookup`, same-origin JSON, the existing resolver caps (site 60/day, user 10/day, visitor 4/day, day-long miss memory). Nothing runs while typing.
+- **Policy.** Search shows Mature films (marked); tier C never. Recommendations still hide Mature unless opted in (`hideMature` option). See docs/TIERS.md section 7.
+- **Results** (data/bench/results/search-cp1.json, companion-cp1.json): search found@10 41 to 60 of 66, top1 29 to 56; exact 14/14, typo 10/10, year 10/10, same-title 3/3; p50 161 ms, p95 224 ms. Companion benchmark unchanged at 40 pass / 23 fail (CP2 targets those). 803 unit tests pass.
+- **Known misses (not fixed here).** Romanised original title "Shichinin no samurai" is absent from the data; "Christopher Nolan" and "Anne Curtis" fail because director/cast credits are missing (CP3 repair); 3 natural-language queries ("movie where ... dreams within dreams") need the CP2 semantic path.
+- **Franchise research** (workers, uncommitted until CP4 review): `data/franchise/*.json` and NOTES-*.md. No Marvel entry is `official` (Marvel.com blocked); Star Wars is official; treat the rest as reviewed-at-best until compared in a browser.

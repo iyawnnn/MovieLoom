@@ -8,6 +8,7 @@
 		"src",
 		"scripts/ingest",
 		"scripts/enrich",
+		"scripts/eval",
 		"tests",
 		"vite.config.ts",
 		"prettier.config.js",

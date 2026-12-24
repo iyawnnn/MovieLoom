@@ -40,7 +40,7 @@ const lookup = flag('lookup')
 	? createResolver({ db, store, net, now: () => new Date() })
 	: undefined;
 
-interface Info {
+type Info = {
 	id: string;
 	title: string;
 	year: number | null;
@@ -48,10 +48,10 @@ interface Info {
 	countries: string[];
 	runtime: number | null;
 	series: string[];
-}
+};
 async function info(ids: string[]): Promise<Info[]> {
 	if (!ids.length) return [];
-	const rows = await db.execute<Info>(sql`
+	const rows = await db.execute<Info & Record<string, unknown>>(sql`
 		select f.id, coalesce(f.title_en, f.title_original) as title, f.year, f.genres, f.countries, f.runtime,
 		  coalesce((select array_agg(s.name) from series_members m join series s on s.id = m.series_id where m.film_id = f.id), '{}') as series
 		from films f where f.id = any(${sql.raw(`array[${ids.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]`)}::text[])`);
@@ -182,10 +182,10 @@ for (const c of bench.cases) {
 			fails.push(`year outside ${a}-${b}: ${bad.map((x) => `${x.title} ${x.year}`).join(', ')}`);
 	}
 	if (k.maxRuntime) {
-		const bad = picks.filter((p) => p.runtime === null || p.runtime > (k.maxRuntime as number));
+		const bad = picks.filter((p) => p.runtime === null || p.runtime > Number(k.maxRuntime));
 		if (bad.length)
 			fails.push(
-				`runtime over ${k.maxRuntime} or unknown: ${bad.map((x) => `${x.title} ${x.runtime}`).join(', ')}`
+				`runtime over ${Number(k.maxRuntime)} or unknown: ${bad.map((x) => `${x.title} ${x.runtime}`).join(', ')}`
 			);
 	}
 	if (k.franchise) {

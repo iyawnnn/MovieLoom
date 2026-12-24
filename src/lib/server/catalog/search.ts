@@ -1,56 +1,254 @@
-// Fuzzy title and person search on the trigram indexes (SPEC FR-S). The query only ever reaches SQL as a bound parameter.
-import { and, asc, desc, sql } from 'drizzle-orm';
+// Title, person and series search. One ranking, strongest evidence first:
+//   exact title (any original, English, Tagalog or alternative title) > title prefix > every word starts a title word >
+//   title contains > a typo away from a title (edit distance, not loose trigram overlap) > a person in the film.
+// A year in the query ("dune 1984") separates same-title films; popularity (Wikipedia language editions) breaks ties.
+// Missing artwork never lowers a film. Tier C (adult) never appears. A film flagged Mature IS found by search: naming a
+// film is explicit intent, and the card carries the Mature badge. Shelves, browse and recommendations stay gated.
+// The query only ever reaches SQL as a bound parameter; the tokens interpolated into patterns are letters and digits only.
+import { sql, type SQL } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
-import { credits, films, people } from '../db/schema';
+import { norm } from '../ingest/match';
+import { films as sqlFilms } from '../db/schema';
 import type { Db } from '../db/types';
-import {
-	clampLimit,
-	clampOffset,
-	summaryCols,
-	toSummary,
-	visible,
-	type CatalogOptions
-} from './common';
+import { clampLimit, clampOffset, summaryCols, toSummary, type CatalogOptions } from './common';
 
 export interface SearchOptions extends CatalogOptions {
 	limit?: number;
 	offset?: number;
+	/**
+	 * Apply the viewer's Mature setting (hide Mature films unless `includeMature`). Search itself leaves this off, because a
+	 * title the viewer typed should be found; recommendation code, which chooses films for them, turns it on.
+	 */
+	hideMature?: boolean;
+}
+
+export type MatchKind = 'exact' | 'prefix' | 'words' | 'contains' | 'fuzzy' | 'person';
+export interface SearchHit extends FilmSummary {
+	director: string | null;
+	match: MatchKind;
+}
+export interface PersonHit {
+	id: string;
+	name: string;
+	films: number;
+}
+export interface SeriesHit {
+	id: string;
+	name: string;
+	films: number;
+}
+export interface ParsedQuery {
+	/** Normalised search text without the year. */
+	key: string;
+	/** `key` without a leading article ("the", "a", "ang", "mga"). */
+	keyBare: string;
+	tokens: string[];
+	year: number | null;
+}
+export interface SearchResult {
+	query: ParsedQuery | null;
+	films: SearchHit[];
+	people: PersonHit[];
+	series: SeriesHit[];
+	/** A title match (exact, prefix or all words) exists: no lookup offer needed. */
+	strong: boolean;
 }
 
 const MAX_QUERY = 100;
-const MIN_QUERY = 2;
-const YEAR = /\b(1[89]\d\d|20\d\d)\b/;
+const FILLER = new Set(['movie', 'movies', 'film', 'films', 'pelikula']);
+const ARTICLE = /^(the|a|an|ang|mga|ang mga) /;
+const YEAR = /(?:^|\s)((?:18|19|20)\d\d)(?=\s|$)/;
+
+export function parseQuery(raw: string): ParsedQuery | null {
+	let text = norm(String(raw ?? '').slice(0, MAX_QUERY));
+	let year: number | null = null;
+	const m = YEAR.exec(text);
+	if (m && text.replace(m[0], ' ').trim().length >= 2) {
+		year = Number(m[1]);
+		text = text.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
+	}
+	let tokens = text.split(' ').filter(Boolean);
+	const trimmed = tokens.filter((t, i) => !(FILLER.has(t) && (i === 0 || i === tokens.length - 1)));
+	if (trimmed.length && trimmed.length < tokens.length) tokens = trimmed;
+	const key = tokens.join(' ');
+	if (key.length < 2) return null;
+	return { key, keyBare: key.replace(ARTICLE, ''), tokens: tokens.slice(0, 6), year };
+}
+
+const col = (name: string) => sql.raw(`films.${name}`);
+const editLimit = (key: string) => (key.length <= 4 ? 1 : key.length <= 9 ? 2 : 3);
+
+/** SQL predicates and scores for one parsed query (shared by search and suggestions). */
+function predicates(q: ParsedQuery, personIds: string[]) {
+	const keys = sql`array[${q.key}, ${q.keyBare}]::text[]`;
+	const exact = sql`(${col('title_keys')} && ${keys})`;
+	const prefix = sql`exists (select 1 from unnest(${col('title_keys')}) k where k like ${q.key + '%'} or k like ${q.keyBare + '%'})`;
+	const words = q.tokens.length
+		? sql.join(
+				q.tokens.map((t) => sql`${col('search_text')} ~ ${'(^| )' + t}`),
+				sql` and `
+			)
+		: sql`false`;
+	const contains = sql`${col('search_text')} like ${'%' + q.key + '%'}`;
+	// A sentence that contains a whole title ("movies like Coherence with confusing timelines"): needs a sentence-sized
+	// query and a title of 8+ characters, so short titles ("It", "Up") do not match everywhere.
+	const inSentence =
+		q.key.split(' ').length >= 3
+			? sql`exists (select 1 from unnest(${col('title_keys')}) k where length(k) >= 8 and position(' ' || k || ' ' in ${' ' + q.key + ' '}) > 0)`
+			: sql`false`;
+	const lim = editLimit(q.key);
+	// A typo anywhere in a whole title, or a typo in the first letters of a longer one typed so far ("shuter isl").
+	const typedSoFar =
+		q.key.length >= 5
+			? sql` or exists (select 1 from unnest(${col('title_keys')}) k where k like ${q.key.slice(0, 2) + '%'} and levenshtein_less_equal(left(k, ${q.key.length}), ${q.key}, ${lim}) <= ${lim})`
+			: sql``;
+	const fuzzy = sql`(((${col('search_text')} % ${q.key} or ${q.key} <% ${col('search_text')}) and exists (select 1 from unnest(${col('title_keys')}) k where levenshtein_less_equal(k, ${q.key}, ${lim}) <= ${lim}))${typedSoFar})`;
+	const person = personIds.length
+		? sql`exists (select 1 from credits pc where pc.film_id = films.id and pc.role in ('director', 'cast') and pc.person_id = any(${sql.raw(`array[${personIds.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]::text[]`)}))`
+		: sql`false`;
+	const kind = sql<MatchKind>`case when ${exact} then 'exact' when ${prefix} then 'prefix' when ${words} then 'words'
+		when ${contains} or ${inSentence} then 'contains' when ${fuzzy} then 'fuzzy' when ${person} then 'person' end`;
+	const base = sql`case when ${exact} then 100 when ${prefix} then 80 when ${words} then 60 when ${contains} then 45 when ${inSentence} then 40
+		when ${fuzzy} then 55 - 5 * (select min(levenshtein_less_equal(k, ${q.key}, ${lim})) from unnest(${col('title_keys')}) k)
+		when ${person} then 50 else 0 end`;
+	const year = q.year
+		? sql`case when ${col('year')} = ${q.year} then 30 when abs(${col('year')} - ${q.year}) <= 1 then 10 else -15 end`
+		: sql`0`;
+	const popularity = sql`least(ln(1 + coalesce((${col('src')} #>> '{sitelinks,value}')::int, 0)), 7) + (case when ${col('tier')} = 'A' then 1 else 0 end)`;
+	return {
+		where: sql`(${exact} or ${prefix} or ${words} or ${contains} or ${inSentence} or ${fuzzy} or ${person})`,
+		kind,
+		score: sql<number>`${base} + ${year} + ${popularity}`
+	};
+}
+
+/** People whose name matches: full name, all words, or a surname/word of at least 4 letters; typos by edit distance. */
+async function findPeople(db: Db, q: ParsedQuery): Promise<PersonHit[]> {
+	const allWords = sql.join(
+		q.tokens.map((t) => sql`p.search_text ~ ${'(^| )' + t}`),
+		sql` and `
+	);
+	const wholeWord =
+		q.tokens.length === 1 && q.key.length >= 4
+			? sql`p.search_text ~ ${'(^| )' + q.key + '( |$)'}`
+			: sql`false`;
+	const lim = Math.min(2, editLimit(q.key));
+	const typo =
+		q.tokens.length >= 2
+			? sql`(p.search_text % ${q.key} and levenshtein_less_equal(p.search_text, ${q.key}, ${lim}) <= ${lim})`
+			: sql`false`;
+	const rows = (await db.execute(sql`
+		select p.id, p.name, count(c.film_id)::int as films
+		from people p join credits c on c.person_id = p.id and c.role in ('director', 'cast')
+		where p.search_text = ${q.key} or (${q.tokens.length >= 2 ? allWords : sql`false`}) or ${wholeWord} or ${typo}
+		group by p.id, p.name
+		order by (p.search_text = ${q.key}) desc, films desc
+		limit 3`)) as { rows: PersonHit[] };
+	return rows.rows;
+}
+
+async function findSeries(db: Db, q: ParsedQuery): Promise<SeriesHit[]> {
+	const allWords = sql.join(
+		q.tokens.map((t) => sql`ml_norm(s.name) ~ ${'(^| )' + t}`),
+		sql` and `
+	);
+	const rows = (await db.execute(sql`
+		select s.id, s.name, count(f.id)::int as films
+		from series s join series_members m on m.series_id = s.id join films f on f.id = m.film_id and f.tier <> 'C'
+		where ${allWords}
+		group by s.id, s.name
+		order by (ml_norm(s.name) = ${q.key}) desc, films desc
+		limit 5`)) as { rows: SeriesHit[] };
+	return rows.rows;
+}
+
+export async function searchAll(
+	db: Db,
+	query: string,
+	o: SearchOptions = {}
+): Promise<SearchResult> {
+	const q = parseQuery(query);
+	if (!q) return { query: null, films: [], people: [], series: [], strong: false };
+	const [people, series] = await Promise.all([findPeople(db, q), findSeries(db, q)]);
+	const { where, kind, score } = predicates(
+		q,
+		people.map((p) => p.id)
+	);
+	const director: SQL<string | null> =
+		sql`(select pp.name from credits dc join people pp on pp.id = dc.person_id
+		where dc.film_id = films.id and dc.role = 'director' order by dc.billing nulls last limit 1)`;
+	const rows = await db
+		.select({ ...summaryCols, director, match: kind, score })
+		.from(sqlFilms)
+		.where(
+			sql`${col('tier')} <> 'C' and ${where}${o.hideMature && !o.includeMature ? sql` and ${col('mature')} = false` : sql``}`
+		)
+		.orderBy(sql`${score} desc`, sql`${col('id')} asc`)
+		.limit(clampLimit(o.limit))
+		.offset(clampOffset(o.offset));
+	const films = rows.map((row) => ({
+		...toSummary(row),
+		director: row.director,
+		match: row.match
+	}));
+	return {
+		query: q,
+		films,
+		people,
+		series,
+		strong: films.some((f) => f.match === 'exact' || f.match === 'prefix' || f.match === 'words')
+	};
+}
 
 export async function searchFilms(
 	db: Db,
 	query: string,
 	o: SearchOptions = {}
 ): Promise<FilmSummary[]> {
-	const raw = String(query ?? '').slice(0, MAX_QUERY);
-	const year = YEAR.exec(raw)?.[1];
-	const text = raw.replace(YEAR, ' ').replace(/\s+/g, ' ').trim();
-	if (text.length < MIN_QUERY) return [];
+	return (await searchAll(db, query, o)).films.map((hit) => {
+		const summary: FilmSummary = { ...hit };
+		delete (summary as Partial<SearchHit>).director;
+		delete (summary as Partial<SearchHit>).match;
+		return summary;
+	});
+}
 
-	const q = sql`unaccent(lower(${text}::text))`;
-	const sim = (col: unknown) =>
-		sql`greatest(similarity(${col}, ${q}), word_similarity(${q}, ${col}))`;
-	const matches = (col: unknown) => sql`(${col} % ${q} or ${q} <% ${col})`;
+export interface Suggestion {
+	kind: 'film' | 'person' | 'series';
+	id: string;
+	label: string;
+	/** Year and director for a film (tells same-title films apart), film count for a person or series. */
+	detail: string;
+	href: string;
+}
 
-	const personRows = sql`from ${credits} inner join ${people} on ${people.id} = ${credits.personId}
-		where ${credits.filmId} = ${films.id} and ${credits.role} in ('director', 'cast')`;
-	const personMatch = sql`exists (select 1 ${personRows} and ${matches(people.searchText)})`;
-	const personScore = sql`coalesce((select max(${sim(people.searchText)}) ${personRows}), 0) * 0.9`;
-
-	const score = sql<number>`greatest(${sim(films.searchText)}, ${personScore})
-		+ (case when starts_with(${films.searchText}, ${q}) then 1 else 0 end)
-		+ (case when ${year ? sql`${films.year} = ${Number(year)}` : sql`false`} then 0.5 else 0 end)`;
-
-	const rows = await db
-		.select(summaryCols)
-		.from(films)
-		.where(and(visible(o, { allowB: true }), sql`(${matches(films.searchText)} or ${personMatch})`))
-		.orderBy(desc(score), asc(films.id))
-		.limit(clampLimit(o.limit))
-		.offset(clampOffset(o.offset));
-	return rows.map((r) => toSummary(r));
+/** Text-only suggestions: no artwork, so typing never triggers an image fetch. */
+export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
+	const { films, people, series } = await searchAll(db, query, { limit: 6 });
+	return [
+		...films.map((f): Suggestion => ({
+			kind: 'film',
+			id: f.id,
+			label:
+				f.titleEn && f.titleEn !== f.title && f.match !== 'exact'
+					? `${f.title} (${f.titleEn})`
+					: f.title,
+			detail: [f.year, f.director].filter(Boolean).join(' · '),
+			href: `/film/${f.id}`
+		})),
+		...people.slice(0, 2).map((p): Suggestion => ({
+			kind: 'person',
+			id: p.id,
+			label: p.name,
+			detail: `${p.films} ${p.films === 1 ? 'film' : 'films'}`,
+			href: `/search?q=${encodeURIComponent(p.name)}`
+		})),
+		...series.slice(0, 2).map((s): Suggestion => ({
+			kind: 'series',
+			id: s.id,
+			label: s.name,
+			detail: `${s.films} ${s.films === 1 ? 'film' : 'films'}`,
+			href: `/series/${encodeURIComponent(s.id)}`
+		}))
+	].slice(0, 8);
 }

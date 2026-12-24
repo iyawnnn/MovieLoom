@@ -26,7 +26,7 @@ export default defineConfig({
 				test: {
 					name: 'server',
 					// PGlite boots a Postgres per file; under parallel load that can exceed the 5 s default.
-					testTimeout: 30_000,
+					testTimeout: 60_000,
 					hookTimeout: 60_000,
 					environment: 'node',
 					include: ['src/**/*.{test,spec}.{js,ts}', 'tests/**/*.{test,spec}.ts'],

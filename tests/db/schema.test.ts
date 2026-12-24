@@ -4,6 +4,7 @@
 // the same migrations must be re-run there (PROGRESS.md CP-02).
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
+import { fuzzystrmatch } from '@electric-sql/pglite/contrib/fuzzystrmatch';
 import { unaccent } from '@electric-sql/pglite/contrib/unaccent';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -11,7 +12,7 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../../src/lib/server/db/schema';
 
-const client = new PGlite({ extensions: { pg_trgm, unaccent } });
+const client = new PGlite({ extensions: { pg_trgm, unaccent, fuzzystrmatch } });
 const db = drizzle(client, { schema: s });
 
 /** SQLSTATE of a failed statement (drizzle wraps the driver error in `cause`). */
@@ -83,7 +84,7 @@ describe('migrations', () => {
 			sql`select count(*)::int as n from drizzle.__drizzle_migrations`
 		);
 		expect(after.rows[0].n).toBe(before.rows[0].n);
-		expect(before.rows[0].n).toBe(5);
+		expect(before.rows[0].n).toBe(7);
 	});
 });
 

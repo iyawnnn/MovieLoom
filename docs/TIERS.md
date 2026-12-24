@@ -87,3 +87,7 @@ A film with 40 or more editions is **A with `mature = true`** unless an allowed 
 - `NR` (unrated) films promoted by an award are flagged mature (hidden by default), because nothing vouches that they suit every viewer.
 - "International Submission to the Academy Awards" counts as an award (65 films carry it, 14 of the 81 promotions rest only on it). It is a national selection, not a win.
 - Evidence is a snapshot. Re-run `ingest:evidence --stale-days 30` then `pnpm enrich:tiers`; a new adult signal moves a film to C and is reported as an A to C alert.
+
+## 7. Search shows Mature films (2026-12-25)
+
+Search is explicit intent: a viewer who types a film's title, a person or a franchise wants that film. Before this change a Mature film could not be found by its exact title unless the viewer had first found and switched on the Mature setting (the baseline benchmark found Parasite, Shutter Island, Memento and 15 other exact titles unreachable). Search now returns Mature films, marked with the Mature badge. Tier C (adult) is still never returned, by search or by any other route. Shelves, browse, "for you" and recommendations are unchanged: Mature films appear there only after the viewer opts in.

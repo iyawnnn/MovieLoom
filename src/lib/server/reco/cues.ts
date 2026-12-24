@@ -187,5 +187,11 @@ export function titleRequest(text: string): TitleRequest {
 		const variants = variantsOf(text.slice(tokens[cueAt].start));
 		if (variants.length) return { query: variants[0], similar, variants };
 	}
+	// "a scary movie called Borf Gang": the title follows the naming word, and title search no longer matches whole sentences.
+	const named = /\b(?:called|named|titled)\s+(.+)$/i.exec(text);
+	if (named) {
+		const variants = variantsOf(named[1]);
+		if (variants.length) return { query: variants[0], similar: false, variants };
+	}
 	return { query: text, similar: false, variants: [text] };
 }

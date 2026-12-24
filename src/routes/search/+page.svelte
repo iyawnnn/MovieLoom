@@ -5,6 +5,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
+	import LookupOffer from '#lib/components/LookupOffer.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -14,7 +15,7 @@
 
 <SeoHead
 	title={data.q ? `Search: ${data.q}` : 'Search'}
-	description="Search MovieLoom by title, original title, director or cast."
+	description="Search MovieLoom by title, original title, director, cast or franchise."
 	url={page.url.origin + '/search'}
 />
 
@@ -24,8 +25,10 @@
 	</h1>
 	{#if data.q.length >= 2 && !data.failed}
 		<p class="mt-2 text-ink-muted" role="status">
-			{data.films.length}
-			{data.films.length === 1 ? 'film' : 'films'} and {data.series.length} series found.
+			{data.films.length}{data.hasMore ? '+' : ''}
+			{data.films.length === 1 ? 'film' : 'films'}{data.people.length || data.series.length
+				? ', with matching people or series'
+				: ''}.
 		</p>
 	{/if}
 
@@ -48,17 +51,33 @@
 			</EmptyState>
 		{:else if data.films.length === 0 && data.series.length === 0}
 			<EmptyState
-				title="No films or series match that search"
-				description="Check the spelling, try the original title, or browse by genre and decade."
+				title="Nothing in the catalog matches that"
+				description="Check the spelling, try the original title, or describe what you want to Ask MovieLoom."
 			>
-				{#snippet actions()}<Button href="/browse" variant="primary">
-						Browse the catalog
-					</Button>{/snippet}
+				{#snippet actions()}
+					<Button href="/ask" variant="primary">Ask MovieLoom</Button>
+					<Button href="/browse">Browse the catalog</Button>
+				{/snippet}
 			</EmptyState>
+			<LookupOffer title={data.q} />
 		{:else}
+			{#if data.people.length}
+				<p class="mb-6 text-ink-muted">
+					People:
+					{#each data.people as person, i (person.id)}
+						{i ? ', ' : ''}<a
+							href="/search?q={encodeURIComponent(person.name)}"
+							class="text-amber-strong underline"
+						>
+							{person.name}
+						</a>
+						({person.films})
+					{/each}
+				</p>
+			{/if}
 			{#if data.series.length}
 				<section aria-labelledby="search-series" class="mb-8">
-					<h2 id="search-series" class="mb-2 text-xl">Series</h2>
+					<h2 id="search-series" class="mb-2 text-xl">Series and franchises</h2>
 					<ul class="divide-y divide-line">
 						{#each data.series as series (series.id)}
 							<li>
@@ -66,7 +85,7 @@
 									href="/series/{encodeURIComponent(series.id)}"
 									class="inline-flex min-h-11 items-center text-amber-strong underline"
 								>
-									{series.name}
+									{series.name}<span class="ml-2 text-sm text-ink-muted">{series.films} films</span>
 								</a>
 							</li>
 						{/each}
@@ -80,6 +99,21 @@
 					{/each}
 				</ul>
 			{/if}
+			{#if data.page > 1 || data.hasMore}
+				<nav aria-label="Search pages" class="mt-8 flex gap-3">
+					{#if data.page > 1}
+						<Button href="/search?q={encodeURIComponent(data.q)}&page={data.page - 1}">
+							Previous
+						</Button>
+					{/if}
+					{#if data.hasMore}
+						<Button href="/search?q={encodeURIComponent(data.q)}&page={data.page + 1}">
+							More results
+						</Button>
+					{/if}
+				</nav>
+			{/if}
+			{#if !data.strong && data.page === 1}<LookupOffer title={data.q} />{/if}
 		{/if}
 	</div>
 </div>

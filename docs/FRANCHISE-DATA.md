@@ -1,0 +1,88 @@
+# Franchise and universe data
+
+Franchise knowledge is **data with sources**, not code. One JSON file per top-level universe or franchise lives in `data/franchise/<slug>.json`; an importer (CP4) validates it and loads it into Postgres. Nothing about a franchise (membership, order, continuity) is written into frontend or server code.
+
+## Rules
+
+1. Every order position, membership and continuity claim names a `source` (an id from the file's `sources` list). No source, no claim: leave the field `null` and set `confidence` to `uncertain`.
+2. Prefer, in this order: the studio or rights holder (marvel.com, disneyplus.com, starwars.com, 007.com, wbd/harrypotter sites), Wikidata (CC0), then a reliable reference (Wikipedia list articles, for facts only: titles, dates, order). Never copy prose: `description` and `note` are written in our own words, short, spoiler-free.
+3. `release` order comes from verified release dates (Wikidata or the studio). `story` order (chronological in-universe) is only filled when a source states it. Different continuities that cannot be merged into one line get their own `continuity` key.
+4. Do not call something part of a universe because it shares a character. Spider-Man films from other studios' continuities are separate continuities. Mark membership in the universe's canon honestly (`canon`).
+5. Upcoming entries need a source that states a title and a date or year; otherwise omit them. Use `type: "upcoming"`.
+6. Dates: `accessed` and `verifiedOn` are the day you read the source (use 2026-12-25).
+
+## Shape
+
+```json
+{
+	"slug": "mcu",
+	"name": "Marvel Cinematic Universe",
+	"kind": "universe",
+	"wikidata": "Q642878",
+	"description": "One or two plain sentences.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://...",
+			"publisher": "Marvel",
+			"title": "page title",
+			"accessed": "2026-12-25"
+		}
+	],
+	"groups": [
+		{
+			"key": "phase-1",
+			"name": "Phase One",
+			"kind": "phase",
+			"parent": "infinity-saga",
+			"source": "s1"
+		},
+		{
+			"key": "infinity-saga",
+			"name": "The Infinity Saga",
+			"kind": "saga",
+			"parent": null,
+			"source": "s1"
+		}
+	],
+	"continuities": [
+		{
+			"key": "main",
+			"name": "Main MCU timeline",
+			"explanation": "Our words.",
+			"source": "s1",
+			"canon": true
+		}
+	],
+	"entries": [
+		{
+			"title": "Iron Man",
+			"year": 2008,
+			"type": "film",
+			"qid": "Q...",
+			"releaseDate": "2008-05-02",
+			"group": "phase-1",
+			"continuity": "main",
+			"releaseOrder": 1,
+			"storyOrder": 3,
+			"releaseSource": "s1",
+			"storySource": "s2",
+			"confidence": "official",
+			"note": "Optional short, spoiler-free viewing note.",
+			"verifiedOn": "2026-12-25"
+		}
+	],
+	"links": [{ "child": "avengers", "note": "The Avengers films are part of this universe." }]
+}
+```
+
+- `type`: `film`, `tv`, `special`, `short`, `animated` (series or film), `upcoming`.
+- `qid`: the Wikidata item of the film or series when you verified it with the Wikidata API; otherwise `null`. Do not guess a QID.
+- `confidence`: `official` (the studio or rights holder states it), `reviewed` (a reliable reference and cross-check), `uncertain` (stated unclearly or disputed; say why in `note`).
+- `storyOrder` is a number within a `continuity` (restarts per continuity). `releaseOrder` restarts per file or per group as the source states; say which in a top-level `orderNote`.
+- Several files may list the same film (Spider-Man films appear in `spider-man` and, for MCU ones, in `mcu`). Each file is self-contained.
+- `links` lets one file declare that another file's franchise is a child collection of it (Avengers inside the MCU). Overlap is allowed.
+
+## Importer behaviour (CP4)
+
+Entries are matched to catalog films by `qid`, else by normalised title and year. Unmatched film entries are listed in an import report; a bounded on-demand import may fetch them from Wikidata (never from Trakt). Non-film entries (`tv`, `special`, `short`, `upcoming`) live in their own table and never appear as catalog films. Last-verified dates are shown to users.

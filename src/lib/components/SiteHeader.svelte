@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from '../ui/Icon.svelte';
+	import SearchBox from './SearchBox.svelte';
 	import type { IconName } from '../ui/icons.ts';
 
 	let {
@@ -42,32 +43,9 @@
 			{/each}
 		</nav>
 
-		<form
-			action="/search"
-			method="GET"
-			role="search"
-			class="order-last flex min-w-0 basis-full items-center md:order-none md:ml-auto md:basis-72"
-		>
-			<label for="site-search" class="sr-only">Search films and series</label>
-			<div class="relative w-full">
-				<span
-					class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-muted"
-				>
-					<Icon name="search" size={18} />
-				</span>
-				<input
-					id="site-search"
-					name="q"
-					type="search"
-					value={query}
-					placeholder="Search films and series"
-					autocomplete="off"
-					enterkeyhint="search"
-					class="h-11 w-full rounded-md border border-line-strong bg-surface pr-3 pl-10 text-base text-ink placeholder:text-ink-muted"
-				/>
-			</div>
-			<button type="submit" class="sr-only">Search</button>
-		</form>
+		<div class="order-last min-w-0 basis-full md:order-none md:ml-auto md:basis-80">
+			<SearchBox {query} />
+		</div>
 
 		<div class="ml-auto flex items-center md:ml-0">
 			{#if account}

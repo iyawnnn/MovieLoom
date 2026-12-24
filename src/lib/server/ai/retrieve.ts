@@ -448,7 +448,11 @@ export async function retrieveCandidates(
 			// A title that holds a genre word ("Scary Movie") may be tier B, which only title search reaches. Such a hit is kept
 			// only if it still has the requested genre and date.
 			if (f.genres.length && !f.origin)
-				for (const s of await searchFilms(db, req.query, { ...opts, limit: MAX_CANDIDATES })) {
+				for (const s of await searchFilms(db, req.query, {
+					...opts,
+					hideMature: true,
+					limit: MAX_CANDIDATES
+				})) {
 					const genreOk = s.genres.some((g) =>
 						f.genres.some((w) => genreStems(w).some((st) => g.toLowerCase().includes(st)))
 					);
@@ -461,7 +465,11 @@ export async function retrieveCandidates(
 			structured = true;
 		} else {
 			// Title or person search reaches tier A and B; a name that is not in the catalog is looked up once.
-			let hits = await searchFilms(db, req.query, { ...opts, limit: MAX_CANDIDATES });
+			let hits = await searchFilms(db, req.query, {
+				...opts,
+				hideMature: true,
+				limit: MAX_CANDIDATES
+			});
 			const known = (s: FilmSummary) =>
 				[s.title, s.titleEn].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
 			// Chat is not a title: only a short, question-free text is worth a lookup, which costs a daily quota unit.
@@ -473,7 +481,11 @@ export async function retrieveCandidates(
 			if (!hits.some(known) && o.lookup && titleLike) {
 				const r = await o.lookup(req.query);
 				if (r.status === 'imported') {
-					hits = await searchFilms(db, req.query, { ...opts, limit: MAX_CANDIDATES });
+					hits = await searchFilms(db, req.query, {
+						...opts,
+						hideMature: true,
+						limit: MAX_CANDIDATES
+					});
 					const top = hits.find((s) => r.ids.includes(s.id));
 					if (top) notes.push({ kind: 'imported', title: top.titleEn ?? top.title });
 				} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
