@@ -55,4 +55,23 @@ describe('createDbUsageStore', async () => {
 			DEFAULT_LIMITS.ipTurnsPerDay * DEFAULT_LIMITS.reserveNeurons
 		);
 	});
+
+	it('never spends more than the shared daily budget when many users ask at once', async () => {
+		const budget = createBudget(store, DEFAULT_LIMITS, () => new Date('2026-12-27T10:00:00Z'));
+		const rs = await Promise.all(
+			Array.from({ length: 60 }, (_, i) => budget.reserve({ userId: `u${i}`, ipHash: `h${i}` }))
+		);
+		const cap = Math.floor(DEFAULT_LIMITS.dailyNeuronBudget / DEFAULT_LIMITS.reserveNeurons);
+		// The per-minute cap (20) bites before the neuron budget (14 turns) does with this many callers.
+		expect(rs.filter((r) => r.ok).length).toBeLessThanOrEqual(
+			Math.min(cap, DEFAULT_LIMITS.callsPerMinute)
+		);
+		expect(await store.get('neurons', '2026-12-27')).toBeLessThanOrEqual(
+			DEFAULT_LIMITS.dailyNeuronBudget
+		);
+		// Refusals gave back what they took: counters equal accepted turns, nothing leaked.
+		const ok = rs.filter((r) => r.ok).length;
+		expect(await store.get('rate', '2026-12-27T10:00')).toBe(ok);
+		expect(await store.get('neurons', '2026-12-27')).toBe(ok * DEFAULT_LIMITS.reserveNeurons);
+	});
 });

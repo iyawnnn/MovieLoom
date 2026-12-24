@@ -1,12 +1,13 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '#lib/server/db/index.ts';
+import { assertSameOriginJson } from '../companion/handle';
 import { BadRequest, parseLibraryAction, runLibraryAction } from '#lib/server/library/api.ts';
 
-export const POST: RequestHandler = async ({ locals, request }) => {
+export const POST: RequestHandler = async ({ locals, request, url }) => {
 	if (!locals.user) error(401, 'Sign in to keep a library.');
-	// SvelteKit's CSRF check only covers form content types, so JSON posts must declare themselves.
-	if (!request.headers.get('content-type')?.startsWith('application/json')) error(415, 'JSON only');
+	// SvelteKit's CSRF check only covers form content types, so JSON posts check Origin and declare their type.
+	assertSameOriginJson(request.headers, url.origin);
 	let action;
 	try {
 		action = parseLibraryAction(await request.json());
@@ -18,6 +19,7 @@ export const POST: RequestHandler = async ({ locals, request }) => {
 		return json(await runLibraryAction(db, locals.user.id, action));
 	} catch (e) {
 		if (e instanceof Error && e.message === 'unknown film') error(404, 'Unknown film');
+		if (e instanceof Error && e.message === 'watch log full') error(409, 'Your watch log is full');
 		throw e;
 	}
 };

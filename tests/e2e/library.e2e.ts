@@ -8,6 +8,9 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { neon } from '@neondatabase/serverless';
 import { expect, test, type BrowserContext } from '@playwright/test';
 
+// The API checks Origin like a browser's own fetch sends it; Playwright's request context sends none.
+const ORIGIN = 'http://localhost:4173';
+
 test.skip(process.env.E2E_DB !== '1', 'local-only: set E2E_DB=1 with a Neon dev DATABASE_URL');
 test.describe.configure({ mode: 'serial' });
 
@@ -133,6 +136,7 @@ test('library page lists the film, export returns it, and user B sees none of it
 }) => {
 	await signIn(context, users.a);
 	await page.request.post('/api/library', {
+		headers: { origin: ORIGIN },
 		data: { action: 'watchlist', filmId: FILM, on: true, userId: users.b }
 	});
 	await page.goto('/library');
@@ -176,7 +180,8 @@ test('deleting the account needs the typed word and removes the user', async ({
 
 test('library unmarks watched and clears a rating', async ({ page, context }) => {
 	await signIn(context, users.a);
-	const post = (data: Record<string, unknown>) => page.request.post('/api/library', { data });
+	const post = (data: Record<string, unknown>) =>
+		page.request.post('/api/library', { data, headers: { origin: ORIGIN } });
 	await post({ action: 'watched', filmId: FILM });
 	await post({ action: 'rating', filmId: FILM, rating: 6 });
 	await page.goto('/library');
@@ -206,6 +211,7 @@ test('For you appears only for signed-in users with enough signals, with a reaso
 
 	for (const [i, id] of LIKED.entries()) {
 		const r = await page.request.post('/api/library', {
+			headers: { origin: ORIGIN },
 			data:
 				i === 0
 					? { action: 'favorite', filmId: id, on: true }

@@ -1,6 +1,6 @@
 // User library logic (CP-08). userId always comes from the server session, never from client input.
 // No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
-import { and, count, desc, eq, max, ne, sql, type SQL } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';
 import { films, library, usage, user, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 import { imageUrl } from '../catalog/images';
@@ -54,8 +54,16 @@ export async function setRating(db: Db, userId: string, filmId: string, rating: 
 	await upsert(db, userId, filmId, { rating });
 }
 
+/** A person's watch log never needs more; the cap stops a loop from growing the database and the export without bound. */
+export const MAX_WATCH_EVENTS = 5000;
+
 export async function markWatched(db: Db, userId: string, filmId: string, watchedOn?: string) {
 	await assertFilm(db, filmId);
+	const [n] = await db
+		.select({ n: count() })
+		.from(watchEvents)
+		.where(eq(watchEvents.userId, userId));
+	if (n.n >= MAX_WATCH_EVENTS) throw new Error('watch log full');
 	const [ev] = await db
 		.insert(watchEvents)
 		.values({ userId, filmId, watchedOn: watchedOn ?? null })
@@ -133,6 +141,15 @@ export async function exportUser(db: Db, userId: string) {
 
 export async function deleteAccount(db: Db, userId: string) {
 	// Usage first: safe to re-run if the user delete then fails.
-	await db.delete(usage).where(eq(usage.scope, `user:${userId}`));
+	// Every counter keyed by this user: AI turns, lookups, embeddings and asks, each with its per-minute variants (`@HH:mm`).
+	const mine = ['user:', 'lookup:user:', 'embed:user:', 'ask-user:'].map((p) => p + userId);
+	await db
+		.delete(usage)
+		.where(
+			or(
+				inArray(usage.scope, mine),
+				...mine.map((m) => like(usage.scope, `${m.replace(/[\\%_]/g, '\\$&')}@%`))
+			)
+		);
 	await db.delete(user).where(eq(user.id, userId));
 }

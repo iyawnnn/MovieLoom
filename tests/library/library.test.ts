@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
 	deleteAccount,
+	MAX_WATCH_EVENTS,
 	exportUser,
 	getLibrary,
 	markWatched,
@@ -32,6 +33,18 @@ beforeEach(async () => {
 const rows = (u: string) => db.select().from(s.library).where(eq(s.library.userId, u));
 
 describe('library flags', () => {
+	it('keeps one row when the same toggle arrives many times at once', async () => {
+		await Promise.all(
+			Array.from({ length: 12 }, (_, i) =>
+				i % 2 ? setWatchlist(db, 'A', 'Q1', true) : setFavorite(db, 'A', 'Q1', true)
+			)
+		);
+		const mine = await rows('A');
+		expect(mine).toHaveLength(1);
+		expect(mine[0]).toMatchObject({ watchlist: true, favorite: true });
+		expect(await rows('B')).toHaveLength(0);
+	});
+
 	it('upserts idempotently and keeps other columns', async () => {
 		await setWatchlist(db, 'A', 'Q1', true);
 		await setWatchlist(db, 'A', 'Q1', true);
@@ -151,6 +164,38 @@ describe('getLibrary and export', () => {
 		expect(json).not.toContain('SECRET-TOKEN');
 		expect(json).not.toContain('B@x.test');
 		expect(JSON.parse(json)).toEqual(exp);
+	});
+});
+
+describe('watch log cap', () => {
+	it('refuses new events past the cap, per user', async () => {
+		await db
+			.insert(s.watchEvents)
+			.values(Array.from({ length: MAX_WATCH_EVENTS }, () => ({ userId: 'A', filmId: 'Q1' })));
+		await expect(markWatched(db, 'A', 'Q2')).rejects.toThrow('watch log full');
+		await expect(markWatched(db, 'B', 'Q2')).resolves.toHaveProperty('eventId');
+	});
+});
+
+describe('deleteAccount usage rows', () => {
+	it("removes every counter keyed by the user, per-minute variants included, and nobody else's", async () => {
+		const mk = (scope: string) => ({ scope, day: '2026-12-25', aiTurns: 1 });
+		await db
+			.insert(s.usage)
+			.values(
+				[
+					'user:A',
+					'user:A@10:01',
+					'lookup:user:A',
+					'embed:user:A@10:02',
+					'ask-user:A',
+					'user:AB',
+					'user:B'
+				].map(mk)
+			);
+		await deleteAccount(db, 'A');
+		const left = (await db.select().from(s.usage)).map((r) => r.scope).sort();
+		expect(left).toEqual(['user:AB', 'user:B']);
 	});
 });
 

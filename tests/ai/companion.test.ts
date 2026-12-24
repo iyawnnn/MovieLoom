@@ -142,6 +142,12 @@ describe('finalize', () => {
 			not_found: false
 		};
 		expect(finalize(ok, 'en', cands)).toEqual(ok);
+		const cut = {
+			...ok,
+			reply: 'I found some films. Since you like confusing timelines, I recommend.'
+		};
+		expect(finalize(cut, 'en', cands).reply).toBe('I found some films.');
+		expect(finalize({ ...ok, reply: 'I recommend.' }, 'en', cands).reply).toBe('I recommend.');
 	});
 });
 

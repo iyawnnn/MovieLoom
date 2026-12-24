@@ -421,8 +421,13 @@ export function finalize(a: Answer, lang: Lang, cands: Candidate[], match?: Matc
 		return fallback(lang, picked.length ? picked : cands, match);
 	}
 	if (!a.picks.length) return { ...a, picks: derivePicks(a.reply, cands) };
-	// A reply that ends on "the following:" leads into a list the picks already show as cards.
-	return a.picks.length ? { ...a, reply: a.reply.replace(/\s*:\s*$/, '.') } : a;
+	// A reply that ends on "the following:" leads into a list the picks already show as cards. A last sentence that
+	// stops at "I recommend." has lost its object (seen in live runs): it is dropped, the cards carry the answer.
+	const reply = a.reply
+		.replace(/\s*:\s*$/, '.')
+		.replace(/(?:^|(?<=[.!?]\s))[^.!?]*\b(?:I|we) (?:recommend|suggest)\.\s*$/i, '')
+		.trim();
+	return { ...a, reply: reply || a.reply };
 }
 
 // Neurons per 1M input/output tokens, Cloudflare pricing page 2026-12-14.

@@ -3,8 +3,23 @@ import { films } from '../../lib/server/db/schema';
 import type { Db } from '../../lib/server/db/types';
 import { visible, type CatalogOptions } from '../../lib/server/catalog/common';
 
+type Facets = { genres: string[]; countries: string[]; languages: string[]; decades: number[] };
+// Four full scans per request would let a script spend database time through /browse; the options change only when the
+// catalog does, so one copy per server instance is kept for ten minutes. shortcut: per instance, not shared.
+const cache = new Map<boolean, { at: number; value: Facets }>();
+const FRESH_MS = 10 * 60_000;
+
 /** Filter choices that exist in the visible catalog, so no option leads to an empty page. */
-export async function facets(db: Db, o: CatalogOptions) {
+export async function facets(db: Db, o: CatalogOptions): Promise<Facets> {
+	const key = !!o.includeMature;
+	const hit = cache.get(key);
+	if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
+	const value = await load(db, o);
+	cache.set(key, { at: Date.now(), value });
+	return value;
+}
+
+async function load(db: Db, o: CatalogOptions): Promise<Facets> {
 	const list = async (col: unknown) => {
 		const r = (await db.execute(
 			sql`select distinct v from ${films}, unnest(${col}) as v where ${visible(o)} order by v`
