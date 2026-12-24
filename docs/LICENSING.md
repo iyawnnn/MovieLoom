@@ -27,7 +27,7 @@ Nothing here authorizes a public release. Only the owner's explicit approval doe
 ## 2. What the latest reading changed
 
 - **Trakt privacy policy (read today at `app.trakt.tv/privacy`, last updated 2026-10-27):** it says Trakt does not sell personal data and does not use automated decision-making. It does **not** mention third-party API apps or AI. `trakt.tv/privacy` returned 403. Nothing found conflicts with a read-only, no-login use. The earlier "privacy policy unread" gap is closed; the owner should still read it before Production access is requested (handoff CP-13).
-- **Trakt images:** upstream provenance is still not stated ("API access does not grant ownership of images"). Accepted as a documented risk with a mitigation: the `purge-trakt` job and Commons/title-card fallback (CP-04). Asking Trakt in writing is recommended, not blocking.
+- **Trakt images:** upstream provenance is still not stated ("API access does not grant ownership of images"). Accepted as a documented risk with a mitigation: the `purge-trakt` job and Commons/title-card fallback (CP-04). Asking Trakt in writing is recommended, not blocking. Since 2026-12-24 images are not stored at all: the server fetches on demand and the CDN caches (`docs/ARTWORK.md`). Open question for Trakt: does a CDN edge cache count as "cached in your app or server"? The purge is now `DELETE FROM images WHERE provider = 'trakt'` plus purging the `art` cache tag.
 - **Trakt data in AI prompts:** never. Only Wikidata (CC0) rows reach the model, so the "supplying data to other services" question does not arise.
 - **Cloudflare:** the agreement bars opening extra accounts to multiply free quota (see `docs/SAFEGUARDS.md` section 3).
 
