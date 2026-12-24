@@ -3,6 +3,7 @@
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
+import { isAdultCert } from '../policy/tier';
 import { runSparql, type Binding, type SparqlOptions } from './wikidata';
 
 export type Ref = { id: string; label: string };
@@ -83,7 +84,7 @@ export function parseEvidence(rows: Binding[], ids: string[]): Map<string, Evide
 		// Postgres jsonb cannot hold NUL; labels are display text only.
 		const label = (b.vLabel?.value ?? '').replaceAll('\u0000', '').trim().slice(0, MAX_LABEL);
 		// The size cap must never push out an adult signal (it would let the film reach A): those are kept up to a hard ceiling.
-		const adult = kind === 'adult' || isAdultLabel(label);
+		const adult = isAdultEntry(KIND_KEY[kind], label);
 		if (list.length >= (adult ? HARD_CAP : MAX_PER_KIND)) continue;
 		list.push({ id, label });
 	}
@@ -125,11 +126,18 @@ const ADULT_LABEL =
 
 export const isAdultLabel = (label: string) => ADULT_LABEL.test(label);
 
+/** One predicate for "this stored entry is an adult signal", used by the cap, by stickiness and by adultSignals. */
+export function isAdultEntry(kind: keyof Evidence, label: string): boolean {
+	return (
+		kind === 'adultClasses' || isAdultLabel(label) || (kind === 'ratings' && isAdultCert(label))
+	);
+}
+
 /** Reasons a film must never be tier A. Empty means no adult signal was seen, not that the film is safe. */
 export function adultSignals(ev: Evidence): string[] {
 	const out = ev.adultClasses.map((c) => `class:${c.id} ${c.label}`.trim());
 	for (const k of ['awards', 'nominations', 'distributors', 'producers', 'ratings'] as const)
-		for (const r of ev[k]) if (isAdultLabel(r.label)) out.push(`${k}:${r.id} ${r.label}`.trim());
+		for (const r of ev[k]) if (isAdultEntry(k, r.label)) out.push(`${k}:${r.id} ${r.label}`.trim());
 	return out;
 }
 
@@ -186,11 +194,13 @@ export function keepAdult(prev: Evidence | null, next: Evidence): Evidence {
 	if (!prev) return next;
 	const out = { ...next };
 	for (const k of Object.keys(out) as (keyof Evidence)[]) {
-		const have = new Set(out[k].map((r) => r.id));
-		const keep = prev[k].filter(
-			(r) => !have.has(r.id) && (k === 'adultClasses' || isAdultLabel(r.label))
-		);
-		if (keep.length) out[k] = [...out[k], ...keep];
+		const list = [...out[k]];
+		for (const r of prev[k].filter((x) => isAdultEntry(k, x.label))) {
+			const at = list.findIndex((x) => x.id === r.id);
+			if (at < 0) list.push(r);
+			else if (!isAdultEntry(k, list[at].label)) list[at] = r; // same id relabelled benign: the adult label stays
+		}
+		out[k] = list;
 	}
 	return out;
 }

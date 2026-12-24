@@ -211,6 +211,20 @@ describe('adult signals survive the size cap and later refreshes', () => {
 		expect(keepAdult(null, next)).toBe(next);
 	});
 
+	it('keepAdult: a relabelled entry with the same id keeps its adult label; adult ratings are recognised', () => {
+		const prev = ev({
+			awards: [{ id: 'Q1', label: 'AVN Award' }],
+			ratings: [{ id: 'Q7', label: 'X' }]
+		});
+		const next = ev({ awards: [{ id: 'Q1', label: 'Award' }], ratings: [] });
+		const out = keepAdult(prev, next);
+		expect(out.awards).toEqual([{ id: 'Q1', label: 'AVN Award' }]);
+		expect(out.ratings).toEqual([{ id: 'Q7', label: 'X' }]);
+		expect(adultSignals(ev({ ratings: [{ id: 'Q7', label: 'NC-17' }] })).length).toBe(1);
+		expect(adultSignals(ev({ ratings: [{ id: 'Q7', label: 'X' }] })).length).toBe(1);
+		expect(adultSignals(ev({ ratings: [{ id: 'Q8', label: 'PG' }] }))).toEqual([]);
+	});
+
 	it('fetchEvidence: an empty re-fetch leaves the stored adult signal in place', async () => {
 		await db.delete(s.films);
 		await db.insert(s.films).values({ id: 'Q1', titleOriginal: 'Q1' });

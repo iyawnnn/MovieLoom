@@ -30,6 +30,12 @@ const ADULT_CERT = new Set(['NC-17', 'R-18', 'X', 'XXX']);
 // Bare ratings and "unrated" spellings: not evidence either way (kept as in the lab).
 const BARE_CERT = new Set(['R', 'NR', 'NA', 'N/A', 'UNRATED', 'NOT-RATED']);
 
+/** True for NC-17, R-18, X and XXX (after spelling is unified). */
+export const isAdultCert = (cert: string | null | undefined): boolean => {
+	const c = canonCert(cert);
+	return c !== null && ADULT_CERT.has(c);
+};
+
 /** Trim, upper-case and unify spellings: "r18", "R 18" and "R-18" are one rating. */
 export function canonCert(cert: string | null | undefined): string | null {
 	if (typeof cert !== 'string') return null;
