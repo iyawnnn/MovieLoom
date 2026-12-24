@@ -157,6 +157,122 @@ export const seriesMembers = pgTable(
 	]
 );
 
+/**
+ * Source-backed franchise and universe data, loaded from data/franchise/*.json (docs/FRANCHISE-DATA.md). Entries cover
+ * films the catalog holds (film_id) and things it never holds (TV, specials, shorts, upcoming titles).
+ */
+export const franchises = pgTable('franchises', {
+	slug: text('slug').primaryKey(),
+	name: text('name').notNull(),
+	kind: text('kind').notNull(),
+	wikidata: text('wikidata'),
+	description: text('description').notNull(),
+	orderNote: text('order_note'),
+	/** The newest `verified_on` among the entries: shown as "last verified". */
+	verifiedOn: date('verified_on'),
+	updatedAt: now()
+});
+
+export const franchiseSources = pgTable(
+	'franchise_sources',
+	{
+		franchiseSlug: text('franchise_slug')
+			.notNull()
+			.references(() => franchises.slug, { onDelete: 'cascade' }),
+		id: text('id').notNull(),
+		url: text('url').notNull(),
+		publisher: text('publisher').notNull(),
+		title: text('title').notNull(),
+		accessed: date('accessed').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.franchiseSlug, t.id] })]
+);
+
+export const franchiseGroups = pgTable(
+	'franchise_groups',
+	{
+		franchiseSlug: text('franchise_slug')
+			.notNull()
+			.references(() => franchises.slug, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		name: text('name').notNull(),
+		kind: text('kind').notNull(),
+		parent: text('parent'),
+		source: text('source'),
+		position: integer('position').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.franchiseSlug, t.key] })]
+);
+
+export const franchiseContinuities = pgTable(
+	'franchise_continuities',
+	{
+		franchiseSlug: text('franchise_slug')
+			.notNull()
+			.references(() => franchises.slug, { onDelete: 'cascade' }),
+		key: text('key').notNull(),
+		name: text('name').notNull(),
+		explanation: text('explanation').notNull(),
+		source: text('source'),
+		canon: boolean('canon').notNull().default(true),
+		position: integer('position').notNull()
+	},
+	(t) => [primaryKey({ columns: [t.franchiseSlug, t.key] })]
+);
+
+export const franchiseEntries = pgTable(
+	'franchise_entries',
+	{
+		franchiseSlug: text('franchise_slug')
+			.notNull()
+			.references(() => franchises.slug, { onDelete: 'cascade' }),
+		/** Position in the data file: the stable identity of an entry inside its franchise. */
+		position: integer('position').notNull(),
+		title: text('title').notNull(),
+		year: integer('year'),
+		type: text('type').notNull(),
+		qid: text('qid'),
+		/** Set only when the entry is a film the catalog holds. */
+		filmId: text('film_id').references(() => films.id, { onDelete: 'set null' }),
+		releaseDate: date('release_date'),
+		grp: text('grp'),
+		continuity: text('continuity'),
+		releaseOrder: integer('release_order'),
+		storyOrder: integer('story_order'),
+		releaseSource: text('release_source'),
+		storySource: text('story_source'),
+		confidence: text('confidence').notNull(),
+		note: text('note'),
+		verifiedOn: date('verified_on')
+	},
+	(t) => [
+		primaryKey({ columns: [t.franchiseSlug, t.position] }),
+		index('franchise_entries_film_idx').on(t.filmId),
+		check(
+			'franchise_story_has_source',
+			sql`${t.storyOrder} IS NULL OR ${t.storySource} IS NOT NULL`
+		),
+		check(
+			'franchise_confidence_known',
+			sql`${t.confidence} IN ('official', 'reviewed', 'uncertain')`
+		)
+	]
+);
+
+export const franchiseLinks = pgTable(
+	'franchise_links',
+	{
+		parentSlug: text('parent_slug')
+			.notNull()
+			.references(() => franchises.slug, { onDelete: 'cascade' }),
+		childSlug: text('child_slug')
+			.notNull()
+			.references(() => franchises.slug, { onDelete: 'cascade' }),
+		note: text('note')
+	},
+	(t) => [primaryKey({ columns: [t.parentSlug, t.childSlug] })]
+);
+
 /** `provider = 'trakt'` rows are purgeable as a set (Trakt policy: remove artwork if the integration ends). */
 export const images = pgTable(
 	'images',

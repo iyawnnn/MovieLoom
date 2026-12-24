@@ -129,6 +129,11 @@ export async function importFilms(
 	if (!got.length) return [];
 	if (o.deadline !== undefined && o.now() >= o.deadline) return [];
 	const evidence = parseEvidence(await runSparql(evidenceQuery(got), o), got);
+	const existing = new Set(
+		(
+			await db.select({ id: filmsTable.id }).from(filmsTable).where(inArray(filmsTable.id, got))
+		).map((r) => r.id)
+	);
 	await upsertFilms(db, films);
 	// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
 	// really stored get evidence and a tier, and only those are returned.
@@ -139,12 +144,20 @@ export async function importFilms(
 	);
 	const kept = got.filter((id) => stored.has(id));
 	if (!kept.length) return [];
-	await saveEvidence(
-		db,
-		new Map([...evidence].filter(([id]) => stored.has(id))),
-		new Date(o.now())
-	);
-	await assignTiers(db, { now: () => new Date(o.now()), only: kept });
+	try {
+		await saveEvidence(
+			db,
+			new Map([...evidence].filter(([id]) => stored.has(id))),
+			new Date(o.now())
+		);
+		await assignTiers(db, { now: () => new Date(o.now()), only: kept });
+	} catch (e) {
+		// Fail closed: a film this call added but could not classify must not stay reachable (new films default to tier B,
+		// which search shows). Films that were already in the catalog are left as they were.
+		const added = kept.filter((id) => !existing.has(id));
+		if (added.length) await db.delete(filmsTable).where(inArray(filmsTable.id, added));
+		throw e;
+	}
 	return kept;
 }
 

@@ -50,6 +50,13 @@
       "when": 1798150600000,
       "tag": "0006_fuzzystrmatch",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798150700000,
+      "tag": "0007_franchise_data",
+      "breakpoints": true
     }
   ]
 }

@@ -3,7 +3,14 @@ import { eq, inArray } from 'drizzle-orm';
 import { films } from '../../src/lib/server/db/schema';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import { createResolver, findFilmIds, type Net } from '../../src/lib/server/ingest/ondemand';
+import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { testDb } from '../helpers/db';
+
+// Wraps the real classifier so one test can make it fail.
+vi.mock('../../src/lib/server/enrich/tiers', async (orig) => {
+	const m = await orig<typeof import('../../src/lib/server/enrich/tiers')>();
+	return { ...m, assignTiers: vi.fn(m.assignTiers) };
+});
 
 const { db, close } = await testDb();
 afterAll(close);
@@ -132,6 +139,12 @@ describe('createResolver', () => {
 			'sparql:detail',
 			'sparql:evidence'
 		]);
+	});
+	it('removes a film it added but could not classify, so nothing unclassified stays searchable', async () => {
+		vi.mocked(assignTiers).mockRejectedValueOnce(new Error('classifier down'));
+		const w = wikidata({ en: [{ id: 'Q120' }], films: { Q120: 80 }, detail: [row('Q120')] });
+		expect(await make(w)('Imported Thriller', ip)).toEqual({ status: 'error' });
+		expect(await db.select().from(films).where(eq(films.id, 'Q120'))).toEqual([]);
 	});
 	it('a thinly documented film is stored but stays tier B (search and direct link only)', async () => {
 		const w = wikidata({
