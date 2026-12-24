@@ -45,7 +45,7 @@ AI: global daily neuron budget with circuit breaker, 10 turns per user and 3 per
 - [ ] Posters load from `/art/...` on the preview with no CSP console error; `x-vercel-cache: HIT` on a repeat request (docs/ARTWORK.md).
 - [ ] Load the deployed site on https; check the response headers (including HSTS) and the browser console on `/`, a film page, `/ask`, `/library`, `/login`.
 - [ ] A trailer plays (frame-src) and nothing contacts YouTube before the click.
-- [ ] Sign in with Google and GitHub on the real origin; sign out; delete a test account.
+- [ ] Sign in with Google on the real origin; sign out; delete a test account.
 - [ ] `pnpm scan:secrets` and `pnpm check:bundle` clean on the release commit; GitHub secret scanning and push protection on.
 - [ ] No secret in Vercel Preview env that belongs to production.
 - [ ] Flip `ROBOTS` in `src/lib/seo.ts` only with the owner's approval; confirm robots.txt and sitemap afterwards.

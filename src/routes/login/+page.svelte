@@ -4,11 +4,10 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const labels = { google: 'Google', github: 'GitHub' } as const;
 	let busy = $state<string | null>(null);
 	let failed = $state(false);
 
-	async function signIn(provider: 'google' | 'github') {
+	async function signIn(provider: 'google') {
 		busy = provider;
 		failed = false;
 		try {
@@ -48,7 +47,7 @@
 		<div class="grid gap-3">
 			{#each data.providers as p (p)}
 				<Button variant="primary" disabled={busy !== null} onclick={() => signIn(p)} class="w-full">
-					{busy === p ? 'Redirecting…' : `Continue with ${labels[p]}`}
+					{busy === p ? 'Redirecting…' : 'Continue with Google'}
 				</Button>
 			{/each}
 		</div>
@@ -56,9 +55,9 @@
 			{failed ? 'Sign-in could not start. Try again in a moment.' : ''}
 		</p>
 		<p class="text-sm text-ink-muted">
-			We sign you in through Google or GitHub, so MovieLoom never sees or stores a password. We keep
-			your name, email and profile picture from that account, plus the films you save. You can
-			export or delete everything from your account page.
+			We sign you in through Google, so MovieLoom never sees or stores a password. We keep your
+			name, email and profile picture from that account, plus the films you save. You can export or
+			delete everything from your account page.
 		</p>
 	{:else}
 		<div class="rounded-md border border-line-strong bg-surface p-4" role="status">

@@ -5,7 +5,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const names: Record<string, string> = { google: 'Google', github: 'GitHub' };
+	const names: Record<string, string> = { google: 'Google' };
 
 	let confirm = $state('');
 	let busy = $state(false);

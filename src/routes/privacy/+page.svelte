@@ -16,7 +16,7 @@
 	<section class="grid gap-3" aria-labelledby="signin">
 		<h2 id="signin" class="text-2xl">Signing in</h2>
 		<p>
-			You can browse without an account. To keep a library you sign in with Google or GitHub. There
+			You can browse without an account. To keep a library you sign in with Google. There
 			are no passwords. From the provider we receive and store your name, email address and avatar
 			image address.
 		</p>

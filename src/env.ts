@@ -34,8 +34,6 @@ export const variables = defineEnvVars({
 
 	GOOGLE_CLIENT_ID: { schema: optional },
 	GOOGLE_CLIENT_SECRET: { schema: optional },
-	GITHUB_CLIENT_ID: { schema: optional },
-	GITHUB_CLIENT_SECRET: { schema: optional },
 	ADMIN_USER_IDS: {
 		description: 'Comma-separated user ids allowed into /admin.',
 		schema: optional

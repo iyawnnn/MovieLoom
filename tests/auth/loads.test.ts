@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 type Load = (e: Record<string, unknown>) => unknown;
 
 vi.mock('#lib/server/db/index.ts', () => ({ db: {} }));
-vi.mock('#lib/server/auth.ts', () => ({ enabledProviders: ['github'] }));
+vi.mock('#lib/server/auth.ts', () => ({ enabledProviders: ['google'] }));
 vi.mock('#lib/server/library/index.ts', () => ({
 	getLibrary: vi.fn(() => Promise.resolve({ watchlist: [], favorites: [], rated: [], watched: [] }))
 }));
@@ -25,7 +25,7 @@ describe('root layout load', () => {
 		const data = await (load as unknown as Load)({ locals: { user }, cookies });
 		expect(data).toEqual({
 			user: { name: 'Ann', image: null },
-			providers: ['github'],
+			providers: ['google'],
 			mature: true
 		});
 		const anon = await (load as unknown as Load)({ locals: {}, cookies: { get: () => undefined } });
@@ -52,7 +52,7 @@ describe('login load', () => {
 			locals: {},
 			url: url('/login?next=//evil.example')
 		});
-		expect(d).toEqual({ providers: ['github'], next: '/' });
+		expect(d).toEqual({ providers: ['google'], next: '/', callbackFailed: false });
 	});
 	it('sends an already signed-in user to a safe next', async () => {
 		const { load } = await import('../../src/routes/login/+page.server');

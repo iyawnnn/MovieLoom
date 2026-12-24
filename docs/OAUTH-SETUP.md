@@ -1,6 +1,6 @@
-# Google and GitHub sign-in: setup for the v2 private beta
+# Google sign-in: setup for the v2 private beta
 
-MovieLoom signs in with Google and GitHub only (no passwords). A provider's button appears only when both its id and secret are set. You do the steps that need your accounts; the secrets never go in chat, Git or a file I read.
+MovieLoom signs in with Google only (no passwords). The Google button appears only when both its id and secret are set. You do the steps that need your accounts; the secrets never go in chat, Git or a file I read.
 
 ## The address that matters
 
@@ -10,12 +10,7 @@ The private beta runs at the stable branch alias of the `movieloom-v2` Vercel pr
 
 Call it `<BETA>`. Use this stable alias for OAuth and keep Vercel Authentication enabled. Before inviting testers, grant access to specific testers from Vercel's Share dialog and verify that the alias sends a signed-out visitor to Vercel Authentication. [Vercel's preview sharing guide](https://vercel.com/docs/deployments/sharing-deployments)
 
-Callback addresses (Better Auth's fixed paths):
-
-| Provider | Callback                          |
-| -------- | --------------------------------- |
-| Google   | `<BETA>/api/auth/callback/google` |
-| GitHub   | `<BETA>/api/auth/callback/github` |
+Callback address (Better Auth's fixed path): `<BETA>/api/auth/callback/google`
 
 ## Google (about 10 minutes)
 
@@ -26,28 +21,21 @@ Callback addresses (Better Auth's fixed paths):
    - Authorized redirect URIs: `<BETA>/api/auth/callback/google` and `http://localhost:4173/api/auth/callback/google`
 4. Copy the Client ID and the Client secret.
 
-## GitHub (about 5 minutes)
-
-1. GitHub, Settings, Developer settings, OAuth Apps, New OAuth App.
-2. Application name `MovieLoom (beta)`; Homepage URL `<BETA>`; Authorization callback URL `<BETA>/api/auth/callback/github`. Leave device flow off.
-3. Register, then Generate a new client secret. Copy the Client ID and the secret while it is visible. [GitHub's OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
-
 ## Giving the secrets to the app, safely
 
-1. Open `C:\CodeProjects\MovieLoom\.env` (it is gitignored) and fill in the four lines: `GOOGLE_CLIENT_ID=`, `GOOGLE_CLIENT_SECRET=`, `GITHUB_CLIENT_ID=`, `GITHUB_CLIENT_SECRET=`. Do not paste them into chat.
-2. Configure the four Vercel environment variables for the `movieloom-v2` **Preview** environment on the `v2` branch. Use sensitive variables where supported. Set Preview `ORIGIN` to `<BETA>` and redeploy the protected preview. If you prefer Codex to do this through the Vercel CLI, say “secrets are in .env” after saving the file.
-3. Open the stable alias in a normal browser with Vercel access. Authorize each provider in the browser yourself. Use a disposable identity for account deletion.
+1. Open `C:\CodeProjects\MovieLoom\.env` (it is gitignored) and fill in the two lines: `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`. Do not paste them into chat.
+2. Configure the two Vercel environment variables for the `movieloom-v2` **Preview** environment on the `v2` branch. Use sensitive variables where supported. Set Preview `ORIGIN` to `<BETA>` and redeploy the protected preview. If you prefer Codex to do this through the Vercel CLI, say “secrets are in .env” after saving the file.
+3. Open the stable alias in a normal browser with Vercel access. Authorize Google in the browser yourself. Use a disposable identity for account deletion.
 
 ## What I will test after that
 
-- Sign-in with Google and with GitHub in a real browser on `<BETA>`, sign-out, and sign-in again.
+- Sign-in with Google in a real browser on `<BETA>`, sign-out, and sign-in again.
 - A new account starts with an empty library; library actions persist across sessions.
-- Same email at the second provider links to the same account only when the provider reports the email as verified (the configured behaviour).
 - Account deletion removes the user's rows; the export contains them first.
 - A denied consent screen and a cancelled flow show a clean message (no stack trace, no half-created account).
 
 ## Hygiene
 
 - Treat the secrets as credentials: rotate them if they ever appear in a log, chat, screenshot or commit.
-- Keep Google's app in Testing during the beta. Before public launch it moves to In production (still non-sensitive scopes only), and a separate GitHub OAuth app is created for the production domain.
-- Revoke access any time: Google Account, Security, Third-party access; GitHub, Settings, Applications.
+- Keep Google's app in Testing during the beta. Before public launch it moves to In production (still non-sensitive scopes only), and a separate Google OAuth client is created for the production domain.
+- Revoke access any time: Google Account, Security, Third-party access.
