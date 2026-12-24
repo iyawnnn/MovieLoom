@@ -6,7 +6,12 @@ import type { Db } from '../db/types';
 
 export type CanonRow = { qid: string; reason: string; sourceUrl: string; mature: boolean };
 
-const SOURCE_HOST = /^(?:[a-z-]+\.)?(?:wikipedia|wikidata)\.org$/;
+const WIKI_HOST = /^(?:[a-z-]+\.)?(?:wikipedia|wikidata)\.org$/;
+const PRESS = new Map([
+	['philstar.com', 'Philstar'],
+	['pep.ph', 'PEP']
+]);
+const MTRCB_NON_ADULT = /^MTRCB rated (?:G|PG|PG-13|R-13|R-16|SPG) as reported by (Philstar|PEP)$/;
 const QID = /^Q\d+$/;
 
 /** Split one CSV line; a field may be double-quoted to hold commas. */
@@ -36,9 +41,13 @@ export function parseCanonCsv(text: string): {
 			} catch {
 				// not a URL: host stays empty
 			}
+			const publisher = PRESS.get(host.replace(/^www\./, ''));
 			if (!QID.test(qid)) why = 'qid is not a Wikidata id';
 			else if (!reason) why = 'missing reason';
-			else if (!SOURCE_HOST.test(host)) why = 'source_url must be https on wikipedia or wikidata';
+			else if (!WIKI_HOST.test(host) && !publisher)
+				why = 'source_url must be https on Wikipedia, Wikidata, Philstar or PEP';
+			else if (publisher && MTRCB_NON_ADULT.exec(reason)?.[1] !== publisher)
+				why = 'press source requires an explicit non-adult MTRCB rating from that publisher';
 			else if (mature !== 'true' && mature !== 'false') why = 'mature must be true or false';
 			if (why) rejected.push({ line, why });
 			else rows.push({ qid, reason, sourceUrl, mature: mature === 'true' });

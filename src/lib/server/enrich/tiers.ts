@@ -1,6 +1,6 @@
 // CP-06: apply classifyFilm to every film from stored evidence: canon rows, Wikidata genres, the Trakt certification pointer
-// (films.src.cert) and the Wikidata evidence in film_evidence (docs/TIERS.md). A film without a usable evidence row counts as
-// having none. A film whose src.tier.source is 'curated' is never touched.
+// (films.src.cert), Wikidata evidence and reviewed adult ratings (docs/TIERS.md). Curated tiers are kept unless an
+// explicit reviewed adult rating requires a hold.
 import { eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
@@ -36,7 +36,12 @@ const ALLOWED = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
 	db: Db,
-	o: { now: () => Date; dryRun?: boolean; companies?: boolean }
+	o: {
+		now: () => Date;
+		dryRun?: boolean;
+		companies?: boolean;
+		reviewedAdultRatings?: ReadonlyMap<string, string>;
+	}
 ): Promise<TierReport> {
 	const canon = new Map(
 		(await db.select({ id: s.canon.filmId, mature: s.canon.mature }).from(s.canon)).map((c) => [
@@ -74,13 +79,16 @@ export async function assignTiers(
 			typeof value === 'string' ? value : null,
 			...(ev?.ratings.map((r) => r.label) ?? [])
 		]);
+		const signals = ev ? adultSignals(ev) : [];
+		const reviewed = o.reviewedAdultRatings?.get(f.id);
+		if (reviewed) signals.push(reviewed);
 		const input: TierInput = {
 			id: f.id,
 			cert,
 			genres: f.genres,
 			awards: ev ? awardCount(ev) : 0,
 			distributors: [],
-			adultSignals: ev ? adultSignals(ev) : []
+			adultSignals: signals
 		};
 		const companies = ev ? [...ev.distributors, ...ev.producers] : [];
 		const c = canonCert(cert);
@@ -95,7 +103,7 @@ export async function assignTiers(
 	const mainstream = o.companies ? deriveMainstream(forCompanies) : new Set<string>();
 	const moves = new Map<string, { ids: string[]; tier: Tier; mature: boolean }>();
 	for (const f of rows) {
-		if ((f.src as Src).tier?.source === 'curated') {
+		if ((f.src as Src).tier?.source === 'curated' && !o.reviewedAdultRatings?.has(f.id)) {
 			report.skippedCurated++;
 			report.distribution[f.tier]++;
 			continue;

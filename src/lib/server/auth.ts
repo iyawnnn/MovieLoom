@@ -29,6 +29,7 @@ export const enabledProviders = Object.keys(social) as Array<'google' | 'github'
 export const auth = betterAuth({
 	baseURL: ORIGIN,
 	secret: BETTER_AUTH_SECRET,
+	onAPIError: { errorURL: '/login' },
 	database: drizzleAdapter(db, { provider: 'pg' }),
 	// OAuth only (SPEC D1): no passwords to store, leak or reset.
 	emailAndPassword: { enabled: false },

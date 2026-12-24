@@ -1,0 +1,10 @@
+series_id,film_id,ordinal,order_kind,source_url
+Q17051172,Q6410195,1,release,https://www.wikidata.org/wiki/Q6410195
+Q17051172,Q6410197,2,release,https://www.wikidata.org/wiki/Q6410197
+Q17051172,Q17060192,3,release,https://www.wikidata.org/wiki/Q17060192
+Q17051172,Q17060192,1,story,https://philnews.ph/2013/12/23/kimmy-dora-ang-kiyemeng-prequel-review-trailer-video/
+Q17051172,Q6410195,2,story,https://en.wikipedia.org/wiki/Kimmy_Dora%3A_Kambal_sa_Kiyeme
+Q17051172,Q6410197,3,story,https://en.wikipedia.org/wiki/Kimmy_Dora%3A_Kambal_sa_Kiyeme
+Q15136076,Q4660453,1,release,https://play.google.com/store/movies/details/A_Very_Special_Love?hl=en&id=B8C51F5691657D42MV
+Q15136076,Q8057133,2,release,https://play.google.com/store/movies/details/A_Very_Special_Love?hl=en&id=B8C51F5691657D42MV
+Q15136076,Q6092092,3,release,https://play.google.com/store/movies/details/A_Very_Special_Love?hl=en&id=B8C51F5691657D42MV

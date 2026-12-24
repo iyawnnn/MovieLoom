@@ -6,5 +6,5 @@ import { safeRedirectPath } from '#lib/server/security.ts';
 export const load: PageServerLoad = ({ locals, url }) => {
 	const next = safeRedirectPath(url.searchParams.get('next'));
 	if (locals.user) redirect(303, next);
-	return { providers: enabledProviders, next };
+	return { providers: enabledProviders, next, callbackFailed: url.searchParams.has('error') };
 };

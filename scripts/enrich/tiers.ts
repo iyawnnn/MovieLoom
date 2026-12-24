@@ -1,12 +1,22 @@
 // CP-06 live run: apply classifyFilm to every film from stored evidence, then check the benchmark.
 //   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tiers.ts
+import { readFileSync } from 'node:fs';
 import { assignTiers } from '../../src/lib/server/enrich/tiers';
+import { isAdultCert } from '../../src/lib/server/policy/tier';
 import { connect } from '../ingest/lib';
 import { recordRun } from './lib';
 
 const db = connect();
 const dryRun = process.argv.includes('--dry-run');
-const r = await assignTiers(db, { now: () => new Date(), dryRun });
+const reviewedAdultRatings = new Map<string, string>();
+for (const { filmId, rating, sourceUrl } of JSON.parse(
+	readFileSync('data/adult-ratings.json', 'utf8')
+)) {
+	if (!/^Q\d+$/.test(filmId) || !isAdultCert(rating) || new URL(sourceUrl).protocol !== 'https:')
+		throw new Error(`Invalid reviewed adult rating for ${filmId}`);
+	reviewedAdultRatings.set(filmId, `${rating}: ${sourceUrl}`);
+}
+const r = await assignTiers(db, { now: () => new Date(), dryRun, reviewedAdultRatings });
 const brief = {
 	...r,
 	aToC: r.aToC.slice(0, 50),

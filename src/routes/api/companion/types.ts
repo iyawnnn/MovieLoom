@@ -1,6 +1,8 @@
 // Wire shapes of POST /api/companion, shared by the handler and the /ask page. Plain data, no server imports.
 import type { FilmSummary } from '#lib/types.ts';
 
+export const MAX_COMPANION_PICKS = 5;
+
 /** ai: model answered. fallback: AI was unavailable or declined this turn. off: AI disabled or not configured. */
 export type CompanionMode = 'ai' | 'fallback' | 'off';
 /** Why mode is not 'ai'. 'no_match' means nothing in the catalog fit, so no AI call was made. */

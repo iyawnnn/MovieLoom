@@ -18,6 +18,7 @@ import { retrieveCandidates } from '#lib/server/ai/retrieve.ts';
 import type { Db } from '#lib/server/db/types.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
 import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
+import { MAX_COMPANION_PICKS } from './types';
 
 export interface CompanionEnv {
 	db: Db;
@@ -39,11 +40,16 @@ export function assertSameOriginJson(headers: Headers, origin: string): void {
 }
 
 /** Strict: unknown keys, wrong types and over-long text are rejected, not clipped. Caps match the AI input caps. */
-export function parseCompanionBody(body: unknown): { message: string; history: HistoryTurn[] } {
+export function parseCompanionBody(body: unknown): {
+	message: string;
+	history: HistoryTurn[];
+	lastYears?: number[];
+} {
 	if (typeof body !== 'object' || body === null || Array.isArray(body))
 		throw new BadRequest('body');
 	const b = body as Record<string, unknown>;
-	if (Object.keys(b).some((k) => k !== 'message' && k !== 'history')) throw new BadRequest('keys');
+	if (Object.keys(b).some((k) => k !== 'message' && k !== 'history' && k !== 'lastYears'))
+		throw new BadRequest('keys');
 	if (typeof b.message !== 'string') throw new BadRequest('message');
 	const message = b.message.trim();
 	if (!message || byteLength(message) > MAX_USER_BYTES) throw new BadRequest('message');
@@ -63,7 +69,15 @@ export function parseCompanionBody(body: unknown): { message: string; history: H
 			throw new BadRequest('history');
 		return { role: o.role, content: o.content };
 	});
-	return { message, history };
+	const { lastYears } = b;
+	if (lastYears === undefined) return { message, history };
+	if (
+		!Array.isArray(lastYears) ||
+		lastYears.length > MAX_COMPANION_PICKS ||
+		lastYears.some((year) => !Number.isInteger(year) || year < 1000 || year > 9999)
+	)
+		throw new BadRequest('lastYears');
+	return { message, history, lastYears };
 }
 
 const ipHash = (ip: string, secret: string) =>
@@ -76,7 +90,7 @@ export async function handleCompanion(
 	env: CompanionEnv,
 	req: { body: unknown; ip: string; userId?: string }
 ): Promise<CompanionReply> {
-	const { message, history } = parseCompanionBody(req.body);
+	const { message, history, lastYears } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
 	// Explicit or adult requests are not served: no retrieval, no AI call, no films.
@@ -90,7 +104,7 @@ export async function handleCompanion(
 		};
 	let retrieved: Awaited<ReturnType<typeof retrieveCandidates>> | null = null;
 	try {
-		retrieved = await retrieveCandidates(env.db, message, { previousText });
+		retrieved = await retrieveCandidates(env.db, message, { previousText, lastYears });
 	} catch {
 		// Catalog unreachable: say so, honestly, without an AI call (there is nothing to ground it on).
 	}

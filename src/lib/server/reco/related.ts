@@ -24,6 +24,7 @@ const W_GENRE = 2; // times Jaccard
 const W_CAST = 0.5;
 const CAST_CAP = 2;
 const TRAKT_SCORE = 1;
+const DEFAULT_VISIBLE_SLOTS = 8;
 
 const shared = (a: string[], b: string[]) => {
 	const s = new Set(b);
@@ -46,7 +47,8 @@ function pairScore(a: RelFilm, b: RelFilm): number {
 }
 
 /**
- * Related edges per film, top `limit` each. Tier C films are dropped before anything else.
+ * Related edges per film, up to `limit` each. Reserve slots for films visible in default discovery.
+ * Tier C films are dropped before anything else.
  * `trakt` maps a film id to its Trakt-related film ids (same id space); unknown ids are ignored.
  * Output is sorted by filmId, then score desc, then relatedId, then source.
  */
@@ -79,8 +81,19 @@ export function buildRelated(
 			cmp(x.relatedId, y.relatedId) ||
 			cmp(x.source, y.source)
 	);
+	// Otherwise a long list of stronger unrated matches can leave the visible shelf empty.
 	const count = new Map<string, number>();
+	const reserved = new Set<RelatedEdge>();
+	for (const edge of sorted) {
+		const target = byId.get(edge.relatedId)!;
+		const n = count.get(edge.filmId) ?? 0;
+		if (target.tier === 'A' && !target.mature && n < Math.min(DEFAULT_VISIBLE_SLOTS, limit)) {
+			reserved.add(edge);
+			count.set(edge.filmId, n + 1);
+		}
+	}
 	return sorted.filter((e) => {
+		if (reserved.has(e)) return true;
 		const n = count.get(e.filmId) ?? 0;
 		count.set(e.filmId, n + 1);
 		return n < limit;

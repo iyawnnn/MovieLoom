@@ -28,24 +28,36 @@ export async function listSeries(db: Db, o: CatalogOptions) {
 
 export interface SeriesMember {
 	film: FilmSummary;
-	/** Present only for source-verified steps. */
+	/** Present only for source-verified release steps. */
 	ordinal: number | null;
 	sourceUrl: string | null;
+	/** Present only for source-verified chronological story steps. */
+	storyOrdinal: number | null;
+	storySourceUrl: string | null;
 }
 
 export async function getSeries(
 	db: Db,
 	id: string,
 	o: CatalogOptions
-): Promise<{ id: string; name: string; members: SeriesMember[] } | null> {
-	const [s] = await db.select().from(series).where(eq(series.id, id));
+): Promise<{ id: string; name: string; complete: boolean; members: SeriesMember[] } | null> {
+	const [s] = await db
+		.select({
+			id: series.id,
+			name: series.name,
+			memberCount: sql<number>`(select count(*)::int from series_members where series_id = ${id})`
+		})
+		.from(series)
+		.where(eq(series.id, id));
 	if (!s) return null;
 	const rows = await db
 		.select({
 			...summaryCols,
 			ordinal: seriesMembers.ordinal,
 			verified: seriesMembers.verified,
-			sourceUrl: seriesMembers.sourceUrl
+			sourceUrl: seriesMembers.sourceUrl,
+			storyOrdinal: seriesMembers.storyOrdinal,
+			storySourceUrl: seriesMembers.storySourceUrl
 		})
 		.from(seriesMembers)
 		.innerJoin(films, eq(films.id, seriesMembers.filmId))
@@ -59,10 +71,13 @@ export async function getSeries(
 	return {
 		id: s.id,
 		name: s.name,
-		members: rows.map(({ ordinal, verified, sourceUrl, ...r }) => ({
+		complete: rows.length === s.memberCount,
+		members: rows.map(({ ordinal, verified, sourceUrl, storyOrdinal, storySourceUrl, ...r }) => ({
 			film: toSummary(r),
 			ordinal: verified ? ordinal : null,
-			sourceUrl: verified ? sourceUrl : null
+			sourceUrl: verified ? sourceUrl : null,
+			storyOrdinal,
+			storySourceUrl: storyOrdinal === null ? null : storySourceUrl
 		}))
 	};
 }

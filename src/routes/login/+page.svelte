@@ -11,12 +11,18 @@
 	async function signIn(provider: 'google' | 'github') {
 		busy = provider;
 		failed = false;
-		const { error } = await authClient.signIn.social({ provider, callbackURL: data.next });
-		// On success the browser is already navigating to the provider.
-		if (error) {
-			failed = true;
-			busy = null;
+		try {
+			const { error } = await authClient.signIn.social({
+				provider,
+				callbackURL: data.next,
+				errorCallbackURL: `/login?next=${encodeURIComponent(data.next)}`
+			});
+			if (!error) return; // The browser is navigating to the provider.
+		} catch {
+			// Show the same retry message when the request does not reach MovieLoom.
 		}
+		failed = true;
+		busy = null;
 	}
 </script>
 
@@ -31,6 +37,12 @@
 		Keep a watchlist, mark films as watched, rate and favorite them, and get picks based on your
 		taste. Browsing needs no account.
 	</p>
+
+	{#if data.callbackFailed && !busy && !failed}
+		<p role="alert" class="text-sm text-danger">
+			Sign-in could not finish. Choose a provider to try again.
+		</p>
+	{/if}
 
 	{#if data.providers.length}
 		<div class="grid gap-3">

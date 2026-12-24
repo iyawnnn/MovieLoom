@@ -64,9 +64,15 @@ Why the rest of B stays B (1,441, of which 1,419 are Philippine): they are mostl
 - The companies that would matter for Philippine cinema do not qualify, correctly: Star Cinema (35 of 218 vouched), GMA Pictures (5 of 38), Regal (2 of 103), VIVA Films (5 of 69), ABS-CBN (1 of 32). Lowering the share to admit Star Cinema (about 0.15) also admits others and adds about 160 films, chosen by where the line falls, not by evidence. Studios with mixed catalogues (VIVA, Regal) cannot be separated from their adult arms with the signals Wikidata gives us.
 - The lab's own list left VIVA out for the same reason. No studio name is hardcoded here.
 
-If the owner wants more films, the safe route is a canon row per film (or per studio decision made by a person), not a lower threshold.
+An explicit film rating is stronger evidence than a studio name. The canon importer accepts Philippine Entertainment Portal and Philstar for specific MTRCB ratings that already qualify under the policy.
 
-## 6. Known limits
+## 6. CP-13 rating review
+
+Six films moved into default discovery from published MTRCB classifications. [Never Not Love You (PG)](https://www.philstar.com/pang-masa/pang-movies/2018/04/02/1801955/marian-dingdong-binisita-ang-sikat-na-portuguese-fashion-designer) · [Miss Granny (PG)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2018/08/25/1845631/granny-nag-victory-party-sinehan-nadadagdagan) · [Sid & Aya (PG)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2018/05/30/1819997/anne-dingdong-pinanghinayangang-20-years-ang-pinalipas) · [The Boy Foretold by the Stars (G)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2020/12/25/2066074/magikland-boy-dumaan-sa-mtrcb-ipapalabas-sa-mga-sinehan/) · [John Denver Trending (PG)](https://www.pep.ph/pepalerts/cabinet-files/john-denver-trending-director-kinuwestiyon-ang-alegasyon-ng-antique-mayor-a734-20190929) · [Cry No Fear (R-16)](https://www.philstar.com/pilipino-star-ngayon/showbiz/2018/06/19/1825787/pokwang-nagwala-sa-punang-binubuhay-ang-dyowang-amerikano)
+
+The browser walkthrough surfaced Kinatay, which had a canon entry and no stored rating evidence. The Philippine premiere reporting cites an MTRCB R-18 classification. That evidence is in [the reviewed ratings data](../data/adult-ratings.json), and `pnpm enrich:tiers` applies the existing adult hold. The six additions and one hold bring the default pool to 125. Twenty-five of the 81 opt-in films are Philippine. Expanding the default pool further requires film-level evidence because awards and studio names do not establish audience suitability. [Philippine premiere and classification](https://www.pep.ph/news/local/4398/celebrities-grace-philippine-premiere-of-kinatay)
+
+## 7. Known limits
 
 - An adult film with no Wikidata genre, rating or award label and no award is simply B, never A. A film that wins an award and is adult but carries none of the signals above would be A. Not seen in the data, but not impossible; the hand review in the PR notes lists what to look at.
 - `NR` (unrated) films promoted by an award are flagged mature (hidden by default), because nothing vouches that they suit every viewer.

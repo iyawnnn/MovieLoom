@@ -133,13 +133,20 @@ export const seriesMembers = pgTable(
 			.references(() => films.id, { onDelete: 'cascade' }),
 		ordinal: integer('ordinal'),
 		verified: boolean('verified').notNull().default(false),
-		sourceUrl: text('source_url')
+		sourceUrl: text('source_url'),
+		/** A separately sourced chronological story position, when the franchise has one. */
+		storyOrdinal: integer('story_ordinal'),
+		storySourceUrl: text('story_source_url')
 	},
 	(t) => [
 		primaryKey({ columns: [t.seriesId, t.filmId] }),
 		check(
 			'series_verified_has_source',
 			sql`NOT ${t.verified} OR (${t.ordinal} IS NOT NULL AND ${t.sourceUrl} IS NOT NULL)`
+		),
+		check(
+			'series_story_order_has_source',
+			sql`${t.storyOrdinal} IS NULL OR ${t.storySourceUrl} IS NOT NULL`
 		)
 	]
 );

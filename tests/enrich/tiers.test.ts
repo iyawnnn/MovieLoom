@@ -72,6 +72,19 @@ it('reports A to C changes and changes nothing on a second run', async () => {
 	expect(r2).toMatchObject({ changed: 0, aToC: [] });
 });
 
+it('holds a canon film when a reviewed adult rating was missing from the providers', async () => {
+	await film('Q1', { tier: 'A' });
+	await db
+		.insert(s.canon)
+		.values({ filmId: 'Q1', reason: 'r', sourceUrl: 'https://en.wikipedia.org/x' });
+	const r = await assignTiers(db, {
+		now,
+		reviewedAdultRatings: new Map([['Q1', 'R-18: https://example.com/reviewed-rating']])
+	});
+	expect(r.aToC).toEqual(['Q1']);
+	expect((await get('Q1')).tier).toBe('C');
+});
+
 describe('Wikidata evidence (film_evidence)', () => {
 	const evidence = (filmId: string, over: Partial<typeof s.filmEvidence.$inferInsert> = {}) =>
 		db.insert(s.filmEvidence).values({ filmId, ...over });

@@ -121,8 +121,14 @@ export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
 		const y = Number(decade[1]);
 		q.after = y - 1;
 		q.before = y + 10;
+	} else if (prev.lastYears?.length) {
+		if (OLDER.some(has)) {
+			q.before = Math.min(...prev.lastYears);
+			q.after = null;
+		} else if (NEWER.some(has)) {
+			q.after = Math.max(...prev.lastYears);
+			q.before = null;
+		}
 	}
-	if (OLDER.some(has) && prev.lastYears?.length) q.before = Math.min(...prev.lastYears);
-	if (NEWER.some(has) && prev.lastYears?.length) q.after = Math.max(...prev.lastYears);
 	return q;
 }

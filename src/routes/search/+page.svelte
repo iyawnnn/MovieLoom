@@ -23,7 +23,7 @@
 	{#if data.q.length >= 2 && !data.failed}
 		<p class="mt-2 text-ink-muted" role="status">
 			{data.films.length}
-			{data.films.length === 1 ? 'film' : 'films'} found. Titles, directors and cast are searched.
+			{data.films.length === 1 ? 'film' : 'films'} and {data.series.length} series found.
 		</p>
 	{/if}
 
@@ -40,13 +40,13 @@
 		{:else if data.q.length < 2}
 			<EmptyState
 				title="Search by title, director or cast"
-				description="Type at least two characters in the search box above. Original and English titles both work."
+				description="Enter a film or series title, director, or cast member."
 			>
 				{#snippet actions()}<Button href="/browse">Browse instead</Button>{/snippet}
 			</EmptyState>
-		{:else if data.films.length === 0}
+		{:else if data.films.length === 0 && data.series.length === 0}
 			<EmptyState
-				title="No films match that search"
+				title="No films or series match that search"
 				description="Check the spelling, try the original title, or browse by genre and decade."
 			>
 				{#snippet actions()}<Button href="/browse" variant="primary">
@@ -54,11 +54,30 @@
 					</Button>{/snippet}
 			</EmptyState>
 		{:else}
-			<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-				{#each data.films as film, i (film.id)}
-					<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
-				{/each}
-			</ul>
+			{#if data.series.length}
+				<section aria-labelledby="search-series" class="mb-8">
+					<h2 id="search-series" class="mb-2 text-xl">Series</h2>
+					<ul class="divide-y divide-line">
+						{#each data.series as series (series.id)}
+							<li>
+								<a
+									href="/series/{encodeURIComponent(series.id)}"
+									class="inline-flex min-h-11 items-center text-amber-strong underline"
+								>
+									{series.name}
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+			{#if data.films.length}
+				<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+					{#each data.films as film, i (film.id)}
+						<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
+					{/each}
+				</ul>
+			{/if}
 		{/if}
 	</div>
 </div>

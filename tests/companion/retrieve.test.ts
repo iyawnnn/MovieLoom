@@ -89,6 +89,13 @@ describe('retrieveCandidates', () => {
 		const r = await retrieveCandidates(db, 'something older', { previousText: 'scary movie' });
 		expect(ids(r).sort()).toEqual(['Q1', 'Q2']);
 	});
+	it('offers newer picks beyond the last turn, even outside the initial decade', async () => {
+		const r = await retrieveCandidates(db, 'anything newer?', {
+			previousText: 'scary movie from the 1990s',
+			lastYears: [1990]
+		});
+		expect(ids(r)).toEqual(['Q2']);
+	});
 	it('returns nothing, not everything, for text that matches nothing', async () => {
 		expect((await retrieveCandidates(db, "'; drop table films; --")).candidates).toEqual([]);
 		expect((await retrieveCandidates(db, 'hello')).candidates).toEqual([]);

@@ -12,6 +12,7 @@ import { MAX_CANDIDATES, type Candidate, type Match } from './companion';
 export interface RetrieveOptions {
 	/** The previous user message, so a follow-up ("something older") keeps its topic. */
 	previousText?: string;
+	lastYears?: number[];
 	includeMature?: boolean;
 }
 export interface Retrieved {
@@ -29,7 +30,7 @@ export interface Retrieved {
 const QUOTED = /"([^"]{2,})"|\u201c([^\u201d]{2,})\u201d/;
 // "Bare like" is left out on purpose: "I like scary movies" is a genre request, not a title.
 const CUE =
-	/\b(?:similar to|something like|movies? like|films? like|such as|parang|tulad ng|kagaya ng|gaya ng)\s+(.+)$/i;
+	/\b(?:similar(?: movies?| films?)? to|something like|movies? like|films? like|such as|parang|tulad ng|kagaya ng|gaya ng)\s+(.+)$/i;
 
 /** The part of a sentence that names a film: a quoted span, else what follows "similar to" and friends. */
 export function titleQuery(text: string): { query: string; similar: boolean } {
@@ -82,11 +83,11 @@ export async function retrieveCandidates(
 	text: string,
 	o: RetrieveOptions = {}
 ): Promise<Retrieved> {
-	const prev = o.previousText ? parseQuery(o.previousText) : {};
-	const f = parseQuery(text, prev);
+	const title = titleQuery(text);
+	const prev = o.previousText && !title.similar ? parseQuery(o.previousText) : {};
+	const f = parseQuery(text, title.similar ? {} : { ...prev, lastYears: o.lastYears });
 	const opts = { includeMature: o.includeMature };
 	const found = new Map<string, FilmSummary>();
-	const title = titleQuery(text);
 
 	// "Something like X": X is a catalog film when its title is in the request. It beats genre words that sit inside the title.
 	const anchor = title.similar ? await resolveAnchor(db, title.query, opts) : null;
@@ -139,7 +140,7 @@ export async function retrieveCandidates(
 				reasons.set(r.id, `Shares genres with ${anchor.title}`);
 			}
 		}
-	} else {
+	} else if (!title.similar) {
 		if (f.genres.length) where.unshift(sql`(${sql.join(preds, sql` or `)})`);
 		if (where.length) {
 			// Structured request: tier A only, like shelves and browse.
@@ -201,7 +202,6 @@ export async function retrieveCandidates(
 		candidates = candidates.filter((c) => found.get(c.id)?.tier === 'A');
 		for (const [id, s] of found) if (s.tier !== 'A') found.delete(id);
 	}
-	if (!candidates.length && title.similar && !anchor)
-		match = { kind: 'missing', title: title.query.slice(0, 80) };
+	if (title.similar && !anchor) match = { kind: 'missing', title: title.query.slice(0, 80) };
 	return { candidates, films: found, structured: !!anchor || where.length > 0, match, reasons };
 }

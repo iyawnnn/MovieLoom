@@ -25,11 +25,14 @@ describe('series queries', () => {
 	});
 	it('orders verified steps by ordinal with a source, then unverified by year', async () => {
 		const s = await getSeries(db, 'S1', {});
+		expect(s?.complete).toBe(true);
 		expect(s?.members.map((m) => [m.film.id, m.ordinal, m.sourceUrl])).toEqual([
 			['Q1', 1, 'https://example.test/order'],
 			['Q2', 2, 'https://example.test/order']
 		]);
 		const u = await getSeries(db, 'S2', {});
+		expect(u?.complete).toBe(false);
+		expect(u?.members[0].storyOrdinal).toBeNull();
 		expect(u?.members.map((m) => [m.film.id, m.ordinal])).toEqual([
 			['Q3', null],
 			['Q4', null]

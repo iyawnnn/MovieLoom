@@ -35,6 +35,7 @@
 		"ingest:wikidata": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/wikidata.ts",
 		"ingest:evidence": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/evidence.ts",
 		"ingest:canon": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/canon.ts",
+		"ingest:series-orders": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/series-orders.ts",
 		"enrich:trakt": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trakt.ts",
 		"enrich:trailers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trailers.ts",
 		"enrich:tiers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tiers.ts",

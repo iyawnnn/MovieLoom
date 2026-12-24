@@ -63,6 +63,17 @@ describe('buildRelated', () => {
 		expect(out.map((e) => e.relatedId)).toEqual(['f2', 'f3', 'f4']);
 	});
 
+	it('keeps default-visible matches even when stronger unrated edges fill the cap', () => {
+		const films = [
+			f('anchor', { directors: ['d'], genres: ['g'] }),
+			f('visible', { genres: ['g'] }),
+			f('unrated', { directors: ['d'], tier: 'B' }),
+			f('mature', { directors: ['d'], mature: true })
+		];
+		const out = buildRelated(films, undefined, 2).filter((e) => e.filmId === 'anchor');
+		expect(out.map((e) => e.relatedId)).toEqual(['mature', 'visible']);
+	});
+
 	it('is deterministic', () => {
 		const films = [
 			f('f2', { genres: ['g'] }),

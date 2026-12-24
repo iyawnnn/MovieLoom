@@ -4,6 +4,7 @@
 	import Button from './Button.svelte';
 	import CompanionPicks from './CompanionPicks.svelte';
 	import Icon from '../ui/Icon.svelte';
+	import { MAX_COMPANION_PICKS } from '../../routes/api/companion/types';
 
 	// Same caps as the server (src/lib/server/ai/companion.ts), which cannot be imported into browser code.
 	const MAX_USER_BYTES = 500;
@@ -67,6 +68,9 @@
 		lastMessage = msg;
 		// On retry the user turn is already in the log, so it is not part of the history.
 		const sentHistory = history(retry ? turns.slice(0, -1) : turns);
+		const lastYears = (turns.findLast((turn) => turn.reply)?.reply?.picks ?? [])
+			.slice(0, MAX_COMPANION_PICKS)
+			.flatMap(({ film }) => (film.year === null ? [] : [film.year]));
 		if (!retry) {
 			turns.push({ role: 'user', text: msg });
 			text = '';
@@ -75,7 +79,7 @@
 			const res = await fetch('/api/companion', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ message: msg, history: sentHistory })
+				body: JSON.stringify({ message: msg, history: sentHistory, lastYears })
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			const r = (await res.json()) as CompanionReply;
@@ -118,7 +122,7 @@
 					</p>
 				</div>
 			{:else if t.reply}
-				<div class="max-w-prose">
+				<div class="max-w-prose scroll-mt-32 md:scroll-mt-20">
 					<p class="[overflow-wrap:anywhere]"><span class="sr-only">MovieLoom: </span>{t.text}</p>
 					{#if t.reply.mode !== 'ai' && t.reply.why && NOTES[t.reply.why]}
 						<p class="mt-2 flex gap-2 text-sm text-ink-muted" data-testid="fallback-note">

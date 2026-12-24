@@ -8,7 +8,7 @@ The private beta runs at the stable branch alias of the `movieloom-v2` Vercel pr
 
 `https://movieloom-v2-git-v2-iyawnnns-projects.vercel.app`
 
-Call it `<BETA>`. It is behind Vercel Authentication (only you can open it). Every deployment of the `v2` branch is reachable at this alias, so one set of OAuth redirect addresses is enough. Do not use the per-deployment addresses; they change on every push and OAuth would reject them.
+Call it `<BETA>`. Use this stable alias for OAuth and keep Vercel Authentication enabled. Before inviting testers, grant access to specific testers from Vercel's Share dialog and verify that the alias sends a signed-out visitor to Vercel Authentication. [Vercel's preview sharing guide](https://vercel.com/docs/deployments/sharing-deployments)
 
 Callback addresses (Better Auth's fixed paths):
 
@@ -20,28 +20,23 @@ Callback addresses (Better Auth's fixed paths):
 ## Google (about 10 minutes)
 
 1. Open Google Cloud Console, create a project named `MovieLoom` (or reuse one). No billing is needed and none should be enabled.
-2. APIs and Services, then OAuth consent screen (Google Auth Platform):
-   - User type **External**, app name `MovieLoom (beta)`, your email as support and developer contact.
-   - Scopes: only `openid`, `email`, `profile` (these are non-sensitive and need no Google verification).
-   - Publishing status **Testing**; under Test users add the Google accounts that will try the beta (you, and any testers; the limit is 100).
-3. Credentials, Create credentials, OAuth client ID, type **Web application**, name `MovieLoom beta`:
+2. In Google Auth Platform, set up Branding with `MovieLoom (beta)` and your support and contact email. In Audience choose **External** and keep **Testing**. In Data Access use only `openid`, `email`, and `profile`. Google exempts this scope set from the test-user list requirement, so use Vercel Authentication to enforce invitations. [Google's audience settings](https://support.google.com/cloud/answer/15549945)
+3. In Clients create a **Web application** named `MovieLoom beta`. The localhost entries are optional for local Google testing.
    - Authorized JavaScript origins: `<BETA>` and `http://localhost:4173`
    - Authorized redirect URIs: `<BETA>/api/auth/callback/google` and `http://localhost:4173/api/auth/callback/google`
 4. Copy the Client ID and the Client secret.
 
 ## GitHub (about 5 minutes)
 
-GitHub OAuth apps allow exactly one callback address, so this app is for the beta alias.
-
 1. GitHub, Settings, Developer settings, OAuth Apps, New OAuth App.
 2. Application name `MovieLoom (beta)`; Homepage URL `<BETA>`; Authorization callback URL `<BETA>/api/auth/callback/github`. Leave device flow off.
-3. Register, then Generate a new client secret. Copy the Client ID and the secret (the secret is shown once).
+3. Register, then Generate a new client secret. Copy the Client ID and the secret while it is visible. [GitHub's OAuth app setup](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)
 
 ## Giving the secrets to the app, safely
 
 1. Open `C:\CodeProjects\MovieLoom\.env` (it is gitignored) and fill in the four lines: `GOOGLE_CLIENT_ID=`, `GOOGLE_CLIENT_SECRET=`, `GITHUB_CLIENT_ID=`, `GITHUB_CLIENT_SECRET=`. Do not paste them into chat.
-2. Tell me "secrets are in .env". I will push them to the Vercel Preview scope as sensitive variables through standard input (values never printed), set `ORIGIN` for Preview to `<BETA>`, check key presence by name only, and redeploy.
-3. For local testing the same `.env` works when run with `ORIGIN=http://localhost:4173`; GitHub's single callback means local GitHub sign-in needs its own second OAuth app, which I suggest skipping.
+2. Configure the four Vercel environment variables for the `movieloom-v2` **Preview** environment on the `v2` branch. Use sensitive variables where supported. Set Preview `ORIGIN` to `<BETA>` and redeploy the protected preview. If you prefer Codex to do this through the Vercel CLI, say “secrets are in .env” after saving the file.
+3. Open the stable alias in a normal browser with Vercel access. Authorize each provider in the browser yourself. Use a disposable identity for account deletion.
 
 ## What I will test after that
 

@@ -100,6 +100,17 @@ describe('the companion turn for a "similar to" request', () => {
 		const r = await ask(env(), 'gusto ko ng parang Zorbak Tale');
 		expect(r.reply).toMatch(/kaugnay ng Zorbak Tale/);
 	});
+	it('uses a newly named anchor instead of filters from an earlier topic', async () => {
+		const r = await handleCompanion(env(), {
+			body: {
+				message: 'Any similar movies to Zorbak Tale?',
+				history: [{ role: 'user', content: 'Filipino horror from the 1990s' }]
+			},
+			ip: '203.0.113.9'
+		});
+		expect(r.picks.map((p) => p.film.id)).toEqual(['R1', 'R4', 'G1']);
+		expect(r.picks[0].reason).toBe('Related to Zorbak Tale');
+	});
 	it('names the missing anchor honestly, with no picks and no AI call', async () => {
 		const e = env();
 		const r = await ask(e, 'similar to Nonexistent Opus');
