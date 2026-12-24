@@ -10,7 +10,6 @@ import {
 	AI_IP_TURNS_PER_DAY,
 	AI_USER_TURNS_PER_DAY,
 	BETTER_AUTH_SECRET,
-	BLOB_PUBLIC_URL,
 	CF_ACCOUNT_ID,
 	CF_API_TOKEN
 } from '$app/env/private';
@@ -39,8 +38,7 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 				accountId: CF_ACCOUNT_ID,
 				token: CF_API_TOKEN,
 				ipSecret: BETTER_AUTH_SECRET!, // required at start; only undefined while building
-				fetch,
-				imageBase: BLOB_PUBLIC_URL
+				fetch
 			},
 			{ body, ip: getClientAddress(), userId: locals.user?.id }
 		);

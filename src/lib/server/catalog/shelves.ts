@@ -31,7 +31,7 @@ export async function getHomeShelves(db: Db, o: ShelfOptions = {}): Promise<Shel
 			.where(and(vis, where))
 			.orderBy(...order, asc(films.id))
 			.limit(MAX_LIMIT);
-		return rows.map((r) => toSummary(r, o.imageBase));
+		return rows.map((r) => toSummary(r));
 	};
 	const shelves: (Shelf & { films: FilmSummary[] })[] = [];
 	const add = (id: string, title: string, reason: string, list: FilmSummary[]) =>
@@ -122,7 +122,7 @@ export async function getHomeShelves(db: Db, o: ShelfOptions = {}): Promise<Shel
 			`series-${slug(top.id)}`,
 			top.name,
 			`${top.n} films in a source-verified viewing order.`,
-			rows.map((r) => toSummary(r, o.imageBase))
+			rows.map((r) => toSummary(r))
 		);
 	}
 	return shelves;

@@ -27,7 +27,6 @@ export interface CompanionEnv {
 	/** Server secret for hashing client IPs; raw IPs are never stored. */
 	ipSecret: string;
 	fetch: typeof fetch;
-	imageBase?: string;
 	now?: () => Date;
 }
 
@@ -78,10 +77,7 @@ export async function handleCompanion(
 	const { message, history } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
-	const { candidates, films } = await retrieveCandidates(env.db, message, {
-		previousText,
-		imageBase: env.imageBase
-	});
+	const { candidates, films } = await retrieveCandidates(env.db, message, { previousText });
 
 	const finish = (
 		answer: Answer,

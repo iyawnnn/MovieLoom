@@ -1,13 +1,12 @@
 import { errorLabel } from '#lib/server/security.ts';
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
 import { getSeries } from '../queries.ts';
 
 export const load: PageServerLoad = async ({ params, cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies, BLOB_PUBLIC_URL);
+	const o = catalogOptions(cookies);
 	let s;
 	try {
 		s = await getSeries(db, params.id.slice(0, 80), o);

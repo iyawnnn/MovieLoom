@@ -13,7 +13,6 @@ export interface RetrieveOptions {
 	/** The previous user message, so a follow-up ("something older") keeps its topic. */
 	previousText?: string;
 	includeMature?: boolean;
-	imageBase?: string;
 }
 export interface Retrieved {
 	candidates: Candidate[];
@@ -28,7 +27,7 @@ export async function retrieveCandidates(
 ): Promise<Retrieved> {
 	const prev = o.previousText ? parseQuery(o.previousText) : {};
 	const f = parseQuery(text, prev);
-	const opts = { includeMature: o.includeMature, imageBase: o.imageBase };
+	const opts = { includeMature: o.includeMature };
 	const found = new Map<string, FilmSummary>();
 
 	const where: SQL[] = [];
@@ -52,7 +51,7 @@ export async function retrieveCandidates(
 			.where(and(visible(opts), ...where))
 			.orderBy(posterFirst, asc(films.year), asc(films.id))
 			.limit(MAX_CANDIDATES);
-		for (const r of rows) found.set(r.id, toSummary(r, o.imageBase));
+		for (const r of rows) found.set(r.id, toSummary(r));
 	}
 	if (found.size < MAX_CANDIDATES) {
 		// Title or person search reaches tier A and B.

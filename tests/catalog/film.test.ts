@@ -2,7 +2,6 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { getFilm } from '../../src/lib/server/catalog';
 import { testDb } from '../helpers/db';
 import {
-	BASE,
 	addCanon,
 	addCredit,
 	addFilm,
@@ -24,8 +23,8 @@ await addPerson(db, 'P1', 'Director One');
 await addPerson(db, 'P2', 'Actor Two');
 await addCredit(db, 'Q1', 'P2', 'cast', 1);
 await addCredit(db, 'Q1', 'P1', 'director');
-await addImage(db, 'Q1', 'poster', 'p/q1.jpg');
-await addImage(db, 'Q1', 'backdrop', 'b/q1.jpg');
+await addImage(db, 'Q1', 'poster');
+await addImage(db, 'Q1', 'backdrop');
 await addTrailer(db, 'Q1', 'official', daysAgo(2));
 await addTrailer(db, 'Q2', 'official', daysAgo(31));
 await addTrailer(db, 'Q3', 'official', null);
@@ -41,7 +40,7 @@ await addRelated(db, 'Q1', 'Q9', 9);
 await addRelated(db, 'Q1', 'Q10', 8);
 await addRelated(db, 'Q1', 'Q3', 1);
 
-const opts = { imageBase: BASE };
+const opts = {};
 
 describe('getFilm', () => {
 	it('returns detail with credits, images and provenance', async () => {
@@ -49,8 +48,8 @@ describe('getFilm', () => {
 		expect(f).toMatchObject({
 			id: 'Q1',
 			title: 'Film 1',
-			posterUrl: `${BASE}/p/q1.jpg`,
-			backdropUrl: `${BASE}/b/q1.jpg`,
+			posterUrl: '/art/Q1/poster',
+			backdropUrl: '/art/Q1/backdrop',
 			sources: { year: 'wikidata' }
 		});
 		expect(f?.credits.directors.map((p) => p.name)).toEqual(['Director One']);

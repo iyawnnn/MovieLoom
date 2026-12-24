@@ -60,7 +60,7 @@ export async function getSeries(
 		id: s.id,
 		name: s.name,
 		members: rows.map(({ ordinal, verified, sourceUrl, ...r }) => ({
-			film: toSummary(r, o.imageBase),
+			film: toSummary(r),
 			ordinal: verified ? ordinal : null,
 			sourceUrl: verified ? sourceUrl : null
 		}))

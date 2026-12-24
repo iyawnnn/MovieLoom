@@ -5,7 +5,7 @@ import { applyCache, catalogOptions } from '#lib/seo.ts';
 import { listSeries } from './queries.ts';
 
 export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies, undefined);
+	const o = catalogOptions(cookies);
 	try {
 		const list = await listSeries(db, o);
 		applyCache(setHeaders, locals, o);

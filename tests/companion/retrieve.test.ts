@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { retrieveCandidates } from '../../src/lib/server/ai/retrieve';
 import { testDb } from '../helpers/db';
-import { addCredit, addFilm, addPerson, BASE } from '../catalog/seed';
+import { addCredit, addFilm, addPerson } from '../catalog/seed';
 
 const { db, close } = await testDb();
 afterAll(close);
@@ -36,7 +36,7 @@ const ids = (r: { candidates: { id: string }[] }) => r.candidates.map((c) => c.i
 
 describe('retrieveCandidates', () => {
 	it('matches a genre word to the catalog genre label, tier A only for structured queries', async () => {
-		const r = await retrieveCandidates(db, 'a scary movie please', { imageBase: BASE });
+		const r = await retrieveCandidates(db, 'a scary movie please', {});
 		expect(ids(r).sort()).toEqual(['Q1', 'Q2']);
 	});
 	it('applies the Filipino origin filter', async () => {

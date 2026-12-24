@@ -15,6 +15,13 @@
       "when": 1798042545341,
       "tag": "0001_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798082506575,
+      "tag": "0002_art_source_url",
+      "breakpoints": true
     }
   ]
 }

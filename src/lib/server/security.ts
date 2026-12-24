@@ -3,28 +3,16 @@ import type { Config } from '@sveltejs/kit/vite';
 
 type Csp = NonNullable<NonNullable<Config['csp']>['directives']>;
 
-const BLOB_WILDCARD = 'https://*.public.blob.vercel-storage.com';
-
-/** Origin of an https URL, or null. A bad BLOB_PUBLIC_URL must not widen the policy. */
-function httpsOrigin(value: string | undefined): `https://${string}.${string}` | null {
-	try {
-		const u = new URL(value ?? '');
-		return u.protocol === 'https:' ? (u.origin as `https://${string}.${string}`) : null;
-	} catch {
-		return null;
-	}
-}
-
 /** Directives for kit.csp. SvelteKit adds nonces (hashes when prerendering) to script-src and style-src. */
-export function cspDirectives(blobPublicUrl?: string): Csp {
-	const blob = httpsOrigin(blobPublicUrl);
+export function cspDirectives(): Csp {
 	return {
 		'default-src': ['self'],
 		'script-src': ['self'],
 		'style-src': ['self'],
 		// Style attributes (Svelte style: directives, app.html) cannot carry a nonce; scripts stay strict.
 		'style-src-attr': ['unsafe-inline'],
-		'img-src': ['self', 'data:', ...(blob ? [blob] : []), BLOB_WILDCARD],
+		// Artwork is same-origin (/art); no provider or storage host is allowed to serve images into a page.
+		'img-src': ['self', 'data:'],
 		'font-src': ['self'],
 		'connect-src': ['self'],
 		'frame-src': ['https://www.youtube-nocookie.com'],

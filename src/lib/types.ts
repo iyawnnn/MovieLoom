@@ -10,7 +10,7 @@ export interface FilmSummary {
 	genres: string[];
 	tier: Tier;
 	mature: boolean;
-	/** Absolute URL on the Blob store, or null while no image is cached. */
+	/** Same-origin /art path, or null when the film has no stored image (the UI shows a placeholder). */
 	posterUrl: string | null;
 	backdropUrl: string | null;
 }

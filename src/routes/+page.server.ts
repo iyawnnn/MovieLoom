@@ -1,13 +1,12 @@
 import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
-import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { getHomeShelves } from '#lib/server/catalog/index.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
 import type { FilmSummary, Shelf } from '#lib/types.ts';
 
 export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies, BLOB_PUBLIC_URL);
+	const o = catalogOptions(cookies);
 	let shelves: Shelf[] = [];
 	let failed = false;
 	try {

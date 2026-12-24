@@ -5,6 +5,7 @@
 	let {
 		film,
 		priority = false,
+		defer = false,
 		sizes = '(min-width: 1024px) 14rem, 40vw',
 		srcset,
 		lqip,
@@ -13,6 +14,8 @@
 		film: Pick<FilmSummary, 'title' | 'year' | 'posterUrl'>;
 		/** The LCP poster: eager, high priority. Everything else lazy. */
 		priority?: boolean;
+		/** Request the image only once the poster is within 300px of the viewport (sideways shelves, where native lazy loading fetches far too many). */
+		defer?: boolean;
 		sizes?: string;
 		srcset?: string;
 		/** Optional tiny data URI shown blurred until the real image arrives (blur-up). */
@@ -25,6 +28,24 @@
 	// A poster that fails (host down, blocked, deleted) falls back to the typographic placeholder, never a broken icon.
 	let failed = $state(false);
 	let img = $state<HTMLImageElement>();
+	let frame = $state<HTMLDivElement>();
+	// Only the initial value matters: a card is deferred or not for its whole life.
+	// svelte-ignore state_referenced_locally
+	let near = $state(!defer);
+	$effect(() => {
+		if (near || !frame) return;
+		const io = new IntersectionObserver(
+			(e) => {
+				if (e.some((x) => x.isIntersecting)) {
+					near = true;
+					io.disconnect();
+				}
+			},
+			{ rootMargin: '300px' }
+		);
+		io.observe(frame);
+		return () => io.disconnect();
+	});
 	// An inline onload attribute would be blocked by the CSP (no script-src-attr), so listen from script instead.
 	$effect(() => {
 		if (!img) return;
@@ -45,11 +66,15 @@
 </script>
 
 <div
+	bind:this={frame}
 	class="relative aspect-[2/3] w-full overflow-hidden rounded-md bg-raised shadow-lift {extra}"
 	style:background-image={lqip && !loaded ? `url("${lqip}")` : undefined}
 	style:background-size="cover"
 >
-	{#if film.posterUrl && !failed}
+	{#if film.posterUrl && !near}
+		<!-- Waiting to scroll into range: an empty frame the size of the poster, so nothing shifts when it loads. -->
+		<div class="size-full"></div>
+	{:else if film.posterUrl && !failed}
 		<img
 			bind:this={img}
 			src={film.posterUrl}

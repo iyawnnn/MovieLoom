@@ -1,6 +1,5 @@
 import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
-import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { browseFilms } from '#lib/server/catalog/index.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
@@ -12,7 +11,7 @@ const NO_FACETS = { genres: [], countries: [], languages: [], decades: [] } as A
 >;
 
 export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies, BLOB_PUBLIC_URL);
+	const o = catalogOptions(cookies);
 	const params = parseBrowse(url.searchParams);
 	try {
 		const [result, options] = await Promise.all([

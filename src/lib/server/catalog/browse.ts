@@ -55,5 +55,5 @@ export async function browseFilms(
 			.offset(clampOffset(o.offset)),
 		db.select({ n: count() }).from(films).where(cond)
 	]);
-	return { films: rows.map((r) => toSummary(r, o.imageBase)), total: n };
+	return { films: rows.map((r) => toSummary(r)), total: n };
 }

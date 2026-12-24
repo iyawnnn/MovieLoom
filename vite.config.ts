@@ -14,7 +14,7 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
-			csp: { mode: 'auto', directives: cspDirectives(process.env.BLOB_PUBLIC_URL) }
+			csp: { mode: 'auto', directives: cspDirectives() }
 		})
 	],
 	test: {

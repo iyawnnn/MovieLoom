@@ -7,15 +7,15 @@ Working document for CP-12. Code: `src/lib/server/security.ts`, `src/hooks.serve
 | Asset                                                          | Threat                                       | Main control                                                                  |
 | -------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
 | Accounts and library (name, email, avatar, ratings, watchlist) | Account takeover, cross-user access, CSRF    | OAuth only, verified-email linking, session from cookie, origin check, authz  |
-| Provider secrets (Trakt, YouTube, Cloudflare, Neon, Blob)      | Leak via repo, bundle, logs                  | Server-only env, secret scanner in CI, client-bundle check, no `PUBLIC_` use  |
-| Free-tier budgets (Workers AI, YouTube, Blob)                  | Abuse that exhausts or bills                 | Budgets, per-user and per-IP-hash limits, circuit breaker, no payment methods |
+| Provider secrets (Trakt, YouTube, Cloudflare, Neon)      | Leak via repo, bundle, logs                  | Server-only env, secret scanner in CI, client-bundle check, no `PUBLIC_` use  |
+| Free-tier budgets (Workers AI, YouTube, artwork upstream)                  | Abuse that exhausts or bills                 | Budgets, per-user and per-IP-hash limits, circuit breaker, no payment methods |
 | Visitors' browsers                                             | XSS, clickjacking, third-party embeds        | CSP with nonces, `frame-ancestors 'none'`, AI output rendered as text         |
 | Private beta                                                   | Crawling and indexing before launch approval | One `ROBOTS` switch in `src/lib/seo.ts` drives meta tags, robots.txt, sitemap |
 
 ## Controls
 
 - **Headers on every response** (`handleSecurityHeaders`, outermost in `sequence()`, so auth and error responses get them too): `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`, and `Strict-Transport-Security` (1 year, includeSubDomains, no preload) on https only. `vercel.json` repeats the first three for static files that bypass the server hook.
-- **CSP** (SvelteKit `kit.csp`, `mode: 'auto'`: nonces for dynamic pages, hashes for prerendered): `default-src 'self'`; `script-src 'self'` plus the nonce; `style-src 'self'` plus the nonce; `style-src-attr 'unsafe-inline'` (style attributes cannot carry a nonce; scripts stay strict); `img-src 'self' data:` plus the Blob origin from `BLOB_PUBLIC_URL` and `*.public.blob.vercel-storage.com`; `font-src 'self'`; `connect-src 'self'`; `frame-src https://www.youtube-nocookie.com`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`. `BLOB_PUBLIC_URL` is read when the config loads, so it must be set at build time.
+- **CSP** (SvelteKit `kit.csp`, `mode: 'auto'`: nonces for dynamic pages, hashes for prerendered): `default-src 'self'`; `script-src 'self'` plus the nonce; `style-src 'self'` plus the nonce; `style-src-attr 'unsafe-inline'` (style attributes cannot carry a nonce; scripts stay strict); `img-src 'self' data:` (artwork is same-origin `/art`, no provider or storage host); `font-src 'self'`; `connect-src 'self'`; `frame-src https://www.youtube-nocookie.com`; `object-src 'none'`; `base-uri 'self'`; `form-action 'self'`; `frame-ancestors 'none'`.
 - **CSRF:** SvelteKit's origin check on form-type POSTs stays on (`csrf` is not configured off). JSON endpoints require `content-type: application/json`, which a cross-site form cannot send, and Better Auth checks origins itself. `safeRedirectPath()` is available for any post-login `redirectTo`: it keeps same-site paths only.
 - **Authorization:** `user_id` always comes from the session, never the request body. Account deletion needs the body `{"confirm":"DELETE"}`.
 - **Injection:** Drizzle parameterised queries; AI output is validated against catalog ids and rendered as text.
@@ -42,7 +42,7 @@ AI: global daily neuron budget with circuit breaker, 10 turns per user and 3 per
 
 ## Launch security checklist (owner, before L8)
 
-- [ ] `BLOB_PUBLIC_URL` set in the Vercel build environment; images from the Blob store load with no CSP console error.
+- [ ] Posters load from `/art/...` on the preview with no CSP console error; `x-vercel-cache: HIT` on a repeat request (docs/ARTWORK.md).
 - [ ] Load the deployed site on https; check the response headers (including HSTS) and the browser console on `/`, a film page, `/ask`, `/library`, `/login`.
 - [ ] A trailer plays (frame-src) and nothing contacts YouTube before the click.
 - [ ] Sign in with Google and GitHub on the real origin; sign out; delete a test account.

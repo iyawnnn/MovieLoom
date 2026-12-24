@@ -12,7 +12,6 @@ import {
 } from '../../src/lib/server/db/schema';
 import type { Db } from '../../src/lib/server/db/types';
 
-export const BASE = 'https://blob.test';
 export const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000);
 
 type Film = typeof films.$inferInsert;
@@ -44,8 +43,14 @@ export const addCredit = (
 	billing?: number
 ) => db.insert(credits).values({ filmId, personId, role, billing });
 
-export const addImage = (db: Db, filmId: string, kind: 'poster' | 'backdrop', blobKey: string) =>
-	db.insert(images).values({ filmId, kind, blobKey, provider: 'commons' });
+// A stored provider reference; the page then carries the same-origin /art path, never this URL.
+export const addImage = (db: Db, filmId: string, kind: 'poster' | 'backdrop') =>
+	db.insert(images).values({
+		filmId,
+		kind,
+		provider: 'trakt',
+		sourceUrl: `https://media.trakt.tv/movies/${filmId.slice(1)}/medium/${kind}.webp`
+	});
 
 export const addTrailer = (
 	db: Db,

@@ -1,4 +1,6 @@
 <script lang="ts">
+	/** Index of the first card whose image waits for a scroll. */
+	const DEFER_FROM = 5;
 	import type { Shelf as ShelfData } from '../types';
 	import FilmCard from './FilmCard.svelte';
 	import IconButton from './IconButton.svelte';
@@ -59,7 +61,8 @@
 		>
 			{#each shelf.films as film, i (film.id)}
 				<li class="w-[38vw] max-w-56 min-w-28 shrink-0 snap-start sm:w-44 lg:w-52">
-					<FilmCard {film} priority={priorityFirst && i < 2} />
+					<!-- Cards past the first few sit off-screen in a sideways row: they ask for their image only when scrolled near. -->
+					<FilmCard {film} priority={priorityFirst && i < 2} defer={i >= DEFER_FROM} />
 				</li>
 			{/each}
 		</ul>

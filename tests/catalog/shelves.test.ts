@@ -1,16 +1,17 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { getHomeShelves, imageUrl } from '../../src/lib/server/catalog';
 import { testDb } from '../helpers/db';
-import { BASE, addCanon, addFilm, addImage, addSeries } from './seed';
+import { addCanon, addFilm, addImage, addSeries } from './seed';
 
 const { db, close } = await testDb();
 afterAll(close);
 
 describe('imageUrl', () => {
-	it('builds a public URL, or null without a key or base', () => {
-		expect(imageUrl('p/a.jpg', BASE + '/')).toBe(`${BASE}/p/a.jpg`);
-		expect(imageUrl(null, BASE)).toBeNull();
-		expect(imageUrl('p/a.jpg', undefined)).toBeNull();
+	it('builds the same-origin art path, or null when the film has no stored source', () => {
+		expect(imageUrl('Q1', 'poster', 7)).toBe('/art/Q1/poster');
+		expect(imageUrl('Q1', 'backdrop', 7)).toBe('/art/Q1/backdrop');
+		expect(imageUrl('Q1', 'poster', null)).toBeNull();
+		expect(imageUrl('Q1', 'poster', undefined)).toBeNull();
 	});
 });
 
@@ -28,10 +29,10 @@ describe('getHomeShelves', () => {
 		await addFilm(db, 'Q102', { tier: 'B', year: 1981, genres: ['Drama'] });
 		await addCanon(db, 'Q5');
 		await addCanon(db, 'Q101');
-		await addImage(db, 'Q2', 'poster', 'p/q2.jpg');
+		await addImage(db, 'Q2', 'poster');
 
-		const a = await getHomeShelves(db, { imageBase: BASE });
-		const b = await getHomeShelves(db, { imageBase: BASE });
+		const a = await getHomeShelves(db);
+		const b = await getHomeShelves(db);
 		expect(b).toEqual(a);
 		expect(a.length).toBeGreaterThan(2);
 		for (const s of a) {
@@ -48,7 +49,7 @@ describe('getHomeShelves', () => {
 		// image-led shelf puts the film with a poster first
 		expect(a.find((s) => s.id.startsWith('genre-drama'))?.films[0].posterUrl).toBeNull(); // Q2 is Comedy
 		expect(a.find((s) => s.id.startsWith('genre-comedy'))?.films[0].posterUrl).toBe(
-			`${BASE}/p/q2.jpg`
+			'/art/Q2/poster'
 		);
 	});
 

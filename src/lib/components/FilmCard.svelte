@@ -6,8 +6,9 @@
 	let {
 		film,
 		href = `/film/${film.id}`,
-		priority = false
-	}: { film: FilmSummary; href?: string; priority?: boolean } = $props();
+		priority = false,
+		defer = false
+	}: { film: FilmSummary; href?: string; priority?: boolean; defer?: boolean } = $props();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes belong to a later checkpoint -->
@@ -16,7 +17,7 @@
 	{href}
 	class="group relative block rounded-md no-underline transition-transform duration-(--duration-base) ease-projector hover:-translate-y-1 focus-visible:-translate-y-1"
 >
-	<Poster {film} {priority} />
+	<Poster {film} {priority} {defer} />
 	{#if film.mature}
 		<span class="absolute top-2 left-2"><Badge kind="mature" /></span>
 	{/if}

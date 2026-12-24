@@ -80,7 +80,6 @@ Reset boundary is **00:00 UTC** for neurons (08:00 in the Philippines) and midni
 | `CF_ACCOUNT_ID`, `CF_API_TOKEN`                | yes                                 | no (live AI eval is manual) | optional     |
 | `TRAKT_CLIENT_ID`                              | no (request path never calls Trakt) | yes                         | yes          |
 | `YOUTUBE_API_KEY`                              | **never**                           | yes                         | optional     |
-| `BLOB_READ_WRITE_TOKEN`                        | yes                                 | ingest only                 | optional     |
 
 Lab keys in `MovieLoom-Lab/.env` are not copied here. They are revoked at the end of CP-00 (the lab Cloudflare token expires 2027-01-22 regardless).
 

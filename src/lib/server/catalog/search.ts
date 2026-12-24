@@ -52,5 +52,5 @@ export async function searchFilms(
 		.orderBy(desc(score), asc(films.id))
 		.limit(clampLimit(o.limit))
 		.offset(clampOffset(o.offset));
-	return rows.map((r) => toSummary(r, o.imageBase));
+	return rows.map((r) => toSummary(r));
 }

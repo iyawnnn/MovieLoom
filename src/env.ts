@@ -43,11 +43,8 @@ export const variables = defineEnvVars({
 
 	CF_ACCOUNT_ID: { schema: optional },
 	CF_API_TOKEN: { description: 'Workers AI scope only.', schema: optional },
-	BLOB_READ_WRITE_TOKEN: { schema: optional },
-	BLOB_PUBLIC_URL: {
-		description: 'Public base URL of the Blob store, for image URLs.',
-		schema: optional
-	},
+	// Artwork is fetched on demand by /art and kept by the CDN (docs/ARTWORK.md). Set false to stop provider calls.
+	ART_ENABLED: { schema: flag(true) },
 
 	// Application-level limits. Conservative defaults; see docs/SAFEGUARDS.md section 3.
 	AI_ENABLED: { schema: flag(true) },

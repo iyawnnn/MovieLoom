@@ -153,7 +153,10 @@ export const images = pgTable(
 			.notNull()
 			.references(() => films.id, { onDelete: 'cascade' }),
 		kind: imageKindEnum('kind').notNull(),
-		blobKey: text('blob_key').notNull(),
+		/** Legacy: the retired Blob copy. Nothing reads it; new rows leave it null (docs/ARTWORK.md). */
+		blobKey: text('blob_key'),
+		/** The provider's image URL. Never sent to browsers: the /art route fetches it on demand (host allowlist in art/source.ts). */
+		sourceUrl: text('source_url'),
 		provider: imageProviderEnum('provider').notNull(),
 		attribution: jsonb('attribution'),
 		fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()

@@ -2,7 +2,6 @@ import { errorLabel } from '#lib/server/security.ts';
 import { error } from '@sveltejs/kit';
 import { and, eq } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
-import { BLOB_PUBLIC_URL } from '$app/env/private';
 import { db } from '#lib/server/db/index.ts';
 import { getFilm } from '#lib/server/catalog/index.ts';
 import { library, watchEvents } from '#lib/server/db/schema.ts';
@@ -10,7 +9,7 @@ import { applyCache, catalogOptions } from '#lib/seo.ts';
 import type { FilmState } from '#lib/library-client.ts';
 
 export const load: PageServerLoad = async ({ params, cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies, BLOB_PUBLIC_URL);
+	const o = catalogOptions(cookies);
 	let film;
 	let state: FilmState = { watchlist: false, favorite: false, rating: null, watched: false };
 	try {

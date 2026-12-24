@@ -7,12 +7,9 @@ describe('seo helpers', () => {
 	});
 	it('reads the mature cookie into catalog options', () => {
 		const jar = (v?: string) => ({ get: () => v });
-		expect(catalogOptions(jar('1'), 'https://b')).toEqual({
-			includeMature: true,
-			imageBase: 'https://b'
-		});
-		expect(catalogOptions(jar(undefined), undefined).includeMature).toBe(false);
-		expect(catalogOptions(jar('0'), undefined).includeMature).toBe(false);
+		expect(catalogOptions(jar('1'))).toEqual({ includeMature: true });
+		expect(catalogOptions(jar(undefined)).includeMature).toBe(false);
+		expect(catalogOptions(jar('0')).includeMature).toBe(false);
 	});
 	it('only lets the shared cache keep anonymous, non-mature pages', () => {
 		expect(cacheControl({ private: false })).toMatch(/^public, s-maxage=/);

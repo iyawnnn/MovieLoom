@@ -132,7 +132,7 @@ export async function getFilm(
 
 	const { synopsis, runtime, countries, languages, src, ...summary } = row;
 	return {
-		...toSummary(summary, o.imageBase),
+		...toSummary(summary),
 		synopsis,
 		runtime,
 		countries,
@@ -147,7 +147,7 @@ export async function getFilm(
 			? { videoId: trailerRow.videoId, status: trailerRow.status as 'official' | 'filmmaker' }
 			: null,
 		series: membership ? { ...membership, members } : null,
-		related: relatedRows.map((r) => toSummary(r, o.imageBase)),
+		related: relatedRows.map((r) => toSummary(r)),
 		canon: canonRow ?? null,
 		sources: (src ?? {}) as Record<string, unknown>
 	};

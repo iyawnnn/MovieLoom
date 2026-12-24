@@ -23,7 +23,13 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	return response;
 };
 
-export const handle: Handle = sequence(handleSecurityHeaders, handleBetterAuth);
+// /art serves public, CDN-cached bytes: no session lookup (a DB read per image) and nothing that could set a cookie.
+const skipAuthForArt =
+	(next: Handle): Handle =>
+	({ event, resolve }) =>
+		event.url.pathname.startsWith('/art/') ? resolve(event) : next({ event, resolve });
+
+export const handle: Handle = sequence(handleSecurityHeaders, skipAuthForArt(handleBetterAuth));
 
 // Unhandled errors are logged by label only: DB error messages carry the SQL and visitors' input.
 export const handleError: HandleServerError = ({ error, event }) => {

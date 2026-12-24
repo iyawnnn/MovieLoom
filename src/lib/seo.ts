@@ -5,12 +5,9 @@ export const ROBOTS: 'noindex' | 'index,follow' = 'noindex';
 
 export const MATURE_COOKIE = 'ml_mature';
 
-/** Catalog visibility from the (read-only here) mature cookie; imageBase is BLOB_PUBLIC_URL. */
-export function catalogOptions(
-	cookies: { get(name: string): string | undefined },
-	imageBase: string | undefined
-) {
-	return { includeMature: cookies.get(MATURE_COOKIE) === '1', imageBase };
+/** Catalog visibility from the (read-only here) mature cookie. */
+export function catalogOptions(cookies: { get(name: string): string | undefined }) {
+	return { includeMature: cookies.get(MATURE_COOKIE) === '1' };
 }
 
 /** Shared caches may keep anonymous, non-mature pages only. */

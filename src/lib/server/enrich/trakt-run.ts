@@ -1,10 +1,11 @@
-// CP-04: attach Trakt ids and cached artwork to films that already carry an IMDb id. Trakt text is never stored
-// (only ids, a certification pointer for tiering, a trailer video id and the artwork).
+// CP-04: attach Trakt ids and artwork references to films that already carry an IMDb id. Trakt text is never stored
+// (only ids, a certification pointer for tiering, a trailer video id and the image URL). Image bytes are NOT downloaded
+// or uploaded here: the /art route fetches them on demand and the CDN caches them (docs/ARTWORK.md).
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { ytId } from '../ingest/trailers';
-import { blobKey, fetchImage } from './images';
+import { parseArtSource } from '../art/source';
 import { pickImageUrl, verifyTraktMovie, type TraktLookup } from './trakt';
 
 export type Target = {
@@ -16,8 +17,6 @@ export type Target = {
 };
 export type Deps = {
 	trakt: { byImdb(imdb: string): Promise<TraktLookup> };
-	fetch: typeof fetch;
-	upload(key: string, bytes: Uint8Array, type: string): Promise<void>;
 	now(): Date;
 };
 export type Stats = {
@@ -26,7 +25,6 @@ export type Stats = {
 	posters: number;
 	backdrops: number;
 	noImage: number;
-	imageFailed: number;
 	notFound: number;
 	review: number;
 	errors: number;
@@ -63,7 +61,6 @@ export async function enrichTraktFilms(
 		posters: 0,
 		backdrops: 0,
 		noImage: 0,
-		imageFailed: 0,
 		notFound: 0,
 		review: 0,
 		errors: 0,
@@ -151,18 +148,10 @@ export async function enrichTraktFilms(
 				missing = true;
 				continue;
 			}
-			const img = await fetchImage(url, { fetch: deps.fetch });
-			if (!img.ok) {
-				st.imageFailed++;
-				st.failures.push(`${t.id} ${kind}: ${img.why}`);
-				continue;
-			}
-			const key = blobKey(t.id, kind, img.type);
-			try {
-				await deps.upload(key, img.bytes, img.type);
-			} catch (e) {
-				st.imageFailed++;
-				st.failures.push(`${t.id} ${kind}: upload ${(e as Error).message.slice(0, 80)}`);
+			const source = parseArtSource(url);
+			if (!source) {
+				st.failures.push(`${t.id} ${kind}: source host not allowed`);
+				missing = true;
 				continue;
 			}
 			await db
@@ -170,19 +159,14 @@ export async function enrichTraktFilms(
 				.values({
 					filmId: t.id,
 					kind,
-					blobKey: key,
+					sourceUrl: source.href,
 					provider: 'trakt',
-					attribution: {
-						source: 'trakt',
-						sourceUrl: url,
-						bytes: img.bytes.byteLength,
-						type: img.type
-					},
+					attribution: { source: 'trakt' },
 					fetchedAt: deps.now()
 				})
 				.onConflictDoUpdate({
 					target: [s.images.filmId, s.images.kind, s.images.provider],
-					set: { blobKey: key, fetchedAt: deps.now() }
+					set: { sourceUrl: source.href, fetchedAt: deps.now() }
 				});
 			if (kind === 'poster') st.posters++;
 			else st.backdrops++;

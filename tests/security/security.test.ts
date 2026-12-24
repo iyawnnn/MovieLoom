@@ -9,7 +9,7 @@ import {
 } from '../../src/lib/server/security';
 
 describe('cspDirectives', () => {
-	const d = cspDirectives('https://abc123.public.blob.vercel-storage.com/posters/');
+	const d = cspDirectives();
 
 	it('denies by default and only allows what the app uses', () => {
 		expect(d['default-src']).toEqual(['self']);
@@ -29,29 +29,8 @@ describe('cspDirectives', () => {
 		expect(d['style-src-attr']).toEqual(['unsafe-inline']);
 	});
 
-	it('allows images from self, data: and the Blob store origin only', () => {
-		expect(d['img-src']).toEqual([
-			'self',
-			'data:',
-			'https://abc123.public.blob.vercel-storage.com',
-			'https://*.public.blob.vercel-storage.com'
-		]);
-	});
-
-	it('ignores a missing or malformed Blob URL', () => {
-		for (const bad of [
-			undefined,
-			'',
-			'not a url',
-			'javascript:alert(1)',
-			'http://insecure.example'
-		]) {
-			expect(cspDirectives(bad)['img-src']).toEqual([
-				'self',
-				'data:',
-				'https://*.public.blob.vercel-storage.com'
-			]);
-		}
+	it('allows images from self and data: only: artwork is served by /art, never from a provider host', () => {
+		expect(d['img-src']).toEqual(['self', 'data:']);
 	});
 });
 

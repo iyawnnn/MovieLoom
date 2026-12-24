@@ -9,8 +9,6 @@ export interface CatalogOptions {
 	includeMature?: boolean;
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
 	includeUnrated?: boolean;
-	/** Public Blob base URL (BLOB_PUBLIC_URL). Without it summaries carry no image URLs. */
-	imageBase?: string;
 }
 
 export const MAX_LIMIT = 20;
@@ -27,8 +25,8 @@ export function visible(o: CatalogOptions, { allowB = false } = {}): SQL {
 // Qualified by hand: inside a select list drizzle drops table prefixes, which would make `id` ambiguous here.
 const imageKey = (kind: 'poster' | 'backdrop') =>
 	sql<
-		string | null
-	>`(select i.blob_key from images i where i.film_id = films.id and i.kind = ${kind} order by i.provider, i.id limit 1)`;
+		number | null
+	>`(select i.id from images i where i.film_id = films.id and i.kind = ${kind} and i.source_url is not null order by i.provider, i.id limit 1)`;
 
 export const posterKey = imageKey('poster');
 /** Sort key that puts films with a poster first (image-led shelves). */
@@ -46,20 +44,21 @@ export const summaryCols = {
 	backdrop: imageKey('backdrop')
 };
 
-export function toSummary(
-	r: {
-		id: string;
-		title: string;
-		titleEn: string | null;
-		year: number | null;
-		genres: string[];
-		tier: 'A' | 'B' | 'C';
-		mature: boolean;
-		poster: string | null;
-		backdrop: string | null;
-	},
-	base: string | undefined
-): FilmSummary {
+export function toSummary(r: {
+	id: string;
+	title: string;
+	titleEn: string | null;
+	year: number | null;
+	genres: string[];
+	tier: 'A' | 'B' | 'C';
+	mature: boolean;
+	poster: number | null;
+	backdrop: number | null;
+}): FilmSummary {
 	const { poster, backdrop, ...rest } = r;
-	return { ...rest, posterUrl: imageUrl(poster, base), backdropUrl: imageUrl(backdrop, base) };
+	return {
+		...rest,
+		posterUrl: imageUrl(r.id, 'poster', poster),
+		backdropUrl: imageUrl(r.id, 'backdrop', backdrop)
+	};
 }
