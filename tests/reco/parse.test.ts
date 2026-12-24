@@ -24,6 +24,7 @@ describe('parseQuery (cases from the lab no-AI run)', () => {
 			...base,
 			genres: ['musical'],
 			origin: null,
+			countries: ['Thailand'],
 			after: 1959,
 			before: 1970
 		});
@@ -77,5 +78,34 @@ describe('parseQuery follow-ups', () => {
 	});
 	it('a new origin word overrides the previous origin', () => {
 		expect(parseQuery('foreign ones', prev).origin).toBe('INTL');
+	});
+});
+
+describe('parseQuery constraints', () => {
+	const thisYear = new Date().getFullYear();
+	it('reads recency, runtime caps, nationality and exclusions', () => {
+		expect(parseQuery('Recent romantic comedies')).toMatchObject({ after: thisYear - 9 });
+		expect(parseQuery('a funny movie under 100 minutes')).toMatchObject({
+			genres: ['comedy'],
+			maxRuntime: 100
+		});
+		expect(parseQuery('a movie shorter than 2 hours').maxRuntime).toBe(120);
+		expect(parseQuery('Korean thrillers')).toMatchObject({
+			genres: ['thriller'],
+			countries: ['South Korea']
+		});
+		const f = parseQuery('Something scary but without supernatural elements');
+		expect(f.genres).toEqual(['horror']);
+		expect(f.excludeGenres).toEqual(['supernatural']);
+		expect(f.themes ?? []).not.toContain('supernatural');
+	});
+	it('resolves "shorter" and "newer" against the previous answer', () => {
+		expect(
+			parseQuery('suggest something shorter', { lastRuntimes: [140, 110, 96] }).maxRuntime
+		).toBe(95);
+		expect(parseQuery('newer please', { lastYears: [1999, 2004] }).after).toBe(2004);
+	});
+	it('does not read "no" in other contexts as an exclusion', () => {
+		expect(parseQuery('I have no idea what to watch').excludeGenres).toBeUndefined();
 	});
 });

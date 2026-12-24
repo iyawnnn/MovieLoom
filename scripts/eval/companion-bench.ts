@@ -11,6 +11,7 @@ import * as schema from '../../src/lib/server/db/schema.ts';
 import { createDbUsageStore } from '../../src/lib/server/ai/store.ts';
 import { DEFAULT_LIMITS } from '../../src/lib/server/ai/budget.ts';
 import { createResolver } from '../../src/lib/server/ingest/ondemand.ts';
+import { createQueryEmbedder } from '../../src/lib/server/ai/query-embedder.ts';
 import { handleCompanion } from '../../src/routes/api/companion/handle.ts';
 
 const { DATABASE_URL, CF_ACCOUNT_ID, CF_API_TOKEN, UA_CONTACT } = process.env;
@@ -30,6 +31,14 @@ const bench = JSON.parse(readFileSync('data/bench/companion.json', 'utf8')) as {
 };
 const db = drizzle(neon(DATABASE_URL), { schema });
 const store = createDbUsageStore(db);
+const embedQ = createQueryEmbedder({
+	accountId: CF_ACCOUNT_ID,
+	token: CF_API_TOKEN,
+	fetch: globalThis.fetch,
+	store,
+	limits: DEFAULT_LIMITS,
+	who: 'bench'
+});
 const net = {
 	fetch: globalThis.fetch,
 	userAgent: `MovieLoom/2.0 (${UA_CONTACT ?? 'https://github.com/iyawnnn/MovieLoom'}) eval`,
@@ -99,6 +108,7 @@ for (const c of bench.cases) {
 	const turns: Out['turns'] = [];
 	const history: { role: 'user' | 'assistant'; content: string }[] = [];
 	let lastYears: number[] | undefined;
+	const shown: string[] = [];
 	for (const q of c.t) {
 		const useAi = flag('ai') && !!CF_ACCOUNT_ID && !!CF_API_TOKEN && aiUsed < maxAi;
 		if (useAi) aiUsed++;
@@ -112,10 +122,16 @@ for (const c of bench.cases) {
 				token: useAi ? CF_API_TOKEN : undefined,
 				ipSecret: 'eval',
 				fetch: globalThis.fetch,
+				semantic: flag('semantic') ? embedQ : undefined,
 				lookup
 			},
 			{
-				body: { message: q, history, ...(lastYears ? { lastYears } : {}) },
+				body: {
+					message: q,
+					history,
+					...(lastYears ? { lastYears } : {}),
+					...(shown.length ? { shown: shown.slice(-30) } : {})
+				},
 				ip: '127.0.0.1',
 				includeMature: !!c.mature
 			}
@@ -134,6 +150,7 @@ for (const c of bench.cases) {
 			}))
 		});
 		history.push({ role: 'user', content: q }, { role: 'assistant', content: r.reply });
+		shown.push(...r.picks.map((p) => p.film.id));
 		lastYears = r.picks
 			.map((p) => p.film.year)
 			.filter((y): y is number => y !== null)

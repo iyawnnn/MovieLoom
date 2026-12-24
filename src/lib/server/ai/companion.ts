@@ -94,6 +94,7 @@ export type Match =
 	| { kind: 'filter'; terms: string[] }
 	| { kind: 'franchise'; name: string }
 	| { kind: 'title' }
+	| { kind: 'described' }
 	| { kind: 'loose' }
 	| { kind: 'missing'; title: string };
 
@@ -104,6 +105,7 @@ const TEMPLATE: Record<
 		filter: (t: string) => string;
 		franchise: (t: string) => string;
 		title: string;
+		described: string;
 		loose: string;
 		none: string;
 		missing: (t: string) => string;
@@ -115,6 +117,7 @@ const TEMPLATE: Record<
 		filter: (t) => `Here are films from the MovieLoom catalog that match ${t}:`,
 		franchise: (t) => `Here are films from the ${t} franchise in the MovieLoom catalog:`,
 		title: 'Here is what the MovieLoom catalog has for that:',
+		described: 'These MovieLoom films come closest to what you described:',
 		loose:
 			"I couldn't find a close match in the MovieLoom catalog, but these are well-regarded films you can browse:",
 		none: "I couldn't find a matching film in the MovieLoom catalog.",
@@ -127,6 +130,7 @@ const TEMPLATE: Record<
 		filter: (t) => `Narito ang mga pelikula mula sa katalogo ng MovieLoom na tugma sa ${t}:`,
 		franchise: (t) => `Narito ang mga pelikula ng ${t} sa katalogo ng MovieLoom:`,
 		title: 'Narito ang mayroon sa katalogo ng MovieLoom para diyan:',
+		described: 'Ito ang mga pelikula sa MovieLoom na pinakamalapit sa inilarawan mo:',
 		loose:
 			'Wala akong nahanap na malapit na tugma sa katalogo ng MovieLoom, pero ito ang ilang kilalang pelikula na maaari mong tingnan:',
 		none: 'Wala akong nahanap na tugmang pelikula sa katalogo ng MovieLoom.',
@@ -139,6 +143,7 @@ const TEMPLATE: Record<
 		filter: (t) => `Eto yung mga movies sa MovieLoom catalog na match sa ${t}:`,
 		franchise: (t) => `Eto yung mga movies ng ${t} sa MovieLoom catalog:`,
 		title: 'Eto yung meron sa MovieLoom catalog para diyan:',
+		described: 'Eto yung mga movies sa MovieLoom na pinaka-close sa description mo:',
 		loose:
 			'Wala akong nahanap na close match sa MovieLoom catalog, pero eto yung ilang well-regarded na movies na pwede mong i-browse:',
 		none: 'Sorry, wala akong nahanap na match sa MovieLoom catalog.',
@@ -181,10 +186,15 @@ export function fallback(lang: Lang, films: Candidate[], match: Match = { kind: 
 					? t.franchise(match.name)
 					: match.kind === 'title'
 						? t.title
-						: t.loose;
+						: match.kind === 'described'
+							? t.described
+							: t.loose;
 	return {
 		reply: `${lead} ${top.map(line).join('; ')}.`,
-		picks: top.map((f) => ({ id: f.id, reason: '' })),
+		// A franchise answer lists its entries; other answers stay a short shortlist.
+		picks: films
+			.slice(0, match.kind === 'franchise' ? 5 : 3)
+			.map((f) => ({ id: f.id, reason: '' })),
 		not_found: false
 	};
 }

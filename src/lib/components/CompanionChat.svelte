@@ -78,6 +78,9 @@
 		const lastYears = (turns.findLast((turn) => turn.reply)?.reply?.picks ?? [])
 			.slice(0, MAX_COMPANION_PICKS)
 			.flatMap(({ film }) => (film.year === null ? [] : [film.year]));
+		const shown = [
+			...new Set(turns.flatMap((turn) => turn.reply?.picks.map(({ film }) => film.id) ?? []))
+		].slice(-30);
 		if (!retry) {
 			turns.push({ role: 'user', text: msg });
 			text = '';
@@ -86,7 +89,7 @@
 			const res = await fetch('/api/companion', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ message: msg, history: sentHistory, lastYears })
+				body: JSON.stringify({ message: msg, history: sentHistory, lastYears, shown })
 			});
 			if (!res.ok) throw new Error(String(res.status));
 			const r = (await res.json()) as CompanionReply;

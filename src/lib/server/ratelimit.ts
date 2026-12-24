@@ -1,3 +1,6 @@
+import { createHmac } from 'node:crypto';
+import { clientNet } from './art/client';
+
 // Best-effort per-instance limiter for cheap, high-frequency endpoints (suggestions). Serverless instances do not share
 // memory, so this only blunts a single client hammering one instance; the real caps (lookups, AI turns) live in the usage
 // store. shortcut: in-memory sliding window, upgrade to the usage store if suggestions ever need a hard global cap.
@@ -18,3 +21,7 @@ export function allow(key: string, max: number, windowMs: number, now = Date.now
 }
 
 export const resetRateLimits = () => hits.clear();
+
+/** Keyed hash of the visitor's network (IPv6 as its /64), the one key every per-visitor daily cap counts under. */
+export const visitorKey = (ip: string, secret: string) =>
+	createHmac('sha256', secret).update(clientNet(ip)).digest('hex').slice(0, 32);

@@ -1,5 +1,4 @@
 // The companion turn as a plain function: the route is a thin wrapper, so tests inject the DB, the store and fetch.
-import { createHmac } from 'node:crypto';
 import { error } from '@sveltejs/kit';
 import { askCompanion } from '#lib/server/ai/workers-ai.ts';
 import {
@@ -15,9 +14,12 @@ import {
 } from '#lib/server/ai/companion.ts';
 import { createBudget, type BudgetLimits, type UsageStore } from '#lib/server/ai/budget.ts';
 import { retrieveCandidates } from '#lib/server/ai/retrieve.ts';
+import type { QueryEmbedder } from '#lib/server/catalog/semantic.ts';
+import { createQueryEmbedder } from '#lib/server/ai/query-embedder.ts';
 import { renderNotes } from '#lib/server/ai/notes.ts';
 import type { LookupResult } from '#lib/server/ingest/ondemand.ts';
 import type { Db } from '#lib/server/db/types.ts';
+import { visitorKey } from '#lib/server/ratelimit.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
 import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
 import { MAX_COMPANION_PICKS } from './types';
@@ -32,10 +34,15 @@ export interface CompanionEnv {
 	/** Server secret for hashing client IPs; raw IPs are never stored. */
 	ipSecret: string;
 	fetch: typeof fetch;
+	/** Replaces the Workers AI query embedder (tests and the benchmark). */
+	semantic?: QueryEmbedder;
 	now?: () => Date;
 	/** Imports a film the catalog lacks, within its own daily limits. Absent: only what the catalog holds is used. */
 	lookup?: (title: string, who: { userId?: string; ipHash: string }) => Promise<LookupResult>;
 }
+
+/** Ids a conversation may carry as "already shown"; about six turns of five picks. */
+const MAX_SHOWN = 30;
 
 /** SvelteKit's CSRF check only covers form content types, so a JSON endpoint checks Origin and type itself. */
 export function assertSameOriginJson(headers: Headers, origin: string): void {
@@ -48,11 +55,16 @@ export function parseCompanionBody(body: unknown): {
 	message: string;
 	history: HistoryTurn[];
 	lastYears?: number[];
+	shown?: string[];
 } {
 	if (typeof body !== 'object' || body === null || Array.isArray(body))
 		throw new BadRequest('body');
 	const b = body as Record<string, unknown>;
-	if (Object.keys(b).some((k) => k !== 'message' && k !== 'history' && k !== 'lastYears'))
+	if (
+		Object.keys(b).some(
+			(k) => k !== 'message' && k !== 'history' && k !== 'lastYears' && k !== 'shown'
+		)
+	)
 		throw new BadRequest('keys');
 	if (typeof b.message !== 'string') throw new BadRequest('message');
 	const message = b.message.trim();
@@ -73,28 +85,31 @@ export function parseCompanionBody(body: unknown): {
 			throw new BadRequest('history');
 		return { role: o.role, content: o.content };
 	});
-	const { lastYears } = b;
-	if (lastYears === undefined) return { message, history };
+	const { lastYears, shown } = b;
+	if (
+		shown !== undefined &&
+		(!Array.isArray(shown) ||
+			shown.length > MAX_SHOWN ||
+			shown.some((id) => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,24}$/.test(id)))
+	)
+		throw new BadRequest('shown');
+	if (lastYears === undefined) return { message, history, shown: shown as string[] | undefined };
 	if (
 		!Array.isArray(lastYears) ||
 		lastYears.length > MAX_COMPANION_PICKS ||
 		lastYears.some((year) => !Number.isInteger(year) || year < 1000 || year > 9999)
 	)
 		throw new BadRequest('lastYears');
-	return { message, history, lastYears };
+	return { message, history, lastYears, shown: shown as string[] | undefined };
 }
 
-const ipHash = (ip: string, secret: string) =>
-	createHmac('sha256', secret)
-		.update(ip || 'unknown')
-		.digest('hex')
-		.slice(0, 32);
+const ipHash = visitorKey;
 
 export async function handleCompanion(
 	env: CompanionEnv,
 	req: { body: unknown; ip: string; userId?: string; includeMature?: boolean }
 ): Promise<CompanionReply> {
-	const { message, history, lastYears } = parseCompanionBody(req.body);
+	const { message, history, lastYears, shown } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
 	// Explicit or adult requests are not served: no retrieval, no AI call, no films.
@@ -113,6 +128,18 @@ export async function handleCompanion(
 		retrieved = await retrieveCandidates(env.db, message, {
 			previousText,
 			lastYears,
+			shown,
+			semantic:
+				env.semantic ??
+				createQueryEmbedder({
+					accountId: env.accountId,
+					token: env.token,
+					fetch: env.fetch,
+					store: env.store,
+					limits: env.limits,
+					who: who.userId ?? who.ipHash,
+					now: env.now
+				}),
 			includeMature: req.includeMature,
 			lookup: env.lookup ? (title) => env.lookup!(title, who) : undefined
 		});

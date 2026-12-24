@@ -9,6 +9,7 @@
 //   3. Genre, origin and era words (reco/parse.ts), ranked by how documented the film is.
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { searchFilms } from '../catalog';
+import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../catalog/semantic';
 import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common';
 import { credits, films, people, related, series, seriesMembers } from '../db/schema';
 import type { Db } from '../db/types';
@@ -23,7 +24,11 @@ export interface RetrieveOptions {
 	/** The previous user message, so a follow-up ("something older") keeps its topic. */
 	previousText?: string;
 	lastYears?: number[];
+	/** Ids already recommended in this conversation: never offered again, and "newer" / "shorter" are judged against them. */
+	shown?: string[];
 	includeMature?: boolean;
+	/** Embeds the request for meaning-based retrieval. Absent (AI off, quota spent, provider down): labels only. */
+	semantic?: QueryEmbedder;
 	/** Imports a film the catalog lacks (quota-aware, see ingest/ondemand.ts). Absent: the catalog alone answers. */
 	lookup?: (title: string) => Promise<LookupResult>;
 }
@@ -304,14 +309,59 @@ function describe(f: Filter): string[] {
 	return terms;
 }
 
+/** Years and runtimes of films already shown, so "newer" and "shorter" have something to be relative to. */
+async function shownFacts(db: Db, ids: string[]) {
+	if (!ids.length) return { years: [] as number[], runtimes: [] as number[] };
+	const rows = await db
+		.select({ year: films.year, runtime: films.runtime })
+		.from(films)
+		.where(inArray(films.id, ids.slice(-12)));
+	return {
+		years: rows.flatMap((r) => (r.year === null ? [] : [r.year])),
+		runtimes: rows.flatMap((r) => (r.runtime === null ? [] : [r.runtime]))
+	};
+}
+const OPENERS = new Set(
+	'a an the i im ive id any anything something someone some what which who whats show give find suggest recommend recommended recommendations tell need want looking can could please help let do does how good great best top new old recent latest funny scary slow quiet cozy dark sad happy romantic gritty epic classic nice movies movie films film pelikula pelikulang mga ano gusto may meron pwede paki ayoko yung'.split(
+		' '
+	)
+);
+/** A capitalised word that is not a sentence opener usually names a film, person or franchise ("Deadpool", "Guardians of the Galaxy"). */
+export function namesSomething(text: string): boolean {
+	const words = text
+		.replace(/[^\p{L}\p{N}' ]+/gu, ' ')
+		.split(/\s+/)
+		.filter(Boolean);
+	return words.some(
+		(w, i) =>
+			/^\p{Lu}/u.test(w) &&
+			w !== 'I' &&
+			!/^I'/.test(w) &&
+			(i > 0 || !OPENERS.has(w.toLowerCase().replace(/'/g, '')))
+	);
+}
+const PRONOUN = /^(that|this|it|them|those|these|the same|same)\b/i;
+
 export async function retrieveCandidates(
 	db: Db,
 	text: string,
 	o: RetrieveOptions = {}
 ): Promise<Retrieved> {
-	const req = titleRequest(text);
+	let req = titleRequest(text);
+	// "something like that, but newer": "that" is the film the previous message named.
+	if (req.similar && PRONOUN.test(req.query) && o.previousText) {
+		const before = titleRequest(o.previousText);
+		if (before.similar) req = { ...req, variants: before.variants, query: before.query };
+	}
+	const shown = o.shown ?? [];
+	const facts = await shownFacts(db, shown);
+	const lastYears = o.lastYears?.length ? o.lastYears : facts.years;
 	const prev = o.previousText && !req.similar ? parseQuery(o.previousText) : {};
-	const f = parseQuery(text, req.similar ? {} : { ...prev, lastYears: o.lastYears });
+	const f = parseQuery(text, {
+		...(req.similar ? {} : prev),
+		lastYears,
+		lastRuntimes: facts.runtimes
+	});
 	const opts = { includeMature: o.includeMature };
 	const found = new Map<string, FilmSummary>();
 	const reasons = new Map<string, string>();
@@ -322,6 +372,13 @@ export async function retrieveCandidates(
 	if (f.origin === 'INTL') where.push(sql`not ('Philippines' = any(${films.countries}))`);
 	if (f.after !== null) where.push(sql`${films.year} > ${f.after}`);
 	if (f.before !== null) where.push(sql`${films.year} < ${f.before}`);
+	if (f.countries?.length)
+		where.push(
+			sql`${films.countries} && ${sql.raw(`array[${f.countries.map((c) => `'${c.replace(/'/g, "''")}'`).join(',')}]::text[]`)}`
+		);
+	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
+	for (const g of f.excludeGenres ?? []) where.push(sql`not ${anyOf(genreStems(g).map(like))}`);
+	if (shown.length) where.push(sql`${films.id} not in (${idList(shown)})`);
 
 	// ---- 1. "like X"
 	let anchor: Awaited<ReturnType<typeof resolveAnchor>> = null;
@@ -432,7 +489,13 @@ export async function retrieveCandidates(
 				.limit(MAX_CANDIDATES);
 			// The reason shown is the catalog's own labels that matched, never model prose (which can invent plot).
 			const wanted = [...f.genres, ...(f.themes ?? [])].flatMap(genreStems);
-			for (const r of rows) {
+			// "Romantic comedy": when enough films carry every requested genre, films with only one of them are left out.
+			const every = rows.filter((r) =>
+				f.genres.every((g) =>
+					genreStems(g).some((st) => r.genres.some((x) => x.toLowerCase().includes(st)))
+				)
+			);
+			for (const r of f.genres.length >= 2 && every.length >= 3 ? every : rows) {
 				found.set(r.id, toSummary(r));
 				const hit = r.genres.filter((g) => wanted.some((st) => g.toLowerCase().includes(st)));
 				if (hit.length) reasons.set(r.id, `Genres: ${hit.slice(0, 3).join(', ')}`);
@@ -491,10 +554,34 @@ export async function retrieveCandidates(
 				} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
 					notes.push({ kind: 'lookup_limited' });
 			}
+			// A description rather than a title ("slow burn, atmospheric"): rank by meaning, inside the stated constraints.
+			if (o.semantic && !hits.some(known) && !namesSomething(text)) {
+				const v = await o.semantic(text).catch(() => null);
+				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 40 }) : [];
+				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
+				if (top >= MIN_SIM) {
+					const best = sem
+						.filter((h) => h.sim >= Math.max(MIN_SIM - 0.02, top - 0.08))
+						.sort((a, b) => hybridScore(b) - hybridScore(a))
+						.slice(0, NEEDED);
+					hits = best.map((h) => h.film);
+					for (const h of best)
+						reasons.set(
+							h.film.id,
+							`Close to what you described · ${h.film.genres.slice(0, 2).join(', ')}`.replace(
+								/ · $/,
+								''
+							)
+						);
+					match = { kind: 'described' };
+					structured = true;
+				}
+			}
 			for (const s of hits) found.set(s.id, s);
 		}
 	}
 
+	for (const id of shown) found.delete(id); // title and anchor paths do not carry the SQL filter
 	const ids = [...found.keys()];
 	const dirs = new Map<string, string[]>();
 	if (ids.length) {

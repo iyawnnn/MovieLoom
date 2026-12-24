@@ -1,8 +1,8 @@
-import { createHmac } from 'node:crypto';
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { filmsByIds } from '#lib/server/catalog/index.ts';
+import { visitorKey } from '#lib/server/ratelimit.ts';
 import { createDbUsageStore } from '#lib/server/ai/store.ts';
 import { createResolver, type LookupResult } from '#lib/server/ingest/ondemand.ts';
 import { assertSameOriginJson } from '../companion/handle';
@@ -29,10 +29,7 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 	const title = (body as { title?: unknown } | null)?.title;
 	if (typeof title !== 'string' || title.trim().length < 2 || title.length > 100)
 		error(400, 'Invalid request');
-	const ipHash = createHmac('sha256', BETTER_AUTH_SECRET!)
-		.update(getClientAddress() || 'unknown')
-		.digest('hex')
-		.slice(0, 32);
+	const ipHash = visitorKey(getClientAddress(), BETTER_AUTH_SECRET!);
 	const lookup = createResolver({
 		db,
 		store: createDbUsageStore(db),

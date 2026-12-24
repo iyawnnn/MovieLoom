@@ -12,7 +12,45 @@ export interface Filter {
 	themes?: string[];
 	/** Release years of the previous answer, used to resolve "older" / "newer". */
 	lastYears?: number[];
+	/** Runtimes (minutes) of the previous answer, used to resolve "shorter" / "longer". */
+	lastRuntimes?: number[];
+	/** Films must run at most this long. */
+	maxRuntime?: number;
+	/** Countries of origin as the catalog spells them ("South Korea"); any one matches. */
+	countries?: string[];
+	/** Genre or theme keys the viewer does not want ("without supernatural elements"). */
+	excludeGenres?: string[];
 }
+
+// Nationality words to the catalog's country names. Vocabulary only.
+const COUNTRY_WORDS: Record<string, string> = {
+	korean: 'South Korea',
+	japanese: 'Japan',
+	french: 'France',
+	indian: 'India',
+	bollywood: 'India',
+	chinese: 'China',
+	thai: 'Thailand',
+	spanish: 'Spain',
+	italian: 'Italy',
+	german: 'Germany',
+	mexican: 'Mexico',
+	british: 'United Kingdom',
+	turkish: 'Turkey',
+	indonesian: 'Indonesia',
+	swedish: 'Sweden',
+	danish: 'Denmark',
+	russian: 'Russia',
+	brazilian: 'Brazil',
+	argentine: 'Argentina',
+	iranian: 'Iran',
+	taiwanese: 'Taiwan',
+	vietnamese: 'Vietnam',
+	australian: 'Australia',
+	canadian: 'Canada'
+};
+const NEGATOR =
+	/\b(?:without|no|not|non|except|avoid|minus|ayaw ko ng|walang|huwag)\s+(?:any\s+|the\s+|a\s+)?([a-z]+(?:\s[a-z]+)?)/g;
 
 // Keys are substrings of Wikidata genre labels ("horror" matches "horror film"). A trailing * matches a word prefix,
 // so Tagalog affixed forms (nakakatakot, nakakatakutan, katatakut-takot) need one entry.
@@ -131,7 +169,8 @@ const STEMS: Record<string, string[]> = {
 	animated: ['animat'],
 	documentary: ['documentar'],
 	family: ['family', 'children'],
-	war: ['war film', 'war drama', 'anti-war']
+	war: ['war film', 'war drama', 'anti-war'],
+	supernatural: ['supernatural', 'ghost', 'paranormal', 'haunt', 'occult', 'demon']
 };
 /** Label fragments that a genre key matches in the catalog (case-insensitive substring). */
 export const genreStems = (genre: string): string[] => STEMS[genre] ?? [genre];
@@ -148,6 +187,7 @@ const THEME_WORDS: Record<string, string[]> = {
 	'coming-of-age': ['coming of age'],
 	romantic: ['romcom', 'rom com', 'romcoms']
 };
+const VOCAB: Record<string, string[]> = { ...GENRE_WORDS, ...THEME_WORDS };
 const PH_WORDS = ['filipino', 'pinoy', 'pilipino', 'tagalog', 'philippine', 'local', 'atin'];
 const FOREIGN_WORDS = [
 	'foreign',
@@ -170,7 +210,28 @@ const norm = (s: string) =>
 		.replace(/\s+/g, ' ')
 		.trim();
 
-export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
+/** Words the viewer ruled out ("without supernatural elements") and the text with those phrases removed. */
+function splitNegations(text: string): { rest: string; out: string[] } {
+	const out: string[] = [];
+	const rest = norm(text).replace(NEGATOR, (whole, phrase: string) => {
+		const ws = phrase.split(' ');
+		const hit = ws.find((w) =>
+			Object.values(VOCAB).some((list) =>
+				list.some(
+					(v) => v.replace('*', '') === w || (v.endsWith('*') && w.startsWith(v.slice(0, -1)))
+				)
+			)
+		);
+		if (!hit) return whole;
+		out.push(hit);
+		return ' ';
+	});
+	return { rest, out };
+}
+
+export function parseQuery(raw: string, prev: Partial<Filter> = {}): Filter {
+	const neg = splitNegations(raw);
+	const text = neg.rest;
 	const t = ` ${norm(text)} `;
 	const words = norm(text).split(' ');
 	const has = (w: string) =>
@@ -195,6 +256,30 @@ export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
 		.map(([k]) => k);
 	if (themes.length) q.themes = themes;
 	else if (prev.themes?.length && !genres.length) q.themes = prev.themes;
+	// Excluded vocabulary maps back to its genre/theme key ("ghost" -> supernatural, "romance" -> romance).
+	const excluded = Object.entries(VOCAB)
+		.filter(([, ws]) =>
+			ws.some((v) =>
+				neg.out.some((w) => v === w || (v.endsWith('*') && w.startsWith(v.slice(0, -1))))
+			)
+		)
+		.map(([k]) => k);
+	if (excluded.length) q.excludeGenres = excluded;
+	else if (prev.excludeGenres?.length) q.excludeGenres = prev.excludeGenres;
+	const countries = [
+		...new Set(words.flatMap((w) => (COUNTRY_WORDS[w] ? [COUNTRY_WORDS[w]] : [])))
+	];
+	if (countries.length) q.countries = countries;
+	else if (prev.countries?.length && !genres.length) q.countries = prev.countries;
+	const mins = t.match(
+		/ (?:under|below|less than|shorter than|within|at most|max|maximum) (\d{2,3}) ?(?:min|mins|minutes)? /
+	);
+	const hours = t.match(
+		/ (?:under|below|less than|shorter than|within|at most|max) (\d(?: \d)?) ?(?:hour|hours|hr|hrs) /
+	);
+	if (mins) q.maxRuntime = Number(mins[1]);
+	else if (hours) q.maxRuntime = Math.round(Number(hours[1].replace(' ', '.')) * 60);
+	else if (prev.maxRuntime && !genres.length) q.maxRuntime = prev.maxRuntime;
 	const decade = t.match(/ ((?:19|20)\d\d)s /);
 	if (decade) {
 		const y = Number(decade[1]);
@@ -209,5 +294,18 @@ export function parseQuery(text: string, prev: Partial<Filter> = {}): Filter {
 			q.before = null;
 		}
 	}
+	const NOW = new Date().getFullYear();
+	if (
+		q.after === null &&
+		!decade &&
+		['recent', 'recently', 'new releases', 'latest', 'bagong labas'].some(has)
+	)
+		q.after = NOW - 9;
+	if (
+		!q.maxRuntime &&
+		prev.lastRuntimes?.length &&
+		['shorter', 'mas maikli', 'mas maikling'].some(has)
+	)
+		q.maxRuntime = Math.min(...prev.lastRuntimes) - 1;
 	return q;
 }

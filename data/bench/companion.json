@@ -177,6 +177,13 @@
 			"id": "genre-korean",
 			"cat": "country",
 			"t": ["Korean thrillers"],
+			"k": { "genres": ["thriller"], "country": "South Korea", "hiddenMatureNoteOrPicksMature": true }
+		},
+		{
+			"id": "genre-korean-mature",
+			"cat": "country",
+			"mature": true,
+			"t": ["Korean thrillers"],
 			"k": { "genres": ["thriller"], "country": "South Korea", "minPicks": 2 }
 		},
 		{
