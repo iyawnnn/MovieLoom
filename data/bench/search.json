@@ -1,0 +1,235 @@
+{
+	"note": "Independent search benchmark. Inputs and expected identities only (title + year), chosen without looking at ranking output. An expectation that cannot be resolved to a catalog film is reported as absent, not as a failure of ranking.",
+	"cases": [
+		{ "c": "exact", "q": "Inception", "e": [["Inception", 2010]] },
+		{ "c": "exact", "q": "Interstellar", "e": [["Interstellar", 2014]] },
+		{ "c": "exact", "q": "Parasite", "e": [["Parasite", 2019]] },
+		{ "c": "exact", "q": "Spirited Away", "e": [["Spirited Away", 2001]] },
+		{ "c": "exact", "q": "Titanic", "e": [["Titanic", 1997]] },
+		{ "c": "exact", "q": "Shutter Island", "e": [["Shutter Island", 2010]] },
+		{ "c": "exact", "q": "Coherence", "e": [["Coherence", 2013]] },
+		{ "c": "exact", "q": "Memento", "e": [["Memento", 2000]] },
+		{ "c": "exact", "q": "Heneral Luna", "e": [["Heneral Luna", 2015]] },
+		{ "c": "exact", "q": "Kita Kita", "e": [["Kita Kita", 2017]] },
+		{ "c": "exact", "q": "Himala", "e": [["Himala", 1982]] },
+		{
+			"c": "exact",
+			"q": "Four Sisters and a Wedding",
+			"e": [["Four Sisters and a Wedding", 2013]]
+		},
+		{ "c": "exact", "q": "Saving Sally", "e": [["Saving Sally", 2016]] },
+		{ "c": "exact", "q": "Hello, Love, Goodbye", "e": [["Hello, Love, Goodbye", 2019]] },
+		{ "c": "partial", "q": "dark knig", "e": [["The Dark Knight", 2008]] },
+		{ "c": "partial", "q": "pulp fic", "e": [["Pulp Fiction", 1994]] },
+		{ "c": "partial", "q": "prestig", "e": [["The Prestige", 2006]] },
+		{ "c": "partial", "q": "godfath", "e": [["The Godfather", 1972]] },
+		{ "c": "partial", "q": "pan's lab", "e": [["Pan's Labyrinth", 2006]] },
+		{ "c": "partial", "q": "wedding", "e": [["Four Sisters and a Wedding", 2013]], "loose": true },
+		{ "c": "typo", "q": "inceptoin", "e": [["Inception", 2010]] },
+		{ "c": "typo", "q": "intersteller", "e": [["Interstellar", 2014]] },
+		{ "c": "typo", "q": "shuter island", "e": [["Shutter Island", 2010]] },
+		{ "c": "typo", "q": "the prestidge", "e": [["The Prestige", 2006]] },
+		{ "c": "typo", "q": "parasyte", "e": [["Parasite", 2019]] },
+		{ "c": "typo", "q": "heneral luna", "e": [["Heneral Luna", 2015]] },
+		{ "c": "typo", "q": "kita-kita", "e": [["Kita Kita", 2017]] },
+		{ "c": "typo", "q": "gladiater", "e": [["Gladiator", 2000]] },
+		{ "c": "typo", "q": "avengrs endgame", "e": [["Avengers: Endgame", 2019]] },
+		{ "c": "typo", "q": "godfather part 2", "e": [["The Godfather Part II", 1974]] },
+		{ "c": "alt-title", "q": "Gisaengchung", "e": [["Parasite", 2019]] },
+		{ "c": "alt-title", "q": "Sen to Chihiro no kamikakushi", "e": [["Spirited Away", 2001]] },
+		{ "c": "alt-title", "q": "Le Fabuleux Destin d'Amélie Poulain", "e": [["Amélie", 2001]] },
+		{ "c": "alt-title", "q": "El laberinto del fauno", "e": [["Pan's Labyrinth", 2006]] },
+		{ "c": "alt-title", "q": "Shichinin no samurai", "e": [["Seven Samurai", 1954]] },
+		{ "c": "alt-title", "q": "General Luna film", "e": [["Heneral Luna", 2015]], "loose": true },
+		{ "c": "year", "q": "Dune 1984", "e": [["Dune", 1984]] },
+		{ "c": "year", "q": "Dune 2021", "e": [["Dune", 2021]] },
+		{ "c": "year", "q": "Scarface 1932", "e": [["Scarface", 1932]] },
+		{ "c": "year", "q": "Scarface 1983", "e": [["Scarface", 1983]] },
+		{ "c": "year", "q": "The Thing 1982", "e": [["The Thing", 1982]] },
+		{ "c": "year", "q": "The Thing 2011", "e": [["The Thing", 2011]] },
+		{ "c": "year", "q": "Halloween 2018", "e": [["Halloween", 2018]] },
+		{ "c": "year", "q": "Halloween 1978", "e": [["Halloween", 1978]] },
+		{ "c": "year", "q": "Ocean's Eleven 1960", "e": [["Ocean's 11", 1960]] },
+		{ "c": "year", "q": "Total Recall 2012", "e": [["Total Recall", 2012]] },
+		{
+			"c": "same-title",
+			"q": "Crash",
+			"e": [
+				["Crash", 2004],
+				["Crash", 1996]
+			],
+			"any": true
+		},
+		{
+			"c": "same-title",
+			"q": "The Ring",
+			"e": [
+				["The Ring", 2002],
+				["Ringu", 1998]
+			],
+			"any": true
+		},
+		{
+			"c": "same-title",
+			"q": "Oldboy",
+			"e": [
+				["Oldboy", 2003],
+				["Oldboy", 2013]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Christopher Nolan",
+			"e": [
+				["Inception", 2010],
+				["Interstellar", 2014],
+				["The Prestige", 2006]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Bong Joon-ho",
+			"e": [
+				["Parasite", 2019],
+				["Memories of Murder", 2003]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Leonardo DiCaprio",
+			"e": [
+				["Inception", 2010],
+				["Shutter Island", 2010],
+				["Titanic", 1997]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Anne Curtis",
+			"e": [
+				["Dyesebel", 2014],
+				["Sid & Aya: Not a Love Story", 2018],
+				["Buy Bust", 2018]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Piolo Pascual",
+			"e": [
+				["Starting Over Again", 2014],
+				["Milan", 2004],
+				["Dubai", 2005]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Lav Diaz",
+			"e": [
+				["Norte, the End of History", 2013],
+				["From What Is Before", 2014]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Brillante Mendoza",
+			"e": [
+				["Kinatay", 2009],
+				["Ma' Rosa", 2016],
+				["Serbis", 2008]
+			],
+			"any": true
+		},
+		{
+			"c": "person",
+			"q": "Martin Scorsese",
+			"e": [
+				["Taxi Driver", 1976],
+				["Goodfellas", 1990],
+				["The Departed", 2006]
+			],
+			"any": true
+		},
+		{
+			"c": "nl",
+			"q": "movie where leonardo dicaprio dreams within dreams",
+			"e": [["Inception", 2010]],
+			"loose": true
+		},
+		{
+			"c": "nl",
+			"q": "pinoy movie about a general in the philippine american war",
+			"e": [["Heneral Luna", 2015]],
+			"loose": true
+		},
+		{
+			"c": "nl",
+			"q": "korean film about rich and poor family",
+			"e": [["Parasite", 2019]],
+			"loose": true
+		},
+		{
+			"c": "franchise",
+			"q": "avengers",
+			"e": [
+				["The Avengers", 2012],
+				["Avengers: Endgame", 2019]
+			],
+			"any": true
+		},
+		{
+			"c": "franchise",
+			"q": "x-men",
+			"e": [
+				["X-Men", 2000],
+				["X2", 2003],
+				["X-Men: First Class", 2011]
+			],
+			"any": true
+		},
+		{
+			"c": "franchise",
+			"q": "fantastic four",
+			"e": [
+				["Fantastic Four", 2005],
+				["Fantastic Four", 2015],
+				["Fantastic Four", 1994]
+			],
+			"any": true
+		},
+		{
+			"c": "franchise",
+			"q": "spider-man",
+			"e": [
+				["Spider-Man", 2002],
+				["The Amazing Spider-Man", 2012],
+				["Spider-Man: Homecoming", 2017]
+			],
+			"any": true
+		},
+		{
+			"c": "franchise",
+			"q": "deadpool",
+			"e": [
+				["Deadpool", 2016],
+				["Deadpool & Wolverine", 2024]
+			],
+			"any": true
+		},
+		{
+			"c": "franchise",
+			"q": "guardians of the galaxy",
+			"e": [["Guardians of the Galaxy", 2014]],
+			"any": true
+		},
+		{ "c": "absent", "q": "Zxqv Nonexistent Picture", "e": [] },
+		{ "c": "absent", "q": "The Last Pelikula of Mars Colony", "e": [] },
+		{ "c": "absent", "q": "asdfghjk", "e": [] }
+	]
+}

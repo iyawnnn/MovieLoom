@@ -260,3 +260,30 @@ Trigger: the beta answered "movies like Shutter Island" with no films. Root caus
 - Signed in as the owner on the preview: the header shows the Google picture (`/avatar?v=...`, 200 image/jpeg, loaded 96 px); a wrong or missing version returns 404. Signed out afterwards.
 - Signed-in AI path: Taglish romantic comedy and an English psychological-thriller request both answered with the model, with catalog-derived reasons.
 - Not verified: Trakt posters for the 3,000 or so imported films that lack them (enrichment paused); a Windows-side Playwright run (CI covers it).
+
+## Product improvement run (2026-12-25 onward): resume here
+
+Scope: owner's "comprehensive product improvement" brief (search, recommendation engine, catalog, franchise system, personalization, redesign, audit, evaluation). Branch `v2` only. Checkpoints below are CP0 to CP9 of that brief, not the original build CPs. Resume from the first row not marked done.
+
+| CP  | Name                         | Status      |
+| --- | ---------------------------- | ----------- |
+| 0   | Baseline                     | done        |
+| 1   | Intelligent search           | in progress |
+| 2   | Recommendation engine        | todo        |
+| 3   | Catalog coverage, provenance | todo        |
+| 4   | Franchise and universes      | todo        |
+| 5   | Personalization              | todo        |
+| 6   | UI redesign                  | todo        |
+| 7   | Architecture and cost audit  | todo        |
+| 8   | Independent evaluation       | todo        |
+| 9   | Deploy and report            | todo        |
+
+### CP0 baseline (2026-12-25, commit of this section)
+
+Benchmarks (inputs and property checks only, no recommendations stored): `data/bench/search.json` (66 queries), `data/bench/companion.json` (66 cases, 63 runnable without a library). Runners: `scripts/eval/search-bench.ts`, `scripts/eval/companion-bench.ts`. Raw baseline outputs: `data/bench/results/*-baseline.json`.
+
+- **Search, default viewer** (Mature setting off): of 66 queries whose film is in the catalog, 41 found in the top 10, 29 ranked first. With Mature on: 59 found, 46 first. The 18 extra finds are exact titles of films flagged Mature (Parasite, Shutter Island, Memento, Pan's Labyrinth, Oldboy, Scarface 1983, Halloween 1978 ...): **a viewer who types a film's exact title cannot find it unless they first found and switched on a setting.** Other gaps: alternative-language titles (2 of 6 found by default, 5 of 6 with Mature), person search never ranks the person's own films first (0 of 8 first), natural-language queries (0 to 1 of 3), and a nonsense query returned fuzzy hits (`The Last Pelikula of Mars Colony`). Latency p50 105 ms, p95 245 ms (one Neon HTTP round trip each). No autocomplete exists; search never offers a bounded lookup for a film that is not in the catalog.
+- **Companion, catalog only (no AI)**: 40 of 63 cases pass their property checks, 23 fail. Failures group into: constraints ignored ("recent", "under 100 minutes", "without supernatural elements", "Korean", "Japanese animated" return films that violate them), franchise answers capped at 3 films and no story order, follow-ups that repeat earlier picks or are not newer, "something like that but newer" not honoured, vague moods ("slow burn atmospheric", "good for a date") returning 0 to 2 films, no cold-start explanation for "my favorites". p50 234 ms, p95 1.2 s. Property checks do not judge taste; a separate blinded QA pass does that in CP8.
+- **Catalog** (Neon dev, shared by the preview): 5,630 films (31 tier C hidden), 1,547 Philippine, 852 with no genre, 317 with no year; synopsis is only Wikidata's one-line description ("2019 film directed by ..."), which carries almost no theme or tone; 4,849 films have a poster reference (86%), only 49 have a validated trailer; 5,091 films have a director and 4,679 cast; 316 series with 1,084 members, only 6 verified order positions and 3 story positions. pgvector is available on the Neon project but not installed; database is 51 MB.
+- **Deployed preview timings** (authenticated Chrome, cache bypass): document 56 to 150 ms; home HTML 233 KB (many poster tags), browse 67 KB, search 12 KB, series list 111 KB; browse cold load 2.0 s with 41 resources.
+- **Identity baseline** (from `main`): logo `public/LOGO.svg` (white wordmark, red `#c60505` on "Loom"), page background `#0a0a0a`, system sans, red accents `#ec1b1b`, poster carousel home. v2 currently uses a warm brown and amber palette with Fraunces serif headings.
