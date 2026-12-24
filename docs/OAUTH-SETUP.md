@@ -21,6 +21,10 @@ Callback address (Better Auth's fixed path): `<BETA>/api/auth/callback/google`
    - Authorized redirect URIs: `<BETA>/api/auth/callback/google` and `http://localhost:4173/api/auth/callback/google`
 4. Copy the Client ID and the Client secret.
 
+## Current setup (2026-12-24)
+
+The `MovieLoom beta` client lives in the Google Cloud project **Web Portfolio** (`gen-lang-client-0191157185`), not a dedicated project, because the account's project limit blocked creating one. Branding was unconfigured there. Google no longer shows an existing client secret, so a lost secret means adding a new one on the client page and disabling the old one.
+
 ## Giving the secrets to the app, safely
 
 1. Open `C:\CodeProjects\MovieLoom\.env` (it is gitignored) and fill in the two lines: `GOOGLE_CLIENT_ID=` and `GOOGLE_CLIENT_SECRET=`. Do not paste them into chat.

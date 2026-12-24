@@ -15,7 +15,7 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 
 | CP  | Name                          | Status                        | Notes                                                                                                                                                           |
 | --- | ----------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 00  | Accounts and repo setup       | **done except OAuth**         | Neon, Vercel, Blob, keys done. Google and GitHub OAuth apps are manual (see blockers)                                                                           |
+| 00  | Accounts and repo setup       | **done**                      | Neon, Vercel, Blob, keys done. Google OAuth client created 2026-12-24 (GitHub dropped: Google only)                                                             |
 | 01  | Scaffold                      | **done**                      | CI green on `af032a7`; protected preview builds on push                                                                                                         |
 | 02  | Schema and migrations         | **done**                      | Applied to Neon `dev` only; `preview` and `main` branches not migrated                                                                                          |
 | 03  | Wikidata ingest               | **done (local runs)**         | Live: 199/207 benchmark identities, 0 x 429, resume proven. Scheduled Action needs `main`                                                                       |
@@ -23,7 +23,7 @@ Creating or upgrading any account or plan; anything that could cost money; addin
 | 05  | Trailers                      | **done, partial**             | 49 of 121 tier A have a validated trailer; YouTube search quota hit (429), rerun after reset                                                                    |
 | 06  | Discovery policy and canon    | **done**                      | A 206 / B 1,437 / C 12. Default-visible A 125, mature opt-in A 81. See `docs/TIERS.md`.                                                                         |
 | 07  | Catalog UI                    | **done**                      | Home, browse, search, film, series, design system; axe clean at 360 and 1280 px                                                                                 |
-| 08  | Auth and library              | **done except real OAuth**    | Library e2e 7/7 on dev DB (signed test session), posters, unmark watched, clear rating; Google/GitHub round trip untested (no client ids)                       |
+| 08  | Auth and library              | **done**                      | Library e2e 7/7 on dev DB; real Google round trip verified on localhost 2026-12-24 (see Google OAuth below)                                                     |
 | 09  | Similar and personalization   | **done**                      | 19,635 related edges; For you shelf on home for signed-in users (reasons, tier A only, 3+ signals, no filler); e2e 7/7; ranking quality on real data unmeasured |
 | 10  | AI companion                  | **done, thin catalog**        | Taglish and genre retrieval fixed, prose-only picks grounded, deterministic fallback; live 8 calls; quota error shape unverified; tier A only (121 films)       |
 | 11  | Franchise viewing order       | **done**                      | Two cited release orders and one cited story order imported on dev and checked in desktop and mobile browsers.                                                  |
@@ -223,3 +223,13 @@ All free tier, no billing, no payment method added. No secrets are recorded here
 | 2026-12-24 | Shared `Db` type forbids `db.transaction`                                                              | neon-http has no interactive transactions; code uses single statements so it runs on both drivers                                                                                               |
 | 2026-12-24 | Unrecognised certifications fail closed to tier B                                                      | Automated review: awards or a distributor must not promote a rating we cannot read. Owner canon still wins                                                                                      |
 | 2026-12-24 | AI reservation raised from 60 to 350 neurons; unknown-cost calls charged a full reservation            | Automated review: 60 is the typical turn, not the worst case. A typical turn is refunded after the call, so steady-state spend is unchanged; owner limits (5,000/day, 10/3 turns) are untouched |
+
+## Google OAuth (2026-12-24)
+
+GitHub sign-in was removed; Google is the only provider.
+
+- Client `MovieLoom beta` (Web application) lives in the Google Cloud project **Web Portfolio** (`gen-lang-client-0191157185`), because the account hit its project limit. Consent screen `MovieLoom (beta)`, External, Testing, scopes `openid`, `email`, `profile` only. Origins and callbacks: the Vercel beta alias and `http://localhost:4173`.
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are in the local `.env` and in Vercel Preview (branch `v2`, sensitive). The first secret was exposed in a tool log, so it was disabled and replaced.
+- Verified on `http://localhost:4173` with a real Google account: sign-in, account creation, session cookie persisting across navigation, sign-out (session null, library API 401), sign-in again (same account, library intact), export, delete (400 on a wrong confirmation, then user, account and session rows gone), bogus-state callback shows the clean sign-in error.
+- Not verified: the protected Vercel beta alias (the preview was not redeployed; Preview `ORIGIN` is hidden and must equal the beta alias), a true consent cancel, and a second provider account linking.
+- Open: delete the disabled old client secret (ends `dtYp`) in the client page; consider moving the client to a dedicated `MovieLoom` project once the project limit allows.
