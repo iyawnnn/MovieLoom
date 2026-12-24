@@ -74,6 +74,17 @@
 	{#if film.posterUrl && !near}
 		<!-- Waiting to scroll into range: an empty frame the size of the poster, so nothing shifts when it loads. -->
 		<div class="size-full"></div>
+		<!-- Without JavaScript nothing would ever scroll it into range. -->
+		<noscript>
+			<img
+				src={film.posterUrl}
+				alt="{label} poster"
+				width="342"
+				height="513"
+				loading="lazy"
+				class="absolute inset-0 size-full object-cover"
+			/>
+		</noscript>
 	{:else if film.posterUrl && !failed}
 		<img
 			bind:this={img}

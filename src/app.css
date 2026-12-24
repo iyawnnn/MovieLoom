@@ -226,4 +226,8 @@
 	:focus-visible {
 		outline-color: Highlight;
 	}
+	/* Backgrounds are dropped in this mode, so a filled button would be bare text: give it an edge. */
+	[class~='bg-amber'] {
+		border: 1px solid ButtonText;
+	}
 }

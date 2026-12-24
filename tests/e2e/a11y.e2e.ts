@@ -41,3 +41,81 @@ test('interactive controls are at least 44px on a phone', async ({ page }) => {
 	);
 	expect(small).toEqual([]);
 });
+
+// Keyboard, motion, reflow and forced-colours checks. They use only pages that need no database.
+test('the skip link is the first tab stop, shows itself, and moves focus into main', async ({
+	page,
+	browserName
+}) => {
+	test.skip(browserName === 'webkit', 'Safari does not Tab to links unless the user enables it');
+	await page.setViewportSize({ width: 360, height: 800 });
+	await page.goto(base + '/about', { waitUntil: 'networkidle' });
+	await page.keyboard.press('Tab');
+	const skip = page.getByRole('link', { name: 'Skip to content' });
+	await expect(skip).toBeFocused();
+	const box = await skip.boundingBox();
+	expect(box && box.width > 40 && box.height > 20).toBe(true); // visible when focused, not clipped away
+	await page.keyboard.press('Enter');
+	expect(await page.evaluate(() => document.activeElement?.id)).toBe('main');
+});
+
+test('every tab stop is visible and shows a focus ring (no keyboard trap)', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto(base + '/styleguide', { waitUntil: 'networkidle' });
+	const seen = new Set<string>();
+	for (let i = 0; i < 80; i++) {
+		await page.keyboard.press('Tab');
+		const s = await page.evaluate(() => {
+			const el = document.activeElement as HTMLElement | null;
+			if (!el || el === document.body) return null;
+			const r = el.getBoundingClientRect();
+			const cs = getComputedStyle(el);
+			return {
+				key: el.tagName + (el.id || el.getAttribute('href') || el.textContent?.trim().slice(0, 20)),
+				visible: el.checkVisibility() && r.width > 0 && r.height > 0,
+				ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2
+			};
+		});
+		if (!s) break; // focus left the document: the cycle is complete
+		expect(s, `stop ${i}`).toMatchObject({ visible: true, ring: true });
+		seen.add(s.key);
+	}
+	expect(seen.size).toBeGreaterThan(10);
+});
+
+test('with prefers-reduced-motion nothing animates or transitions for more than a frame', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto(base + '/styleguide', { waitUntil: 'networkidle' });
+	const slow = await page.evaluate(() => {
+		const secs = (v: string) =>
+			v.split(',').map((x) => parseFloat(x) * (x.includes('ms') ? 0.001 : 1));
+		return [...document.querySelectorAll('*')]
+			.filter((el) => {
+				const cs = getComputedStyle(el);
+				return Math.max(...secs(cs.transitionDuration), ...secs(cs.animationDuration)) > 0.001;
+			})
+			.map((el) => el.tagName + '.' + String(el.getAttribute('class')).slice(0, 40));
+	});
+	expect(slow).toEqual([]);
+});
+
+test('content reflows at 320px (400% zoom) without sideways scrolling', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 640 });
+	for (const path of staticPages) {
+		await page.goto(base + path, { waitUntil: 'networkidle' });
+		const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+		expect(over, `${path} overflows by ${over}px`).toBeLessThanOrEqual(0);
+	}
+});
+
+test('filled buttons keep an edge in forced-colours mode', async ({ page }) => {
+	await page.emulateMedia({ forcedColors: 'active' });
+	await page.goto(base + '/styleguide', { waitUntil: 'networkidle' });
+	const edge = await page.evaluate(() => {
+		const el = document.querySelector('[class~="bg-amber"]');
+		return el ? parseFloat(getComputedStyle(el).borderTopWidth) : -1;
+	});
+	expect(edge).toBeGreaterThan(0);
+});

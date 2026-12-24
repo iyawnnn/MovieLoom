@@ -14,6 +14,7 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter(),
+			output: { bundleStrategy: 'single' },
 			csp: { mode: 'auto', directives: cspDirectives() }
 		})
 	],

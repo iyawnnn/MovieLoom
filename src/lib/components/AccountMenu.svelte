@@ -1,15 +1,58 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
+	import { tick } from 'svelte';
 	import { authClient } from '../auth-client';
 	import Icon from '../ui/Icon.svelte';
 
 	let { user }: { user: { name: string; image: string | null } } = $props();
+	const menuId = $props.id();
 	let open = $state(false);
-	let root: HTMLDetailsElement | undefined = $state();
+	let root: HTMLDivElement | undefined = $state();
+	let trigger: HTMLButtonElement | undefined = $state();
 
 	const initial = $derived(user.name.trim().charAt(0).toUpperCase() || '?');
+	const items = () => [...(root?.querySelectorAll<HTMLElement>('[data-menu-item]') ?? [])];
+
+	async function show(last = false) {
+		open = true;
+		await tick();
+		const list = items();
+		(last ? list.at(-1) : list[0])?.focus();
+	}
+	function close(refocus = false) {
+		open = false;
+		if (refocus) trigger?.focus();
+	}
+	// Disclosure pattern: Tab walks the links, Escape closes and returns focus, arrows are a shortcut.
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && open) {
+			e.preventDefault();
+			close(true);
+			return;
+		}
+		if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+		if (e.target === trigger) {
+			if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+				e.preventDefault();
+				void show(e.key === 'ArrowUp');
+			}
+			return;
+		}
+		if (!open) return;
+		e.preventDefault();
+		const list = items();
+		const at = list.indexOf(document.activeElement as HTMLElement);
+		const next =
+			e.key === 'Home'
+				? 0
+				: e.key === 'End'
+					? list.length - 1
+					: (at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
+		list[next]?.focus();
+	}
 
 	async function signOut() {
+		close();
 		await authClient.signOut();
 		await invalidateAll();
 		await goto('/'); // eslint-disable-line svelte/no-navigation-without-resolve -- no base path
@@ -18,21 +61,30 @@
 
 <svelte:window
 	onclick={(e: MouseEvent) => {
-		if (open && root && !root.contains(e.target as Node)) open = false;
-	}}
-	onkeydown={(e: KeyboardEvent) => {
-		if (e.key === 'Escape' && open) {
-			open = false;
-			root?.querySelector('summary')?.focus();
-		}
+		if (open && root && !root.contains(e.target as Node)) close();
 	}}
 />
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- fixed internal routes, no base path -->
-<details bind:this={root} bind:open class="relative">
-	<summary
-		class="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-full border border-line-strong pr-1 pl-1 marker:hidden hover:bg-raised"
+<!-- The keydown handler only adds arrow-key shortcuts; every item is also reachable with Tab. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div
+	bind:this={root}
+	class="relative"
+	{onkeydown}
+	onfocusout={(e) => {
+		// Tab out of the menu closes it; focus moving to another item inside does not.
+		if (open && !root?.contains(e.relatedTarget as Node | null)) close();
+	}}
+>
+	<button
+		bind:this={trigger}
+		type="button"
+		aria-expanded={open}
+		aria-controls={open ? menuId : undefined}
 		aria-label="Account menu for {user.name}"
+		onclick={() => (open ? close() : void show())}
+		class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line-strong pr-1 pl-1 hover:bg-raised"
 	>
 		{#if user.image}
 			<img
@@ -48,29 +100,38 @@
 				{initial}
 			</span>
 		{/if}
-	</summary>
-	<div
-		class="absolute right-0 z-50 mt-2 grid w-52 gap-1 rounded-md border border-line-strong bg-raised p-2 shadow-lift"
-	>
-		<p class="truncate px-3 py-1 text-sm text-ink-muted">{user.name}</p>
-		<a
-			href="/library"
-			class="flex min-h-11 items-center gap-2 rounded-md px-3 no-underline hover:bg-surface"
+	</button>
+	{#if open}
+		<!-- Links and the button close the menu on activation (the layout survives navigation, so it would stay open). -->
+		<!-- svelte-ignore a11y_click_events_have_key_events -->
+		<div
+			id={menuId}
+			onclick={() => close()}
+			class="absolute right-0 z-50 mt-2 grid w-52 gap-1 rounded-md border border-line-strong bg-raised p-2 shadow-lift"
 		>
-			<Icon name="bookmark" size={18} /> Library
-		</a>
-		<a
-			href="/account"
-			class="flex min-h-11 items-center gap-2 rounded-md px-3 no-underline hover:bg-surface"
-		>
-			<Icon name="user" size={18} /> Account
-		</a>
-		<button
-			type="button"
-			onclick={signOut}
-			class="flex min-h-11 items-center rounded-md px-3 text-left hover:bg-surface"
-		>
-			Sign out
-		</button>
-	</div>
-</details>
+			<p class="truncate px-3 py-1 text-sm text-ink-muted">{user.name}</p>
+			<a
+				data-menu-item
+				href="/library"
+				class="flex min-h-11 items-center gap-2 rounded-md px-3 no-underline hover:bg-surface"
+			>
+				<Icon name="bookmark" size={18} /> Library
+			</a>
+			<a
+				data-menu-item
+				href="/account"
+				class="flex min-h-11 items-center gap-2 rounded-md px-3 no-underline hover:bg-surface"
+			>
+				<Icon name="user" size={18} /> Account
+			</a>
+			<button
+				data-menu-item
+				type="button"
+				onclick={signOut}
+				class="flex min-h-11 items-center rounded-md px-3 text-left hover:bg-surface"
+			>
+				Sign out
+			</button>
+		</div>
+	{/if}
+</div>

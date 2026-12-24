@@ -43,6 +43,11 @@ describe('Poster', () => {
 		expect(out).toContain('fetchpriority="high"');
 		expect(out).not.toContain('loading="lazy"');
 	});
+	it('a deferred poster asks for no image on the server but keeps a no-JavaScript fallback', () => {
+		const out = html(Poster, { film: film(1), defer: true });
+		expect(out.replace(/<noscript>[\s\S]*<\/noscript>/, '')).not.toContain('<img');
+		expect(out).toMatch(/<noscript>\s*<img[^>]+alt="Sample Film 1 \(2001\) poster"/);
+	});
 	it('falls back to a typographic placeholder with the title when posterUrl is null', () => {
 		const out = html(Poster, { film: film(2, { posterUrl: null }) });
 		expect(out).not.toContain('<img');

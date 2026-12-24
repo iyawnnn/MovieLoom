@@ -1,6 +1,6 @@
 <script lang="ts">
 	/** Index of the first card whose image waits for a scroll. */
-	const DEFER_FROM = 5;
+	const DEFER_FROM = 3;
 	import type { Shelf as ShelfData } from '../types';
 	import FilmCard from './FilmCard.svelte';
 	import IconButton from './IconButton.svelte';
