@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { classifyFilm, type TierContext, type TierInput } from '../../src/lib/server/policy/tier';
+import {
+	classifyFilm,
+	isAdult,
+	worstCert,
+	type TierContext,
+	type TierInput
+} from '../../src/lib/server/policy/tier';
 
 const ctx: TierContext = {
 	canon: new Map([
@@ -142,5 +148,50 @@ describe('certification canonicalization (security review)', () => {
 	it('keeps the bare-R behaviour: no evidence by itself, promoted only by other signals', () => {
 		expect(tier({ cert: 'R' })).toBe('B');
 		expect(tier({ cert: 'R', awards: 1 })).toBe('A');
+	});
+});
+
+describe('adult evidence from Wikidata (docs/TIERS.md)', () => {
+	const adult = ['class:Q599558 erotic film'];
+	it('an adult signal beats canon, awards, a clean rating and a distributor', () => {
+		expect(tier({ adultSignals: adult, awards: 9 })).toBe('C');
+		expect(tier({ adultSignals: adult, cert: 'PG', distributors: ['Studio One'] })).toBe('C');
+		expect(tier({ id: 'canon-ok', adultSignals: adult })).toBe('C');
+		expect(tier({ id: 'canon-mature', adultSignals: adult })).toBe('C');
+	});
+	it('missing or empty signals change nothing', () => {
+		expect(tier({ awards: 1 })).toBe('A');
+		expect(tier({ awards: 1, adultSignals: [] })).toBe('A');
+		expect(tier({ adultSignals: [] })).toBe('B');
+	});
+	it('a film promoted by an award without an all-ages rating is A but mature (hidden by default)', () => {
+		for (const cert of ['R', 'NR', null])
+			expect(classifyFilm(film({ cert, awards: 1 }), ctx)).toEqual({ tier: 'A', mature: true });
+		expect(classifyFilm(film({ cert: 'PG', awards: 1 }), ctx)).toEqual({
+			tier: 'A',
+			mature: false
+		});
+	});
+	it('a distributor alone never promotes a film with a bare R or NR', () => {
+		expect(tier({ cert: 'R', distributors: ['Studio One'] })).toBe('B');
+		expect(tier({ cert: 'NR', distributors: ['Studio One'] })).toBe('B');
+		expect(tier({ cert: null, distributors: ['Studio One'] })).toBe('A');
+	});
+	it('worstCert picks the most restrictive rating of several sources', () => {
+		expect(worstCert([])).toBeNull();
+		expect(worstCert([null, undefined])).toBeNull();
+		expect(worstCert(['PG', 'R'])).toBe('R');
+		expect(worstCert(['NR', 'R'])).toBe('R');
+		expect(worstCert(['NR', 'PG'])).toBe('PG'); // no rating never outweighs a real one
+		expect(worstCert(['NR'])).toBe('NR');
+		expect(worstCert(['PG', 'XYZ'])).toBe('XYZ');
+		expect(worstCert(['PG-13', 'r18', 'R'])).toBe('R-18');
+		expect(worstCert(['pg13'])).toBe('PG-13');
+	});
+	it('isAdult looks at rating, genre and signals', () => {
+		expect(isAdult({ cert: null, genres: [], adultSignals: [] })).toBe(false);
+		expect(isAdult({ cert: 'R18', genres: [] })).toBe(true);
+		expect(isAdult({ cert: null, genres: ['softcore pornography'] })).toBe(true);
+		expect(isAdult({ cert: null, genres: [], adultSignals: ['x'] })).toBe(true);
 	});
 });

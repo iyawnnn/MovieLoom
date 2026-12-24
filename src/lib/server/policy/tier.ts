@@ -8,14 +8,19 @@ export interface TierInput {
 	genres: string[];
 	/** Count of awards and nominations on Wikidata. */
 	awards: number;
-	/** Wikidata distributor/producer labels (P750/P272/P449). */
+	/** Wikidata distributor/producer ids (P750/P272); compared with TierContext.distributors, so both sides use the same kind of key. */
 	distributors: string[];
+	/**
+	 * Reasons this film must never be A (adult classes, adult-industry awards or companies; see ingest/evidence.ts).
+	 * Checked before canon, awards, ratings and distributors. Missing means none were seen, never that the film is safe.
+	 */
+	adultSignals?: string[];
 }
 
 export interface TierContext {
 	/** Curated canon keyed by film id; `mature` canon is A but hidden from default shelves. */
 	canon: ReadonlyMap<string, { mature: boolean }>;
-	/** Mainstream distributor labels, supplied from data rather than hardcoded. */
+	/** Mainstream distributor ids, derived from data (deriveMainstream) rather than hardcoded. */
 	distributors: ReadonlySet<string>;
 }
 
@@ -39,14 +44,33 @@ export function canonCert(cert: string | null | undefined): string | null {
 const ADULT_GENRE = /erotic|pornograph|sexploitation|softcore|hardcore|bomba|pink film/i;
 
 /**
+ * The most restrictive of several ratings (Trakt, Wikidata): adult, unrecognised, a bare R, allowed. "NR" and its
+ * spellings say "no rating", not "restricted", so they never outweigh a real rating from another source.
+ */
+export function worstCert(certs: Array<string | null | undefined>): string | null {
+	const rank = (c: string) =>
+		ADULT_CERT.has(c) ? 4 : ALLOWED_CERT.has(c) ? 0 : c === 'R' ? 2 : BARE_CERT.has(c) ? -1 : 3;
+	const list = certs.map(canonCert).filter((c): c is string => c !== null);
+	return list.sort((a, b) => rank(b) - rank(a))[0] ?? null;
+}
+
+/** True when anything we know says adult: rating, genre label, or an evidence signal. Used by classifyFilm and by the distributor derivation. */
+export function isAdult(film: Pick<TierInput, 'cert' | 'genres' | 'adultSignals'>): boolean {
+	const cert = canonCert(film.cert);
+	return (
+		(cert !== null && ADULT_CERT.has(cert)) ||
+		film.genres.some((g) => ADULT_GENRE.test(g)) ||
+		(film.adultSignals?.length ?? 0) > 0
+	);
+}
+
+/**
  * Discovery tier (feasibility 7.7, lab tierV2). Adult is checked first, so it beats
  * canon, awards, ratings and distributors alike.
  */
 export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; mature: boolean } {
 	const cert = canonCert(film.cert);
-	if ((cert !== null && ADULT_CERT.has(cert)) || film.genres.some((g) => ADULT_GENRE.test(g))) {
-		return { tier: 'C', mature: false };
-	}
+	if (isAdult(film)) return { tier: 'C', mature: false };
 	const canon = ctx.canon.get(film.id);
 	const mature = canon?.mature ?? false;
 	if (canon) return { tier: 'A', mature };
@@ -56,9 +80,13 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 	if (
 		film.awards > 0 ||
 		(cert !== null && ALLOWED_CERT.has(cert)) ||
-		film.distributors.some((d) => ctx.distributors.has(d))
+		// A company alone never promotes a film the rating calls mature (bare R/NR).
+		(!(cert !== null && BARE_CERT.has(cert)) &&
+			film.distributors.some((d) => ctx.distributors.has(d)))
 	) {
-		return { tier: 'A', mature };
+		// Evidence says "not adult", not "for everyone": unless a recognised all-ages rating vouches for it, a film that
+		// got in without canon (an award, a bare R/NR, no rating at all) is hidden from default shelves.
+		return { tier: 'A', mature: !(cert !== null && ALLOWED_CERT.has(cert)) };
 	}
 	return { tier: 'B', mature: false };
 }

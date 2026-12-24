@@ -1,0 +1,74 @@
+# Discovery tiers and the evidence behind them
+
+Written 2026-12-24 (branch `v2`). Code: `src/lib/server/policy/tier.ts` (rules), `src/lib/server/ingest/evidence.ts` (Wikidata evidence), `src/lib/server/enrich/tiers.ts` (applies the rules), entry points `scripts/ingest/evidence.ts` and `pnpm enrich:tiers` (`--dry-run` available).
+
+## 1. What the tiers mean
+
+| Tier               | Meaning                                                                                                                                                                                                                                                                                | Where it shows                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A                  | We hold positive evidence that the film is not adult content                                                                                                                                                                                                                           | shelves, For you, similar, the AI companion           |
+| B                  | Nothing we can vouch for, nothing against it either                                                                                                                                                                                                                                    | search and direct link only                           |
+| C                  | An adult signal from any source                                                                                                                                                                                                                                                        | never shown, not even in search                       |
+| mature (flag on A) | A is "not adult", not "for everyone": canon films the owner marks mature, and any non-canon film promoted without a recognised all-ages rating (a bare `R`, `NR`, or no rating at all). A real rating from any source (G, PG, PG-13, R-13, R-16, SPG) vouches; `NR` never outweighs it | hidden by default, shown only when the viewer opts in |
+
+Fail closed: no evidence means B, never A. Adult is checked first, before canon, awards, ratings and companies.
+
+## 2. Rules, in order (`classifyFilm`)
+
+1. **Adult signal gives C**: an adult rating (NC-17, R-18, X, XXX), an adult genre label, or any `adultSignals` entry from the evidence table. Beats canon.
+2. Canon gives A (with the canon row's own `mature` flag).
+3. A rating we do not recognise gives B, whatever else is true.
+4. Otherwise A when one of: at least one usable award or nomination; an allowed rating (G, PG, PG-13, R-13, R-16, SPG); a company from the derived mainstream set (off, see section 5). A company alone never promotes a film rated bare `R` or `NR`.
+5. Everything else is B.
+
+The rating used is the most restrictive of the Trakt pointer (`films.src.cert`, policy evidence only, never text) and the Wikidata ratings (`worstCert`): adult, then unrecognised, then `R`, then other bare ratings, then allowed. A conflict can therefore only lower a film, never raise it.
+
+## 3. Evidence stored (`film_evidence`, migration `0003_film_evidence`)
+
+One row per film that was looked up (QID films only; no new films are ever added). Each list holds at most 40 `{id, label}` pairs (Wikidata QID and English label), plus `fetched_at`. About 370 kB for 1,654 films.
+
+| Column          | Wikidata                                                                                                                                                                                                                                                                                                                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `awards`        | P166 award received                                                                                                                                                                                                                                                                                                                        |
+| `nominations`   | P1411 nominated for                                                                                                                                                                                                                                                                                                                        |
+| `distributors`  | P750                                                                                                                                                                                                                                                                                                                                       |
+| `producers`     | P272                                                                                                                                                                                                                                                                                                                                       |
+| `ratings`       | P1657 content rating                                                                                                                                                                                                                                                                                                                       |
+| `adult_classes` | P136 genre or P31 instance of, when that class is (a subclass of, `P279*`) one of: pornography Q291, pornographic film Q185529, erotic film Q599558, pink film Q1194365, hardcore Q1777448, softcore Q2000136, sex film Q2275499, sexploitation film Q2292320, erotic thriller Q2439025, sex comedy Q2991560, erotic drama film Q116456830 |
+
+A film with no row has not been checked: it counts as having no evidence (not as safe). A row whose jsonb is malformed is rejected whole (`readEvidence` returns null): it promotes nothing.
+
+**Adult labels.** An award, company or rating whose English label matches the adult-word pattern in `evidence.ts` (`ADULT_LABEL`: sex-, porn, erotic, xxx, AVN, XRCO, XBIZ, hardcore, softcore, adult film/video, Hot d'Or, FANY, pink film, bomba, NC-17, R-18, the brand Vivamax) is an adult signal and is not counted as an award. The pattern is deliberately broad: a false positive only keeps a film in B or C. It is a fixed word list, not a list of films. An award without an English label cannot be checked and does not count.
+
+**Refreshing.** `scripts/ingest/evidence.ts` (add the `ingest:evidence` script line to package.json, same form as `ingest:canon`) looks up films that have no row yet; `--stale-days N` refreshes older rows. Serial, contact User-Agent (`UA_CONTACT`), the shared 150/min limiter, batches of at most 100 QIDs in one `VALUES` list, a hard `--max-queries` ceiling per run, a halved retry when WDQS answers HTTP 500. Each run writes a `job_runs` row (`ingest:evidence`). Wikidata data is CC0.
+
+## 4. What it changed on the dev database (2026-12-24)
+
+|                                       | Before | After           |
+| ------------------------------------- | ------ | --------------- |
+| Tier A                                | 121    | 202             |
+| Tier B                                | 1,522  | 1,441           |
+| Tier C                                | 11     | 11 (same films) |
+| A and visible by default (not mature) | 120    | 120             |
+| A and hidden by default (mature)      | 1      | 82              |
+
+81 films moved B to A, all on awards or nominations (none on a company or a rating). None has an all-ages rating, so all 81 are A but hidden by default (opt-in): the default pool did not grow, the opt-in pool did (121 to 202). `docs/TIER-REVIEW.md` lists the 82 hidden films for owner review; adding a canon row with `mature = false` is the way to show one by default. 0 films moved A to C, 0 A to B. Benchmark PH: 78 to 80 in A; INTL: 30 to 86.
+
+Why the rest of B stays B (1,441, of which 1,419 are Philippine): they are mostly stubs. 839 of the 1,522 had no genre, 313 had no year, Wikidata holds no award for them, and only 60 films have a Wikidata rating. This is genuine absence of evidence, not a data gap we can close with more queries.
+
+## 5. Companies are not used (decision for the owner)
+
+`deriveMainstream` derives a clean company set from our own data: a company qualifies when at least 4 of its films are vouched by something else (canon, an award, an allowed rating), at least half of all its films in the catalog are vouched, none of its films shows an adult signal, and its label is readable. The input contains no company evidence, so it cannot feed itself. It is wired behind `assignTiers(db, { companies: true })` and is **off** because the result is not safe enough:
+
+- At the safe thresholds it admits about 16 companies (international studios and Netflix) and promotes about 10 more films, some only through Netflix. Half of Netflix's films in the catalog are bare `R`/`NR`.
+- The companies that would matter for Philippine cinema do not qualify, correctly: Star Cinema (35 of 218 vouched), GMA Pictures (5 of 38), Regal (2 of 103), VIVA Films (5 of 69), ABS-CBN (1 of 32). Lowering the share to admit Star Cinema (about 0.15) also admits others and adds about 160 films, chosen by where the line falls, not by evidence. Studios with mixed catalogues (VIVA, Regal) cannot be separated from their adult arms with the signals Wikidata gives us.
+- The lab's own list left VIVA out for the same reason. No studio name is hardcoded here.
+
+If the owner wants more films, the safe route is a canon row per film (or per studio decision made by a person), not a lower threshold.
+
+## 6. Known limits
+
+- An adult film with no Wikidata genre, rating or award label and no award is simply B, never A. A film that wins an award and is adult but carries none of the signals above would be A. Not seen in the data, but not impossible; the hand review in the PR notes lists what to look at.
+- `NR` (unrated) films promoted by an award are flagged mature (hidden by default), because nothing vouches that they suit every viewer.
+- "International Submission to the Academy Awards" counts as an award (65 films carry it, 14 of the 81 promotions rest only on it). It is a national selection, not a win.
+- Evidence is a snapshot. Re-run `ingest:evidence --stale-days 30` then `pnpm enrich:tiers`; a new adult signal moves a film to C and is reported as an A to C alert.

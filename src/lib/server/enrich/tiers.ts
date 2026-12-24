@@ -1,10 +1,18 @@
-// CP-06: apply classifyFilm to every film from stored evidence. Evidence available today: canon rows, Wikidata genres
-// and the Trakt certification pointer (films.src.cert). Awards and distributors are not stored yet, so they count as none
-// (a known gap: PROGRESS.md CP-04/05/06). A film whose src.tier.source is 'curated' is never touched.
-import { inArray, sql } from 'drizzle-orm';
+// CP-06: apply classifyFilm to every film from stored evidence: canon rows, Wikidata genres, the Trakt certification pointer
+// (films.src.cert) and the Wikidata evidence in film_evidence (docs/TIERS.md). A film without a usable evidence row counts as
+// having none. A film whose src.tier.source is 'curated' is never touched.
+import { eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
-import { classifyFilm, type Tier } from '../policy/tier';
+import { adultSignals, awardCount, deriveMainstream, readEvidence } from '../ingest/evidence';
+import {
+	canonCert,
+	classifyFilm,
+	isAdult,
+	worstCert,
+	type Tier,
+	type TierInput
+} from '../policy/tier';
 
 type Src = { cert?: { value?: unknown }; tier?: { source?: string } };
 
@@ -14,9 +22,20 @@ export type TierReport = {
 	skippedCurated: number;
 	/** FR-D5: a downgrade from A to C needs an admin alert. */
 	aToC: string[];
+	/** Not an alert, but worth a look: a film lost A because a rating or evidence now conflicts. */
+	aToB: string[];
+	/** Films that gained A in this run (tier B to A). */
+	bToA: string[];
 };
 
-export async function assignTiers(db: Db, o: { now: () => Date }): Promise<TierReport> {
+// Same list as policy/tier.ts; only used to decide which films vouch for a company.
+const ALLOWED = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
+
+/** `dryRun` computes and reports every move without writing any. */
+export async function assignTiers(
+	db: Db,
+	o: { now: () => Date; dryRun?: boolean; companies?: boolean }
+): Promise<TierReport> {
 	const canon = new Map(
 		(await db.select({ id: s.canon.filmId, mature: s.canon.mature }).from(s.canon)).map((c) => [
 			c.id,
@@ -29,44 +48,72 @@ export async function assignTiers(db: Db, o: { now: () => Date }): Promise<TierR
 			genres: s.films.genres,
 			src: s.films.src,
 			tier: s.films.tier,
-			mature: s.films.mature
+			mature: s.films.mature,
+			evidence: s.filmEvidence
 		})
-		.from(s.films);
+		.from(s.films)
+		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id));
 	const report: TierReport = {
 		distribution: { A: 0, B: 0, C: 0 },
 		changed: 0,
 		skippedCurated: 0,
-		aToC: []
+		aToC: [],
+		aToB: [],
+		bToA: []
 	};
+	// Inputs first: mainstream companies are derived from the whole catalog before any film is classified.
+	const inputs = new Map<string, { input: TierInput; companies: string[] }>();
+	const forCompanies: Parameters<typeof deriveMainstream>[0] = [];
+	for (const f of rows) {
+		const value = (f.src as Src).cert?.value;
+		const ev = f.evidence ? readEvidence(f.evidence) : null; // garbage evidence is treated as none
+		const cert = worstCert([
+			typeof value === 'string' ? value : null,
+			...(ev?.ratings.map((r) => r.label) ?? [])
+		]);
+		const input: TierInput = {
+			id: f.id,
+			cert,
+			genres: f.genres,
+			awards: ev ? awardCount(ev) : 0,
+			distributors: [],
+			adultSignals: ev ? adultSignals(ev) : []
+		};
+		const companies = ev ? [...ev.distributors, ...ev.producers] : [];
+		const c = canonCert(cert);
+		inputs.set(f.id, { input, companies: companies.map((x) => x.id) });
+		forCompanies.push({
+			vouched: canon.has(f.id) || input.awards > 0 || (c !== null && ALLOWED.has(c)),
+			adult: isAdult(input),
+			companies
+		});
+	}
+	// Off by default: no data-derived company set was safe enough to promote on its own (docs/TIERS.md section 5).
+	const mainstream = o.companies ? deriveMainstream(forCompanies) : new Set<string>();
 	const moves = new Map<string, { ids: string[]; tier: Tier; mature: boolean }>();
 	for (const f of rows) {
-		const src = f.src as Src;
-		if (src.tier?.source === 'curated') {
+		if ((f.src as Src).tier?.source === 'curated') {
 			report.skippedCurated++;
 			report.distribution[f.tier]++;
 			continue;
 		}
-		const value = src.cert?.value;
+		const { input, companies } = inputs.get(f.id)!;
 		const next = classifyFilm(
-			{
-				id: f.id,
-				cert: typeof value === 'string' ? value : null,
-				genres: f.genres,
-				awards: 0,
-				distributors: []
-			},
-			{ canon, distributors: new Set() }
+			{ ...input, distributors: companies },
+			{ canon, distributors: mainstream }
 		);
 		report.distribution[next.tier]++;
 		if (next.tier === f.tier && next.mature === f.mature) continue;
 		report.changed++;
 		if (f.tier === 'A' && next.tier === 'C') report.aToC.push(f.id);
+		if (f.tier === 'A' && next.tier === 'B') report.aToB.push(f.id);
+		if (f.tier === 'B' && next.tier === 'A') report.bToA.push(f.id);
 		const k = `${next.tier}${next.mature}`;
 		moves.set(k, moves.get(k) ?? { ids: [], tier: next.tier, mature: next.mature });
 		moves.get(k)!.ids.push(f.id);
 	}
 	const mark = JSON.stringify({ tier: { source: 'rule', at: o.now().toISOString() } });
-	for (const m of moves.values())
+	for (const m of o.dryRun ? [] : moves.values())
 		for (let i = 0; i < m.ids.length; i += 500)
 			await db
 				.update(s.films)

@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { assignTiers } from '../../src/lib/server/enrich/tiers';
@@ -14,7 +14,7 @@ const get = async (id: string) => (await db.select().from(s.films).where(eq(s.fi
 
 beforeEach(async () => {
 	await db.delete(s.canon);
-	await db.delete(s.films);
+	await db.delete(s.films); // cascades to film_evidence
 });
 
 it('puts canon in A with its mature flag, a clean rating in A, no evidence in B', async () => {
@@ -70,4 +70,140 @@ it('reports A to C changes and changes nothing on a second run', async () => {
 	expect(r1.changed).toBe(1);
 	const r2 = await assignTiers(db, { now });
 	expect(r2).toMatchObject({ changed: 0, aToC: [] });
+});
+
+describe('Wikidata evidence (film_evidence)', () => {
+	const evidence = (filmId: string, over: Partial<typeof s.filmEvidence.$inferInsert> = {}) =>
+		db.insert(s.filmEvidence).values({ filmId, ...over });
+	const award = [{ id: 'Q10', label: 'FAMAS Award for Best Picture' }];
+
+	beforeEach(async () => {
+		await db.delete(s.filmEvidence);
+	});
+
+	it('promotes on a real award, and not on a film nobody looked up', async () => {
+		await film('Q1');
+		await film('Q2');
+		await evidence('Q1', { awards: award });
+		const r = await assignTiers(db, { now });
+		expect(r.bToA).toEqual(['Q1']);
+		expect([(await get('Q1')).tier, (await get('Q2')).tier]).toEqual(['A', 'B']);
+	});
+
+	it('an adult signal sends even a canon, awarded film to C and reports A to C', async () => {
+		await film('Q1', { tier: 'A' });
+		await db
+			.insert(s.canon)
+			.values({ filmId: 'Q1', reason: 'r', sourceUrl: 'https://en.wikipedia.org/x' });
+		await evidence('Q1', {
+			awards: award,
+			adultClasses: [{ id: 'Q599558', label: 'erotic film' }]
+		});
+		const r = await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('C');
+		expect(r.aToC).toEqual(['Q1']);
+	});
+
+	it('an adult-industry award or company is a signal, not evidence', async () => {
+		await film('Q1');
+		await film('Q2');
+		await evidence('Q1', { awards: [{ id: 'Q11', label: 'AVN Award for Best Film' }] });
+		await evidence('Q2', {
+			awards: award,
+			producers: [{ id: 'Q12', label: 'Vivamax' }]
+		});
+		await assignTiers(db, { now });
+		expect([(await get('Q1')).tier, (await get('Q2')).tier]).toEqual(['C', 'C']);
+	});
+
+	it('an unlabelled award cannot be vetted and promotes nothing', async () => {
+		await film('Q1');
+		await evidence('Q1', { awards: [{ id: 'Q10', label: '' }] });
+		await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('B');
+	});
+
+	it.each([
+		['not an array', { awards: 'oops' }],
+		['entries without a label', { awards: [{ id: 'Q10' }] }],
+		['a bad id', { nominations: [{ id: 'x', label: 'Oscar' }] }]
+	])('garbage evidence (%s) promotes nothing', async (_n, over) => {
+		await film('Q1');
+		await evidence('Q1', { awards: award, ...over });
+		const r = await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('B');
+		expect(r.bToA).toEqual([]);
+	});
+
+	it('an R-rated award winner is A but mature, so default shelves still hide it', async () => {
+		await film('Q1', { src: cert('R') });
+		await evidence('Q1', { awards: award });
+		await assignTiers(db, { now });
+		expect(await get('Q1')).toMatchObject({ tier: 'A', mature: true });
+	});
+
+	it('a Wikidata rating that conflicts with the Trakt one wins when it is stricter', async () => {
+		await film('Q1', { tier: 'A', src: cert('PG') });
+		await evidence('Q1', { ratings: [{ id: 'Q20', label: 'NC-17' }] });
+		const r = await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('C');
+		expect(r.aToC).toEqual(['Q1']);
+	});
+
+	it('a Wikidata PG rating counts as rating evidence', async () => {
+		await film('Q1');
+		await evidence('Q1', { ratings: [{ id: 'Q20', label: 'PG' }] });
+		await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('A');
+	});
+
+	it('never promotes on a company unless asked, and then only a derived, clean one', async () => {
+		const co = [{ id: 'Q50', label: 'Big Studio' }];
+		for (let i = 0; i < 4; i++) {
+			await film(`V${i}`);
+			await evidence(`V${i}`, { awards: award, distributors: co });
+		}
+		await film('Q1');
+		await evidence('Q1', { distributors: co });
+		await assignTiers(db, { now });
+		expect((await get('Q1')).tier).toBe('B');
+		await assignTiers(db, { now, companies: true });
+		expect((await get('Q1')).tier).toBe('A');
+		await film('Bad');
+		await evidence('Bad', {
+			distributors: co,
+			adultClasses: [{ id: 'Q599558', label: 'erotic film' }]
+		});
+		await assignTiers(db, { now, companies: true });
+		expect((await get('Q1')).tier).toBe('B'); // one adult film disqualifies the company
+	});
+
+	it('dryRun reports the moves and writes nothing', async () => {
+		await film('Q1');
+		await evidence('Q1', { awards: award });
+		const r = await assignTiers(db, { now, dryRun: true });
+		expect(r.bToA).toEqual(['Q1']);
+		expect((await get('Q1')).tier).toBe('B');
+	});
+
+	it('is idempotent with evidence in place', async () => {
+		await film('Q1');
+		await film('Q2');
+		await evidence('Q1', { awards: award });
+		await evidence('Q2', { adultClasses: [{ id: 'Q599558', label: 'erotic film' }] });
+		await assignTiers(db, { now });
+		expect(await assignTiers(db, { now })).toMatchObject({
+			changed: 0,
+			aToC: [],
+			aToB: [],
+			bToA: []
+		});
+	});
+
+	it('deleting a film deletes its evidence', async () => {
+		await film('Q1');
+		await evidence('Q1', { awards: award });
+		await db.delete(s.films);
+		expect(await db.select().from(s.filmEvidence)).toEqual([]);
+	});
 });

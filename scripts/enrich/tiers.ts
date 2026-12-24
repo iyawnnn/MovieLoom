@@ -5,7 +5,11 @@ import { connect } from '../ingest/lib';
 import { recordRun } from './lib';
 
 const db = connect();
-const r = await assignTiers(db, { now: () => new Date() });
-await recordRun(db, 'enrich:tiers', 'succeeded', { ...r, aToC: r.aToC.slice(0, 50) });
-console.log(JSON.stringify(r));
+const dryRun = process.argv.includes('--dry-run');
+const r = await assignTiers(db, { now: () => new Date(), dryRun });
+const brief = { ...r, aToC: r.aToC.slice(0, 50), aToB: r.aToB.slice(0, 50), bToA: r.bToA.length };
+if (!dryRun) await recordRun(db, 'enrich:tiers', 'succeeded', brief);
+console.log(JSON.stringify({ dryRun, ...brief }));
+if (r.aToB.length)
+	console.log(`NOTE: ${r.aToB.length} film(s) moved from A to B (conflicting rating or evidence)`);
 if (r.aToC.length) console.log(`ALERT (FR-D5): ${r.aToC.length} film(s) moved from A to C`);

@@ -202,6 +202,36 @@ export const canon = pgTable('canon', {
 	addedAt: timestamp('added_at', { withTimezone: true }).defaultNow().notNull()
 });
 
+/**
+ * Tier evidence from Wikidata (docs/TIERS.md). One row per film that was looked up; each list holds `{id, label}`
+ * pairs (QID + English label). A film with no row has not been checked, which never counts as evidence.
+ */
+export const filmEvidence = pgTable('film_evidence', {
+	filmId: text('film_id')
+		.primaryKey()
+		.references(() => films.id, { onDelete: 'cascade' }),
+	awards: jsonb('awards')
+		.notNull()
+		.default(sql`'[]'::jsonb`),
+	nominations: jsonb('nominations')
+		.notNull()
+		.default(sql`'[]'::jsonb`),
+	distributors: jsonb('distributors')
+		.notNull()
+		.default(sql`'[]'::jsonb`),
+	producers: jsonb('producers')
+		.notNull()
+		.default(sql`'[]'::jsonb`),
+	ratings: jsonb('ratings')
+		.notNull()
+		.default(sql`'[]'::jsonb`),
+	/** Genre or instance-of classes that are (a subclass of) an adult class: erotic, pornographic, sexploitation ... */
+	adultClasses: jsonb('adult_classes')
+		.notNull()
+		.default(sql`'[]'::jsonb`),
+	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
+});
+
 export const related = pgTable(
 	'related',
 	{
