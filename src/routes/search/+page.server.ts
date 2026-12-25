@@ -3,11 +3,12 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { searchAll, type SearchResult } from '#lib/server/catalog/index.ts';
 import { findFranchises, type FranchiseHit } from '#lib/server/franchise/queries.ts';
-import { applyCache } from '#lib/seo.ts';
+import { applyCache, catalogOptions } from '#lib/seo.ts';
 
 const PAGE = 24;
 
 export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders }) => {
+	const o = catalogOptions(cookies);
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	const page = Math.min(Math.max(Math.trunc(Number(url.searchParams.get('page'))) || 1, 1), 20);
 	let result: SearchResult = { query: null, films: [], people: [], series: [], strong: false };
@@ -27,12 +28,17 @@ export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders })
 		}
 	}
 	const hasMore = result.films.length > PAGE;
-	applyCache(setHeaders, locals, { includeMature: cookies.get('ml_mature') === '1' }, failed);
+	applyCache(setHeaders, locals, o, failed);
 	return {
 		q,
 		page,
 		hasMore,
-		films: result.films.slice(0, PAGE),
+		// Titles the viewer asked for are listed, but Mature artwork stays out of the shared cache unless they opted in.
+		films: result.films
+			.slice(0, PAGE)
+			.map((f) =>
+				f.mature && !o.includeMature ? { ...f, posterUrl: null, backdropUrl: null } : f
+			),
 		people: result.people,
 		series: result.series,
 		franchises,

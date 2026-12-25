@@ -27,8 +27,10 @@
 			null
 	);
 	const view = $derived(arrange(f.entries, { order, moviesOnly, continuity }));
-	const next = $derived(nextUnwatched(view.items));
-	const done = $derived(progress(view.items));
+	// Progress counts every film in the collection, whatever view is open; "next" follows the order on screen.
+	const next = $derived(nextUnwatched([...view.items, ...view.unplaced]));
+	const done = $derived(progress(f.entries.filter((e) => e.type === 'film')));
+	const alternates = $derived(f.continuities.filter((c) => !c.canon).map((c) => c.key));
 	const groupNames = $derived(Object.fromEntries(f.groups.map((g) => [g.key, g.name])));
 	const continuityNames = $derived(
 		f.continuities.length > 1 ? Object.fromEntries(f.continuities.map((c) => [c.key, c.name])) : {}
@@ -108,7 +110,12 @@
 </header>
 
 <div class="page-x grid gap-6 py-6 md:py-8">
-	<section aria-label="Viewing options" class="grid gap-4">
+	<section
+		aria-label="Viewing options"
+		class="grid gap-4"
+		data-sveltekit-noscroll
+		data-sveltekit-keepfocus
+	>
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 			<nav
 				aria-label="Viewing order"
@@ -189,7 +196,9 @@
 						style:width="{Math.round((done.watched / done.total) * 100)}%"
 					></div>
 				</div>
-				{#if !next}<p class="text-sm text-ink-muted">You have watched them all.</p>{/if}
+				{#if done.watched === done.total}<p class="text-sm text-ink-muted">
+						You have watched them all.
+					</p>{/if}
 			</div>
 			{#if next?.film}
 				<div class="flex items-center gap-3">
@@ -223,6 +232,7 @@
 				groups={order === 'release' ? groupNames : {}}
 				{next}
 				{continuityNames}
+				{alternates}
 			/>
 		{/if}
 		{#if view.unplaced.length}

@@ -10,7 +10,8 @@
 		numbered = 'index',
 		groups = {},
 		next = null,
-		continuityNames = {}
+		continuityNames = {},
+		alternates = []
 	}: {
 		items: TimelineEntry[];
 		numbered?: 'index' | 'story' | 'none';
@@ -20,6 +21,8 @@
 		next?: TimelineEntry | null;
 		/** Continuity key to name; entries of a continuity are labelled when this is given. */
 		continuityNames?: Record<string, string>;
+		/** Continuity keys that are not part of the main canon: entries get a visible label. */
+		alternates?: string[];
 	} = $props();
 
 	// A heading appears when the group differs from the last entry that had one (shorts and series often carry none).
@@ -55,6 +58,7 @@
 	{#each rows as { e, i, n, isNext, heading } (e.position)}
 		{#if heading}
 			<li
+				role="presentation"
 				class="col-span-full mt-4 list-none border-b border-accent-deep pb-1.5 text-lg font-bold text-ink first:mt-0"
 			>
 				{heading}
@@ -104,21 +108,20 @@
 				{#if e.type !== 'film' && e.film}
 					<span class="{badge} bottom-1.5 left-1.5 h-6 text-ink-muted">{TYPE_LABEL[e.type]}</span>
 				{/if}
-				{#if isNext}
-					<span
-						class="absolute inset-x-0 -bottom-3 mx-auto w-fit rounded-full bg-accent-deep px-2.5 py-0.5 text-xs font-bold text-accent-ink"
-					>
-						Next up
-					</span>
-				{/if}
 			</div>
-			<div class="min-w-0 {isNext ? 'pt-2' : ''}">
+			<div class="min-w-0">
+				{#if isNext}<p class="text-xs font-bold text-accent-strong">Next up</p>{/if}
 				<p class="text-sm leading-snug font-semibold [overflow-wrap:anywhere] text-ink">
 					{e.title}
 				</p>
 				<p class="text-xs text-ink-muted">
 					{e.year ?? 'Year unknown'}{#if e.film?.mature}, Mature{/if}
 				</p>
+				{#if e.continuity && alternates.includes(e.continuity)}
+					<p class="mt-1 w-fit rounded-sm border border-line-strong px-1.5 text-xs text-ink">
+						Alternate continuity
+					</p>
+				{/if}
 				{#if e.continuity && continuityNames[e.continuity]}
 					<p class="mt-0.5 text-xs text-ink-muted">{continuityNames[e.continuity]}</p>
 				{/if}

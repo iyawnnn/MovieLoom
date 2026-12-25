@@ -5,8 +5,8 @@
 
 	let { query = '' }: { query?: string } = $props();
 
-	// svelte-ignore state_referenced_locally
-	let text = $state(query);
+	// Writable derived: follows the page's query on back and forward, and is the typed text in between.
+	let text = $derived(query);
 	let items = $state<SuggestItem[]>([]);
 	let open = $state(false);
 	let loading = $state(false);
@@ -79,6 +79,9 @@
 		if (e.key === 'Escape') {
 			open = false;
 			active = -1;
+		} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') && loading) {
+			// The list on screen belongs to an earlier keystroke; wait for the answer (Enter still submits the typed text).
+			if (e.key !== 'Enter') e.preventDefault();
 		} else if (e.key === 'ArrowDown' && rows.length) {
 			e.preventDefault();
 			open = true;
@@ -147,6 +150,9 @@
 			aria-label="Suggestions"
 			class="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(30rem,70dvh)] overflow-auto rounded-xl border border-line-strong bg-surface py-1 shadow-lift lg:left-auto lg:w-[28rem]"
 		>
+			{#if loading}
+				<li role="presentation" class="px-3 py-2 text-sm text-ink-muted">Searching…</li>
+			{/if}
 			{#each rows as row, i (row.kind + row.id)}
 				{#if row.group}
 					<li role="presentation" class="px-3 pt-3 pb-1 text-xs font-bold text-ink-muted">
@@ -162,7 +168,7 @@
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
-					class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 aria-selected:bg-raised {isAll(
+					class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 aria-selected:bg-raised aria-selected:shadow-[inset_3px_0_0_var(--color-accent)] {isAll(
 						i
 					)
 						? 'mt-1 border-t border-line font-semibold text-accent-strong'
@@ -203,7 +209,9 @@
 						</span>
 					{/if}
 					<span class="grid min-w-0 flex-1">
-						<span class="truncate {isAll(i) ? '' : 'font-semibold text-ink'}">{row.label}</span>
+						<span class="truncate {isAll(i) ? '' : 'font-semibold text-ink'}">
+							{#if !isAll(i)}<span class="sr-only">{KIND_LABEL[row.kind]}: </span>{/if}{row.label}
+						</span>
 						{#if row.detail}
 							<span class="truncate text-xs text-ink-muted">
 								{row.detail}
@@ -212,6 +220,7 @@
 					</span>
 					{#if !isAll(i) && row.kind !== 'film'}
 						<span
+							aria-hidden="true"
 							class="shrink-0 rounded-full border border-line-strong px-2 text-xs text-ink-muted"
 						>
 							{KIND_LABEL[row.kind]}
@@ -219,9 +228,6 @@
 					{/if}
 				</li>
 			{/each}
-			{#if loading}
-				<li role="presentation" class="px-3 py-2 text-sm text-ink-muted">Searching…</li>
-			{/if}
 		</ul>
 	{/if}
 	<span class="sr-only" role="status">

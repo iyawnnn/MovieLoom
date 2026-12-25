@@ -60,7 +60,7 @@
 	html {
 		background: var(--color-canvas);
 		-webkit-text-size-adjust: 100%;
-		scroll-padding-top: 5rem;
+		scroll-padding-top: 7.5rem;
 	}
 	body {
 		background: var(--color-canvas);

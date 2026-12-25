@@ -239,7 +239,7 @@
 
 	<!-- Docked: stays in reach while the replies scroll, above the phone nav bar. -->
 	<form
-		class="composer sticky bottom-14 z-10 -mx-4 grid gap-2 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-sm lg:bottom-0"
+		class="composer sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 grid gap-2 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-sm lg:bottom-0"
 		onsubmit={(e) => {
 			e.preventDefault();
 			void send(text);
@@ -259,7 +259,7 @@
 				autocomplete="off"
 				placeholder="English or Taglish, for example: gusto ko ng kilig na movie"
 				aria-describedby="ask-help"
-				class="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted"
+				class="max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted"
 				onkeydown={(e) => {
 					if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
 						e.preventDefault();

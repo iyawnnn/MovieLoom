@@ -68,10 +68,10 @@
 	</h1>
 	{#if data.q.length >= 2 && !data.failed && !nothing}
 		<p class="mt-1 text-sm text-ink-muted" role="status">
-			{data.films.length}{data.hasMore ? '+' : ''}
-			{data.films.length === 1 ? 'film' : 'films'} on this page{data.franchises.length ||
-			data.people.length ||
-			data.series.length
+			{data.films.length}
+			{data.films.length === 1 ? 'film' : 'films'} on this page{data.hasMore
+				? ', more on the next'
+				: ''}{data.franchises.length || data.people.length || data.series.length
 				? ', plus matching collections or people'
 				: ''}.
 		</p>

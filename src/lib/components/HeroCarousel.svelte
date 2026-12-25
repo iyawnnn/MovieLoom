@@ -58,14 +58,14 @@
 <section
 	aria-roledescription="carousel"
 	aria-label="Featured films"
-	class="relative isolate flex h-[max(30rem,calc(100dvh-10.5rem))] items-center overflow-hidden sm:h-[min(46rem,88dvh)] sm:min-h-[34rem]"
+	class="relative isolate flex min-h-[max(30rem,calc(100dvh-10.5rem))] items-center overflow-hidden sm:h-[min(46rem,88dvh)] sm:min-h-[34rem]"
 	onmouseenter={() => (paused = true)}
 	onmouseleave={() => (paused = false)}
 	onfocusin={() => (paused = true)}
 	onfocusout={() => (paused = false)}
 >
 	{#each films as f, i (f.id)}
-		{#if f.backdropUrl && !broken[f.id] && Math.abs(i - index) <= 1}
+		{#if f.backdropUrl && !broken[f.id] && [0, 1, films.length - 1].includes(Math.abs(i - index))}
 			<img
 				src={f.backdropUrl}
 				alt=""
@@ -111,7 +111,6 @@
 			{#if films.length > 1}
 				<button
 					type="button"
-					aria-pressed={stopped}
 					onclick={() => (stopped = !stopped)}
 					class="inline-flex min-h-11 items-center text-sm font-semibold text-ink/80 hover:text-ink"
 				>
@@ -132,7 +131,9 @@
 			{/if}
 			{#if meta}<p class="text-base font-semibold text-ink">{meta}</p>{/if}
 			{#if film.overview}
-				<p class="max-w-[62ch] text-lg leading-relaxed font-light text-ink/90 md:text-xl">
+				<p
+					class="line-clamp-4 max-w-[62ch] text-lg leading-relaxed font-light text-ink/90 md:line-clamp-none md:text-xl"
+				>
 					{film.overview}
 				</p>
 			{/if}
@@ -164,7 +165,7 @@
 		</div>
 
 		{#if film.cast.length}
-			<div class="hidden items-center gap-3 sm:flex">
+			<div class="hidden items-center gap-3 xl:flex">
 				<p class="text-sm font-bold text-ink">Actors ({film.castTotal})</p>
 				<ul class="flex items-center gap-2">
 					{#each film.cast as name (name)}

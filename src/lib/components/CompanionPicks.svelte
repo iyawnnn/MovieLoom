@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import type { CompanionPick } from '../../routes/api/companion/types';
 	import { loginHref, postLibrary } from '../library-client';
@@ -17,14 +16,15 @@
 	}
 	let marks = $state<Record<string, Mark>>({});
 	let busy = $state<string | null>(null);
-	let problem = $state<{ id: string; text: string } | null>(null);
+	let problem = $state<{ id: string; text: string; login?: boolean } | null>(null);
 	const mark = (id: string): Mark => marks[id] ?? { saved: false, watched: false, eventId: null };
 
-	// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path
-	const needLogin = () => goto(loginHref(page.url.pathname, page.url.search));
+	// Signing in leaves the page, which would drop the conversation: say so inline instead of navigating.
+	const needLogin = (id: string) =>
+		(problem = { id, text: 'Sign in to keep a library.', login: true });
 
 	async function act(id: string, body: Record<string, unknown>, next: Mark) {
-		if (!page.data.user) return needLogin();
+		if (!page.data.user) return needLogin(id);
 		busy = id;
 		problem = null;
 		try {
@@ -58,7 +58,7 @@
 	const rows = $derived(picks.map((p) => ({ p, m: mark(p.film.id) })));
 
 	const chip =
-		'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink no-underline transition-colors duration-(--duration-fast) hover:bg-raised aria-pressed:border-accent-deep aria-pressed:bg-accent-deep aria-pressed:text-accent-ink disabled:opacity-60';
+		'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink no-underline transition-colors duration-(--duration-fast) hover:bg-raised data-on:border-accent-deep data-on:bg-accent-deep data-on:text-accent-ink disabled:opacity-60';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are plain paths like the rest of the shell -->
@@ -71,6 +71,7 @@
 			<div class="grid min-w-0 content-start gap-1.5">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					<a
+						id="pick-{p.film.id}"
 						href="/film/{p.film.id}"
 						class="text-lg leading-tight font-bold [overflow-wrap:anywhere] text-ink hover:underline"
 					>
@@ -86,11 +87,12 @@
 						{p.reason}
 					</p>{/if}
 				<div class="mt-1.5 flex flex-wrap gap-2">
-					<a href="/film/{p.film.id}" class={chip}>Details</a>
+					<a href="/film/{p.film.id}" class={chip} aria-describedby="pick-{p.film.id}">Details</a>
 					<button
 						type="button"
 						class={chip}
-						aria-pressed={m.saved}
+						data-on={m.saved || undefined}
+						aria-label="{m.saved ? 'Saved' : 'Save'}: {p.film.title}"
 						disabled={busy === p.film.id}
 						onclick={() => save(p.film.id)}
 					>
@@ -100,7 +102,8 @@
 					<button
 						type="button"
 						class={chip}
-						aria-pressed={m.watched}
+						data-on={m.watched || undefined}
+						aria-label="{m.watched ? 'Watched' : 'Mark watched'}: {p.film.title}"
 						disabled={busy === p.film.id}
 						onclick={() => watched(p.film.id)}
 					>
@@ -109,7 +112,15 @@
 					</button>
 				</div>
 				{#if problem?.id === p.film.id}
-					<p role="alert" class="text-sm text-danger">{problem.text}</p>
+					<p role="alert" class="text-sm text-danger">
+						{problem.text}
+						{#if problem.login}<a
+								href={loginHref(page.url.pathname, page.url.search)}
+								class="font-semibold text-ink underline"
+							>
+								Sign in
+							</a>{/if}
+					</p>
 				{/if}
 			</div>
 		</li>

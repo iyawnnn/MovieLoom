@@ -186,6 +186,10 @@ export async function getFranchise(
 			.where(eq(franchiseLinks.childSlug, slug))
 	]);
 	const ids = entries.flatMap((e) => (e.filmId ? [e.filmId] : []));
+	// A Mature film is listed by name (the viewer asked for this collection) but its artwork stays out unless the viewer
+	// opted in: the page is cached for everyone who has not.
+	const bare = <T extends { mature: boolean }>(film: T): T =>
+		film.mature && !_o.includeMature ? { ...film, posterUrl: null, backdropUrl: null } : film;
 	const shown = new Map(
 		ids.length
 			? (
@@ -193,7 +197,7 @@ export async function getFranchise(
 						.select(summaryCols)
 						.from(films)
 						.where(and(inArray(films.id, ids), visible(o, { allowB: true })))
-				).map((r) => [r.id, toSummary(r)] as const)
+				).map((r) => [r.id, bare(toSummary(r))] as const)
 			: []
 	);
 	const seen = new Set(
