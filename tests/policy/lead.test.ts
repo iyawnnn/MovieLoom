@@ -44,6 +44,25 @@ describe('leadClears', () => {
 		expect(leadClears(`${horror} It was released by Vivamax.`)).toBe(false);
 		expect(leadClears(`${horror} The film contains graphic nudity.`)).toBe(false);
 	});
+	it('holds the wider spellings: sexual, soft-core, x-rated, bold films, adult entertainment', () => {
+		for (const w of [
+			'sexual content',
+			'soft-core',
+			'x-rated',
+			'bold film',
+			'adult entertainment',
+			'naked',
+			'sex'
+		])
+			expect(leadClears(`${horror} The film features ${w}.`)).toBe(false);
+	});
+	it('reads the genre from the description only, never from the plot', () => {
+		expect(
+			leadClears(
+				'Some Title is a 2021 Philippine drama film directed by A. Person. In it a man hunts a killer in a horror house, a thriller chase.'
+			)
+		).toBe(false);
+	});
 	it('does not mistake names and studios for adult words (Bomback, Bombay, Bold Films)', () => {
 		expect(
 			readLead(
@@ -86,6 +105,12 @@ describe('classifyFilm with a lead', () => {
 			classifyFilm({ ...base, lead: horror, genres: ['softcore pornography'] }, ctx).tier
 		).toBe('C');
 		expect(classifyFilm({ ...base, lead: horror, cert: 'R-18' }, ctx).tier).toBe('C');
+	});
+	it('a bare R rating is promoted the same way awards and notability already promote it (documented in TIERS.md section 8)', () => {
+		expect(classifyFilm({ ...base, lead: horror, cert: 'R' }, ctx)).toEqual({
+			tier: 'A',
+			mature: true
+		});
 	});
 	it('an unrecognised rating stays B', () => {
 		expect(classifyFilm({ ...base, lead: horror, cert: 'Z-99' }, ctx)).toEqual({

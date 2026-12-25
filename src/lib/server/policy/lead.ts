@@ -5,7 +5,7 @@
 // Sexual-content words that keep a film in B. Word boundaries matter: "Bomback", "Bombay" and the studio "Bold Films"
 // are not adult. These also appear in legitimate mature cinema ("sex comedy"), which is why they hold, not condemn.
 const SEXUAL =
-	/\b(?:erotic\w*|softcore|hardcore|sexually explicit|pornograph\w*|sex (?:film|comedy|drama)|sexploitation|bomba\b|pink film|vivamax|sexy|adult (?:film|drama|video)|titillat\w*|nudity|nude|sex scenes?|sensual\w*|steamy|seduc\w*|lovemaking|prostitut\w*|incest\w*|rape\w*|fetish\w*)/i;
+	/\b(?:erotic\w*|soft ?core|hard ?core|sexual\w*|sex\b|x rated|porn\w*|sexploitation|bomba\b|pink film|vivamax|sexy|adult (?:film|movie|drama|video|content|entertainment)|bold (?:film|movie|drama|thriller|star|actress|scene)s?|titillat\w*|nudity|nude|naked|sensual\w*|steamy|seduc\w*|lovemaking|prostitut\w*|incest\w*|rape\w*|fetish\w*)/i;
 
 // Genres whose label does not also serve as a euphemism for adult releases. Pure "drama" and "romance" are left out on
 // purpose: low-detail adult titles are described exactly that way.
@@ -23,13 +23,17 @@ export interface LeadReading {
 
 /** Reads the lead text; never throws on odd input. */
 export function readLead(lead: string | null | undefined): LeadReading {
-	const text = typeof lead === 'string' ? lead.normalize('NFKC') : '';
-	// The description after "X is a ...", so a word in the title ("Family Plot", "Road Trip") never counts as the genre.
-	const m = /\b(?:is|was) (?:an?|the)\b/i.exec(text);
-	const clause = m ? text.slice(m.index, m.index + 180) : '';
+	// Hyphens read as spaces ("soft-core", "x-rated"), so a spelling change cannot slip past the word list.
+	const text =
+		typeof lead === 'string' ? lead.normalize('NFKC').replace(/[-\u2010-\u2015]/g, ' ') : '';
+	// The noun phrase of the description: "X is a 2010 Filipino horror film". A genre word later in the text (plot, cast notes)
+	// never counts, and a word in the title ("Family Plot") sits before "is a".
+	const phrase =
+		/\b(?:is|was) (?:an?|the)\b([^.]{0,100}?)\b(?:film|movie|anthology)\b/i.exec(text)?.[1] ?? '';
 	return {
-		sexual: SEXUAL.test(text),
-		safeGenre: /\b(?:film|movie|anthology)\b/i.test(clause) && SAFE_GENRE.test(clause),
+		// The studio Bold Films (Whiplash, Nightcrawler) is a name, not the Philippine "bold film" label.
+		sexual: SEXUAL.test(text.replace(/\bBold Films\b/g, ' ')),
+		safeGenre: SAFE_GENRE.test(phrase),
 		usable: text.length >= 80
 	};
 }
