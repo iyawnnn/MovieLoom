@@ -122,3 +122,21 @@ describe('era, length and language words', () => {
 		});
 	});
 });
+
+describe('reviewer findings', () => {
+	it('"under 10" for kids is an age, not ten minutes', () => {
+		expect(parseQuery('family movies for kids under 10').maxRuntime).toBeUndefined();
+		expect(parseQuery('movies under 90 minutes').maxRuntime).toBe(90);
+	});
+	it('"less scary" after a thriller request keeps the thriller', () => {
+		const first = parseQuery('thrillers');
+		const next = parseQuery('something less scary', first);
+		expect(next.genres).toEqual(['thriller']);
+		expect(next.excludeGenres).toContain('horror');
+	});
+	it('"isn\'t about aliens or robots" rules both out and never asks for them', () => {
+		const f = parseQuery("sci-fi that isn't about aliens or robots");
+		expect(f.genres).toEqual(['science fiction']);
+		expect(f.excludeGenres).toEqual(expect.arrayContaining(['aliens', 'robots']));
+	});
+});

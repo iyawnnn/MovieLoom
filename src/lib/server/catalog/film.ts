@@ -46,6 +46,21 @@ export interface FilmDetail extends FilmSummary {
 const TRAILER_MAX_AGE_DAYS = 30;
 const RELATED_LIMIT = 12;
 
+/** The newest validated official or filmmaker trailer (at most 30 days old), as a one-row query. */
+export const trailerQuery = (db: Db, id: string) =>
+	db
+		.select({ videoId: trailers.videoId, status: trailers.status })
+		.from(trailers)
+		.where(
+			and(
+				eq(trailers.filmId, id),
+				inArray(trailers.status, ['official', 'filmmaker']),
+				sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
+			)
+		)
+		.orderBy(desc(trailers.validatedAt), asc(trailers.videoId))
+		.limit(1);
+
 export async function getFilm(
 	db: Db,
 	id: string,
@@ -71,18 +86,7 @@ export async function getFilm(
 			.innerJoin(people, eq(people.id, credits.personId))
 			.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
 			.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id)),
-		db
-			.select({ videoId: trailers.videoId, status: trailers.status })
-			.from(trailers)
-			.where(
-				and(
-					eq(trailers.filmId, id),
-					inArray(trailers.status, ['official', 'filmmaker']),
-					sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
-				)
-			)
-			.orderBy(desc(trailers.validatedAt), asc(trailers.videoId))
-			.limit(1),
+		trailerQuery(db, id),
 		db
 			.select({ id: series.id, name: series.name })
 			.from(seriesMembers)

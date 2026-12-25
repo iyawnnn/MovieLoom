@@ -21,6 +21,12 @@ export interface SearchOptions extends CatalogOptions {
 	 * title the viewer typed should be found; recommendation code, which chooses films for them, turns it on.
 	 */
 	hideMature?: boolean;
+	/** Keep films from this decade (1980 means 1980 to 1989). Applied in SQL before the page is cut. */
+	decade?: number;
+	/** Keep films tagged with this raw genre label. Applied in SQL before the page is cut. */
+	genre?: string;
+	/** Order of the matches. Relevance is the default; newest and oldest keep relevance as the tie-break. */
+	sort?: 'relevance' | 'newest' | 'oldest';
 }
 
 export type MatchKind = 'exact' | 'prefix' | 'words' | 'contains' | 'fuzzy' | 'person';
@@ -45,6 +51,14 @@ export interface ParsedQuery {
 	keyBare: string;
 	tokens: string[];
 	year: number | null;
+}
+export interface Facet {
+	value: string;
+	count: number;
+}
+export interface SearchFacets {
+	decades: Facet[];
+	genres: Facet[];
 }
 export interface SearchResult {
 	query: ParsedQuery | null;
@@ -163,6 +177,56 @@ async function findSeries(db: Db, q: ParsedQuery): Promise<SeriesHit[]> {
 	return rows.rows;
 }
 
+const baseWhere = (where: SQL, o: SearchOptions) =>
+	sql`${col('tier')} <> 'C' and ${where}${o.hideMature && !o.includeMature ? sql` and ${col('mature')} = false` : sql``}`;
+
+/** Decade and genre narrow the whole match set, so they run before the page is cut (never on one page of results). */
+function filterWhere(o: SearchOptions, skip?: 'decade' | 'genre'): SQL {
+	const parts: SQL[] = [];
+	if (skip !== 'decade' && Number.isInteger(o.decade) && o.decade! >= 1800 && o.decade! <= 2100)
+		parts.push(sql` and ${col('year')} >= ${o.decade} and ${col('year')} < ${o.decade! + 10}`);
+	if (skip !== 'genre' && o.genre)
+		parts.push(sql` and ${o.genre.slice(0, 80)} = any(${col('genres')})`);
+	return sql.join(parts, sql``);
+}
+
+const orderBy = (score: SQL<number>, sort: SearchOptions['sort']) => {
+	const tail = [sql`${score} desc`, sql`${col('id')} asc`];
+	if (sort === 'newest') return [sql`${col('year')} desc nulls last`, ...tail];
+	if (sort === 'oldest') return [sql`${col('year')} asc nulls last`, ...tail];
+	return tail;
+};
+
+/**
+ * Decade and genre counts over the whole match set. Each facet ignores its own filter (so the other options stay visible
+ * and switchable) but honours the other one, which keeps the numbers equal to what a click would show.
+ */
+export async function searchFacets(
+	db: Db,
+	query: string,
+	o: SearchOptions = {}
+): Promise<SearchFacets> {
+	const q = parseQuery(query);
+	if (!q) return { decades: [], genres: [] };
+	const people = await findPeople(db, q);
+	const { where } = predicates(
+		q,
+		people.map((p) => p.id)
+	);
+	const base = baseWhere(where, o);
+	const [d, g] = await Promise.all([
+		db.execute(sql`select (films.year / 10) * 10 as v, count(*)::int as n from films
+			where ${base}${filterWhere(o, 'decade')} and films.year is not null group by 1 order by 1 desc limit 20`),
+		db.execute(sql`select x as v, count(*)::int as n from films, unnest(films.genres) x
+			where ${base}${filterWhere(o, 'genre')} group by 1 order by 2 desc, 1 asc limit 12`)
+	]);
+	const rowsOf = (r: unknown) => (r as { rows: { v: number | string; n: number }[] }).rows;
+	return {
+		decades: rowsOf(d).map((r) => ({ value: String(r.v), count: r.n })),
+		genres: rowsOf(g).map((r) => ({ value: String(r.v), count: r.n }))
+	};
+}
+
 export async function searchAll(
 	db: Db,
 	query: string,
@@ -181,10 +245,8 @@ export async function searchAll(
 	const rows = await db
 		.select({ ...summaryCols, director, match: kind, score })
 		.from(sqlFilms)
-		.where(
-			sql`${col('tier')} <> 'C' and ${where}${o.hideMature && !o.includeMature ? sql` and ${col('mature')} = false` : sql``}`
-		)
-		.orderBy(sql`${score} desc`, sql`${col('id')} asc`)
+		.where(sql`${baseWhere(where, o)}${filterWhere(o)}`)
+		.orderBy(...orderBy(score, o.sort))
 		.limit(clampLimit(o.limit))
 		.offset(clampOffset(o.offset));
 	const films = rows.map((row) => ({

@@ -44,6 +44,8 @@ export const CONCEPT_WORDS: Record<string, string[]> = {
 		'unearthly',
 		'otherworld'
 	],
+	aliens: ['alien', 'extraterrest', 'ufo', 'martian', 'invader'],
+	robots: ['robot', 'android', 'cyborg', 'artificial intelligence', 'droid', 'autobot', 'mecha'],
 	gore: ['gore', 'gory', 'splatter', 'bloody', 'bloodbath', 'torture', 'graphic', 'mutilat'],
 	violence: ['violen', 'violent', 'brutal', 'fighting', 'shootout', 'bloodshed']
 };
@@ -82,6 +84,8 @@ export const CONCEPT_LABELS: Record<string, string[]> = {
 		'possession',
 		'exorcis'
 	],
+	aliens: ['alien invasion', 'alien'],
+	robots: ['robot', 'android', 'cyborg'],
 	gore: ['splatter', 'gore', 'torture', 'body horror', 'extreme'],
 	violence: [
 		'splatter',
@@ -123,7 +127,7 @@ export const EVIDENCE: Record<string, string[]> = {
 };
 
 const CUE =
-	/\b(?:without|nothing(?: with)?|none of the|excluding|exclude|except(?: for)?|avoid(?:ing)?|minus|skip|other than|apart from|free (?:of|from)|ayaw ko ng|ayoko ng|walang|huwag|wag|non|no|not)\b/g;
+	/\b(?:(?:isn't|aren't|doesn't|does not|is not|are not) (?:about|having|involving|including|featuring|with)|without|nothing(?: with)?|none of the|excluding|exclude|except(?: for)?|avoid(?:ing)?|minus|skip|other than|apart from|free (?:of|from)|ayaw ko ng|ayoko ng|walang|huwag|wag|non|no|not)\b/g;
 // Where a list of exclusions ends: punctuation that closes a clause, another cue, or the start of a new request.
 const STOP =
 	/[.;!?\n]|\b(?:but|pero|though|however|i|i'd|i'm|something|anything|give|show|recommend|suggest|find|tell|please|only|also|with|that)\b/;

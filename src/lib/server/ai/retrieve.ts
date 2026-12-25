@@ -613,10 +613,14 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		);
 	if (f.languages?.length)
 		where.push(
-			sql`${films.languages} && array[${sql.join(
-				f.languages.map((l) => sql`${l}`),
-				sql`, `
-			)}]::text[]`
+			// Wikidata lists every language in a film's credits, so "Spanish" would also match an English film with a Spanish
+			// scene: the language counts when it is the only one listed or the lead's first sentence names it.
+			anyOf(
+				f.languages.map(
+					(l) =>
+						sql`(${films.languages} = array[${l}]::text[] or exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m' + escapeRe(l) + '[- ]language|\\m' + escapeRe(l) + ' (?:film|movie)'}))`
+				)
+			)
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
@@ -717,8 +721,12 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		// The related films rarely include ones that are about the extra thing asked for ("space exploration"): films of the
 		// same genre whose lead says it are added first.
 		if (hints.length) {
-			// Every extra word must be in the lead, or a loose word ("twists") drags in unrelated films.
-			const hre = hints.map((h) => '(?=.*\\m' + escapeRe(h.slice(0, 6)) + ')').join('');
+			// A film's lead rarely repeats the request's wording, so one hint word is enough; the more of them a lead says, the
+			// earlier the film comes.
+			const hitCount = sql<number>`(select coalesce(sum((${filmText.lead} ~* ('\\m' || h))::int), 0) from ${filmText}, unnest(${sql`array[${sql.join(
+				hints.map((h) => sql`${escapeRe(h.slice(0, 6))}`),
+				sql`, `
+			)}]::text[]`}) as h where ${filmText.filmId} = ${films.id})`;
 			const kinds = want.length ? want : a.genres.slice(0, 2);
 			const extra = await db
 				.select(summaryCols)
@@ -728,11 +736,11 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 						visible(opts),
 						ne(films.id, a.id),
 						anyOf(kinds.map(like)),
-						sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} ~* ${'^' + hre})`,
+						sql`${hitCount} > 0`,
 						...where
 					)
 				)
-				.orderBy(desc(NOTABLE), asc(films.id))
+				.orderBy(desc(hitCount), desc(NOTABLE), asc(films.id))
 				.limit(NEEDED);
 			for (const r of extra) {
 				found.set(r.id, toSummary(r));
@@ -867,7 +875,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	const stems = (genre: string) => genreStems(genre).map(like);
 	// The first sentence of the lead says what a film is ("a Filipino horror film") for the many that carry no genre label.
 	const leadSays = (g: string) =>
-		sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m(' + genreStems(g).map(escapeRe).join('|') + ')'})`;
+		sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m(?:' + genreStems(g).map(escapeRe).join('|') + ')\\w*\\s+(?:film|movie)'})`;
 	const genrePreds = f.genres.map((g) => anyOf([...stems(g), leadSays(g)]));
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
 	if (!match && !req.similar) {

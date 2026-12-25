@@ -387,6 +387,7 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		else terms.push(w);
 	}
 	const milder = ex.milder || MILDER.test(norm(raw));
+	const excludeKeysNow = keys;
 	if (milder) {
 		const scary = MILDER.exec(norm(raw))?.[1];
 		if (!scary || /scary|intense|dark|disturbing|frightening|creepy|heavy/.test(scary))
@@ -394,7 +395,11 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		if (!scary || /violent|gory|bloody|graphic|intense/.test(scary)) keys.add('gore');
 		if (q.genres.includes('horror')) q.genres = q.genres.filter((g) => g !== 'horror');
 		// "Less scary" after a horror answer still wants suspense, just not frights.
-		if (!q.genres.length && prev.genres?.includes('horror')) q.genres = ['thriller', 'mystery'];
+		const kept = (prev.genres ?? []).filter((g) => !excludeKeysNow.has(g) && g !== 'horror');
+		if (!q.genres.length && kept.length)
+			q.genres = kept; // "thrillers", then "less scary": still thrillers
+		else if (!q.genres.length && prev.genres?.includes('horror'))
+			q.genres = ['thriller', 'mystery'];
 		q.milder = true;
 	}
 	// A new topic (new genres) drops the earlier exclusions; a change to the last answer ("also", "but", "more") keeps them.
@@ -433,12 +438,13 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		else if (prev.countries?.length && !genres.length) q.countries = prev.countries;
 	}
 	const mins = t.match(
-		/ (?:under|below|less than|shorter than|within|at most|max|maximum) (\d{2,3}) ?(?:min|mins|minutes)? /
+		/ (?:under|below|less than|shorter than|within|at most|max|maximum) (\d{2,3}) ?(min|mins|minutes)? /
 	);
 	const hours = t.match(
 		/ (?:under|below|less than|shorter than|within|at most|max) (\d(?: \d)?|one|two|three|four) ?(?:hour|hours|hr|hrs) /
 	);
-	if (mins) q.maxRuntime = Number(mins[1]);
+	// "Under 10" with no unit is an age ("kids under 10"), not ten minutes.
+	if (mins && (mins[2] || Number(mins[1]) >= 40)) q.maxRuntime = Number(mins[1]);
 	else if (hours) {
 		const n = NUMBER_WORDS.indexOf(hours[1]);
 		q.maxRuntime = Math.round((n >= 0 ? n + 1 : Number(hours[1].replace(' ', '.'))) * 60);
