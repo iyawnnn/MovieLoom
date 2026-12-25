@@ -222,6 +222,6 @@ describe('askCompanion echo guard and anchor', () => {
 			match: { kind: 'anchor', title: 'Film f9' }
 		});
 		expect(sentBody(calls[0].init).messages.at(-1)!.content).toContain('RELATED TO: Film f9');
-		expect(r.answer.reply).toMatch(/related to Film f9:/);
+		expect(r.answer.reply).toMatch(/related to Film f9\./);
 	});
 });

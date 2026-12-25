@@ -36,6 +36,8 @@ export interface RetrieveOptions {
 	lookup?: (title: string) => Promise<LookupResult>;
 	/** What the previous turn resolved to ("horror, no supernatural"). Preferred over re-reading the previous message. */
 	intent?: Partial<Filter>;
+	/** Varies a "surprise me" pick from one request to the next. */
+	seed?: string;
 	/** The signed-in viewer, so "what should I watch next" can read their watched log. Never sent to a model. */
 	userId?: string;
 }
@@ -52,7 +54,9 @@ export type Note =
 	/** A request for "something to watch" that could not be personal: not signed in, or too little in the library. */
 	| { kind: 'not_personal'; signedIn: boolean }
 	/** Fewer films than a full answer passed what the viewer ruled out; the rest lack the labels to prove it. */
-	| { kind: 'few_verified'; count: number; ruledOut: string[] };
+	| { kind: 'few_verified'; count: number; ruledOut: string[] }
+	/** "Leave out what I have watched" from a viewer who is not signed in: there is no log to read. */
+	| { kind: 'watched_signin' };
 
 export interface Retrieved {
 	candidates: Candidate[];
@@ -513,6 +517,8 @@ function exclusionWhere(f: Filter): SQL[] {
 				);
 	return out;
 }
+const WATCHED_ASK =
+	/\b(?:exclude|skip|without|not|hide|ignore|leave out|except)\b[^.!?]*\b(?:watched|seen)\b|hindi ko pa napanood/i;
 const PRONOUN = /^(that|this|it|them|those|these|the same|same)\b/i;
 
 export async function retrieveCandidates(
@@ -521,6 +527,14 @@ export async function retrieveCandidates(
 	o: RetrieveOptions = {}
 ): Promise<Retrieved> {
 	let req = titleRequest(text);
+	// "Something similar but shorter": the film the last answer was built around is the one to be similar to.
+	const lastAnchor = o.intent?.anchor;
+	if (
+		lastAnchor &&
+		(!req.similar || !req.query.trim() || PRONOUN.test(req.query)) &&
+		/\bsimilar\b|\blike (?:that|it|this)\b/i.test(text)
+	)
+		req = titleRequest(`like ${lastAnchor}`);
 	// "something like that, but newer": "that" is the film the previous message named.
 	if (req.similar && PRONOUN.test(req.query) && o.previousText) {
 		const before = titleRequest(o.previousText);
@@ -549,7 +563,10 @@ export async function retrieveCandidates(
 	if (f.before !== null) where.push(sql`${films.year} < ${f.before}`);
 	if (f.countries?.length)
 		where.push(
-			sql`${films.countries} && ${sql.raw(`array[${f.countries.map((c) => `'${c.replace(/'/g, "''")}'`).join(',')}]::text[]`)}`
+			sql`${films.countries} && array[${sql.join(
+				f.countries.map((c) => sql`${c}`),
+				sql`, `
+			)}]::text[]`
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
@@ -631,7 +648,26 @@ export async function retrieveCandidates(
 			reasons.set(r.id, why ? `Like ${anchorTitle}: ${why}` : `Related to ${anchorTitle}`);
 		}
 		match = { kind: 'anchor', title: anchorTitle };
+		f.anchor = anchorTitle;
 		structured = true;
+	}
+
+	// ---- 1b. "surprise me": any well-documented film inside the stated constraints, a different one each time
+	if (!match && !req.similar && f.surprise) {
+		const rows = await db
+			.select(summaryCols)
+			.from(films)
+			.where(and(visible(opts), eq(films.tier, 'A'), ...where))
+			.orderBy(sql`md5(${films.id} || ${o.seed ?? ''})`)
+			.limit(NEEDED * 2);
+		for (const r of rows) {
+			found.set(r.id, toSummary(r));
+			reasons.set(r.id, 'A wildcard from the catalog');
+		}
+		if (rows.length) {
+			match = { kind: 'surprise' };
+			structured = true;
+		}
 	}
 
 	// ---- 2. franchise: the loaded franchise data first (sourced orders), then the plain series links
@@ -919,6 +955,7 @@ export async function retrieveCandidates(
 		for (const [id, s] of found) if (s.tier !== 'A') found.delete(id);
 	}
 	if (req.similar && !anchor) match = { kind: 'missing', title: req.query.slice(0, 80) };
+	if (!o.userId && WATCHED_ASK.test(text)) notes.push({ kind: 'watched_signin' });
 	const ruledOut = [...(f.excludeGenres ?? []), ...(f.excludeTerms ?? [])];
 	if (ruledOut.length && structured && candidates.length < 4)
 		notes.push({ kind: 'few_verified', count: candidates.length, ruledOut });

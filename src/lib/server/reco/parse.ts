@@ -31,6 +31,8 @@ export interface Filter {
 	count?: number;
 	/** "Surprise me": open the genre, keep every constraint. */
 	surprise?: boolean;
+	/** Title of the film the last answer was built around ("like X"), so "similar but shorter" has something to be like. */
+	anchor?: string;
 }
 
 // Nationality words to the catalog's country names. Vocabulary only.
@@ -253,6 +255,57 @@ const NUMBERS: Record<string, number> = {
 };
 const MILDER =
 	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
+/** A request that only asks to change the subject ("let's discuss a different movie"): nothing left to search for. */
+export function newTopicOnly(raw: string): boolean {
+	if (!NEW_TOPIC.test(raw)) return false;
+	const left = norm(raw.replace(new RegExp(NEW_TOPIC.source, 'gi'), ' '))
+		.split(' ')
+		.filter(
+			(w) =>
+				w.length > 2 &&
+				!/^(?:the|and|about|movie|film|one|let|lets|talk|discuss|another|different|topic|please|want|can|you|new|get|show|some)$/.test(
+					w
+				)
+		);
+	return left.length === 0;
+}
+
+const KEYS = new Set([...Object.keys(VOCAB), ...Object.keys(CONCEPT_LABELS)]);
+const COUNTRIES = new Set(Object.values(COUNTRY_WORDS));
+/**
+ * The intent a client sends back is not trusted: only known keys and values pass, every list is short, and countries
+ * must be names the parser itself produces (they reach a SQL array).
+ */
+export function sanitizeFilter(v: unknown): Partial<Filter> {
+	if (typeof v !== 'object' || v === null || Array.isArray(v)) return {};
+	const o = v as Record<string, unknown>;
+	const list = (x: unknown, ok: (s: string) => boolean, max = 8) =>
+		Array.isArray(x)
+			? [...new Set(x.filter((s): s is string => typeof s === 'string' && ok(s)))].slice(0, max)
+			: [];
+	const int = (x: unknown, lo: number, hi: number) =>
+		typeof x === 'number' && Number.isInteger(x) && x >= lo && x <= hi ? x : null;
+	const out: Partial<Filter> = {};
+	const genres = list(o.genres, (s) => KEYS.has(s));
+	if (genres.length) out.genres = genres;
+	const themes = list(o.themes, (s) => KEYS.has(s));
+	if (themes.length) out.themes = themes;
+	const ex = list(o.excludeGenres, (s) => KEYS.has(s));
+	if (ex.length) out.excludeGenres = ex;
+	const terms = list(o.excludeTerms, (s) => /^[a-z0-9' -]{3,30}$/.test(s));
+	if (terms.length) out.excludeTerms = terms;
+	const countries = list(o.countries, (s) => COUNTRIES.has(s));
+	if (countries.length) out.countries = countries;
+	if (o.origin === 'PH' || o.origin === 'INTL') out.origin = o.origin;
+	const before = int(o.before, 1850, 2100);
+	const after = int(o.after, 1850, 2100);
+	if (before !== null) out.before = before;
+	if (after !== null) out.after = after;
+	const maxRuntime = int(o.maxRuntime, 1, 600);
+	if (maxRuntime !== null) out.maxRuntime = maxRuntime;
+	if (typeof o.anchor === 'string' && /^[^\n\r<>]{1,100}$/u.test(o.anchor)) out.anchor = o.anchor;
+	return out;
+}
 const unionOf = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
 
 export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter {

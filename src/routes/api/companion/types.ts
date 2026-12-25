@@ -1,10 +1,11 @@
 // Wire shapes of POST /api/companion, shared by the handler and the /ask page. Plain data, no server imports.
 import type { FilmSummary } from '#lib/types.ts';
 
-export const MAX_COMPANION_PICKS = 5;
+export const MAX_COMPANION_PICKS = 8;
 
 /** ai: model answered. fallback: AI was unavailable or declined this turn. off: AI disabled or not configured. */
-export type CompanionMode = 'ai' | 'fallback' | 'off';
+/** catalog: answered from the catalog by design ("more", a change of subject), so no AI turn was needed or spent. */
+export type CompanionMode = 'ai' | 'fallback' | 'off' | 'catalog';
 /** Why mode is not 'ai'. 'no_match' means nothing in the catalog fit, so no AI call was made. */
 export type CompanionWhy =
 	| 'disabled'
@@ -34,6 +35,10 @@ export interface CompanionReply {
 	hiddenMature?: number;
 	/** 'library': picked from this viewer's own library. 'watched': general picks with their watched films left out. */
 	personal?: 'library' | 'watched';
+	/** What this turn understood the request to be. Send it back with the next message so a follow-up keeps it. */
+	intent?: Record<string, unknown>;
+	/** More films fit than are shown: "Show more" fetches them without an AI turn. */
+	hasMore?: boolean;
 }
 export interface HistoryTurn {
 	role: 'user' | 'assistant';

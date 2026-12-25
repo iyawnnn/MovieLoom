@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuery } from '../../src/lib/server/reco/parse';
+import { newTopicOnly, parseQuery, sanitizeFilter } from '../../src/lib/server/reco/parse';
 
 const ASK = 'recommend horror movies without ghosts, demons, or supernatural elements';
 
@@ -20,5 +20,77 @@ describe('explicit exclusions are hard constraints, never positive ones', () => 
 		const first = parseQuery(ASK);
 		expect(parseQuery('something shorter', first).excludeGenres).toContain('supernatural');
 		expect(parseQuery('actually show me comedies', first).excludeGenres ?? []).toEqual([]);
+	});
+});
+
+describe('follow-ups, counts and the client-supplied intent', () => {
+	it('"more" keeps the topic and the exclusions; "five more" carries a count', () => {
+		const first = parseQuery(ASK);
+		const more = parseQuery('more', first);
+		expect(more).toMatchObject({ more: true, genres: ['horror'] });
+		expect(more.excludeGenres).toContain('supernatural');
+		expect(parseQuery('give me five more', first)).toMatchObject({ more: true, count: 5 });
+	});
+	it('a second "more" still has the topic because the intent is carried, not re-read', () => {
+		const second = parseQuery('more', parseQuery(ASK));
+		const third = parseQuery('more', second);
+		expect(third.genres).toEqual(['horror']);
+		expect(third.excludeGenres).toContain('supernatural');
+	});
+	it('"less scary" drops horror and rules out frights instead of asking for more', () => {
+		const f = parseQuery('something less scary', parseQuery('horror movies'));
+		expect(f.milder).toBe(true);
+		expect(f.genres).not.toContain('horror');
+		expect(f.excludeGenres).toContain('horror');
+	});
+	it('"not too scary" is an intensity, not a ruled-out word that erases the request', () => {
+		const f = parseQuery('a thriller that is not too scary');
+		expect(f.genres).toEqual(['thriller']);
+	});
+	it('a title that starts with a cue word is a title', () => {
+		const f = parseQuery('movies like No Country for Old Men');
+		expect(f.excludeGenres ?? []).toEqual([]);
+		expect(f.excludeTerms ?? []).toEqual([]);
+	});
+	it('"surprise me" opens the genre but keeps what was ruled out', () => {
+		const f = parseQuery('surprise me', parseQuery(ASK));
+		expect(f.surprise).toBe(true);
+		expect(f.genres).toEqual([]);
+		expect(f.excludeGenres).toContain('supernatural');
+	});
+	it('reads Batman as a title and series term to leave out', () => {
+		expect(parseQuery('Christopher Nolan movies excluding Batman').excludeTerms).toEqual([
+			'batman'
+		]);
+	});
+	it('a different-movie request only changes the subject', () => {
+		expect(newTopicOnly("Let's discuss a different movie")).toBe(true);
+		expect(newTopicOnly('a different horror movie from the 90s')).toBe(false);
+		expect(parseQuery('start over', parseQuery(ASK)).excludeGenres).toBeUndefined();
+	});
+	it('sanitizeFilter keeps known values and drops anything else, so nothing reaches SQL unchecked', () => {
+		const f = sanitizeFilter({
+			genres: ['horror', "x'; drop table films;--"],
+			excludeGenres: ['supernatural', 42],
+			countries: ['South Korea', "Japan'); drop"],
+			origin: 'MARS',
+			before: 1800,
+			after: 1999,
+			maxRuntime: 120,
+			anchor: 'Shutter Island',
+			extra: 'ignored'
+		});
+		expect(f).toEqual({
+			genres: ['horror'],
+			excludeGenres: ['supernatural'],
+			countries: ['South Korea'],
+			after: 1999,
+			maxRuntime: 120,
+			anchor: 'Shutter Island'
+		});
+		expect(sanitizeFilter('nope')).toEqual({});
+		expect(sanitizeFilter({ excludeTerms: ['batman', '<script>'] }).excludeTerms).toEqual([
+			'batman'
+		]);
 	});
 });

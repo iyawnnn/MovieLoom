@@ -49,10 +49,10 @@ describe('derivePicks', () => {
 		expect(derivePicks('Try Heat tonight.', cands).map((p) => p.id)).toEqual(['Q3']);
 	});
 
-	it('caps the list at five, however many the prose names', () => {
+	it('caps the list at a screenful, however many the prose names', () => {
 		const many = Array.from({ length: 12 }, (_, i) => c(`Q${100 + i}`, `Film Number ${i}x`));
 		const reply = many.map((f) => f.title).join(', ');
-		expect(derivePicks(reply, many)).toHaveLength(5);
+		expect(derivePicks(reply, many)).toHaveLength(6);
 	});
 
 	it('gives each pick an empty reason (the model supplied none)', () => {
@@ -211,7 +211,7 @@ describe('askCompanion with pre-filtered (structured) candidates', () => {
 		const run = respond({ reply: 'None.', picks: [], not_found: true });
 		const r = await run(true);
 		expect(r.usedAi).toBe(false);
-		expect(r.answer.picks.map((p) => p.id)).toEqual(['Q1', 'Q2', 'Q3']);
+		expect(r.answer.picks.map((p) => p.id)).toEqual(['Q1', 'Q2', 'Q3', 'Q10']);
 		expect(r.spent).toBeGreaterThan(0); // the call was still paid for and is still counted
 		const u = await run(false);
 		expect(u).toMatchObject({ usedAi: true, answer: { not_found: true, picks: [] } });

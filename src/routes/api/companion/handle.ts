@@ -6,7 +6,9 @@ import {
 	decline,
 	detectLang,
 	fallback,
+	freshStart,
 	isAdultRequest,
+	PICKS_DEFAULT,
 	MAX_HISTORY,
 	MAX_HISTORY_BYTES,
 	MAX_USER_BYTES,
@@ -17,6 +19,7 @@ import { retrieveCandidates } from '#lib/server/ai/retrieve.ts';
 import type { QueryEmbedder } from '#lib/server/catalog/semantic.ts';
 import { createQueryEmbedder } from '#lib/server/ai/query-embedder.ts';
 import { renderNotes } from '#lib/server/ai/notes.ts';
+import { newTopicOnly, sanitizeFilter, type Filter } from '#lib/server/reco/parse.ts';
 import type { LookupResult } from '#lib/server/ingest/ondemand.ts';
 import type { Db } from '#lib/server/db/types.ts';
 import { visitorKey } from '#lib/server/ratelimit.ts';
@@ -42,7 +45,7 @@ export interface CompanionEnv {
 }
 
 /** Ids a conversation may carry as "already shown"; about six turns of five picks. */
-const MAX_SHOWN = 30;
+const MAX_SHOWN = 80;
 
 /** SvelteKit's CSRF check only covers form content types, so a JSON endpoint checks Origin and type itself. */
 export function assertSameOriginJson(headers: Headers, origin: string): void {
@@ -56,13 +59,15 @@ export function parseCompanionBody(body: unknown): {
 	history: HistoryTurn[];
 	lastYears?: number[];
 	shown?: string[];
+	intent: Partial<Filter>;
 } {
 	if (typeof body !== 'object' || body === null || Array.isArray(body))
 		throw new BadRequest('body');
 	const b = body as Record<string, unknown>;
 	if (
 		Object.keys(b).some(
-			(k) => k !== 'message' && k !== 'history' && k !== 'lastYears' && k !== 'shown'
+			(k) =>
+				k !== 'message' && k !== 'history' && k !== 'lastYears' && k !== 'shown' && k !== 'intent'
 		)
 	)
 		throw new BadRequest('keys');
@@ -93,14 +98,16 @@ export function parseCompanionBody(body: unknown): {
 			shown.some((id) => typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,24}$/.test(id)))
 	)
 		throw new BadRequest('shown');
-	if (lastYears === undefined) return { message, history, shown: shown as string[] | undefined };
+	const intent = sanitizeFilter(b.intent);
+	if (lastYears === undefined)
+		return { message, history, shown: shown as string[] | undefined, intent };
 	if (
 		!Array.isArray(lastYears) ||
 		lastYears.length > MAX_COMPANION_PICKS ||
 		lastYears.some((year) => !Number.isInteger(year) || year < 1000 || year > 9999)
 	)
 		throw new BadRequest('lastYears');
-	return { message, history, lastYears, shown: shown as string[] | undefined };
+	return { message, history, lastYears, shown: shown as string[] | undefined, intent };
 }
 
 const ipHash = visitorKey;
@@ -109,7 +116,7 @@ export async function handleCompanion(
 	env: CompanionEnv,
 	req: { body: unknown; ip: string; userId?: string; includeMature?: boolean }
 ): Promise<CompanionReply> {
-	const { message, history, lastYears, shown } = parseCompanionBody(req.body);
+	const { message, history, lastYears, shown, intent: carried } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
 	// Explicit or adult requests are not served: no retrieval, no AI call, no films.
@@ -123,12 +130,23 @@ export async function handleCompanion(
 		};
 	const who = { userId: req.userId, ipHash: ipHash(req.ip, env.ipSecret) };
 	const lang = detectLang(message);
+	// "Let's discuss a different movie": clear what the conversation was about and ask what comes next. No search, no AI.
+	if (newTopicOnly(message))
+		return {
+			reply: freshStart(lang).reply,
+			picks: [],
+			notFound: false,
+			mode: 'catalog',
+			intent: {}
+		};
 	let retrieved: Awaited<ReturnType<typeof retrieveCandidates>> | null = null;
 	try {
 		retrieved = await retrieveCandidates(env.db, message, {
 			previousText,
 			lastYears,
 			shown,
+			intent: carried,
+			seed: `${shown?.length ?? 0}:${now().toISOString().slice(0, 13)}`,
 			semantic:
 				env.semantic ??
 				createQueryEmbedder({
@@ -152,6 +170,14 @@ export async function handleCompanion(
 	const structured = retrieved?.structured ?? false;
 	const match = retrieved?.match;
 
+	const intent = retrieved?.intent;
+	// How many cards: what was asked for ("five more"), else a screenful; "more" is a smaller step.
+	const want = Math.min(
+		Math.max(intent?.count ?? (intent?.more ? 5 : PICKS_DEFAULT), 1),
+		MAX_COMPANION_PICKS
+	);
+	const ruledOut = [...(intent?.excludeGenres ?? []), ...(intent?.excludeTerms ?? [])];
+
 	const finish = (
 		answer: Answer,
 		mode: CompanionReply['mode'],
@@ -169,6 +195,18 @@ export async function handleCompanion(
 				picks.push({ film, reason });
 			}
 		}
+		// Every candidate of a structured search already fits, so a model that named fewer than a screenful is topped up
+		// from the same ranked list, never from outside it.
+		if (structured && picks.length && !answer.not_found)
+			for (const c of candidates) {
+				if (picks.length >= want) break;
+				const film = films.get(c.id);
+				if (film && !seen.has(c.id)) {
+					seen.add(c.id);
+					picks.push({ film, reason: retrieved?.reasons.get(c.id) ?? '' });
+				}
+			}
+		picks.splice(want);
 		const notes = retrieved ? renderNotes(lang, retrieved.notes) : '';
 		const hiddenMature = retrieved?.notes.find((n) => n.kind === 'hidden_mature')?.count;
 		return {
@@ -178,14 +216,20 @@ export async function handleCompanion(
 			mode,
 			...(hiddenMature ? { hiddenMature } : {}),
 			...(retrieved?.personal ? { personal: retrieved.personal } : {}),
+			// The resolved request travels back to the client so the next turn starts from it, not from re-reading the chat.
+			...(intent ? { intent: sanitizeFilter(intent) } : {}),
+			...(candidates.length > picks.length ? { hasMore: true } : {}),
 			...(why ? { why } : {}),
 			...(remaining === undefined ? {} : { remaining })
 		};
 	};
-	const templated = () => fallback(lang, candidates, match);
+	const templated = () => fallback(lang, candidates, match, { count: want });
 
 	if (!retrieved) return finish(templated(), 'fallback', 'failed');
 	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
+	// "More", "five more": the same request again, minus what was shown. The catalog answers; no AI turn is spent.
+	if (intent?.more && structured)
+		return finish(fallback(lang, candidates, match, { count: want, more: true }), 'catalog');
 	if (!env.accountId || !env.token || !env.limits.enabled)
 		return finish(templated(), 'off', 'disabled');
 
@@ -214,7 +258,8 @@ export async function handleCompanion(
 		userText: message,
 		candidates,
 		structured,
-		match
+		match,
+		avoid: ruledOut
 	}).catch(() => null);
 	// Settle the books first: a cost we cannot see is charged in full, and a quota error stops AI for the day.
 	await budget

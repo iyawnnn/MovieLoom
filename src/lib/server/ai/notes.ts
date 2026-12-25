@@ -15,9 +15,12 @@ const TEXT: Record<
 		general: (signedIn: boolean) => string;
 		unmatched: (w: string) => string;
 		few: (n: number, w: string) => string;
+		watchedSignin: string;
 	}
 > = {
 	en: {
+		watchedSignin:
+			'I can only leave out what you have watched when you are signed in, because that list is yours.',
 		few: (n, w) =>
 			n
 				? `Only ${n} ${n === 1 ? 'film' : 'films'} in the catalog can be shown to avoid ${w}. Its labels do not describe plots, so a film with unclear labels is left out rather than guessed.`
@@ -40,6 +43,8 @@ const TEXT: Record<
 				: 'These are general picks, not personal ones. Sign in and add films to your library to get picks that fit your taste.'
 	},
 	tl: {
+		watchedSignin:
+			'Maiiwan ko lang ang mga napanood mo kapag naka-sign in ka, dahil sa iyo ang listahang iyon.',
 		few: (n, w) =>
 			n
 				? `${n} lang na pelikula sa katalogo ang maipapakita nang walang ${w}. Hindi naglalarawan ng kuwento ang mga label nito, kaya hindi ko isinama ang mga hindi malinaw.`
@@ -63,6 +68,8 @@ const TEXT: Record<
 				: 'Pangkalahatang mungkahi ito, hindi personal. Mag-sign in at magdagdag ng mga pelikula sa library para sa mungkahing akma sa panlasa mo.'
 	},
 	taglish: {
+		watchedSignin:
+			'Maiiwan ko lang yung mga napanood mo kapag naka-sign in ka, kasi sa iyo yung list na yun.',
 		few: (n, w) =>
 			n
 				? `${n} lang na movies sa catalog ang pwedeng ipakita na walang ${w}. Hindi naglalarawan ng plot ang labels nito, kaya inalis ko yung hindi malinaw.`
@@ -111,7 +118,9 @@ export function renderNotes(lang: Lang, notes: Note[]): string {
 											? t.unmatched(n.words.map(clip).join(', '))
 											: n.kind === 'few_verified'
 												? t.few(n.count, n.ruledOut.map(clip).join(', '))
-												: t.limited
+												: n.kind === 'watched_signin'
+													? t.watchedSignin
+													: t.limited
 		)
 		.join(' ');
 }

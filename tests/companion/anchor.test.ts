@@ -135,7 +135,7 @@ describe('the companion turn for a "similar to" request', () => {
 		const r = await ask(env(), 'similar to Zorbak Tale');
 		expect(r.reply).toMatch(/related to Zorbak Tale/);
 		expect(r.reply).not.toMatch(/exact|couldn't find/i);
-		expect(r.picks.map((p) => p.film.id)).toEqual(['T1', 'G1', 'G2']);
+		expect(r.picks.map((p) => p.film.id)).toEqual(['T1', 'G1', 'G2', 'G3', 'G4', 'G5']);
 		expect(r.picks[1].reason).toBe('Like Zorbak Tale: drama');
 	});
 	it('answers in Tagalog for a "parang" request', async () => {
@@ -150,7 +150,7 @@ describe('the companion turn for a "similar to" request', () => {
 			},
 			ip: '203.0.113.9'
 		});
-		expect(r.picks.map((p) => p.film.id)).toEqual(['T1', 'G1', 'G2']);
+		expect(r.picks.map((p) => p.film.id)).toEqual(['T1', 'G1', 'G2', 'G3', 'G4', 'G5']);
 		expect(r.picks[1].reason).toBe('Like Zorbak Tale: drama');
 	});
 	it('names the missing anchor honestly, with no picks and no AI call', async () => {

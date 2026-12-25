@@ -67,16 +67,22 @@ describe('languageOk and templates', () => {
 });
 
 describe('fallback', () => {
-	it('names at most three films with year and first director', () => {
-		const out = fallback('en', [
-			film('f1', 1982),
-			film('f2', 2016),
-			film('f3', 1999),
-			film('f4', 2001)
-		]);
-		expect(out.picks.map((p) => p.id)).toEqual(['f1', 'f2', 'f3']);
-		expect(out.reply).toContain('Film f1 (1982, Dir Example)');
+	it('offers a screenful of cards and names none of them in the reply', () => {
+		const out = fallback(
+			'en',
+			Array.from({ length: 8 }, (_, i) => film(`f${i + 1}`, 1982 + i))
+		);
+		expect(out.picks.map((p) => p.id)).toEqual(['f1', 'f2', 'f3', 'f4', 'f5', 'f6']);
+		expect(out.reply).not.toContain('Film f1');
 		expect(out.not_found).toBe(false);
+	});
+	it('honours a requested count, up to eight, and words "more" briefly', () => {
+		const many = Array.from({ length: 12 }, (_, i) => film(`f${i + 1}`, 1990 + i));
+		expect(fallback('en', many, { kind: 'loose' }, { count: 3 }).picks).toHaveLength(3);
+		expect(fallback('en', many, { kind: 'loose' }, { count: 20 }).picks).toHaveLength(8);
+		expect(fallback('en', many, { kind: 'loose' }, { more: true, count: 5 }).reply).toBe(
+			'5 more that fit.'
+		);
 	});
 	it('says nothing was found when there are no films', () => {
 		const out = fallback('tl', []);
@@ -132,7 +138,7 @@ describe('finalize', () => {
 			'en',
 			cands
 		);
-		expect(out.reply).toContain('Film f1 (1982');
+		expect(out.picks.map((p) => p.id)).toEqual(['f1']);
 		expect(out.reply).not.toContain('picks');
 	});
 	it('leaves a clean answer untouched', () => {
@@ -312,14 +318,14 @@ describe('fallback wording claims no more than was matched', () => {
 	});
 	it('names exactly the matched terms for a structured request', () => {
 		expect(fallback('en', two, { kind: 'filter', terms: ['horror', '1990s'] }).reply).toMatch(
-			/^Here are films from the MovieLoom catalog that match horror, 1990s:/
+			/^Here are films from the MovieLoom catalog that match horror, 1990s\./
 		);
 		expect(fallback('tl', two, { kind: 'filter', terms: ['drama'] }).reply).toMatch(
-			/tugma sa drama:/
+			/tugma sa drama\./
 		);
 	});
 	it('names the anchor for a related list and the missing anchor when there is nothing', () => {
-		expect(fallback('en', two, { kind: 'anchor', title: 'X' }).reply).toMatch(/related to X:/);
+		expect(fallback('en', two, { kind: 'anchor', title: 'X' }).reply).toMatch(/related to X\./);
 		expect(fallback('en', [], { kind: 'missing', title: 'X' }).reply).toBe(
 			'I couldn\'t find "X" in the MovieLoom catalog.'
 		);
@@ -334,7 +340,7 @@ describe('fallback wording claims no more than was matched', () => {
 			cands,
 			{ kind: 'anchor', title: 'Y' }
 		);
-		expect(out.reply).toMatch(/related to Y:/);
+		expect(out.reply).toMatch(/related to Y\./);
 	});
 });
 

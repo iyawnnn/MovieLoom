@@ -66,6 +66,7 @@ export async function askCompanion(a: {
 	structured?: boolean;
 	/** What retrieval matched, so the template fallback claims no more than that. */
 	match?: Match;
+	avoid?: string[];
 }): Promise<CompanionResult> {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
 	const userText = clip(a.userText, MAX_USER_BYTES);
@@ -76,7 +77,8 @@ export async function askCompanion(a: {
 		userText,
 		candidates,
 		lang,
-		anchor: a.match?.kind === 'anchor' ? a.match.title : undefined
+		anchor: a.match?.kind === 'anchor' ? a.match.title : undefined,
+		avoid: a.avoid
 	});
 	const response_format = {
 		type: 'json_schema',
