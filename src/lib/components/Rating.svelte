@@ -17,7 +17,7 @@
 	<span
 		role="img"
 		aria-label={value === null ? 'Not yet rated' : `Rated ${value} out of 10`}
-		class="inline-flex gap-0.5 text-ink"
+		class="inline-flex gap-0.5 text-gold"
 	>
 		{#each fills as fill, i (i)}
 			<span data-star data-fill={fill} class="relative inline-block size-5">

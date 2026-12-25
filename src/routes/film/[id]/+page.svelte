@@ -60,7 +60,7 @@
 
 <FilmHero film={f} priority showPoster>
 	{#if facts.length}
-		<ul class="flex flex-wrap gap-x-5 gap-y-1 text-ink-muted">
+		<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-ink-soft">
 			{#each facts as fact (fact)}<li>{fact}</li>{/each}
 		</ul>
 	{/if}
@@ -69,12 +69,12 @@
 	</div>
 </FilmHero>
 
-<div class="page-x grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-	<div class="grid content-start gap-10">
+<div class="page-x grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+	<div class="grid content-start gap-8">
 		<section aria-labelledby="synopsis-h">
-			<h2 id="synopsis-h" class="text-xl font-bold">Synopsis</h2>
+			<h2 id="synopsis-h" class="text-xl font-extrabold">Synopsis</h2>
 			{#if f.synopsis}
-				<p class="mt-3 max-w-prose text-lg leading-relaxed">{f.synopsis}</p>
+				<p class="mt-2 max-w-prose text-base leading-relaxed text-ink-soft">{f.synopsis}</p>
 			{:else}
 				<p class="mt-3 text-ink-muted">No synopsis is available for this film yet.</p>
 			{/if}
@@ -82,7 +82,7 @@
 
 		{#if f.trailer}
 			<section aria-labelledby="trailer-h">
-				<h2 id="trailer-h" class="mb-3 text-xl font-bold">Trailer</h2>
+				<h2 id="trailer-h" class="mb-2 text-xl font-extrabold">Trailer</h2>
 				<TrailerEmbed
 					videoId={f.trailer.videoId}
 					title={f.title}
@@ -93,7 +93,7 @@
 
 		{#if f.series}
 			<section aria-labelledby="series-h">
-				<h2 id="series-h" class="text-xl font-bold">
+				<h2 id="series-h" class="text-xl font-extrabold">
 					Part of <a
 						href="/series/{encodeURIComponent(f.series.id)}"
 						class="text-accent-strong underline"
@@ -114,7 +114,7 @@
 			<CreditList label="Cast" people={f.credits.cast} />
 			{#if f.languages.length}
 				<div>
-					<dt class="text-sm text-ink-muted">Language</dt>
+					<dt class="text-xs font-semibold text-ink-muted">Language</dt>
 					<dd class="mt-1">{f.languages.join(', ')}</dd>
 				</div>
 			{/if}
@@ -133,6 +133,6 @@
 	/>
 {/if}
 
-<div class="page-x py-10">
+<div class="page-x py-6">
 	<SourcesList sources={f.sources} canon={f.canon} />
 </div>

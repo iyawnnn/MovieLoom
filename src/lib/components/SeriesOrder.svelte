@@ -26,11 +26,11 @@
 {#snippet row(m: (typeof members)[number])}
 	<span class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
 		{#if m.film.id === currentId}
-			<span class="title-display text-lg text-accent-strong" aria-current="page">
+			<span class="text-base font-extrabold text-accent-strong" aria-current="page">
 				{m.film.title}
 			</span>
 		{:else}
-			<a href="/film/{m.film.id}" class="title-display inline-flex min-h-11 items-center text-lg">
+			<a href="/film/{m.film.id}" class="inline-flex min-h-11 items-center text-base font-bold">
 				{m.film.title}
 			</a>
 		{/if}
@@ -43,7 +43,7 @@
 		{#each verified as m (m.film.id)}
 			<li class="flex items-center gap-4 border-b border-line py-1">
 				<span
-					class="title-display w-10 text-right text-2xl text-accent-strong tabular-nums"
+					class="w-10 text-right text-xl font-extrabold text-accent-strong tabular-nums"
 					aria-label="Step {m.ordinal}"
 				>
 					{m.ordinal}

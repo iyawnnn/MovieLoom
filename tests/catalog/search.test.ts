@@ -1,5 +1,11 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { parseQuery, searchAll, searchFilms, suggest } from '../../src/lib/server/catalog';
+import {
+	parseQuery,
+	searchAll,
+	searchFacets,
+	searchFilms,
+	suggest
+} from '../../src/lib/server/catalog';
 import { testDb } from '../helpers/db';
 import { addCredit, addFilm, addPerson } from './seed';
 import { series, seriesMembers } from '../../src/lib/server/db/schema';
@@ -160,5 +166,54 @@ describe('searchAll and suggest', () => {
 		expect(s[0].detail).toContain('Agnès Varda');
 		expect(Object.keys(s[0]).sort()).toEqual(['detail', 'href', 'id', 'kind', 'label', 'thumb']);
 		expect(await suggest(db, 'q')).toEqual([]);
+	});
+});
+
+describe('filters and sort run before pagination', () => {
+	it('decade, genre and sort apply to the whole match set, not to one page', async () => {
+		for (let i = 1; i <= 5; i++)
+			await addFilm(db, `Z${i}`, {
+				titleOriginal: `Zorro Night ${i}`,
+				searchText: `zorro night ${i}`,
+				year: 2000 + i,
+				genres: ['drama film']
+			});
+		await addFilm(db, 'Z9', {
+			titleOriginal: 'Zorro Night Old',
+			searchText: 'zorro night old',
+			year: 1955,
+			genres: ['film noir']
+		});
+		// Unfiltered, the 1950s film is nowhere near the first page of one...
+		const first = await searchAll(db, 'zorro', { limit: 1 });
+		expect(first.films.map((f) => f.id)).not.toContain('Z9');
+		// ...but the decade filter finds it on page one.
+		const old = await searchAll(db, 'zorro', { limit: 1, decade: 1950 });
+		expect(old.films.map((f) => f.id)).toEqual(['Z9']);
+		const noir = await searchAll(db, 'zorro', { limit: 1, genre: 'film noir' });
+		expect(noir.films.map((f) => f.id)).toEqual(['Z9']);
+		// Page two of a filtered search is still filtered.
+		const p2 = await searchAll(db, 'zorro', { limit: 2, offset: 2, decade: 2000 });
+		expect(p2.films.map((f) => f.id)).toEqual(['Z3', 'Z4']);
+		// Sort: oldest and newest reorder the matches, with relevance as the tie-break.
+		expect((await searchAll(db, 'zorro', { sort: 'oldest' })).films[0].id).toBe('Z9');
+		expect((await searchAll(db, 'zorro', { sort: 'newest' })).films[0].id).toBe('Z5');
+	});
+
+	it('facet counts cover every match and ignore only their own filter', async () => {
+		const f = await searchFacets(db, 'zorro');
+		expect(f.decades).toEqual([
+			{ value: '2000', count: 5 },
+			{ value: '1950', count: 1 }
+		]);
+		expect(f.genres[0]).toEqual({ value: 'drama film', count: 5 });
+		const noir = await searchFacets(db, 'zorro', { genre: 'film noir' });
+		expect(noir.decades).toEqual([{ value: '1950', count: 1 }]);
+		expect(noir.genres.map((g) => g.value).sort()).toEqual(['drama film', 'film noir']);
+	});
+
+	it('ignores a nonsense decade instead of failing', async () => {
+		const r = await searchAll(db, 'zorro', { decade: Number.NaN });
+		expect(r.films.length).toBe(6);
 	});
 });

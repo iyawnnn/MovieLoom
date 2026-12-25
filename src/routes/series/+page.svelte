@@ -16,13 +16,13 @@
 	url={page.url.origin + '/series'}
 />
 
-<div class="page-x py-10">
-	<h1 class="title-display text-3xl">Series and franchises</h1>
-	<p class="mt-2 max-w-prose text-ink-muted">
+<div class="page-x py-6 md:py-8">
+	<h1 class="text-2xl font-extrabold">Series and franchises</h1>
+	<p class="mt-1 max-w-prose text-sm text-ink-muted">
 		A numbered order is shown only when every step is backed by a source. Otherwise the films are
 		listed by year and marked as unverified.
 	</p>
-	<div class="mt-8">
+	<div class="mt-6">
 		{#if data.failed}
 			<ErrorState
 				title="Series could not be loaded"
@@ -39,9 +39,9 @@
 					<li class="border-b border-line">
 						<a
 							href="/series/{encodeURIComponent(s.id)}"
-							class="flex min-h-11 items-baseline justify-between gap-4 rounded-md px-1 py-4 no-underline hover:bg-raised"
+							class="flex min-h-11 items-baseline justify-between gap-4 rounded-md px-1 py-4 no-underline hover:bg-surface"
 						>
-							<span class="title-display text-xl">{s.name}</span>
+							<span class="text-lg font-bold">{s.name}</span>
 							<span class="shrink-0 text-sm text-ink-muted">
 								{s.count}
 								{s.count === 1 ? 'film' : 'films'},

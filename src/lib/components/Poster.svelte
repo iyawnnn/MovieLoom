@@ -2,17 +2,25 @@
 	import type { FilmSummary } from '../types';
 	import Icon from '../ui/Icon.svelte';
 
-	// Posters are always 2:3. width/height are the intrinsic size of the largest cached thumb, they reserve space (no layout shift).
+	// Posters are 2:3, backdrops ("landscape" cards) 16:9. width/height are the intrinsic size of the largest cached thumb, they reserve space (no layout shift).
 	let {
 		film,
 		priority = false,
 		defer = false,
-		sizes = '(min-width: 1024px) 14rem, 40vw',
+		kind = 'poster',
+		decorative = false,
+		sizes = kind === 'backdrop'
+			? '(min-width: 1024px) 18rem, 62vw'
+			: '(min-width: 1024px) 14rem, 40vw',
 		srcset,
 		lqip,
 		class: extra = ''
 	}: {
-		film: Pick<FilmSummary, 'title' | 'year' | 'posterUrl'>;
+		film: Pick<FilmSummary, 'title' | 'year' | 'posterUrl'> & { backdropUrl?: string | null };
+		/** poster (2:3, default) or backdrop (16:9, a landscape card). A missing image becomes the title on a dark panel. */
+		kind?: 'poster' | 'backdrop';
+		/** The caption beside it already names the film: empty alt text, placeholder hidden from assistive tech. */
+		decorative?: boolean;
 		/** The LCP poster: eager, high priority. Everything else lazy. */
 		priority?: boolean;
 		/** Request the image only once the poster is within 300px of the viewport (sideways shelves, where native lazy loading fetches far too many). */
@@ -24,6 +32,8 @@
 		class?: string;
 	} = $props();
 
+	const src = $derived(kind === 'backdrop' ? film.backdropUrl : film.posterUrl);
+	const dims = $derived(kind === 'backdrop' ? { w: 640, h: 360 } : { w: 342, h: 513 });
 	const label = $derived(film.year ? `${film.title} (${film.year})` : film.title);
 	let loaded = $state(false);
 	// A poster that fails (host down, blocked, deleted) falls back to the typographic placeholder, never a broken icon.
@@ -68,33 +78,35 @@
 
 <div
 	bind:this={frame}
-	class="@container relative aspect-[2/3] w-full overflow-hidden rounded-md bg-raised shadow-lift {extra}"
+	class="@container relative w-full overflow-hidden rounded-md bg-raised {kind === 'backdrop'
+		? 'aspect-video'
+		: 'aspect-[2/3]'} {extra}"
 	style:background-image={lqip && !loaded ? `url("${lqip}")` : undefined}
 	style:background-size="cover"
 >
-	{#if film.posterUrl && !near}
+	{#if src && !near}
 		<!-- Waiting to scroll into range: an empty frame the size of the poster, so nothing shifts when it loads. -->
 		<div class="size-full"></div>
 		<!-- Without JavaScript nothing would ever scroll it into range. -->
 		<noscript>
 			<img
-				src={film.posterUrl}
-				alt="{label} poster"
-				width="342"
-				height="513"
+				{src}
+				alt={decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`}
+				width={dims.w}
+				height={dims.h}
 				loading="lazy"
 				class="absolute inset-0 size-full object-cover"
 			/>
 		</noscript>
-	{:else if film.posterUrl && !failed}
+	{:else if src && !failed}
 		<img
 			bind:this={img}
-			src={film.posterUrl}
+			{src}
 			{srcset}
 			{sizes}
-			alt="{label} poster"
-			width="342"
-			height="513"
+			alt={decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`}
+			width={dims.w}
+			height={dims.h}
 			loading={priority ? undefined : 'lazy'}
 			fetchpriority={priority ? 'high' : undefined}
 			decoding="async"
@@ -105,9 +117,15 @@
 	{:else}
 		<!-- Generated placeholder: a dark panel with the film mark, the title is the poster. -->
 		<div
-			role="img"
-			aria-label="{label}, no poster available"
-			class="placeholder grid size-full content-between p-3 text-left @max-[8rem]:p-1.5"
+			role={decorative ? undefined : 'img'}
+			aria-hidden={decorative ? 'true' : undefined}
+			aria-label={decorative
+				? undefined
+				: `${label}, no ${kind === 'backdrop' ? 'image' : 'poster'} available`}
+			class="placeholder grid size-full content-between p-3 text-left @max-[8rem]:p-1.5 {kind ===
+			'backdrop'
+				? 'content-center'
+				: ''}"
 		>
 			<span class="text-ink-muted/60 @max-[8rem]:hidden"><Icon name="film" size={22} /></span>
 			<span
@@ -127,7 +145,7 @@
 <style>
 	.placeholder {
 		background:
-			linear-gradient(160deg, rgb(255 255 255 / 0.04), transparent 45%),
-			linear-gradient(to bottom, #1f1f1f, #141414);
+			linear-gradient(160deg, rgb(255 255 255 / 0.05), transparent 45%),
+			linear-gradient(to bottom, #17171a, #111114);
 	}
 </style>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -11,47 +12,36 @@
 
 	let { data }: PageProps = $props();
 
-	// Filters narrow the films already on this page of results; they never change the search itself.
-	let decade = $state<number | null>(null);
-	let genre = $state<string | null>(null);
-	$effect(() => {
-		void data.q;
-		void data.page;
-		decade = null;
-		genre = null;
-	});
-
-	const decades = $derived(
-		[
-			...new Set(data.films.flatMap((f) => (f.year === null ? [] : [Math.floor(f.year / 10) * 10])))
-		].sort((a, b) => b - a)
-	);
-	const genres = $derived.by(() => {
-		const n: Record<string, number> = {};
-		for (const f of data.films) for (const g of f.genres) n[g] = (n[g] ?? 0) + 1;
-		return Object.keys(n)
-			.sort((a, b) => n[b] - n[a])
-			.slice(0, 8);
-	});
-	const shown = $derived(
-		data.films.filter(
-			(f) =>
-				(decade === null || (f.year !== null && Math.floor(f.year / 10) * 10 === decade)) &&
-				(genre === null || f.genres.includes(genre))
-		)
-	);
-	const filtering = $derived(decade !== null || genre !== null);
 	const nothing = $derived(
 		data.films.length === 0 &&
 			data.series.length === 0 &&
 			data.franchises.length === 0 &&
 			data.people.length === 0
 	);
+	const filtering = $derived(data.decade !== undefined || !!data.genre);
+	const SORT_LABEL = { relevance: 'Best match', newest: 'Newest', oldest: 'Oldest' } as const;
+
+	// Every control is a link to the same search with one parameter changed, so filters work without JavaScript, are
+	// shareable, and always restart at page one. The server applies them to the whole result set before cutting a page.
+	function link(patch: Record<string, string | number | null>) {
+		const u = new SvelteURLSearchParams();
+		u.set('q', data.q);
+		const next: Record<string, string | number | null | undefined> = {
+			decade: data.decade,
+			genre: data.genre,
+			sort: data.sort === 'relevance' ? null : data.sort,
+			page: null,
+			...patch
+		};
+		for (const [k, v] of Object.entries(next))
+			if (v !== null && v !== undefined) u.set(k, String(v));
+		return `/search?${u}`;
+	}
 
 	const chip =
-		'inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-ink transition-colors duration-(--duration-fast) hover:bg-raised aria-pressed:border-accent-deep aria-pressed:bg-accent-deep aria-pressed:text-accent-ink';
+		'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3.5 text-sm font-bold text-ink no-underline transition-colors duration-(--duration-fast) bg-surface hover:bg-raised aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
 	const rowLink =
-		'inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-surface px-4 py-2 no-underline hover:border-line-strong hover:bg-raised';
+		'inline-flex min-h-11 items-center gap-2 rounded-md bg-surface px-3.5 py-2 no-underline hover:bg-raised';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
@@ -63,21 +53,11 @@
 />
 
 <div class="page-x py-6 md:py-8">
-	<h1 class="text-xl font-extrabold [overflow-wrap:anywhere]">
+	<h1 class="text-2xl font-extrabold [overflow-wrap:anywhere]">
 		{data.q ? `Results for “${data.q}”` : 'Search'}
 	</h1>
-	{#if data.q.length >= 2 && !data.failed && !nothing}
-		<p class="mt-1 text-sm text-ink-muted" role="status">
-			{data.films.length}
-			{data.films.length === 1 ? 'film' : 'films'} on this page{data.hasMore
-				? ', more on the next'
-				: ''}{data.franchises.length || data.people.length || data.series.length
-				? ', plus matching collections or people'
-				: ''}.
-		</p>
-	{/if}
 
-	<div class="mt-6">
+	<div class="mt-5">
 		{#if data.failed}
 			<ErrorState
 				title="Search is unavailable"
@@ -94,7 +74,7 @@
 			>
 				{#snippet actions()}<Button href="/browse">Browse instead</Button>{/snippet}
 			</EmptyState>
-		{:else if nothing}
+		{:else if nothing && !filtering}
 			<EmptyState
 				title="Nothing in the catalog matches that"
 				description="Check the spelling, try the original title, or describe what you want to Ask MovieLoom."
@@ -107,14 +87,14 @@
 			<LookupOffer title={data.q} />
 		{:else}
 			{#if data.franchises.length || data.series.length}
-				<section aria-labelledby="search-collections" class="mb-8">
-					<h2 id="search-collections" class="mb-3 text-lg font-bold">Franchises and series</h2>
-					<ul class="flex flex-wrap gap-3">
+				<section aria-labelledby="search-collections" class="mb-6">
+					<h2 id="search-collections" class="mb-2 text-xl font-extrabold">Franchises and series</h2>
+					<ul class="flex flex-wrap gap-2">
 						{#each data.franchises as f (f.slug)}
 							<li>
 								<a href="/franchises/{encodeURIComponent(f.slug)}" class={rowLink}>
-									<span class="font-semibold">{f.name}</span>
-									<span class="text-sm text-ink-muted">
+									<span class="text-sm font-bold">{f.name}</span>
+									<span class="text-xs text-ink-muted">
 										{f.kind === 'universe' ? 'Universe, ' : ''}{f.films}
 										{f.films === 1 ? 'film' : 'films'}
 									</span>
@@ -124,8 +104,8 @@
 						{#each data.series as s (s.id)}
 							<li>
 								<a href="/series/{encodeURIComponent(s.id)}" class={rowLink}>
-									<span class="font-semibold">{s.name}</span>
-									<span class="text-sm text-ink-muted">Series, {s.films} films</span>
+									<span class="text-sm font-bold">{s.name}</span>
+									<span class="text-xs text-ink-muted">Series, {s.films} films</span>
 								</a>
 							</li>
 						{/each}
@@ -133,14 +113,14 @@
 				</section>
 			{/if}
 			{#if data.people.length}
-				<section aria-labelledby="search-people" class="mb-8">
-					<h2 id="search-people" class="mb-3 text-lg font-bold">People</h2>
-					<ul class="flex flex-wrap gap-3">
+				<section aria-labelledby="search-people" class="mb-6">
+					<h2 id="search-people" class="mb-2 text-xl font-extrabold">People</h2>
+					<ul class="flex flex-wrap gap-2">
 						{#each data.people as person (person.id)}
 							<li>
 								<a href="/search?q={encodeURIComponent(person.name)}" class={rowLink}>
-									<span class="font-semibold">{person.name}</span>
-									<span class="text-sm text-ink-muted">
+									<span class="text-sm font-bold">{person.name}</span>
+									<span class="text-xs text-ink-muted">
 										{person.films}
 										{person.films === 1 ? 'film' : 'films'}
 									</span>
@@ -150,85 +130,96 @@
 					</ul>
 				</section>
 			{/if}
-			{#if data.films.length}
-				<section aria-labelledby="search-films">
-					<div class="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-						<h2 id="search-films" class="text-lg font-bold">Films</h2>
-						{#if decades.length > 1 || genres.length > 1}
-							<p class="text-sm text-ink-muted">Filters apply to this page of results.</p>
+
+			<section aria-labelledby="search-films" data-sveltekit-noscroll data-sveltekit-keepfocus>
+				<h2 id="search-films" class="text-xl font-extrabold">Films</h2>
+				{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
+					<div class="mt-3 grid gap-2">
+						{#if data.facets.decades.length > 0}
+							<nav aria-label="Decade" class="scroller flex gap-1.5">
+								{#each data.facets.decades as d (d.value)}
+									<a
+										href={link({ decade: data.decade === Number(d.value) ? null : d.value })}
+										aria-current={data.decade === Number(d.value) ? 'true' : undefined}
+										class={chip}
+									>
+										{d.value}s <span class="font-medium tabular-nums opacity-70">{d.count}</span>
+									</a>
+								{/each}
+							</nav>
 						{/if}
+						{#if data.facets.genres.length > 0}
+							<nav aria-label="Genre" class="scroller flex gap-1.5">
+								{#each data.facets.genres as g (g.value)}
+									<a
+										href={link({ genre: data.genre === g.value ? null : g.value })}
+										aria-current={data.genre === g.value ? 'true' : undefined}
+										class={chip}
+									>
+										{genreLabel(g.value)}
+										<span class="font-medium tabular-nums opacity-70">{g.count}</span>
+									</a>
+								{/each}
+							</nav>
+						{/if}
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+							<nav aria-label="Sort" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
+								{#each ['relevance', 'newest', 'oldest'] as const as s (s)}
+									<a
+										href={link({ sort: s === 'relevance' ? null : s })}
+										aria-current={data.sort === s ? 'true' : undefined}
+										class="inline-flex min-h-11 items-center rounded-md px-3.5 text-sm font-bold text-ink-soft no-underline hover:bg-ink/10 aria-[current=true]:bg-ink aria-[current=true]:text-canvas"
+									>
+										{SORT_LABEL[s]}
+									</a>
+								{/each}
+							</nav>
+							{#if filtering}
+								<a
+									href={link({ decade: null, genre: null })}
+									class="inline-flex min-h-11 items-center text-sm font-semibold underline"
+								>
+									Clear filters
+								</a>
+							{/if}
+						</div>
 					</div>
-					{#if decades.length > 1}
-						<div role="group" aria-label="Decade" class="scroller mb-2 flex gap-2">
-							{#each decades as d (d)}
-								<button
-									type="button"
-									class={chip}
-									aria-pressed={decade === d}
-									onclick={() => (decade = decade === d ? null : d)}
-								>
-									{d}s
-								</button>
-							{/each}
-						</div>
-					{/if}
-					{#if genres.length > 1}
-						<div role="group" aria-label="Genre" class="scroller mb-4 flex gap-2">
-							{#each genres as g (g)}
-								<button
-									type="button"
-									class={chip}
-									aria-pressed={genre === g}
-									onclick={() => (genre = genre === g ? null : g)}
-								>
-									{genreLabel(g)}
-								</button>
-							{/each}
-						</div>
-					{/if}
-					{#if shown.length}
-						<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-							{#each shown as film, i (film.id)}
-								<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
-							{/each}
-						</ul>
-					{:else}
-						<p class="text-ink-muted" role="status">
-							None of these match the filters.
-							<button
-								type="button"
-								class="font-semibold text-ink underline"
-								onclick={() => {
-									decade = null;
-									genre = null;
-								}}
-							>
-								Clear filters
-							</button>
-						</p>
-					{/if}
-					{#if filtering && shown.length}
-						<p class="mt-4 text-sm text-ink-muted" role="status">
-							Showing {shown.length} of {data.films.length} on this page.
-						</p>
-					{/if}
-				</section>
-			{/if}
+				{/if}
+
+				{#if data.films.length}
+					<p class="mt-4 mb-3 text-sm text-ink-muted" role="status">
+						{data.films.length}
+						{data.films.length === 1 ? 'film' : 'films'} on page {data.page}{data.hasMore
+							? ', more on the next'
+							: ''}{filtering ? ', filtered across all matches' : ''}.
+					</p>
+					<ul
+						class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
+					>
+						{#each data.films as film, i (film.id)}
+							<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
+						{/each}
+					</ul>
+				{:else}
+					<p class="mt-4 text-ink-muted" role="status">
+						No films match these filters.
+						<a href={link({ decade: null, genre: null })} class="font-semibold text-ink underline">
+							Clear filters
+						</a>
+					</p>
+				{/if}
+			</section>
 			{#if data.page > 1 || data.hasMore}
-				<nav aria-label="Search pages" class="mt-8 flex gap-3">
+				<nav aria-label="Search pages" class="mt-8 flex gap-2">
 					{#if data.page > 1}
-						<Button href="/search?q={encodeURIComponent(data.q)}&page={data.page - 1}">
-							Previous
-						</Button>
+						<Button href={link({ page: data.page - 1 })} rel="prev">Previous</Button>
 					{/if}
 					{#if data.hasMore}
-						<Button href="/search?q={encodeURIComponent(data.q)}&page={data.page + 1}">
-							More results
-						</Button>
+						<Button href={link({ page: data.page + 1 })} rel="next">More results</Button>
 					{/if}
 				</nav>
 			{/if}
-			{#if !data.strong && data.page === 1}<LookupOffer title={data.q} />{/if}
+			{#if !data.strong && data.page === 1 && !filtering}<LookupOffer title={data.q} />{/if}
 		{/if}
 	</div>
 </div>

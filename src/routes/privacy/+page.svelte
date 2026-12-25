@@ -4,17 +4,16 @@
 	<meta name="description" content="What MovieLoom stores about you and who processes it." />
 </svelte:head>
 
-<article class="page-x grid max-w-3xl gap-6 py-12">
+<article class="page-x grid max-w-3xl gap-6 py-8">
 	<header class="grid gap-2">
-		<p class="eyebrow">Privacy</p>
-		<h1 class="title-display text-4xl">Privacy policy</h1>
+		<h1 class="text-2xl font-extrabold">Privacy policy</h1>
 		<p class="text-ink-muted">
 			MovieLoom is a personal project. This page says plainly what it keeps and who else touches it.
 		</p>
 	</header>
 
 	<section class="grid gap-3" aria-labelledby="signin">
-		<h2 id="signin" class="text-2xl">Signing in</h2>
+		<h2 id="signin" class="text-xl">Signing in</h2>
 		<p>
 			You can browse without an account. To keep a library you sign in with Google. There are no
 			passwords. From the provider we receive and store your name, email address and avatar image
@@ -23,7 +22,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="stored">
-		<h2 id="stored" class="text-2xl">What we store</h2>
+		<h2 id="stored" class="text-xl">What we store</h2>
 		<ul class="list-disc space-y-1 pl-6">
 			<li>Your profile from the provider: name, email, avatar.</li>
 			<li>Your library: watchlist, watched films, favorites and ratings. It is private to you.</li>
@@ -37,7 +36,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="ai">
-		<h2 id="ai" class="text-2xl">AI messages</h2>
+		<h2 id="ai" class="text-xl">AI messages</h2>
 		<p>
 			When you ask the assistant a question, your message and a short list of films from our catalog
 			are sent to Cloudflare Workers AI, which runs the model. We do not control how long Cloudflare
@@ -53,7 +52,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="youtube">
-		<h2 id="youtube" class="text-2xl">Trailers and YouTube</h2>
+		<h2 id="youtube" class="text-xl">Trailers and YouTube</h2>
 		<p>
 			MovieLoom uses YouTube API Services. Trailers use the privacy-enhanced player
 			(youtube-nocookie.com) and load only after you press play. Nothing is sent to YouTube before
@@ -70,7 +69,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="control">
-		<h2 id="control" class="text-2xl">Export and delete</h2>
+		<h2 id="control" class="text-xl">Export and delete</h2>
 		<p>
 			From your <a class="underline underline-offset-4" href="/account">account page</a> you can download
 			everything we hold about you as a file, or delete your account. Deleting removes your profile, library
@@ -79,7 +78,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="hosting">
-		<h2 id="hosting" class="text-2xl">Where it runs</h2>
+		<h2 id="hosting" class="text-xl">Where it runs</h2>
 		<p>
 			The site runs on Vercel and its data on Neon (Postgres). Both process requests on our behalf.
 			We do not sell personal data.

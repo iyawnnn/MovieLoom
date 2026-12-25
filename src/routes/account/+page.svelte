@@ -35,15 +35,15 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-x mx-auto grid max-w-2xl gap-10 py-10">
-	<h1 class="title-display text-4xl">Account</h1>
+<div class="page-x mx-auto grid max-w-2xl gap-8 py-8">
+	<h1 class="text-2xl font-extrabold">Account</h1>
 
 	<section aria-labelledby="sec-signin" class="grid gap-2">
 		<h2 id="sec-signin" class="text-xl">Signed in with</h2>
 		<p class="text-ink-muted">{data.email}</p>
 		<ul class="flex flex-wrap gap-2">
 			{#each data.connected as p (p)}
-				<li class="rounded-md border border-line-strong px-3 py-1 text-sm">{names[p] ?? p}</li>
+				<li class="rounded-md bg-surface px-3 py-1 text-sm">{names[p] ?? p}</li>
 			{:else}
 				<li class="text-sm text-ink-muted">No connected provider found.</li>
 			{/each}

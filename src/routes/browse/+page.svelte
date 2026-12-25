@@ -23,8 +23,7 @@
 		const s = q.toString();
 		return '/browse' + (s ? `?${s}` : '');
 	}
-	const select =
-		'border-line-strong bg-surface text-ink min-h-11 w-full rounded-md border px-3 text-sm';
+	const select = 'bg-surface text-ink min-h-11 w-full rounded-md px-3 text-sm hover:bg-raised';
 </script>
 
 <SeoHead
@@ -33,16 +32,16 @@
 	url={page.url.origin + '/browse'}
 />
 
-<div class="page-x py-10">
-	<h1 class="title-display text-3xl">Browse</h1>
-	<p class="mt-2 text-ink-muted">
+<div class="page-x py-6 md:py-8">
+	<h1 class="text-2xl font-extrabold">Browse</h1>
+	<p class="mt-1 text-sm text-ink-muted">
 		{data.total}
 		{data.total === 1 ? 'film' : 'films'}{active ? ' match your filters' : ' in the catalog'}.
 	</p>
 
-	<form method="GET" action="/browse" class="mt-6 grid grid-cols-2 items-end gap-3 md:grid-cols-6">
+	<form method="GET" action="/browse" class="mt-5 grid grid-cols-2 items-end gap-3 md:grid-cols-6">
 		<div>
-			<label for="f-genre" class="mb-1 block text-sm text-ink-muted">Genre</label>
+			<label for="f-genre" class="mb-1 block text-xs font-semibold text-ink-muted">Genre</label>
 			<select id="f-genre" name="genre" class={select}>
 				<option value="">All genres</option>
 				{#each data.facets.genres as g (g)}
@@ -51,7 +50,7 @@
 			</select>
 		</div>
 		<div>
-			<label for="f-decade" class="mb-1 block text-sm text-ink-muted">Decade</label>
+			<label for="f-decade" class="mb-1 block text-xs font-semibold text-ink-muted">Decade</label>
 			<select id="f-decade" name="decade" class={select}>
 				<option value="">Any decade</option>
 				{#each data.facets.decades as d (d)}
@@ -60,7 +59,7 @@
 			</select>
 		</div>
 		<div>
-			<label for="f-country" class="mb-1 block text-sm text-ink-muted">Country</label>
+			<label for="f-country" class="mb-1 block text-xs font-semibold text-ink-muted">Country</label>
 			<select id="f-country" name="country" class={select}>
 				<option value="">Any country</option>
 				{#each data.facets.countries as c (c)}
@@ -69,7 +68,9 @@
 			</select>
 		</div>
 		<div>
-			<label for="f-language" class="mb-1 block text-sm text-ink-muted">Language</label>
+			<label for="f-language" class="mb-1 block text-xs font-semibold text-ink-muted">
+				Language
+			</label>
 			<select id="f-language" name="language" class={select}>
 				<option value="">Any language</option>
 				{#each data.facets.languages as l (l)}
@@ -78,7 +79,7 @@
 			</select>
 		</div>
 		<div>
-			<label for="f-sort" class="mb-1 block text-sm text-ink-muted">Sort</label>
+			<label for="f-sort" class="mb-1 block text-xs font-semibold text-ink-muted">Sort</label>
 			<select id="f-sort" name="sort" class={select}>
 				{#each SORTS as [value, label] (value)}
 					<option {value} selected={value === (data.params.sort ?? 'year-asc')}>{label}</option>
@@ -88,7 +89,7 @@
 		<div class="col-span-2 flex gap-2 md:col-span-1">
 			<button
 				type="submit"
-				class="min-h-11 flex-1 rounded-md bg-accent-deep px-5 text-sm font-semibold text-accent-ink hover:brightness-110"
+				class="min-h-11 flex-1 rounded-md bg-accent-deep px-5 text-sm font-bold text-accent-ink hover:bg-accent"
 			>
 				Apply
 			</button>
@@ -121,7 +122,9 @@
 					</Button>{/if}{/snippet}
 		</EmptyState>
 	{:else}
-		<ul class="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+		<ul
+			class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
+		>
 			{#each data.films as film, i (film.id)}
 				<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
 			{/each}

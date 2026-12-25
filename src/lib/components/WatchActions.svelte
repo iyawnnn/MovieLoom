@@ -35,9 +35,9 @@
 			aria-pressed={a.on}
 			disabled={pending}
 			onclick={() => a.fire?.(!a.on)}
-			class="inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors duration-(--duration-fast) disabled:opacity-60 {a.on
-				? 'border-accent bg-accent-deep/25 text-accent-strong'
-				: 'border-line-strong bg-surface text-ink hover:bg-raised'}"
+			class="inline-flex min-h-11 items-center gap-2 rounded-md px-3.5 text-sm font-bold transition-colors duration-(--duration-fast) disabled:opacity-60 {a.on
+				? 'bg-ink text-canvas'
+				: 'bg-ink/10 text-ink hover:bg-ink/20'}"
 		>
 			<Icon name={a.icon} filled={a.on} />
 			{a.label}

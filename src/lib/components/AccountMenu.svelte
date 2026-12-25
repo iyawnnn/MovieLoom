@@ -84,7 +84,7 @@
 		aria-controls={open ? menuId : undefined}
 		aria-label="Account menu for {user.name}"
 		onclick={() => (open ? close() : void show())}
-		class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line-strong pr-1 pl-1 hover:bg-raised"
+		class="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full ring-1 ring-ink/20 hover:ring-ink/50"
 	>
 		{#if user.image}
 			<img
@@ -93,11 +93,11 @@
 				width="36"
 				height="36"
 				referrerpolicy="no-referrer"
-				class="size-9 rounded-full object-cover"
+				class="size-8 rounded-full object-cover"
 			/>
 		{:else}
 			<span
-				class="grid size-9 place-items-center rounded-full bg-accent-deep font-bold text-accent-ink"
+				class="grid size-8 place-items-center rounded-full bg-accent-deep text-sm font-bold text-accent-ink"
 			>
 				{initial}
 			</span>
@@ -109,20 +109,20 @@
 		<div
 			id={menuId}
 			onclick={() => close()}
-			class="absolute right-0 z-50 mt-2 grid w-52 gap-1 rounded-md border border-line-strong bg-raised p-2 shadow-lift"
+			class="absolute right-0 z-50 mt-2 grid w-52 gap-1 rounded-lg bg-raised p-1.5 shadow-pop"
 		>
-			<p class="truncate px-3 py-1 text-sm text-ink-muted">{user.name}</p>
+			<p class="truncate px-3 py-1 text-xs text-ink-muted">{user.name}</p>
 			<a
 				data-menu-item
 				href="/library"
-				class="flex min-h-11 items-center gap-2 rounded-md px-3 no-underline hover:bg-surface"
+				class="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold no-underline hover:bg-ink/10"
 			>
 				<Icon name="bookmark" size={18} /> Library
 			</a>
 			<a
 				data-menu-item
 				href="/account"
-				class="flex min-h-11 items-center gap-2 rounded-md px-3 no-underline hover:bg-surface"
+				class="flex min-h-11 items-center gap-2 rounded-md px-3 text-sm font-semibold no-underline hover:bg-ink/10"
 			>
 				<Icon name="user" size={18} /> Account
 			</a>
@@ -130,7 +130,7 @@
 				data-menu-item
 				type="button"
 				onclick={signOut}
-				class="flex min-h-11 items-center rounded-md px-3 text-left hover:bg-surface"
+				class="flex min-h-11 items-center rounded-md px-3 text-left text-sm font-semibold hover:bg-ink/10"
 			>
 				Sign out
 			</button>

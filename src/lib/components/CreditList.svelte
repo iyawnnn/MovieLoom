@@ -11,8 +11,8 @@
 
 {#if people.length}
 	<div>
-		<dt class="text-sm text-ink-muted">{label}</dt>
-		<dd class="mt-1">
+		<dt class="text-xs font-semibold text-ink-muted">{label}</dt>
+		<dd class="mt-0.5 text-sm">
 			<ul class="flex flex-wrap gap-x-4 gap-y-1">
 				{#each shown as p (p.id)}
 					<li>

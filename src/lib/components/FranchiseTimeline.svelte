@@ -2,6 +2,7 @@
 	import { TYPE_LABEL, type TimelineEntry } from '../franchise';
 	import Poster from './Poster.svelte';
 	import Icon from '../ui/Icon.svelte';
+	import { quickViewClick } from '../quickview.svelte.ts';
 
 	// One viewing order as a poster wall. A number is shown only when the view gives one: release order is counted
 	// from dates, story order shows the sourced position. Entries the catalog does not hold keep their place, unlinked.
@@ -48,18 +49,18 @@
 		}))
 	);
 	const badge =
-		'absolute grid min-w-7 place-items-center rounded-full border border-line-strong bg-canvas/90 px-1.5 text-xs font-bold text-ink backdrop-blur-sm';
+		'absolute grid min-w-6 place-items-center rounded-sm bg-canvas/80 px-1.5 text-xs font-bold text-ink ring-1 ring-ink/20 backdrop-blur-sm';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic -->
 <ol
-	class="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7"
+	class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
 >
 	{#each rows as { e, i, n, isNext, heading } (e.position)}
 		{#if heading}
 			<li
 				role="presentation"
-				class="col-span-full mt-4 list-none border-b border-accent-deep pb-1.5 text-lg font-bold text-ink first:mt-0"
+				class="col-span-full mt-4 list-none text-xl font-extrabold text-ink first:mt-0"
 			>
 				{heading}
 			</li>
@@ -68,19 +69,22 @@
 			<div
 				class="relative rounded-md {isNext
 					? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
+					: ''} {e.confidence === 'uncertain'
+					? 'outline-2 outline-offset-2 outline-ink-muted outline-dashed'
 					: ''}"
 			>
 				{#if e.film}
 					<a
 						href="/film/{e.film.id}"
 						aria-label="{e.title}{e.year ? `, ${e.year}` : ''}"
-						class="block rounded-md no-underline transition-transform duration-(--duration-base) hover:-translate-y-0.5"
+						onclick={(ev) => quickViewClick(ev, e.film!.id)}
+						class="block rounded-md no-underline transition-transform duration-(--duration-base) motion-safe:hover:-translate-y-0.5"
 					>
 						<Poster film={e.film} defer={i >= 8} sizes="(min-width: 1280px) 10rem, 30vw" />
 					</a>
 				{:else}
 					<div
-						class="grid aspect-[2/3] w-full content-between rounded-md border border-dashed border-line-strong p-2.5 text-left"
+						class="grid aspect-[2/3] w-full content-between rounded-md bg-surface p-2.5 text-left outline-1 -outline-offset-1 outline-line-strong outline-dashed"
 					>
 						<span class="text-ink-muted"><Icon name="film" size={20} /></span>
 						<span class="grid gap-0.5">
@@ -96,13 +100,13 @@
 					</div>
 				{/if}
 				{#if n !== null}
-					<span class="{badge} top-1.5 left-1.5 h-7"><span class="sr-only">Step </span>{n}</span>
+					<span class="{badge} top-1.5 left-1.5 h-6"><span class="sr-only">Step </span>{n}</span>
 				{/if}
 				{#if e.watched}
 					<span
-						class="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-accent-deep text-accent-ink"
+						class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm bg-accent-deep text-accent-ink"
 					>
-						<Icon name="check" size={16} /><span class="sr-only">Watched</span>
+						<Icon name="check" size={14} /><span class="sr-only">Watched</span>
 					</span>
 				{/if}
 				{#if e.type !== 'film' && e.film}
@@ -118,7 +122,7 @@
 					{e.year ?? 'Year unknown'}{#if e.film?.mature}, Mature{/if}
 				</p>
 				{#if e.continuity && alternates.includes(e.continuity)}
-					<p class="mt-1 w-fit rounded-sm border border-line-strong px-1.5 text-xs text-ink">
+					<p class="mt-1 w-fit rounded-sm bg-ink/10 px-1.5 text-xs font-semibold text-ink">
 						Alternate continuity
 					</p>
 				{/if}
@@ -127,7 +131,11 @@
 				{/if}
 				{#if e.confidence === 'uncertain' || e.note}
 					<p class="mt-0.5 text-xs text-ink-muted">
-						{#if e.confidence === 'uncertain'}Order uncertain.
+						{#if e.confidence === 'uncertain'}<span
+								class="inline-flex items-center gap-1 font-semibold text-ink-soft"
+							>
+								<Icon name="alert" size={12} />Order uncertain.
+							</span>
 						{/if}{e.note ?? ''}
 					</p>
 				{/if}

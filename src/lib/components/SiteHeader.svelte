@@ -21,22 +21,22 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured and these routes belong to later checkpoints, so typed resolve() has no route ids yet -->
-<header class="sticky top-0 z-40 border-b border-line bg-canvas/95 backdrop-blur-sm">
-	<div class="page-x flex flex-wrap items-center gap-x-4 gap-y-2 py-2 lg:gap-x-6">
+<header class="sticky top-0 z-40 bg-canvas/90 backdrop-blur-md">
+	<div class="page-x flex flex-wrap items-center gap-x-4 gap-y-1 py-1.5 lg:gap-x-6">
 		<a
 			href="/"
 			class="-mx-1 inline-flex min-h-11 items-center px-1 no-underline"
 			aria-label="MovieLoom, home"
 		>
-			<img src="/LOGO.svg" alt="" width="144" height="40" class="h-10 w-auto" />
+			<img src="/LOGO.svg" alt="" width="144" height="40" class="h-8 w-auto" />
 		</a>
 
-		<nav aria-label="Primary" class="hidden items-center gap-1 lg:flex">
+		<nav aria-label="Primary" class="hidden items-center gap-0.5 lg:flex">
 			{#each links as l (l.href)}
 				<a
 					href={l.href}
 					aria-current={current(l.href) ? 'page' : undefined}
-					class="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-base font-semibold text-ink no-underline hover:text-accent-strong aria-[current=page]:border-accent"
+					class="inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-bold text-ink-soft/80 no-underline hover:text-ink aria-[current=page]:border-accent aria-[current=page]:text-ink"
 				>
 					{l.label}
 				</a>
@@ -44,7 +44,7 @@
 		</nav>
 
 		<div
-			class="order-last min-w-0 basis-full md:order-none md:ml-auto md:max-w-80 md:min-w-44 md:flex-1 md:basis-0"
+			class="order-last min-w-0 basis-full pb-1 md:order-none md:ml-auto md:max-w-80 md:min-w-44 md:flex-1 md:basis-0 md:pb-0"
 		>
 			<SearchBox {query} />
 		</div>
@@ -55,25 +55,26 @@
 			{:else}
 				<a
 					href={signInHref}
-					class="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong px-4 text-sm font-semibold no-underline hover:bg-raised"
+					class="inline-flex min-h-11 items-center gap-2 rounded-md bg-ink/10 px-3.5 text-sm font-bold no-underline hover:bg-ink/20"
 				>
-					<Icon name="user" size={18} /> Sign in
+					<Icon name="user" size={16} /> Sign in
 				</a>
 			{/if}
 		</div>
 	</div>
+	<div class="h-px bg-linear-to-r from-transparent via-line to-transparent"></div>
 </header>
 
 <!-- Thumb-reach nav on small screens. -->
 <nav
 	aria-label="Primary, mobile"
-	class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
+	class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
 >
 	{#each links as l (l.href)}
 		<a
 			href={l.href}
 			aria-current={current(l.href) ? 'page' : undefined}
-			class="grid min-h-14 place-items-center content-center gap-0.5 text-xs font-semibold no-underline aria-[current=page]:text-accent-strong"
+			class="grid min-h-14 place-items-center content-center gap-0.5 text-xs font-bold text-ink-muted no-underline aria-[current=page]:text-ink"
 		>
 			<Icon name={l.icon} filled={current(l.href)} />
 			{l.label}

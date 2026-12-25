@@ -8,10 +8,10 @@
 
 <div
 	role="alert"
-	class="mx-auto grid max-w-md justify-items-center gap-3 rounded-lg border border-line-strong bg-surface px-6 py-10 text-center"
+	class="mx-auto grid max-w-md justify-items-center gap-2 rounded-lg bg-surface px-6 py-8 text-center"
 >
-	<span class="text-danger"><Icon name="alert" size={36} /></span>
+	<span class="text-danger"><Icon name="alert" size={28} /></span>
 	<h2 class="text-xl">{title}</h2>
-	{#if description}<p class="text-ink-muted">{description}</p>{/if}
-	{#if actions}<div class="mt-2 flex flex-wrap justify-center gap-3">{@render actions()}</div>{/if}
+	{#if description}<p class="text-sm text-ink-muted">{description}</p>{/if}
+	{#if actions}<div class="mt-3 flex flex-wrap justify-center gap-2">{@render actions()}</div>{/if}
 </div>

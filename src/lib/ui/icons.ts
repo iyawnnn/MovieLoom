@@ -11,4 +11,7 @@ export type IconName =
 	| 'chevron-right'
 	| 'star'
 	| 'user'
-	| 'film';
+	| 'film'
+	| 'close'
+	| 'plus'
+	| 'info';

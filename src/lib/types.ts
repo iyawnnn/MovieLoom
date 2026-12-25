@@ -27,5 +27,7 @@ export interface Shelf {
 	title: string;
 	/** Why these films are here, in words a visitor can read. Always derived from data, never hand-picked. */
 	reason: string;
+	/** landscape (16:9 backdrop cards) or poster (2:3) row; defaults to landscape. */
+	variant?: 'landscape' | 'poster';
 	films: FilmSummary[];
 }

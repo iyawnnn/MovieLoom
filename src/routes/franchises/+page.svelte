@@ -17,8 +17,12 @@
 	url={page.url.origin + '/franchises'}
 />
 
-<div class="page-x py-8 md:py-10">
-	<h1 class="text-xl font-extrabold">Franchises and universes</h1>
+<div class="page-x py-6 md:py-8">
+	<h1 class="text-2xl font-extrabold">Franchises and universes</h1>
+	<p class="mt-1 text-sm text-ink-muted">
+		Viewing orders with their sources. Order comes from release dates, or from a sourced story
+		position where one exists.
+	</p>
 	{#if data.failed}
 		<div class="mt-6">
 			<ErrorState title="Franchises could not be loaded" description="Try again in a moment." />
@@ -31,12 +35,12 @@
 			/>
 		</div>
 	{:else}
-		<div class="mt-6 grid gap-4 md:gap-5">
+		<div class="mt-5 grid gap-3 md:grid-cols-2">
 			{#each universes as f (f.slug)}
 				<FranchiseCard franchise={f} featured />
 			{/each}
 		</div>
-		<ul class="mt-4 grid gap-4 sm:grid-cols-2 md:mt-5 md:gap-5 xl:grid-cols-3">
+		<ul class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
 			{#each rest as f (f.slug)}
 				<li class="grid"><FranchiseCard franchise={f} /></li>
 			{/each}

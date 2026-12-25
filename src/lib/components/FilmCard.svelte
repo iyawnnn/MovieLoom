@@ -2,31 +2,60 @@
 	import type { FilmSummary } from '../types';
 	import Poster from './Poster.svelte';
 	import Badge from './Badge.svelte';
+	import { genreLabel } from '../genres';
+	import { quickViewClick } from '../quickview.svelte.ts';
 
 	let {
 		film,
 		href = `/film/${film.id}`,
+		variant = 'poster',
 		priority = false,
-		defer = false
-	}: { film: FilmSummary; href?: string; priority?: boolean; defer?: boolean } = $props();
+		defer = false,
+		reason
+	}: {
+		film: FilmSummary;
+		href?: string;
+		/** landscape: the 16:9 backdrop (placeholder when there is none). poster: the 2:3 poster. */
+		variant?: 'landscape' | 'poster';
+		priority?: boolean;
+		defer?: boolean;
+		/** Shown in the quick view as "why this is here". */
+		reason?: string;
+	} = $props();
+
+	const meta = $derived(
+		[film.year, ...film.genres.slice(0, 2).map(genreLabel)]
+			.filter((x) => x != null && x !== '')
+			.join(' · ')
+	);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes belong to a later checkpoint -->
-<!-- Poster-only tile. On hover-capable devices the caption appears on hover or focus, on touch it is always shown. -->
+<!-- A real link (middle-click, no-JS, crawlers); a plain click opens the quick view instead of leaving the page. -->
 <a
 	{href}
-	class="group relative block rounded-md no-underline transition-transform duration-(--duration-base) ease-projector hover:-translate-y-1 focus-visible:-translate-y-1"
+	onclick={(e) => quickViewClick(e, film.id, { reason })}
+	class="group block min-w-0 rounded-md no-underline"
 >
-	<Poster {film} {priority} {defer} />
-	{#if film.mature}
-		<span class="absolute top-2 right-2"><Badge kind="mature" /></span>
-	{/if}
-	<span
-		class="scrim-bottom absolute inset-x-0 bottom-0 grid gap-0.5 rounded-b-md p-3 pt-10 transition-opacity duration-(--duration-base) [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-visible:opacity-100"
-	>
-		<span class="text-base leading-tight font-bold text-ink">{film.title}</span>
-		<span class="text-xs text-ink-muted">
-			{film.year ?? 'Year unknown'}{film.titleEn && film.titleEn !== film.title
+	<span class="relative block">
+		<Poster
+			{film}
+			kind={variant === 'landscape' ? 'backdrop' : 'poster'}
+			decorative
+			{priority}
+			{defer}
+			class="transition-[transform,box-shadow] duration-(--duration-base) ease-projector group-hover:shadow-lift motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]"
+		/>
+		{#if film.mature}
+			<span class="absolute top-1.5 left-1.5"><Badge kind="mature" /></span>
+		{/if}
+	</span>
+	<span class="mt-2 grid gap-0.5 px-0.5">
+		<span class="line-clamp-1 text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
+			{film.title}
+		</span>
+		<span class="line-clamp-1 text-xs text-ink-muted">
+			{meta || 'Year unknown'}{film.titleEn && film.titleEn !== film.title
 				? ` · ${film.titleEn}`
 				: ''}
 		</span>

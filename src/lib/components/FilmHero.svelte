@@ -26,7 +26,7 @@
 
 <section
 	aria-label="Film"
-	class="projector-light relative isolate flex min-h-[68dvh] items-end overflow-hidden md:min-h-[78dvh]"
+	class="projector-light relative isolate flex min-h-[26rem] items-end overflow-hidden md:min-h-[32rem]"
 >
 	{#if film.backdropUrl && !failed}
 		<img
@@ -41,27 +41,38 @@
 			class="absolute inset-0 -z-10 size-full object-cover"
 		/>
 	{/if}
-	<div class="scrim-bottom absolute inset-0 -z-10"></div>
-	<div class="page-x grid w-full gap-8 pt-32 pb-10 md:grid-cols-[minmax(0,15rem)_1fr] md:items-end">
+	<div class="film-scrim absolute inset-0 -z-10"></div>
+	<div class="page-x grid w-full gap-8 pt-24 pb-8 md:grid-cols-[minmax(0,11rem)_1fr] md:items-end">
 		{#if showPoster}
-			<div class="hidden w-60 md:block">
-				<Poster {film} {priority} sizes="240px" />
+			<div class="hidden w-44 md:block">
+				<Poster {film} {priority} sizes="176px" />
 			</div>
 		{/if}
-		<div class="grid max-w-3xl gap-4 {showPoster ? '' : 'md:col-span-2'}">
+		<div class="grid max-w-3xl gap-3 {showPoster ? '' : 'md:col-span-2'}">
 			{#if film.mature || film.tier === 'B'}
 				<div class="flex flex-wrap gap-2">
 					{#if film.mature}<Badge kind="mature" />{/if}
 					{#if film.tier === 'B'}<Badge kind="not-rated" />{/if}
 				</div>
 			{/if}
-			<h1 class="title-display text-display leading-[0.98] [overflow-wrap:anywhere]">
+			<h1
+				class="text-display leading-[1.04] font-extrabold tracking-tight [overflow-wrap:anywhere]"
+			>
 				{film.title}
 			</h1>
 			{#if film.titleEn && film.titleEn !== film.title}
-				<p class="text-lg text-ink-muted">{film.titleEn}</p>
+				<p class="text-base text-ink-soft/80">{film.titleEn}</p>
 			{/if}
 			{@render children?.()}
 		</div>
 	</div>
 </section>
+
+<style>
+	/* Dark veil for the text, with the page rising into it at the bottom. */
+	.film-scrim {
+		background:
+			linear-gradient(to top, #000 4%, rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0.25)),
+			linear-gradient(to right, rgb(0 0 0 / 0.6), transparent 70%);
+	}
+</style>

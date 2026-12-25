@@ -35,11 +35,11 @@
 	image={s.members.find((m) => m.film.posterUrl)?.film.posterUrl}
 />
 
-<div class="page-x py-10">
+<div class="page-x py-6 md:py-8">
 	<p class="text-sm text-ink-muted">
 		<a href="/series" class="inline-flex min-h-11 items-center underline">All series</a>
 	</p>
-	<h1 class="title-display text-3xl">{s.name}</h1>
+	<h1 class="text-2xl font-extrabold">{s.name}</h1>
 	<div class="mt-8 max-w-3xl">
 		<h2 class="text-xl">Release order</h2>
 		<p class="mt-1 max-w-prose text-ink-muted">

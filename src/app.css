@@ -1,43 +1,66 @@
 @import 'tailwindcss';
 
+/* Manrope, self-hosted (SIL OFL 1.1, @fontsource-variable/manrope). Latin subset only: other scripts use the system fallback. */
+@font-face {
+	font-family: 'Manrope Variable';
+	font-style: normal;
+	font-display: swap;
+	font-weight: 200 800;
+	src: url('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2')
+		format('woff2-variations');
+	unicode-range:
+		U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+		U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /* Tokens. tests/ui/contrast.test.ts parses the --color-* lines below, keep one hex per line.
-   Identity from the original MovieLoom: near-black page, charcoal surfaces, red accent, system sans, white wordmark. */
+   Cinematic direction: black page, near-black surfaces, one red accent, warm-white secondary text, gold for ratings only.
+   Palette starts from the owner's extracted tokens (DeskLink/figma-colors.json). */
 @theme {
 	--color-*: initial;
 	--color-transparent: transparent;
-	--color-canvas: #0a0a0a;
-	--color-surface: #141414;
-	--color-raised: #1f1f1f;
-	--color-line: #2e2e2e;
+	--color-canvas: #000000;
+	--color-surface: #111114;
+	--color-raised: #17171a;
+	--color-line: #26262b;
 	--color-line-strong: #767676;
-	--color-ink: #f5f5f5;
-	--color-ink-muted: #a8a8a8;
-	--color-accent: #ec1b1b;
-	--color-accent-deep: #b91c1c;
-	--color-accent-strong: #ff5a5a;
+	--color-ink: #ffffff;
+	--color-ink-soft: #f3f0ea;
+	--color-ink-muted: #9c9ca3;
+	--color-accent: #e50914;
+	--color-accent-deep: #c9020f;
+	--color-accent-strong: #ff4d55;
 	--color-accent-ink: #ffffff;
+	--color-gold: #f5c518;
 	--color-danger: #ff8a80;
 	--color-ok: #9bd4a4;
 
-	--font-display: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-	--font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--font-display:
+		'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+		sans-serif;
+	--font-sans:
+		'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+		sans-serif;
 
-	/* Fluid type scale, 360px to 1920px */
-	--text-xs: 0.8125rem;
-	--text-sm: 0.9375rem;
-	--text-base: 1.0625rem;
-	--text-lg: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
-	--text-xl: clamp(1.4rem, 1.2rem + 0.9vw, 1.875rem);
-	--text-2xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
-	--text-3xl: clamp(2.25rem, 1.6rem + 3vw, 4.25rem);
-	--text-display: clamp(2.75rem, 1.8rem + 5vw, 6.5rem);
+	/* Type scale: compact. Body 15px. Page titles 1.5 to 1.75rem, section titles 1.0625 to 1.125rem, hero up to 3.25rem. */
+	--text-2xs: 0.6875rem;
+	--text-xs: 0.75rem;
+	--text-sm: 0.8125rem;
+	--text-base: 0.9375rem;
+	--text-lg: 1.0625rem;
+	--text-xl: 1.125rem;
+	--text-2xl: clamp(1.5rem, 1.35rem + 0.5vw, 1.75rem);
+	--text-3xl: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+	--text-display: clamp(2rem, 1.2rem + 3.2vw, 3.25rem);
 
+	/* Radius by role: controls, cards and artwork, panels and sheets. Pills only for search and chips. */
 	--radius-sm: 0.25rem;
-	--radius-md: 0.5rem;
-	--radius-lg: 0.875rem;
+	--radius-md: 0.375rem;
+	--radius-lg: 0.625rem;
+	--radius-xl: 1rem;
 
-	--shadow-lift: 0 18px 40px -18px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.4);
-	--shadow-glow: 0 0 0 1px rgb(236 27 27 / 0.45), 0 12px 48px -12px rgb(236 27 27 / 0.35);
+	--shadow-lift: 0 14px 32px -16px rgb(0 0 0 / 0.85), 0 2px 6px rgb(0 0 0 / 0.5);
+	--shadow-pop: 0 24px 64px -12px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.06);
 
 	--ease-projector: cubic-bezier(0.22, 0.8, 0.2, 1);
 	--animate-pulse-soft: pulse-soft 1.8s ease-in-out infinite;
@@ -52,22 +75,33 @@
 	:root {
 		color-scheme: dark;
 		--duration-fast: 120ms;
-		--duration-base: 220ms;
-		--page-gutter: clamp(1rem, 0.5rem + 2.5vw, 3rem);
-		--page-max: 96rem;
+		--duration-base: 200ms;
+		--duration-slow: 600ms;
+		/* Spacing: page gutter, vertical rhythm between shelves and sections, header height */
+		--page-gutter: clamp(1rem, 0.4rem + 2.4vw, 2.5rem);
+		--page-max: 100rem;
+		--space-shelf: 1.5rem;
+		--space-section: 2.5rem;
+		--header-h: 3.5rem;
 		--touch: 2.75rem; /* 44px minimum target */
+		--focus-ring: 2px solid var(--color-ink);
 	}
 	html {
 		background: var(--color-canvas);
+		/* Reserve the scrollbar's width so locking page scroll (quick view) never shifts the layout. */
+		scrollbar-gutter: stable;
 		-webkit-text-size-adjust: 100%;
-		scroll-padding-top: 7.5rem;
+		scroll-padding-top: 5rem;
+	}
+	html[data-quickview='open'] {
+		overflow: hidden;
 	}
 	body {
 		background: var(--color-canvas);
 		color: var(--color-ink);
 		font-family: var(--font-sans);
 		font-size: var(--text-base);
-		line-height: 1.55;
+		line-height: 1.5;
 		min-height: 100dvh;
 		-webkit-font-smoothing: antialiased;
 		text-rendering: optimizeLegibility;
@@ -76,9 +110,9 @@
 	h2,
 	h3 {
 		font-family: var(--font-display);
-		font-weight: 700;
-		line-height: 1.1;
-		letter-spacing: -0.02em;
+		font-weight: 800;
+		line-height: 1.15;
+		letter-spacing: -0.015em;
 		text-wrap: balance;
 	}
 	p {
@@ -94,10 +128,9 @@
 	}
 	/* One focus style everywhere: a light ring plus a canvas gap so it reads on posters and backdrops. */
 	:focus-visible {
-		outline: 3px solid var(--color-ink);
-		outline-offset: 3px;
-		border-radius: var(--radius-sm);
-		box-shadow: 0 0 0 3px var(--color-canvas);
+		outline: var(--focus-ring);
+		outline-offset: 2px;
+		box-shadow: 0 0 0 4px var(--color-canvas);
 	}
 	:focus:not(:focus-visible) {
 		outline: none;
@@ -119,34 +152,22 @@
 		max-width: var(--page-max);
 		margin-inline: auto;
 	}
-	.eyebrow {
-		font-size: var(--text-xs);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--color-ink-muted);
-		font-weight: 600;
-	}
 	.title-display {
 		font-family: var(--font-display);
-		font-weight: 700;
+		font-weight: 800;
 		letter-spacing: -0.02em;
 	}
-	/* Kept as a hook for the hero and poster placeholders: a faint red wash, nothing decorative beyond that. */
+	/* A quiet backdrop for artwork placeholders: no colour, just depth. */
 	.projector-light {
-		background: radial-gradient(ellipse 70% 60% at 50% 0%, rgb(236 27 27 / 0.1), transparent 70%);
-	}
-	.grain {
-		position: relative;
-		isolation: isolate;
+		background: radial-gradient(
+			ellipse 70% 60% at 50% 0%,
+			rgb(255 255 255 / 0.05),
+			transparent 70%
+		);
 	}
 	/* Scrim keeps text at 4.5:1 over any backdrop. */
 	.scrim-bottom {
-		background: linear-gradient(
-			to top,
-			var(--color-canvas) 6%,
-			rgb(10 10 10 / 0.8) 40%,
-			transparent
-		);
+		background: linear-gradient(to top, rgb(0 0 0 / 0.92) 8%, rgb(0 0 0 / 0.55) 45%, transparent);
 	}
 	.hide-scrollbar {
 		scrollbar-width: none;

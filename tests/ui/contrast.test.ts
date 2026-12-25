@@ -23,7 +23,9 @@ const grounds = ['canvas', 'surface', 'raised'];
 // [foreground, backgrounds, minimum ratio]: 4.5 for text, 3 for non-text UI parts
 const pairs: [string, string[], number][] = [
 	['ink', grounds, 7],
+	['ink-soft', grounds, 7],
 	['ink-muted', grounds, 4.5],
+	['gold', grounds, 4.5],
 	['accent-strong', grounds, 4.5],
 	['danger', grounds, 4.5],
 	['ok', grounds, 4.5],
@@ -36,9 +38,8 @@ describe('colour tokens', () => {
 	it('parses the palette from app.css', () => {
 		expect(Object.keys(tokens)).toEqual(expect.arrayContaining(['canvas', 'ink', 'accent']));
 	});
-	it('keeps the canvas near-black, not pure black', () => {
-		expect(tokens.canvas).not.toBe('#000000');
-		expect(lum(tokens.canvas)).toBeGreaterThan(0.002);
+	it('keeps the canvas black or near-black (the cinematic page ground)', () => {
+		expect(lum(tokens.canvas)).toBeLessThan(0.01);
 	});
 	for (const [fg, bgs, min] of pairs)
 		for (const bg of bgs)

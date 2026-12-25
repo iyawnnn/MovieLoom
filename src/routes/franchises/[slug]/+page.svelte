@@ -5,6 +5,7 @@
 	import FranchiseTimeline from '#lib/components/FranchiseTimeline.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import SeoHead from '#lib/components/SeoHead.svelte';
+	import { quickViewClick } from '#lib/quickview.svelte.ts';
 	import { arrange, nextUnwatched, progress, type ViewOrder } from '#lib/franchise.ts';
 	import type { PageProps } from './$types';
 
@@ -54,7 +55,7 @@
 		return q ? `?${q}` : page.url.pathname;
 	};
 	const seg =
-		'inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink no-underline hover:bg-raised aria-[current=true]:bg-accent-deep aria-[current=true]:text-accent-ink';
+		'inline-flex min-h-11 items-center rounded-md px-3.5 text-sm font-bold text-ink-soft no-underline hover:bg-ink/10 aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; links are same-page query changes -->
@@ -64,29 +65,25 @@
 	url={page.url.origin + '/franchises/' + encodeURIComponent(f.slug)}
 />
 
-<header class="relative isolate overflow-hidden border-b border-line">
+<header class="relative isolate overflow-hidden">
 	<ArtBackdrop src={banner} seed={f.slug} />
 	<div class="banner-scrim absolute inset-0 -z-10"></div>
-	<div class="page-x grid min-h-72 content-end gap-3 pt-6 pb-8 md:min-h-96 md:pb-10">
+	<div class="page-x grid min-h-64 content-end gap-2.5 pt-6 pb-6 md:min-h-80 md:pb-8">
 		<a
 			href="/franchises"
 			class="inline-flex min-h-11 w-fit items-center text-sm text-ink/80 no-underline hover:text-ink"
 		>
 			‹ All franchises
 		</a>
-		<p
-			class="w-fit rounded-full px-2.5 py-0.5 text-xs font-bold {f.kind === 'universe'
-				? 'bg-accent-deep text-accent-ink'
-				: 'border border-line-strong bg-canvas/70 text-ink'}"
-		>
+		<p class="text-xs font-bold text-accent-strong">
 			{f.kind === 'universe' ? 'Universe' : 'Franchise'}
 		</p>
 		<h1
-			class="text-[clamp(2rem,1.2rem+3.6vw,3.75rem)] leading-none font-bold tracking-tight [overflow-wrap:anywhere]"
+			class="text-[clamp(1.75rem,1.2rem+2.4vw,2.75rem)] leading-tight font-extrabold tracking-tight [overflow-wrap:anywhere]"
 		>
 			{f.name}
 		</h1>
-		<p class="max-w-[62ch] text-base text-ink/90 md:text-lg">{f.description}</p>
+		<p class="max-w-[62ch] text-base text-ink-soft/90">{f.description}</p>
 		<p class="flex flex-wrap gap-x-5 text-sm font-semibold text-ink">
 			<span>
 				{filmCount}
@@ -117,10 +114,7 @@
 		data-sveltekit-keepfocus
 	>
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-			<nav
-				aria-label="Viewing order"
-				class="flex w-fit gap-1 rounded-full border border-line-strong bg-surface p-1"
-			>
+			<nav aria-label="Viewing order" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
 				<a
 					href={link({ order: null })}
 					aria-current={order === 'release' ? 'true' : undefined}
@@ -138,10 +132,7 @@
 					</a>
 				{/if}
 			</nav>
-			<nav
-				aria-label="What to show"
-				class="flex w-fit gap-1 rounded-full border border-line-strong bg-surface p-1"
-			>
+			<nav aria-label="What to show" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
 				<a href={link({ movies: null })} aria-current={moviesOnly ? undefined : 'true'} class={seg}>
 					Complete timeline
 				</a>
@@ -159,14 +150,14 @@
 						<a
 							href={link({ continuity: c.key })}
 							aria-current={continuity === c.key ? 'true' : undefined}
-							class="inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-semibold text-ink no-underline hover:bg-raised aria-[current=true]:border-accent-deep aria-[current=true]:bg-accent-deep aria-[current=true]:text-accent-ink"
+							class={seg}
 						>
 							{c.name}
 						</a>
 					{/each}
 				</nav>
 				{#if current}
-					<p class="border-l-2 border-accent-deep pl-3 text-sm text-ink-muted">
+					<p class="rounded-md bg-surface px-3 py-2 text-sm text-ink-soft">
 						{current.explanation}
 						{#if !current.canon}Not part of the main canon.{/if}
 					</p>
@@ -177,7 +168,7 @@
 
 	{#if f.personal && done}
 		<section
-			class="grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-[1fr_auto] sm:items-center md:p-5"
+			class="grid gap-4 rounded-lg bg-surface p-4 sm:grid-cols-[1fr_auto] sm:items-center"
 			data-testid="progress"
 			aria-label="Your progress"
 		>
@@ -207,6 +198,7 @@
 						<p class="text-xs text-ink-muted">Next up</p>
 						<a
 							href="/film/{next.film.id}"
+							onclick={(ev) => quickViewClick(ev, next.film!.id)}
 							class="font-bold [overflow-wrap:anywhere] text-ink underline"
 						>
 							{next.film.title}
@@ -222,6 +214,10 @@
 		</p>
 	{/if}
 
+	<p class="max-w-3xl text-xs text-ink-muted">
+		A dashed outline and “Order uncertain” mark an entry whose place no source fixes; every other
+		entry is placed by a source or a reviewed date (see “How these orders are built”).
+	</p>
 	<div>
 		{#if view.items.length === 0}
 			<p class="text-ink-muted">Nothing in this view.</p>
@@ -236,7 +232,7 @@
 			/>
 		{/if}
 		{#if view.unplaced.length}
-			<h2 class="mt-10 text-xl font-bold">No sourced story place</h2>
+			<h2 class="mt-10 text-xl font-extrabold">No sourced story place</h2>
 			<p class="mb-4 text-sm text-ink-muted">
 				Listed after the numbered entries, without a number.
 			</p>
@@ -249,8 +245,8 @@
 		{/if}
 	</div>
 
-	<details class="max-w-3xl border-t border-line pt-2">
-		<summary class="flex min-h-11 items-center text-lg font-bold">
+	<details class="max-w-3xl pt-2">
+		<summary class="flex min-h-11 items-center text-lg font-extrabold">
 			How these orders are built
 		</summary>
 		<div class="grid gap-5 pb-4 text-sm text-ink-muted">
@@ -286,7 +282,7 @@
 <style>
 	.banner-scrim {
 		background:
-			linear-gradient(to top, #0a0a0a 4%, rgb(10 10 10 / 0.6) 50%, rgb(10 10 10 / 0.35)),
-			linear-gradient(to right, rgb(10 10 10 / 0.7), transparent 70%);
+			linear-gradient(to top, #000 4%, rgb(0 0 0 / 0.6) 50%, rgb(0 0 0 / 0.3)),
+			linear-gradient(to right, rgb(0 0 0 / 0.7), transparent 70%);
 	}
 </style>

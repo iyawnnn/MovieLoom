@@ -5,12 +5,15 @@
 	let {
 		videoId,
 		title,
-		official = false
-	}: { videoId: string; title: string; official?: boolean } = $props();
-	let open = $state(false);
+		official = false,
+		autoplay = false
+	}: { videoId: string; title: string; official?: boolean; autoplay?: boolean } = $props();
+	// `autoplay`: the viewer already pressed a "Watch trailer" button, so the facade would be a second click.
+	// svelte-ignore state_referenced_locally
+	let open = $state(autoplay);
 </script>
 
-<div class="relative aspect-video w-full overflow-hidden rounded-lg border border-line bg-raised">
+<div class="relative aspect-video w-full overflow-hidden rounded-lg bg-raised">
 	{#if open}
 		<iframe
 			src="https://www.youtube-nocookie.com/embed/{encodeURIComponent(videoId)}?autoplay=1&rel=0"

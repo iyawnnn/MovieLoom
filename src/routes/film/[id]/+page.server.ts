@@ -1,10 +1,8 @@
 import { errorLabel } from '#lib/server/security.ts';
 import { error } from '@sveltejs/kit';
-import { and, eq } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
-import { getFilm } from '#lib/server/catalog/index.ts';
-import { library, watchEvents } from '#lib/server/db/schema.ts';
+import { filmLibraryState, getFilm } from '#lib/server/catalog/index.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
 import type { FilmState } from '#lib/library-client.ts';
 
@@ -15,28 +13,7 @@ export const load: PageServerLoad = async ({ params, cookies, locals, setHeaders
 	try {
 		film = await getFilm(db, params.id.slice(0, 40), o);
 		if (film && locals.user) {
-			const uid = locals.user.id;
-			const [[row], [seen]] = await Promise.all([
-				db
-					.select({
-						watchlist: library.watchlist,
-						favorite: library.favorite,
-						rating: library.rating
-					})
-					.from(library)
-					.where(and(eq(library.userId, uid), eq(library.filmId, film.id))),
-				db
-					.select({ id: watchEvents.id })
-					.from(watchEvents)
-					.where(and(eq(watchEvents.userId, uid), eq(watchEvents.filmId, film.id)))
-					.limit(1)
-			]);
-			state = {
-				watchlist: row?.watchlist ?? false,
-				favorite: row?.favorite ?? false,
-				rating: row?.rating ?? null,
-				watched: !!seen
-			};
+			state = await filmLibraryState(db, locals.user.id, film.id);
 		}
 	} catch (e) {
 		console.error('film failed', errorLabel(e));

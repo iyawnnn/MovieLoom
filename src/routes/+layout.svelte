@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import QuickView from '#lib/components/QuickView.svelte';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import { loginHref } from '#lib/library-client.ts';
 	import type { LayoutProps } from './$types';
@@ -16,7 +17,7 @@
 
 <svelte:head>
 	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-	<meta name="theme-color" content="#0a0a0a" />
+	<meta name="theme-color" content="#000000" />
 </svelte:head>
 
 <a
@@ -38,3 +39,4 @@
 	</main>
 	<SiteFooter />
 </div>
+<QuickView />

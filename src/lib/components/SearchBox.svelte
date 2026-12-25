@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onImageError } from '../ui/attach.ts';
 	import { goto } from '$app/navigation';
 	import Icon from '../ui/Icon.svelte';
 	import { SuggestClient, type SuggestItem } from '../suggest-client.ts';
@@ -138,7 +139,7 @@
 			autocapitalize="off"
 			spellcheck="false"
 			enterkeyhint="search"
-			class="h-11 w-full rounded-full border border-line-strong bg-surface pr-4 pl-10 text-base text-ink placeholder:text-ink-muted focus:bg-raised"
+			class="h-11 w-full rounded-lg bg-ink/10 pr-3 pl-10 text-base text-ink placeholder:text-ink-muted hover:bg-ink/15 focus:bg-ink/15"
 		/>
 	</div>
 	<button type="submit" class="sr-only">Search</button>
@@ -148,14 +149,14 @@
 			id={listId}
 			role="listbox"
 			aria-label="Suggestions"
-			class="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(30rem,70dvh)] overflow-auto rounded-xl border border-line-strong bg-surface py-1 shadow-lift lg:left-auto lg:w-[28rem]"
+			class="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(30rem,70dvh)] overflow-auto rounded-lg bg-raised py-1 shadow-pop lg:left-auto lg:w-[26rem]"
 		>
 			{#if loading}
 				<li role="presentation" class="px-3 py-2 text-sm text-ink-muted">Searching…</li>
 			{/if}
 			{#each rows as row, i (row.kind + row.id)}
 				{#if row.group}
-					<li role="presentation" class="px-3 pt-3 pb-1 text-xs font-bold text-ink-muted">
+					<li role="presentation" class="px-3 pt-2.5 pb-1 text-xs font-bold text-ink-muted">
 						{row.group}
 					</li>
 				{/if}
@@ -168,10 +169,10 @@
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
-					class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 aria-selected:bg-raised aria-selected:shadow-[inset_3px_0_0_var(--color-accent)] {isAll(
+					class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 aria-selected:bg-ink/10 aria-selected:shadow-[inset_3px_0_0_var(--color-accent)] {isAll(
 						i
 					)
-						? 'mt-1 border-t border-line font-semibold text-accent-strong'
+						? 'mt-1 border-t border-line text-sm font-semibold text-accent-strong'
 						: ''}"
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => pick(i)}
@@ -180,7 +181,7 @@
 				>
 					{#if row.kind === 'film' && !isAll(i)}
 						<span
-							class="grid h-[3.75rem] w-10 shrink-0 place-items-center overflow-hidden rounded-sm bg-raised text-ink-muted"
+							class="grid h-[3.75rem] w-10 shrink-0 place-items-center overflow-hidden rounded-sm bg-surface text-ink-muted"
 						>
 							{#if row.thumb && !broken[row.id]}
 								<img
@@ -190,7 +191,7 @@
 									height="60"
 									loading="lazy"
 									decoding="async"
-									onerror={() => (broken[row.id] = true)}
+									{@attach onImageError(() => (broken[row.id] = true))}
 									class="size-full object-cover"
 								/>
 							{:else}
@@ -203,13 +204,13 @@
 						</span>
 					{:else}
 						<span
-							class="grid size-10 shrink-0 place-items-center rounded-full bg-raised text-ink-muted"
+							class="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-ink-muted"
 						>
 							<Icon name={row.kind === 'person' ? 'user' : 'film'} size={18} />
 						</span>
 					{/if}
 					<span class="grid min-w-0 flex-1">
-						<span class="truncate {isAll(i) ? '' : 'font-semibold text-ink'}">
+						<span class="truncate text-sm {isAll(i) ? '' : 'font-bold text-ink'}">
 							{#if !isAll(i)}<span class="sr-only">{KIND_LABEL[row.kind]}: </span>{/if}{row.label}
 						</span>
 						{#if row.detail}
@@ -219,10 +220,7 @@
 						{/if}
 					</span>
 					{#if !isAll(i) && row.kind !== 'film'}
-						<span
-							aria-hidden="true"
-							class="shrink-0 rounded-full border border-line-strong px-2 text-xs text-ink-muted"
-						>
+						<span aria-hidden="true" class="shrink-0 text-xs text-ink-muted">
 							{KIND_LABEL[row.kind]}
 						</span>
 					{/if}

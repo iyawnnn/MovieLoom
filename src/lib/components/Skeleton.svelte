@@ -3,8 +3,13 @@
 	let {
 		shape = 'block',
 		class: extra = ''
-	}: { shape?: 'poster' | 'line' | 'block'; class?: string } = $props();
-	const shapes = { poster: 'aspect-[2/3] w-full', line: 'h-4 w-full', block: 'h-24 w-full' };
+	}: { shape?: 'poster' | 'landscape' | 'line' | 'block'; class?: string } = $props();
+	const shapes = {
+		poster: 'aspect-[2/3] w-full',
+		landscape: 'aspect-video w-full',
+		line: 'h-3.5 w-full',
+		block: 'h-24 w-full'
+	};
 </script>
 
 <div

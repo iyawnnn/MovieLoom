@@ -7,14 +7,13 @@
 	/>
 </svelte:head>
 
-<article class="page-x grid max-w-3xl gap-6 py-12">
+<article class="page-x grid max-w-3xl gap-6 py-8">
 	<header class="grid gap-2">
-		<p class="eyebrow">About</p>
-		<h1 class="title-display text-4xl">About MovieLoom</h1>
+		<h1 class="text-2xl font-extrabold">About MovieLoom</h1>
 	</header>
 
 	<section class="grid gap-3" aria-labelledby="what">
-		<h2 id="what" class="text-2xl">What it is</h2>
+		<h2 id="what" class="text-xl">What it is</h2>
 		<p>
 			MovieLoom is a film guide. You can browse films, find similar ones, keep a watchlist, mark
 			what you have watched, rate films and ask for recommendations in English or Taglish. Original
@@ -27,7 +26,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="how">
-		<h2 id="how" class="text-2xl">How recommendations are made</h2>
+		<h2 id="how" class="text-xl">How recommendations are made</h2>
 		<p>
 			Similar films and the shelves on the home page are chosen by ordinary rules over the film
 			catalog: genre, director, cast, era and what you have watched or rated. No AI is needed for
@@ -42,7 +41,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="data">
-		<h2 id="data" class="text-2xl">Where the data comes from</h2>
+		<h2 id="data" class="text-xl">Where the data comes from</h2>
 		<ul class="list-disc space-y-1 pl-6">
 			<li>Film facts (titles, years, directors, cast, genres): Wikidata, updated on a schedule.</li>
 			<li>Posters and backdrops: Trakt, with Wikimedia Commons for some classic films.</li>
@@ -56,7 +55,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="more">
-		<h2 id="more" class="text-2xl">Your data</h2>
+		<h2 id="more" class="text-xl">Your data</h2>
 		<p>
 			Signing in is optional and uses Google. See the
 			<a class="underline underline-offset-4" href="/privacy">privacy policy</a> and the

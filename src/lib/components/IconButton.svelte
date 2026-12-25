@@ -3,7 +3,7 @@
 	import Icon from '../ui/Icon.svelte';
 	import type { IconName } from '../ui/icons.ts';
 
-	// `label` is required: an icon alone is not a name.
+	// `label` is required: an icon alone is not a name. Translucent, so it reads on a page or over artwork.
 	let {
 		icon,
 		label,
@@ -16,7 +16,7 @@
 <button
 	type="button"
 	aria-label={label}
-	class="inline-grid size-11 place-items-center rounded-full border border-line-strong bg-surface text-ink transition-colors duration-(--duration-fast) hover:bg-raised disabled:cursor-not-allowed disabled:opacity-40 {extra}"
+	class="inline-grid size-11 place-items-center rounded-lg bg-ink/10 text-ink backdrop-blur-sm transition-colors duration-(--duration-fast) hover:bg-ink/20 disabled:cursor-not-allowed disabled:opacity-35 {extra}"
 	{...rest}
 >
 	<Icon name={icon} {filled} />

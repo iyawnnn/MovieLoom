@@ -4,15 +4,14 @@
 	<meta name="description" content="Data sources, licences and attributions for MovieLoom." />
 </svelte:head>
 
-<article class="page-x grid max-w-3xl gap-6 py-12">
+<article class="page-x grid max-w-3xl gap-6 py-8">
 	<header class="grid gap-2">
-		<p class="eyebrow">Legal</p>
-		<h1 class="title-display text-4xl">Legal and sources</h1>
+		<h1 class="text-2xl font-extrabold">Legal and sources</h1>
 		<p class="text-ink-muted">What MovieLoom uses, who made it and under which terms.</p>
 	</header>
 
 	<section class="grid gap-3" aria-labelledby="wikidata">
-		<h2 id="wikidata" class="text-2xl">Wikidata</h2>
+		<h2 id="wikidata" class="text-xl">Wikidata</h2>
 		<p>
 			Film facts come from
 			<a
@@ -33,7 +32,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="commons">
-		<h2 id="commons" class="text-2xl">Wikimedia Commons</h2>
+		<h2 id="commons" class="text-xl">Wikimedia Commons</h2>
 		<p>
 			Where a poster for a classic film comes from Wikimedia Commons, the author, licence name and a
 			link to the file are shown with it. Public-domain files need no credit.
@@ -41,7 +40,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="trakt">
-		<h2 id="trakt" class="text-2xl">Trakt</h2>
+		<h2 id="trakt" class="text-xl">Trakt</h2>
 		<p>
 			Posters and backdrops come from
 			<a class="underline underline-offset-4" rel="noopener noreferrer" href="https://trakt.tv">
@@ -57,7 +56,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="youtube">
-		<h2 id="youtube" class="text-2xl">YouTube</h2>
+		<h2 id="youtube" class="text-xl">YouTube</h2>
 		<p>
 			Trailers play in the YouTube embedded player, and MovieLoom uses YouTube API Services. By
 			playing a trailer you agree to the
@@ -79,7 +78,7 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="ai">
-		<h2 id="ai" class="text-2xl">AI: Cloudflare Workers AI and Llama</h2>
+		<h2 id="ai" class="text-xl">AI: Cloudflare Workers AI and Llama</h2>
 		<p>
 			Recommendation wording is produced by Meta Llama 3.3 running on
 			<a
@@ -111,12 +110,12 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="fonts">
-		<h2 id="fonts" class="text-2xl">Fonts</h2>
+		<h2 id="fonts" class="text-xl">Fonts</h2>
 		<p>The system font stack of your device; no web fonts are loaded.</p>
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="hosting">
-		<h2 id="hosting" class="text-2xl">Hosting and non-commercial use</h2>
+		<h2 id="hosting" class="text-xl">Hosting and non-commercial use</h2>
 		<p>
 			MovieLoom runs on the Vercel Hobby plan, which is for personal, non-commercial use. For that
 			reason the site shows no ads, takes no donations and has no paid features.

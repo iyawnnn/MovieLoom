@@ -1,15 +1,21 @@
 <script lang="ts">
+	import { onImageError } from '../ui/attach.ts';
 	import type { HeroFilm } from '../types';
 	import Icon from '../ui/Icon.svelte';
 	import Badge from './Badge.svelte';
+	import IconButton from './IconButton.svelte';
 	import { genreLabel } from '#lib/genres.ts';
+	import { loginHref, postLibrary } from '../library-client';
+	import { openQuickView } from '../quickview.svelte.ts';
+	import { page } from '$app/state';
+	import Button from './Button.svelte';
 
 	// The original MovieLoom hero: full-bleed backdrop under a dark scrim, "what's on the screen" rail with a counter,
 	// big title and overview, and a footer with wide arrow buttons, the cast and the two actions.
 	const EVERY_MS = 7000;
 	const FADE_MS = 600;
 
-	let { films }: { films: HeroFilm[] } = $props();
+	let { films, signedIn = false }: { films: HeroFilm[]; signedIn?: boolean } = $props();
 
 	let index = $state(0);
 	let paused = $state(false);
@@ -22,8 +28,28 @@
 	const meta = $derived(
 		[film.year, ...film.genres.slice(0, 3).map(genreLabel)]
 			.filter((x) => x != null && x !== '')
-			.join(', ')
+			.join(' · ')
 	);
+	// Watchlist from the hero: the hero does not know the viewer's state, so it only adds, then offers to undo.
+	let added = $state<Record<string, boolean>>({});
+	let saving = $state(false);
+	let note = $state('');
+	async function toggleWatchlist() {
+		const on = !added[film.id];
+		saving = true;
+		note = '';
+		try {
+			await postLibrary({ action: 'watchlist', filmId: film.id, on });
+			added[film.id] = on;
+			note = on
+				? `${film.title} added to your watchlist.`
+				: `${film.title} removed from your watchlist.`;
+		} catch (e) {
+			note = e instanceof Error ? e.message : 'That did not save. Try again.';
+		} finally {
+			saving = false;
+		}
+	}
 	const initials = (name: string) =>
 		name
 			.split(/\s+/)
@@ -48,17 +74,13 @@
 		const t = setInterval(() => go(index + 1), EVERY_MS);
 		return () => clearInterval(t);
 	});
-
-	const round =
-		'inline-flex items-center justify-center rounded-2xl border border-ink/20 text-ink no-underline backdrop-blur-sm transition-colors duration-(--duration-fast)';
-	const quiet = 'bg-canvas/60 hover:bg-ink/10';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic -->
 <section
 	aria-roledescription="carousel"
 	aria-label="Featured films"
-	class="relative isolate flex min-h-[max(30rem,calc(100dvh-10.5rem))] items-center overflow-hidden sm:h-[min(46rem,88dvh)] sm:min-h-[34rem]"
+	class="relative isolate flex min-h-[26rem] items-center overflow-hidden sm:h-[min(34rem,72dvh)] sm:min-h-[30rem]"
 	onmouseenter={() => (paused = true)}
 	onmouseleave={() => (paused = false)}
 	onfocusin={() => (paused = true)}
@@ -74,9 +96,9 @@
 				loading={i === 0 ? 'eager' : 'lazy'}
 				fetchpriority={i === 0 ? 'high' : undefined}
 				decoding="async"
-				onerror={() => (broken[f.id] = true)}
+				{@attach onImageError(() => (broken[f.id] = true))}
 				style:transition-duration="{FADE_MS}ms"
-				class="absolute inset-0 -z-20 size-full object-cover transition-opacity ease-in-out {i ===
+				class="absolute inset-0 -z-20 size-full object-cover object-top transition-opacity ease-in-out {i ===
 				index
 					? 'opacity-100'
 					: 'opacity-0'}"
@@ -86,23 +108,23 @@
 	<div class="hero-scrim absolute inset-0 -z-10"></div>
 
 	<div
-		class="page-x grid w-full gap-x-8 gap-y-5 pt-6 pb-36 sm:pb-40 lg:grid-cols-[16.5rem_1fr] lg:items-center"
+		class="page-x grid w-full gap-x-8 gap-y-4 pt-4 pb-24 sm:pb-28 lg:grid-cols-[13rem_1fr] lg:items-center"
 	>
-		<aside class="flex items-center gap-x-5 gap-y-3 lg:flex-col lg:items-start lg:self-center">
+		<aside class="flex items-center gap-x-4 gap-y-2 lg:flex-col lg:items-start lg:self-center">
 			<p
-				class="text-sm leading-tight font-bold tracking-[0.06em] text-ink/85 lg:text-xl lg:whitespace-nowrap xl:text-[1.65rem]"
+				class="text-xs leading-tight font-extrabold tracking-[0.08em] text-ink/80 lg:text-base lg:whitespace-nowrap"
 			>
 				WHAT'S ON<br />THE SCREEN?
 			</p>
-			<div class="flex items-center gap-2" aria-hidden="true">
+			<div class="flex items-center gap-1.5" aria-hidden="true">
 				<span
-					class="grid size-9 place-items-center rounded-full bg-accent-deep text-sm font-bold text-accent-ink lg:size-10 lg:text-base"
+					class="grid size-7 place-items-center rounded-full bg-accent-deep text-xs font-bold text-accent-ink lg:size-8 lg:text-sm"
 				>
 					{index + 1}
 				</span>
-				<span class="text-ink/70">/</span>
+				<span class="text-ink/60">/</span>
 				<span
-					class="grid size-9 place-items-center rounded-full border border-line bg-raised text-sm font-bold text-ink lg:size-10 lg:text-base"
+					class="grid size-7 place-items-center rounded-full bg-ink/15 text-xs font-bold text-ink lg:size-8 lg:text-sm"
 				>
 					{films.length}
 				</span>
@@ -112,66 +134,66 @@
 				<button
 					type="button"
 					onclick={() => (stopped = !stopped)}
-					class="inline-flex min-h-11 items-center text-sm font-semibold text-ink/80 hover:text-ink"
+					class="inline-flex min-h-11 items-center text-xs font-bold text-ink/80 hover:text-ink"
 				>
 					{stopped ? 'Resume' : 'Pause'}
 				</button>
 			{/if}
 		</aside>
 
-		<div class="grid max-w-4xl gap-4" aria-live={paused || stopped ? 'polite' : 'off'}>
+		<div class="grid max-w-3xl gap-3" aria-live={paused || stopped ? 'polite' : 'off'}>
 			{#if film.mature}<div><Badge kind="mature" /></div>{/if}
 			<h1
-				class="text-[clamp(2.5rem,1.2rem+5.2vw,5rem)] leading-none font-bold tracking-tight [overflow-wrap:anywhere] [text-shadow:0_6px_22px_rgb(0_0_0/0.45)]"
+				class="text-display leading-[1.02] font-extrabold tracking-tight [overflow-wrap:anywhere] [text-shadow:0_4px_20px_rgb(0_0_0/0.5)]"
 			>
 				{film.title}
 			</h1>
 			{#if film.titleEn && film.titleEn !== film.title}
-				<p class="text-lg text-ink-muted">{film.titleEn}</p>
+				<p class="-mt-1 text-sm text-ink-soft/80">{film.titleEn}</p>
 			{/if}
-			{#if meta}<p class="text-base font-semibold text-ink">{meta}</p>{/if}
+			{#if meta}<p class="text-sm font-bold text-ink-soft">{meta}</p>{/if}
 			{#if film.overview}
-				<p
-					class="line-clamp-4 max-w-[62ch] text-lg leading-relaxed font-light text-ink/90 md:line-clamp-none md:text-xl"
-				>
+				<p class="line-clamp-3 max-w-[58ch] text-base leading-relaxed text-ink-soft/90">
 					{film.overview}
 				</p>
 			{/if}
+			<div class="mt-1 flex flex-wrap items-center gap-2">
+				<Button variant="primary" onclick={() => openQuickView(film.id)}>
+					<Icon name="info" size={16} /> Quick view
+				</Button>
+				{#if signedIn}
+					<Button aria-pressed={!!added[film.id]} disabled={saving} onclick={toggleWatchlist}>
+						<Icon name={added[film.id] ? 'check' : 'plus'} size={16} />
+						{added[film.id] ? 'On your watchlist' : 'Watchlist'}
+					</Button>
+				{:else}
+					<Button href={loginHref(page.url.pathname, page.url.search)}>
+						<Icon name="plus" size={16} /> Watchlist
+					</Button>
+				{/if}
+			</div>
+			<p role="status" class="text-xs text-ink-soft empty:hidden">{note}</p>
 		</div>
 	</div>
 
 	<div
-		class="page-x absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 pb-8 sm:gap-6 sm:pb-10"
+		class="page-x absolute inset-x-0 bottom-0 flex items-center justify-between gap-3 pb-4 sm:gap-6 sm:pb-6"
 	>
-		<div class="flex items-center gap-3 sm:gap-5">
+		<div class="flex items-center gap-2">
 			{#if films.length > 1}
-				<button
-					type="button"
-					aria-label="Previous film"
-					onclick={() => go(index - 1)}
-					class="{round} {quiet} h-14 w-14 sm:h-16 sm:w-28"
-				>
-					<Icon name="chevron-left" size={24} />
-				</button>
-				<button
-					type="button"
-					aria-label="Next film"
-					onclick={() => go(index + 1)}
-					class="{round} {quiet} h-14 w-14 sm:h-16 sm:w-28"
-				>
-					<Icon name="chevron-right" size={24} />
-				</button>
+				<IconButton icon="chevron-left" label="Previous film" onclick={() => go(index - 1)} />
+				<IconButton icon="chevron-right" label="Next film" onclick={() => go(index + 1)} />
 			{/if}
 		</div>
 
 		{#if film.cast.length}
 			<div class="hidden items-center gap-3 xl:flex">
-				<p class="text-sm font-bold text-ink">Actors ({film.castTotal})</p>
-				<ul class="flex items-center gap-2">
+				<p class="text-xs font-bold text-ink-soft">Actors ({film.castTotal})</p>
+				<ul class="flex items-center gap-1.5">
 					{#each film.cast as name (name)}
 						<li
 							title={name}
-							class="grid size-11 place-items-center rounded-full border-2 border-ink/15 bg-raised text-xs font-bold text-ink shadow-lift"
+							class="grid size-9 place-items-center rounded-full bg-raised text-xs font-bold text-ink ring-1 ring-ink/20"
 						>
 							<span aria-hidden="true">{initials(name)}</span>
 							<span class="sr-only">{name}</span>
@@ -179,7 +201,7 @@
 					{/each}
 					{#if more}
 						<li
-							class="grid h-11 min-w-11 place-items-center rounded-full bg-accent-deep px-2.5 text-xs font-bold text-accent-ink"
+							class="grid h-9 min-w-9 place-items-center rounded-full bg-accent-deep px-2 text-xs font-bold text-accent-ink"
 						>
 							+{more}
 						</li>
@@ -188,26 +210,18 @@
 			</div>
 		{/if}
 
-		<div class="flex items-center gap-3 sm:gap-5">
-			<a
-				href="/film/{film.id}"
-				class="{round} h-14 min-w-20 border-accent-deep bg-accent-deep px-4 text-base font-bold hover:brightness-110 sm:h-16 sm:min-w-28 sm:px-5 sm:text-lg"
-			>
-				Details
-			</a>
-			<a
-				href="#shelves"
-				class="{round} {quiet} h-14 min-w-20 px-4 text-base font-bold sm:h-16 sm:min-w-28 sm:px-5 sm:text-lg"
-			>
-				Browse
-			</a>
+		<div class="flex items-center gap-2">
+			<Button href="/film/{film.id}" variant="secondary">Details</Button>
+			<Button href="#shelves" variant="ghost">Browse</Button>
 		</div>
 	</div>
 </section>
 
 <style>
-	/* The original scrim (black at 60%) with the page canvas rising into it at the bottom, so the shelves start cleanly. */
+	/* A flat dark veil for legible text, with the page rising into it at the bottom so the shelves start cleanly. */
 	.hero-scrim {
-		background: linear-gradient(to top, #0a0a0a 2%, rgb(10 10 10 / 0) 28%), rgb(0 0 0 / 0.6);
+		background:
+			linear-gradient(to top, #000 2%, rgb(0 0 0 / 0) 32%),
+			linear-gradient(to right, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.25) 70%), rgb(0 0 0 / 0.25);
 	}
 </style>

@@ -5,7 +5,21 @@
 	import FilmCard from './FilmCard.svelte';
 	import IconButton from './IconButton.svelte';
 
-	let { shelf, priorityFirst = false }: { shelf: ShelfData; priorityFirst?: boolean } = $props();
+	let {
+		shelf,
+		variant = 'landscape',
+		priorityFirst = false,
+		href,
+		hrefLabel = 'See all'
+	}: {
+		shelf: ShelfData;
+		/** landscape: 16:9 backdrop cards (default). poster: 2:3 posters, for ranked or franchise-style rows. */
+		variant?: 'landscape' | 'poster';
+		priorityFirst?: boolean;
+		/** Optional "see all" destination. */
+		href?: string;
+		hrefLabel?: string;
+	} = $props();
 
 	const uid = $props.id();
 	let scroller = $state<HTMLUListElement>();
@@ -21,23 +35,38 @@
 		if (!scroller) return;
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		scroller.scrollBy({
-			left: dir * scroller.clientWidth * 0.9,
+			left: dir * scroller.clientWidth * 0.85,
 			behavior: reduce ? 'auto' : 'smooth'
 		});
 	}
 	$effect(() => {
 		sync();
 	});
+	const width = $derived(
+		variant === 'landscape'
+			? 'w-[64vw] max-w-72 min-w-44 sm:w-56 lg:w-64 2xl:w-72'
+			: 'w-[32vw] max-w-44 min-w-28 sm:w-32 lg:w-36 2xl:w-40'
+	);
 </script>
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
+
 {#if shelf.films.length > 0}
-	<section aria-labelledby="{uid}-h" class="py-6">
-		<header class="page-x mb-4 flex items-end justify-between gap-4">
-			<div>
-				<h2 id="{uid}-h" class="text-xl font-bold">{shelf.title}</h2>
+	<section aria-labelledby="{uid}-h" class="py-(--space-shelf)">
+		<header class="page-x mb-2.5 flex items-center justify-between gap-4">
+			<div class="flex min-w-0 items-baseline gap-3">
+				<h2 id="{uid}-h" class="text-xl font-extrabold">{shelf.title}</h2>
 				<p class="sr-only">{shelf.reason}</p>
+				{#if href}
+					<a
+						{href}
+						class="inline-flex min-h-11 items-center text-sm font-semibold text-ink-muted hover:text-ink"
+					>
+						{hrefLabel}
+					</a>
+				{/if}
 			</div>
-			<div class="hidden gap-2 sm:flex">
+			<div class="hidden gap-1.5 sm:flex">
 				<IconButton
 					icon="chevron-left"
 					label="Scroll left"
@@ -57,12 +86,12 @@
 			bind:this={scroller}
 			onscroll={sync}
 			aria-label="{shelf.title}, scroll sideways for more"
-			class="hide-scrollbar flex snap-x snap-mandatory scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) pt-2 pb-4 sm:gap-4"
+			class="hide-scrollbar flex snap-x snap-proximity scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) py-2"
 		>
 			{#each shelf.films as film, i (film.id)}
-				<li class="w-[38vw] max-w-56 min-w-28 shrink-0 snap-start sm:w-44 lg:w-52">
+				<li class="{width} shrink-0 snap-start">
 					<!-- Cards past the first few sit off-screen in a sideways row: they ask for their image only when scrolled near. -->
-					<FilmCard {film} priority={priorityFirst && i < 2} defer={i >= DEFER_FROM} />
+					<FilmCard {film} {variant} priority={priorityFirst && i < 2} defer={i >= DEFER_FROM} />
 				</li>
 			{/each}
 		</ul>

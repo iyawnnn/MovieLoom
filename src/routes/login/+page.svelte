@@ -30,8 +30,8 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-x mx-auto grid max-w-md gap-6 py-16">
-	<h1 class="title-display text-4xl">Sign in to MovieLoom</h1>
+<div class="page-x mx-auto grid max-w-md gap-6 py-10">
+	<h1 class="text-2xl font-extrabold">Sign in to MovieLoom</h1>
 	<p class="text-ink-muted">
 		Keep a watchlist, mark films as watched, rate and favorite them, and get picks based on your
 		taste. Browsing needs no account.
@@ -60,7 +60,7 @@
 			delete everything from your account page.
 		</p>
 	{:else}
-		<div class="rounded-md border border-line-strong bg-surface p-4" role="status">
+		<div class="rounded-lg bg-surface p-4" role="status">
 			<p class="font-semibold">Sign-in is not set up yet.</p>
 			<p class="mt-1 text-sm text-ink-muted">
 				No sign-in provider is configured for this site. You can still browse every film and series.

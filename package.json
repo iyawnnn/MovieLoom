@@ -48,6 +48,7 @@
 		"@axe-core/playwright": "^4.14.1",
 		"@electric-sql/pglite": "^0.6.4",
 		"@eslint/js": "^10.0.1",
+		"@fontsource-variable/manrope": "^5.3.2",
 		"@neondatabase/serverless": "^1.2.1",
 		"@playwright/test": "^1.65.1",
 		"@sveltejs/adapter-vercel": "^7.0.3",
