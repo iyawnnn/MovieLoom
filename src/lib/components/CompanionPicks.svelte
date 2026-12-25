@@ -58,21 +58,24 @@
 
 	const rows = $derived(picks.map((p) => ({ p, m: mark(p.film.id) })));
 
-	const chip =
-		'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink no-underline transition-colors duration-(--duration-fast) hover:bg-raised data-on:border-accent-deep data-on:bg-accent-deep data-on:text-accent-ink disabled:opacity-60';
+	// One clear action (Quick view) and two icon buttons: three wide pills made each card two rows tall on a phone.
+	const primary =
+		'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-deep px-5 text-sm font-semibold text-accent-ink no-underline transition-colors duration-(--duration-fast) hover:brightness-90';
+	const icon =
+		'inline-flex size-11 items-center justify-center rounded-full border border-line-strong text-ink transition-colors duration-(--duration-fast) hover:bg-raised data-on:border-accent-deep data-on:bg-accent-deep data-on:text-accent-ink disabled:opacity-60';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are plain paths like the rest of the shell -->
-<ul class="mt-4 grid gap-4">
+<ul class="mt-4 grid gap-5">
 	{#each rows as { p, m } (p.film.id)}
-		<li class="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 sm:grid-cols-[6.5rem_1fr]">
+		<li class="grid grid-cols-[4.5rem_1fr] gap-x-4 sm:grid-cols-[6rem_1fr]">
 			<button
 				type="button"
 				class="block self-start rounded-md text-left"
 				aria-label="Quick view: {p.film.title}"
 				onclick={() => openQuickView(p.film.id, { reason: p.reason })}
 			>
-				<Poster film={p.film} sizes="6.5rem" />
+				<Poster film={p.film} sizes="6rem" />
 			</button>
 			<div class="grid min-w-0 content-start gap-1.5">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -92,10 +95,10 @@
 				{#if p.reason}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
 						{p.reason}
 					</p>{/if}
-				<div class="mt-1.5 flex flex-wrap gap-2">
+				<div class="mt-1.5 flex flex-wrap items-center gap-2">
 					<button
 						type="button"
-						class={chip}
+						class={primary}
 						aria-label="Quick view: {p.film.title}"
 						onclick={() => openQuickView(p.film.id, { reason: p.reason })}
 					>
@@ -103,25 +106,25 @@
 					</button>
 					<button
 						type="button"
-						class={chip}
+						class={icon}
 						data-on={m.saved || undefined}
 						aria-label="{m.saved ? 'Saved' : 'Save'}: {p.film.title}"
+						title={m.saved ? 'Saved to your watchlist' : 'Save to your watchlist'}
 						disabled={busy === p.film.id}
 						onclick={() => save(p.film.id)}
 					>
-						<Icon name="bookmark" size={16} filled={m.saved} />
-						{m.saved ? 'Saved' : 'Save'}
+						<Icon name="bookmark" size={18} filled={m.saved} />
 					</button>
 					<button
 						type="button"
-						class={chip}
+						class={icon}
 						data-on={m.watched || undefined}
 						aria-label="{m.watched ? 'Watched' : 'Mark watched'}: {p.film.title}"
+						title={m.watched ? 'Watched' : 'Mark as watched'}
 						disabled={busy === p.film.id}
 						onclick={() => watched(p.film.id)}
 					>
-						<Icon name="check" size={16} />
-						{m.watched ? 'Watched' : 'Mark watched'}
+						<Icon name="check" size={18} />
 					</button>
 				</div>
 				{#if problem?.id === p.film.id}

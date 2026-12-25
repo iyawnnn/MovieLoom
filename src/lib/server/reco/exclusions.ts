@@ -44,6 +44,20 @@ export const CONCEPT_WORDS: Record<string, string[]> = {
 		'unearthly',
 		'otherworld'
 	],
+	// "Not about World War 2" rules out the war a film is set in, not the war genre: see WORLD_WARS below.
+	wwtwo: [
+		'wwtwo',
+		'wwii',
+		'world war ii',
+		'second world war',
+		'nazi',
+		'holocaust',
+		'third reich',
+		'1939',
+		'1945'
+	],
+	wwone: ['wwone', 'wwi', 'world war i', 'first world war', 'great war', '1914', '1918'],
+	parody: ['parod', 'spoof', 'slapstick', 'farce', 'lampoon', 'send-up'],
 	aliens: ['alien', 'extraterrest', 'ufo', 'martian', 'invader'],
 	robots: ['robot', 'android', 'cyborg', 'artificial intelligence', 'droid', 'autobot', 'mecha'],
 	gore: ['gore', 'gory', 'splatter', 'bloody', 'bloodbath', 'torture', 'graphic', 'mutilat'],
@@ -84,6 +98,9 @@ export const CONCEPT_LABELS: Record<string, string[]> = {
 		'possession',
 		'exorcis'
 	],
+	wwtwo: ['world war ii'],
+	wwone: ['world war i'],
+	parody: ['parody', 'spoof', 'slapstick', 'farce'],
 	aliens: ['alien invasion', 'alien'],
 	robots: ['robot', 'android', 'cyborg'],
 	gore: ['splatter', 'gore', 'torture', 'body horror', 'extreme'],
@@ -162,9 +179,18 @@ export interface Exclusions {
 	milder: boolean;
 }
 
+// Which world war is named is an exclusion on its own ("war movies that are not about World War 2"): one token each, so
+// the word "war" is never read as the genre being ruled out.
+const WORLD_WAR_II = /\b(?:world war (?:ii|2|two)|second world war|ww ?(?:ii|2)|wwii)\b/g;
+const WORLD_WAR_I = /\b(?:world war (?:i|1|one)|first world war|ww ?(?:i|1)|wwi)\b/g;
+
 /** Split a request into what it rules out and what is left to read as a request. */
 export function extractExclusions(raw: string): Exclusions {
-	const text = raw.toLowerCase().replace(/[\u2019\u2018]/g, "'");
+	const text = raw
+		.toLowerCase()
+		.replace(/[\u2019\u2018]/g, "'")
+		.replace(WORLD_WAR_II, 'wwtwo')
+		.replace(WORLD_WAR_I, 'wwone');
 	const words: string[] = [];
 	let rest = '';
 	let milder = false;

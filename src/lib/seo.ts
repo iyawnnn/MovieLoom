@@ -11,8 +11,17 @@ export function catalogOptions(cookies: { get(name: string): string | undefined 
 }
 
 /** Shared caches may keep anonymous, non-mature pages only. */
-export function cacheControl({ private: isPrivate }: { private: boolean }) {
-	return isPrivate ? 'private, no-store' : 'public, s-maxage=300, stale-while-revalidate=600';
+export function cacheControl({
+	private: isPrivate,
+	long = false
+}: {
+	private: boolean;
+	long?: boolean;
+}) {
+	if (isPrivate) return 'private, no-store';
+	return long
+		? 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+		: 'public, s-maxage=300, stale-while-revalidate=600';
 }
 
 /** JSON for a ld+json script: `<` is escaped so a title can never close the tag. */

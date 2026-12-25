@@ -139,6 +139,29 @@ const dropNegated = (t: string) =>
 		/\b(?:a (?:bit|little) |slightly )?(?:less|fewer|not (?:too |so |very )?|no|non|nothing|without|minus|avoid)\s+\w+(?:\s+(?:or|and)\s+\w+)*/gi,
 		' '
 	);
+/**
+ * Content words of a topic phrase the request introduces ("set in Paris", "about time travel"). Words the vocabulary
+ * already reads as a genre, place, era or length are left to it; every word left must show up in the film's labels or
+ * lead, so a topic nobody can verify returns nothing rather than popular films.
+ */
+function topicWords(text: string): string[] {
+	const rest = extractExclusions(text).rest;
+	const out: string[] = [];
+	for (const m of rest.matchAll(
+		/\b(?:set in|takes? place in|taking place in|about|involving|centred on|centered on)\s+(?:an?\s+|the\s+)?([\p{L}][\p{L}'-]*(?:\s+[\p{L}][\p{L}'-]*){0,2})/giu
+	)) {
+		for (const w of m[1].split(/\s+/)) {
+			const word = norm(w);
+			if (/^(?:but|and|or|not|from|in|that|where|with|nothing|without|movies?|films?)$/.test(word))
+				break;
+			if (word.length < 4 || UNUSED_STOP.has(word) || OPENERS.has(word)) continue;
+			const g = parseQuery(word);
+			if (g.genres.length || g.themes?.length || g.origin || g.countries?.length) continue;
+			if (!out.includes(word)) out.push(word);
+		}
+	}
+	return out.slice(0, 3);
+}
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNUSED_STOP = new Set(
 	`about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
@@ -425,7 +448,12 @@ async function namedSeries(
 	text: string,
 	query = ''
 ): Promise<Array<{ id: string; name: string }>> {
-	const spoken = norm(text)
+	// "Only the ones before 2000" names a date, not the Before trilogy.
+	const undated = text.replace(
+		/\b(?:before|after|since|until|from|in|by)\s+(?:the\s+)?(?:\d{2,4}s?|\d0'?s)\b/gi,
+		' '
+	);
+	const spoken = norm(undated)
 		.split(' ')
 		.filter((w) => !SERIES_NOISE.has(w));
 	const t = ` ${spoken.join(' ')} `;
@@ -624,6 +652,15 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
+	// "Set in Paris", "about time travel": a topic the labels may not carry is looked for in the label or the lead.
+	if (!req.similar)
+		for (const w of topicWords(text))
+			where.push(
+				anyOf([
+					like(w.slice(0, 7)),
+					sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 400) ~* ${'\\m' + escapeRe(w.slice(0, 7))})`
+				])
+			);
 	if (shown.length && !o.allowShown) where.push(sql`${films.id} not in (${idList(shown)})`);
 	// Recommendations skip what this viewer has watched (their own log only: the subquery is keyed by the session user),
 	// unless they ask to see something again. Title, person and franchise lookups are not recommendations and keep it.
@@ -668,6 +705,14 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			!hasPhrase(anchor.variant, anchorTitle)
 		)
 			notes.push({ kind: 'corrected', from: anchor.variant, to: anchorTitle });
+		// "Like Fury Road, but newer": judged against the film named. The film itself is never its own recommendation.
+		where.push(sql`${films.id} <> ${a.id}`);
+		if (a.year && f.after === null && f.before === null) {
+			if (/\b(?:newer|more recent|recent|latest|modern)\b/i.test(text))
+				where.push(sql`${films.year} > ${a.year}`);
+			else if (/\b(?:older|earlier|classic|vintage)\b/i.test(text))
+				where.push(sql`${films.year} < ${a.year}`);
+		}
 		const pool = await loadPool(db, a, where);
 		const trakt = (
 			await db
@@ -880,6 +925,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
 	if (!match && !req.similar) {
 		if (f.genres.length) where.unshift(anyOf(genrePreds));
+		else if (themePreds.length) where.unshift(anyOf(themePreds)); // "coming-of-age films": a theme alone is still a filter
 		// The watched filter alone is not a request for anything: only the viewer's own words make this a listing.
 		if (where.length > (skipWatched ? 1 : 0)) {
 			const rank = sql`(${sql.join(

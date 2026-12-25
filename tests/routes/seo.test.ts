@@ -14,6 +14,10 @@ describe('seo helpers', () => {
 	it('only lets the shared cache keep anonymous, non-mature pages', () => {
 		expect(cacheControl({ private: false })).toMatch(/^public, s-maxage=/);
 		expect(cacheControl({ private: true })).toBe('private, no-store');
+		expect(cacheControl({ private: true, long: true })).toBe('private, no-store');
+		expect(cacheControl({ private: false, long: true })).toMatch(
+			/^public, max-age=300, s-maxage=3600/
+		);
 	});
 	it('escapes < in JSON-LD so a title cannot close the script tag', () => {
 		expect(jsonLd({ name: '</script><b>' })).not.toContain('<');

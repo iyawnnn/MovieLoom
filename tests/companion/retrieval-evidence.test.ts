@@ -122,3 +122,42 @@ describe('a refinement may bring earlier films back; "more" may not', () => {
 		expect(more.candidates.some((c) => shown.includes(c.id))).toBe(false);
 	});
 });
+
+describe('topics, themes and dates that must hold', () => {
+	it('"set in Paris" needs Paris in the opening of the lead, and never falls back to popular films', async () => {
+		await addFilm(db, 'PARIS', {
+			titleOriginal: 'Amour Seine',
+			genres: ['romance film'],
+			year: 2000
+		});
+		await lead('PARIS', 'Amour Seine is a 2000 romance film set in Paris about two strangers.');
+		await addFilm(db, 'ROME', {
+			titleOriginal: 'Amore Tevere',
+			genres: ['romance film'],
+			year: 2001
+		});
+		await lead('ROME', 'Amore Tevere is a 2001 romance film set in Rome.');
+		expect(ids(await ask('romantic movies set in Paris'))).toEqual(['PARIS']);
+		expect((await ask('romantic movies set in Atlantis')).candidates).toEqual([]);
+	});
+	it('a theme on its own ("coming-of-age films") is a filter', async () => {
+		await addFilm(db, 'COA', {
+			titleOriginal: 'Summer Years',
+			genres: ['coming-of-age film'],
+			year: 1995
+		});
+		await addFilm(db, 'NOCOA', { titleOriginal: 'Gunfight', genres: ['action film'], year: 1996 });
+		expect(ids(await ask('coming-of-age films from the 90s'))).toEqual(['COA']);
+	});
+	it('"before 2000" is a date, not the Before series', async () => {
+		await addFilm(db, 'BF1', {
+			titleOriginal: 'Before Dawn',
+			genres: ['romance film'],
+			year: 1995
+		});
+		await addSeries(db, 'S-BEFORE', 'Before', [{ filmId: 'BF1' }]);
+		const first = await ask('romance movies');
+		const r = await ask('only the ones before 2000', { shown: [], intent: first.intent });
+		expect(r.match.kind).not.toBe('franchise');
+	});
+});

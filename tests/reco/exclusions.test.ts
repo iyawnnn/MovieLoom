@@ -140,3 +140,17 @@ describe('reviewer findings', () => {
 		expect(f.excludeGenres).toEqual(expect.arrayContaining(['aliens', 'robots']));
 	});
 });
+
+describe('held-out review findings', () => {
+	it('"not about World War 2" rules out that war, not the war genre', () => {
+		const f = parseQuery('war movies that are not about World War 2');
+		expect(f.genres).toEqual(['war']);
+		expect(f.excludeGenres).toEqual(['wwtwo']);
+		expect(f.excludeTerms).toBeUndefined();
+	});
+	it('"not slapstick or parody" is a verified exclusion, not a title word', () => {
+		const f = parseQuery('something funny but not slapstick or parody');
+		expect(f.genres).toEqual(['comedy']);
+		expect(f.excludeGenres).toEqual(['parody']);
+	});
+});
