@@ -597,7 +597,11 @@ export async function retrieveCandidates(
 ): Promise<Retrieved> {
 	// Strict first (every unrecognised content word must hold), then without them when that leaves too few films.
 	let first = await retrieveOnce(db, text, o);
-	if (first.candidates.length < 3 && !o.relaxed) {
+	if (
+		first.candidates.length < 3 &&
+		!o.relaxed &&
+		(first.strict || (o.semantic && topicWords(text).length))
+	) {
 		const loose = await retrieveOnce(db, text, { ...o, relaxed: true });
 		if (loose.candidates.length > first.candidates.length) first = loose;
 	}
@@ -688,7 +692,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	}
 	// "Set in Paris", "about time travel": a topic the labels may not carry is looked for in the label or the lead. When that
 	// finds too few films (most leads are short) the relaxed retry drops it and ranks by the meaning of the whole request.
-	if (!req.similar && !o.relaxed)
+	if (!req.similar && !(o.relaxed && o.semantic))
 		for (const w of topicWords(text))
 			where.push(
 				anyOf([
@@ -992,7 +996,9 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				const v = await o.semantic(meaning).catch(() => null);
 				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 60 }) : [];
 				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
-				if (top >= MIN_SIM - 0.05) {
+				// A topic that no lead mentions is only a fair answer when something in the catalog is close to it in meaning.
+				if (top < MIN_SIM - 0.05 && o.relaxed && topicWords(text).length) rows = [];
+				else if (top >= MIN_SIM - 0.05) {
 					const close = sem
 						.filter((h) => h.sim >= top - 0.1)
 						.sort((a, b) => hybridScore(b) - hybridScore(a))

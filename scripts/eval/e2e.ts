@@ -4,7 +4,8 @@
 //   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/e2e.ts <cases.json> <out.json> [--max-calls N] [--only H01,H02] [--mature=0] [--model <cf model id>]
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
+import { filmText } from '../../src/lib/server/db/schema';
 import { handleCompanion } from '../../src/routes/api/companion/handle';
 import { connect } from '../ingest/lib';
 
@@ -115,14 +116,10 @@ for (const c of cases) {
 		}
 		const ids = reply.picks.map((p) => p.film.id);
 		const leads = ids.length
-			? (
-					(await db.execute(
-						sql`select film_id id, left(lead, 300) lead from film_text where film_id in (${sql.join(
-							ids.map((i) => sql`${i}`),
-							sql`, `
-						)})`
-					)) as unknown as { rows: { id: string; lead: string }[] }
-				).rows
+			? await db
+					.select({ id: filmText.filmId, lead: sql<string>`left(${filmText.lead}, 300)` })
+					.from(filmText)
+					.where(inArray(filmText.filmId, ids))
 			: [];
 		const lead = new Map(leads.map((l) => [l.id, l.lead]));
 		turns.push({

@@ -4,8 +4,9 @@ import { parseQuery, type Filter } from '../../src/lib/server/reco/parse';
 const base = { before: null, after: null, exclude: [] };
 // `query` (the viewer's description, for ranking by meaning) is covered in tests/reco/query.test.ts.
 const plain = (...a: Parameters<typeof parseQuery>) => {
-	const { query: _query, ...rest } = parseQuery(...a);
-	return rest;
+	const f = { ...parseQuery(...a) };
+	delete f.query;
+	return f;
 };
 
 describe('parseQuery (cases from the lab no-AI run)', () => {

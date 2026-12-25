@@ -465,3 +465,26 @@ Branch `v2` only. `main` and the production domain are untouched. Nothing merged
 1. `git log --oneline` on `v2`; run the CI-equivalent suite (see the final commit message and CI).
 2. Open owner decisions: apply migration 0008 to the Neon `dev` and `preview` branches; whether the Ask may recommend tier B films labelled as unrated; Trakt Production access (L1); the launch gate L1 to L8 in `docs/LICENSING.md`.
 3. Next engineering step for quality: a verified-evidence index (lead embeddings plus keyword checks) so topic, mood and setting words are checked per film rather than by word match, then re-run an independent review on fresh prompts.
+
+## Quality round 2: persistence, Mature pool, retrieval architecture (2026-12-26)
+
+**Done and verified**
+
+- Migration 0008 applied to Neon `dev` only (target checked first; the `preview` branch is empty and unused, the deployed preview reads `dev`). Saved chats: `tests/e2e/conversations.e2e.ts` (local-only, `E2E_DB=1`, signed test sessions, NOT a real Google sign-in) passes 5/5: create, auto-save, restore after refresh, switch, rename, delete, other accounts get 404, cascade on account delete.
+- Tier B: unrated films whose Wikipedia lead clears them join the Mature opt-in pool (`enrich:tiers --lead`, see docs/TIERS.md section 8). Blind audit of 60 promoted films: 0 adult. Reversible.
+- Retrieval: whole-name exclusions ("Hugh Grant") checked against credits and leads; "nothing longer than N minutes", "before/after YEAR" read as limits; the viewer's description (`Filter.query`) is carried through follow-ups and ranks films by meaning inside the structured filter; the model now sees a lead excerpt (`about`) per candidate; a topic word that no lead mentions no longer empties the answer when semantic ranking is available.
+- Browser (local build, built-in browser): home, typo search ("godfahter" finds The Godfather), Quick View (synopsis + attribution, runtime, cast, trailer, sign-in prompt) work. 940 unit tests, 45 Playwright (incl. a11y) pass.
+
+**Measured quality (independent reviewers, rubric fixed, real model replies)**
+
+- Baseline (48 held-out prompts, 63 turns, before this round): 68% of films GOOD/OK, 14% VIOLATION, 30/63 turns PASS.
+- Fresh blind set (30 prompts, run on commit bd7a971 before the topic-word fix; 37 turns judged, 5 turns lost to the call cap): 54.5% GOOD/OK, 9.7% VIOLATION (17/176), 11/37 turns PASS, 18 misleading replies. **The 80% target is NOT met and violations are not zero.**
+- The two sets differ in difficulty, so the numbers are not a like-for-like trend. The topic-word fix and everything after it has not been re-measured: the free Workers AI daily allowance (10k neurons) was spent.
+
+**Not done / blockers**
+
+- 80% target and zero explicit-exclusion violations: not reached. Main causes seen: the 70B model ignores constraints it cannot verify and still claims they hold; franchise/studio/"no cursing"-type exclusions have no data to check against; only 14 South Korean films are in tier A (catalog coverage, not ranking).
+- Free models were not compared (no neuron budget left). Next: run the same blind set with `--model` gemma-4-26b-a4b / gpt-oss-20b, add a deterministic post-check that drops picks whose lead contradicts a stated limit, and stop the reply claiming unverifiable constraints.
+- Real Google sign-in: not verified (Chrome extension not connected, `ego-browser` not installed).
+- Real artwork and 7Movies visual fidelity: not verified. The local art proxy answers 429 (per-IP daily cap); not bypassed. Deployed preview is protected.
+- Franchise pages, responsive layouts, Quick View keyboard paths on the deployed preview: not re-checked this round.
