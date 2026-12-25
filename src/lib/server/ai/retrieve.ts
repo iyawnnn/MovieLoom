@@ -133,6 +133,12 @@ async function namedPerson(db: Db, text: string): Promise<{ id: string; name: st
 	}
 	return null;
 }
+/** "But less violent", "without gore": words the viewer wants less of are never something to look for. */
+const dropNegated = (t: string) =>
+	t.replace(
+		/\b(?:a (?:bit|little) |slightly )?(?:less|fewer|not (?:too |so |very )?|no|non|nothing|without|minus|avoid)\s+\w+(?:\s+(?:or|and)\s+\w+)*/gi,
+		' '
+	);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNUSED_STOP = new Set(
 	`about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
@@ -665,7 +671,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				.from(related)
 				.where(and(eq(related.filmId, a.id), eq(related.source, 'trakt')))
 		).map((r) => r.id);
-		const hints = norm(text.replace(new RegExp(escapeRe(anchorTitle), 'i'), ' '))
+		const hints = norm(dropNegated(text.replace(new RegExp(escapeRe(anchorTitle), 'i'), ' ')))
 			.split(' ')
 			.filter((w) => w.length >= 5 && !UNUSED_STOP.has(w) && !OPENERS.has(w))
 			.slice(0, 3);
