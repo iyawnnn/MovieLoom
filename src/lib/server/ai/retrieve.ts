@@ -11,13 +11,14 @@ import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { searchAll, searchFilms } from '../catalog';
 import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../catalog/semantic';
 import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common';
-import { credits, films, people, related, series, seriesMembers } from '../db/schema';
+import { credits, filmText, films, people, related, series, seriesMembers } from '../db/schema';
 import type { Db } from '../db/types';
 import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise/companion';
 import { getForYou } from '../library/for-you';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
 import { genreStems, parseQuery, type Filter } from '../reco/parse';
+import { CONCEPT_SCAN, CONCEPT_WORDS, EVIDENCE, extractExclusions } from '../reco/exclusions';
 import { describeLink, genreWords, rankSimilar, type Traits } from '../reco/similar';
 import type { FilmSummary } from '../../types';
 import { MAX_CANDIDATES, type Candidate, type Match } from './companion';
@@ -33,6 +34,8 @@ export interface RetrieveOptions {
 	semantic?: QueryEmbedder;
 	/** Imports a film the catalog lacks (quota-aware, see ingest/ondemand.ts). Absent: the catalog alone answers. */
 	lookup?: (title: string) => Promise<LookupResult>;
+	/** What the previous turn resolved to ("horror, no supernatural"). Preferred over re-reading the previous message. */
+	intent?: Partial<Filter>;
 	/** The signed-in viewer, so "what should I watch next" can read their watched log. Never sent to a model. */
 	userId?: string;
 }
@@ -47,7 +50,9 @@ export type Note =
 	| { kind: 'unmatched'; words: string[] }
 	| FranchiseNote
 	/** A request for "something to watch" that could not be personal: not signed in, or too little in the library. */
-	| { kind: 'not_personal'; signedIn: boolean };
+	| { kind: 'not_personal'; signedIn: boolean }
+	/** Fewer films than a full answer passed what the viewer ruled out; the rest lack the labels to prove it. */
+	| { kind: 'few_verified'; count: number; ruledOut: string[] };
 
 export interface Retrieved {
 	candidates: Candidate[];
@@ -60,6 +65,8 @@ export interface Retrieved {
 	/** Fixed "why" text for picks chosen through an anchor ("Like X: ..."); the model cannot know it. */
 	reasons: Map<string, string>;
 	notes: Note[];
+	/** What this turn understood the request to be, to carry into the next one. */
+	intent: Filter;
 	/** How this answer used the viewer's own library, so the reply can say so: never set for a signed-out viewer. */
 	personal?: 'library' | 'watched';
 }
@@ -468,6 +475,44 @@ export function namesSomething(text: string): boolean {
 			(i > 0 || !OPENERS.has(w.toLowerCase().replace(/'/g, '')))
 	);
 }
+/**
+ * What the viewer ruled out, as SQL. A film passes only on evidence: no label, title or series carries the excluded
+ * thing, and when the requested genre is a loose label ("horror") the film also carries a specific one. Silent labels
+ * are not a pass.
+ */
+function exclusionWhere(f: Filter): SQL[] {
+	const out: SQL[] = [];
+	for (const g of f.excludeGenres ?? []) {
+		out.push(sql`not ${anyOf(genreStems(g).map(like))}`);
+		const words = CONCEPT_WORDS[g];
+		if (words) {
+			const re = '\\m(' + [...words, ...(CONCEPT_SCAN[g] ?? [])].join('|') + ')';
+			// Titles and the Wikipedia lead say what the labels leave out ("a trio of witches"). A film with no lead has nothing
+			// that could clear it, so it is not offered: unknown is not a pass.
+			out.push(sql`${films.searchText} !~ ${re}`);
+			out.push(
+				sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} !~* ${re})`
+			);
+		}
+	}
+	for (const t of f.excludeTerms ?? []) {
+		const pat = '%' + t.replace(/[%_\\]/g, '') + '%';
+		out.push(sql`${films.searchText} not like ${pat}`);
+		out.push(
+			sql`not exists (select 1 from ${seriesMembers} inner join ${series} on ${series.id} = ${seriesMembers.seriesId} where ${seriesMembers.filmId} = ${films.id} and ${series.name} ilike ${pat})`
+		);
+	}
+	if (out.length)
+		for (const g of f.genres)
+			if (EVIDENCE[g])
+				out.push(
+					anyOf([
+						...EVIDENCE[g].map(like),
+						sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} ~* ${'\\m(' + g + '|' + EVIDENCE[g].join('|') + ')'})`
+					])
+				);
+	return out;
+}
 const PRONOUN = /^(that|this|it|them|those|these|the same|same)\b/i;
 
 export async function retrieveCandidates(
@@ -484,7 +529,7 @@ export async function retrieveCandidates(
 	const shown = o.shown ?? [];
 	const facts = await shownFacts(db, shown);
 	const lastYears = o.lastYears?.length ? o.lastYears : facts.years;
-	const prev = o.previousText && !req.similar ? parseQuery(o.previousText) : {};
+	const prev = o.intent ?? (o.previousText && !req.similar ? parseQuery(o.previousText) : {});
 	const f = parseQuery(text, {
 		...(req.similar ? {} : prev),
 		lastYears,
@@ -507,7 +552,7 @@ export async function retrieveCandidates(
 			sql`${films.countries} && ${sql.raw(`array[${f.countries.map((c) => `'${c.replace(/'/g, "''")}'`).join(',')}]::text[]`)}`
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
-	for (const g of f.excludeGenres ?? []) where.push(sql`not ${anyOf(genreStems(g).map(like))}`);
+	where.push(...exclusionWhere(f));
 	if (shown.length) where.push(sql`${films.id} not in (${idList(shown)})`);
 	// Recommendations skip what this viewer has watched (their own log only: the subquery is keyed by the session user),
 	// unless they ask to see something again. Title, person and franchise lookups are not recommendations and keep it.
@@ -568,7 +613,16 @@ export async function retrieveCandidates(
 			}
 		);
 		const byId = new Map(pool.map((p) => [p.s.id, p.s]));
-		const shown = ranked.filter((r) => opts.includeMature || !byId.get(r.id)!.mature);
+		// "Like X with psychological twists": the extra words narrow the related films, when enough of them fit.
+		const want = [...f.genres, ...(f.themes ?? [])].flatMap(genreStems);
+		const fits = want.length
+			? ranked.filter((r) =>
+					byId.get(r.id)!.genres.some((g) => want.some((st) => g.toLowerCase().includes(st)))
+				)
+			: ranked;
+		const shown = (fits.length >= 4 ? fits : ranked).filter(
+			(r) => opts.includeMature || !byId.get(r.id)!.mature
+		);
 		const hidden = ranked.slice(0, NEEDED * 2).filter((r) => !shown.includes(r)).length;
 		if (hidden) notes.push({ kind: 'hidden_mature', count: hidden });
 		for (const r of shown.slice(0, NEEDED)) {
@@ -851,7 +905,7 @@ export async function retrieveCandidates(
 	}));
 	const hit = (t: string) => t.length >= 2 && hasPhrase(req.query, t);
 	if (!match && structured && !req.similar) {
-		const words = unusedWords(text).filter((w) => !f.genres.includes(w));
+		const words = unusedWords(extractExclusions(text).rest).filter((w) => !f.genres.includes(w));
 		if (words.length) notes.push({ kind: 'unmatched', words });
 	}
 	match ??= structured
@@ -865,7 +919,11 @@ export async function retrieveCandidates(
 		for (const [id, s] of found) if (s.tier !== 'A') found.delete(id);
 	}
 	if (req.similar && !anchor) match = { kind: 'missing', title: req.query.slice(0, 80) };
+	const ruledOut = [...(f.excludeGenres ?? []), ...(f.excludeTerms ?? [])];
+	if (ruledOut.length && structured && candidates.length < 4)
+		notes.push({ kind: 'few_verified', count: candidates.length, ruledOut });
 	return {
+		intent: f,
 		candidates,
 		films: found,
 		structured,

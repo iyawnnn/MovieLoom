@@ -14,9 +14,14 @@ const TEXT: Record<
 		done: string;
 		general: (signedIn: boolean) => string;
 		unmatched: (w: string) => string;
+		few: (n: number, w: string) => string;
 	}
 > = {
 	en: {
+		few: (n, w) =>
+			n
+				? `Only ${n} ${n === 1 ? 'film' : 'films'} in the catalog can be shown to avoid ${w}. Its labels do not describe plots, so a film with unclear labels is left out rather than guessed.`
+				: `No film in the catalog can be shown to avoid ${w}. Its labels do not describe plots, so I would rather say so than guess.`,
 		unmatched: (w) =>
 			`I matched on genre, place and date only, so "${w}" is not reflected in these picks.`,
 		hidden: (n) =>
@@ -35,6 +40,10 @@ const TEXT: Record<
 				: 'These are general picks, not personal ones. Sign in and add films to your library to get picks that fit your taste.'
 	},
 	tl: {
+		few: (n, w) =>
+			n
+				? `${n} lang na pelikula sa katalogo ang maipapakita nang walang ${w}. Hindi naglalarawan ng kuwento ang mga label nito, kaya hindi ko isinama ang mga hindi malinaw.`
+				: `Walang pelikula sa katalogo na masisiguro kong walang ${w}. Hindi naglalarawan ng kuwento ang mga label nito, kaya mas mabuting sabihin ko ito kaysa manghula.`,
 		unmatched: (w) =>
 			`Genre, lugar at petsa lang ang natugma ko, kaya hindi nasasalamin sa mga ito ang "${w}".`,
 		hidden: (n) =>
@@ -54,6 +63,10 @@ const TEXT: Record<
 				: 'Pangkalahatang mungkahi ito, hindi personal. Mag-sign in at magdagdag ng mga pelikula sa library para sa mungkahing akma sa panlasa mo.'
 	},
 	taglish: {
+		few: (n, w) =>
+			n
+				? `${n} lang na movies sa catalog ang pwedeng ipakita na walang ${w}. Hindi naglalarawan ng plot ang labels nito, kaya inalis ko yung hindi malinaw.`
+				: `Walang movie sa catalog na masisiguro kong walang ${w}. Hindi naglalarawan ng plot ang labels nito, kaya mas okay na sabihin ko kaysa manghula.`,
 		unmatched: (w) =>
 			`Genre, place at date lang ang na-match ko, kaya hindi reflected sa picks na ito ang "${w}".`,
 		hidden: (n) =>
@@ -96,7 +109,9 @@ export function renderNotes(lang: Lang, notes: Note[]): string {
 										? t.general(n.signedIn)
 										: n.kind === 'unmatched'
 											? t.unmatched(n.words.map(clip).join(', '))
-											: t.limited
+											: n.kind === 'few_verified'
+												? t.few(n.count, n.ruledOut.map(clip).join(', '))
+												: t.limited
 		)
 		.join(' ');
 }

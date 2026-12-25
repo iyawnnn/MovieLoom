@@ -1,5 +1,6 @@
 // Text -> structured filter for English, Tagalog and Taglish. Vocabulary only; no film data lives here.
 import { typoOf } from './cues';
+import { CONCEPT_LABELS, extractExclusions } from './exclusions';
 
 export interface Filter {
 	genres: string[];
@@ -18,8 +19,18 @@ export interface Filter {
 	maxRuntime?: number;
 	/** Countries of origin as the catalog spells them ("South Korea"); any one matches. */
 	countries?: string[];
-	/** Genre or theme keys the viewer does not want ("without supernatural elements"). */
+	/** Genre or concept keys the viewer does not want ("without supernatural elements"). A hard constraint. */
 	excludeGenres?: string[];
+	/** Other words the viewer ruled out ("Batman"): films whose title or series carries one are never offered. */
+	excludeTerms?: string[];
+	/** "Something less scary": ease off the intensity of the previous answer. */
+	milder?: boolean;
+	/** "More", "five more": the previous answer's request again, minus what was already shown. */
+	more?: boolean;
+	/** How many films were asked for ("give me five more"). */
+	count?: number;
+	/** "Surprise me": open the genre, keep every constraint. */
+	surprise?: boolean;
 }
 
 // Nationality words to the catalog's country names. Vocabulary only.
@@ -49,9 +60,6 @@ const COUNTRY_WORDS: Record<string, string> = {
 	australian: 'Australia',
 	canadian: 'Canada'
 };
-const NEGATOR =
-	/\b(?:without|no|not|non|except|avoid|minus|ayaw ko ng|walang|huwag)\s+(?:any\s+|the\s+|a\s+)?([a-z]+(?:\s[a-z]+)?)/g;
-
 // Keys are substrings of Wikidata genre labels ("horror" matches "horror film"). A trailing * matches a word prefix,
 // so Tagalog affixed forms (nakakatakot, nakakatakutan, katatakut-takot) need one entry.
 const GENRE_WORDS: Record<string, string[]> = {
@@ -170,7 +178,7 @@ const STEMS: Record<string, string[]> = {
 	documentary: ['documentar'],
 	family: ['family', 'children'],
 	war: ['war film', 'war drama', 'anti-war'],
-	supernatural: ['supernatural', 'ghost', 'paranormal', 'haunt', 'occult', 'demon']
+	...CONCEPT_LABELS
 };
 /** Label fragments that a genre key matches in the catalog (case-insensitive substring). */
 export const genreStems = (genre: string): string[] => STEMS[genre] ?? [genre];
@@ -210,34 +218,58 @@ const norm = (s: string) =>
 		.replace(/\s+/g, ' ')
 		.trim();
 
-/** Words the viewer ruled out ("without supernatural elements") and the text with those phrases removed. */
-function splitNegations(text: string): { rest: string; out: string[] } {
-	const out: string[] = [];
-	const rest = norm(text).replace(NEGATOR, (whole, phrase: string) => {
-		const ws = phrase.split(' ');
-		const hit = ws.find((w) =>
-			Object.values(VOCAB).some((list) =>
-				list.some(
-					(v) => v.replace('*', '') === w || (v.endsWith('*') && w.startsWith(v.slice(0, -1)))
+/** The genre or theme key a word belongs to ("scary" -> horror), or null. A plural is read as its singular. */
+function vocabKey(w: string): string | null {
+	const forms = [w, w.replace(/(?:es|s)$/, '')];
+	for (const [k, list] of Object.entries(VOCAB))
+		if (
+			list.some((v) =>
+				forms.some(
+					(x) => v.replace('*', '') === x || (v.endsWith('*') && x.startsWith(v.slice(0, -1)))
 				)
 			)
-		);
-		if (!hit) return whole;
-		out.push(hit);
-		return ' ';
-	});
-	return { rest, out };
+		)
+			return k;
+	return null;
 }
+const NEW_TOPIC =
+	/\b(?:new topic|different (?:movie|film|topic|one)|something (?:completely |totally )?different|start (?:over|again|fresh)|forget (?:that|it|all|everything)|never ?mind|let'?s (?:talk|discuss|switch|move)|new (?:chat|search|conversation))\b/i;
+// Words that say "change what we had" rather than "ask about something else".
+const MODIFIES =
+	/\b(?:more|another|newer|older|recent|shorter|longer|less|similar|same|instead|also|but|only|those|these|them|that|except|without|plus|too|again|next|and)\b/;
+const MORE =
+	/^\s*(?:please\s+)?(?:(?:show|give|get)\s+(?:me\s+)?)?(?:\w+\s+)?(?:more|another|again|next|keep going)\b/i;
+const NUMBERS: Record<string, number> = {
+	one: 1,
+	two: 2,
+	three: 3,
+	four: 4,
+	five: 5,
+	six: 6,
+	seven: 7,
+	eight: 8,
+	nine: 9,
+	ten: 10
+};
+const MILDER =
+	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
+const unionOf = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
 
-export function parseQuery(raw: string, prev: Partial<Filter> = {}): Filter {
-	const neg = splitNegations(raw);
-	const text = neg.rest;
+export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter {
+	// "Let's talk about a different movie": nothing carries over.
+	const reset = NEW_TOPIC.test(raw);
+	const prev: Partial<Filter> = reset ? {} : previous;
+	const ex = extractExclusions(raw);
+	const text = ex.rest;
 	const t = ` ${norm(text)} `;
 	const words = norm(text).split(' ');
 	const has = (w: string) =>
 		w.endsWith('*')
 			? t.includes(` ${w.slice(0, -1)}`)
 			: t.includes(` ${w} `) ||
+				// Plurals: "comedies", "horrors", "westerns".
+				(!w.includes(' ') && t.includes(` ${w.replace(/y$/, 'ie')}s `)) ||
+				(!w.includes(' ') && t.includes(` ${w}s `)) ||
 				// One-word vocabulary tolerates a typo ("horor", "comdey", "thirller"); phrases must be exact.
 				(!w.includes(' ') && w.length >= 5 && words.some((x) => typoOf(x, w)));
 	const genres = Object.entries(GENRE_WORDS)
@@ -256,16 +288,46 @@ export function parseQuery(raw: string, prev: Partial<Filter> = {}): Filter {
 		.map(([k]) => k);
 	if (themes.length) q.themes = themes;
 	else if (prev.themes?.length && !genres.length) q.themes = prev.themes;
-	// Excluded vocabulary maps back to its genre/theme key ("ghost" -> supernatural, "romance" -> romance).
-	const excluded = Object.entries(VOCAB)
-		.filter(([, ws]) =>
-			ws.some((v) =>
-				neg.out.some((w) => v === w || (v.endsWith('*') && w.startsWith(v.slice(0, -1))))
-			)
-		)
-		.map(([k]) => k);
-	if (excluded.length) q.excludeGenres = excluded;
-	else if (prev.excludeGenres?.length) q.excludeGenres = prev.excludeGenres;
+	// What the viewer ruled out is a hard constraint: a concept ("ghosts" -> supernatural), a genre ("no romance") or a plain
+	// word that only titles and series names can be checked against ("Batman"). It never doubles as something wanted.
+	const keys = new Set(ex.concepts);
+	const terms: string[] = [];
+	for (const w of ex.terms) {
+		const k = vocabKey(w);
+		if (k) keys.add(k);
+		else terms.push(w);
+	}
+	const milder = ex.milder || MILDER.test(norm(raw));
+	if (milder) {
+		const scary = MILDER.exec(norm(raw))?.[1];
+		if (!scary || /scary|intense|dark|disturbing|frightening|creepy|heavy/.test(scary))
+			keys.add('horror');
+		if (!scary || /violent|gory|bloody|graphic|intense/.test(scary)) keys.add('gore');
+		if (q.genres.includes('horror')) q.genres = q.genres.filter((g) => g !== 'horror');
+		// "Less scary" after a horror answer still wants suspense, just not frights.
+		if (!q.genres.length && prev.genres?.includes('horror')) q.genres = ['thriller', 'mystery'];
+		q.milder = true;
+	}
+	// A new topic (new genres) drops the earlier exclusions; a change to the last answer ("also", "but", "more") keeps them.
+	const keepPrev = !genres.length || MODIFIES.test(` ${norm(raw)} `);
+	const excludeKeys = unionOf(keepPrev ? prev.excludeGenres : [], [...keys]);
+	const excludeTerms = unionOf(keepPrev ? prev.excludeTerms : [], terms);
+	if (excludeKeys.length) {
+		q.excludeGenres = excludeKeys;
+		q.genres = q.genres.filter((g) => !excludeKeys.includes(g));
+		if (q.themes) q.themes = q.themes.filter((g) => !excludeKeys.includes(g));
+	}
+	if (excludeTerms.length) q.excludeTerms = excludeTerms;
+	const nraw = norm(raw);
+	if (MORE.test(raw) && !genres.length) q.more = true;
+	const num = nraw.match(
+		/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?= (?:more|other|another|new|different|movies|films|recommendations|suggestions|picks))/
+	);
+	if (num) q.count = Math.min(Number(num[1]) || NUMBERS[num[1]] || 0, 8) || undefined;
+	if (/\bsurprise me\b|\bsorpresahin ako\b|\bbahala ka\b/.test(nraw)) {
+		q.surprise = true;
+		q.genres = [];
+	}
 	const countries = [
 		...new Set(words.flatMap((w) => (COUNTRY_WORDS[w] ? [COUNTRY_WORDS[w]] : [])))
 	];
