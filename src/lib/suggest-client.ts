@@ -1,10 +1,12 @@
 // Browser side of the suggestion box: debounce, cancel superseded requests, remember recent answers.
 export interface SuggestItem {
-	kind: 'film' | 'person' | 'series';
+	kind: 'film' | 'person' | 'series' | 'franchise';
 	id: string;
 	label: string;
 	detail: string;
 	href: string;
+	/** A film's poster thumbnail, when it has one. */
+	thumb?: string | null;
 }
 
 export class SuggestClient {

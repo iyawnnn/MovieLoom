@@ -4,7 +4,8 @@ import { db } from '#lib/server/db/index.ts';
 import { getHomeShelves } from '#lib/server/catalog/index.ts';
 import { getForYou, type ForYouItem } from '#lib/server/library/for-you.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
-import type { FilmSummary, Shelf } from '#lib/types.ts';
+import { getHeroDetails } from '#lib/server/catalog/hero.ts';
+import type { FilmSummary, HeroFilm, Shelf } from '#lib/types.ts';
 
 export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 	const o = catalogOptions(cookies);
@@ -32,7 +33,7 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 	const heroes: FilmSummary[] = [];
 	for (const shelf of shelves)
 		for (const film of shelf.films) {
-			if (heroes.length < 5 && film.backdropUrl && !seen.has(film.id)) {
+			if (heroes.length < 8 && film.backdropUrl && !seen.has(film.id)) {
 				seen.add(film.id);
 				heroes.push(film);
 			}
@@ -42,5 +43,21 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 		const first = shelves.flatMap((s) => s.films)[0];
 		if (first) heroes.push(first);
 	}
-	return { shelves, heroes, failed, forYou };
+	// Hero text is a nicety: if it fails the hero still shows title and artwork.
+	let details: Awaited<ReturnType<typeof getHeroDetails>> = {};
+	try {
+		details = await getHeroDetails(
+			db,
+			heroes.map((h) => h.id)
+		);
+	} catch (e) {
+		console.error('hero details failed', errorLabel(e));
+	}
+	const heroFilms: HeroFilm[] = heroes.map((h) => ({
+		...h,
+		overview: details[h.id]?.overview ?? null,
+		cast: details[h.id]?.cast ?? [],
+		castTotal: details[h.id]?.castTotal ?? 0
+	}));
+	return { shelves, heroes: heroFilms, failed, forYou };
 };

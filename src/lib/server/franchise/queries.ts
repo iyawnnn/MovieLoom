@@ -13,7 +13,15 @@ import {
 	watchEvents
 } from '../db/schema';
 import type { Db } from '../db/types';
-import { summaryCols, toSummary, visible, type CatalogOptions } from '../catalog/common';
+import {
+	backdropKey,
+	posterKey,
+	summaryCols,
+	toSummary,
+	visible,
+	type CatalogOptions
+} from '../catalog/common';
+import { imageUrl } from '../catalog/images';
 
 export interface FranchiseCard {
 	slug: string;
@@ -23,6 +31,39 @@ export interface FranchiseCard {
 	entries: number;
 	films: number;
 	verifiedOn: string | null;
+	/** Backdrop of the first member film that has one, for the banner. Null: the card draws its own background. */
+	backdropUrl: string | null;
+	/** Posters of the first few member films that have one (release order of the data file). */
+	posters: { title: string; year: number | null; posterUrl: string }[];
+}
+
+const POSTERS_SHOWN = 4;
+
+/** Artwork for every franchise in one query: member films in file order, tier C never. Data only, nothing named here. */
+async function franchiseArt(db: Db) {
+	const rows = await db
+		.select({
+			slug: franchiseEntries.franchiseSlug,
+			id: films.id,
+			title: films.titleOriginal,
+			year: films.year,
+			poster: posterKey,
+			backdrop: backdropKey
+		})
+		.from(franchiseEntries)
+		.innerJoin(films, eq(films.id, franchiseEntries.filmId))
+		.where(visible({ includeMature: true }, { allowB: true }))
+		.orderBy(asc(franchiseEntries.franchiseSlug), asc(franchiseEntries.position));
+	const art = new Map<string, Pick<FranchiseCard, 'backdropUrl' | 'posters'>>();
+	for (const r of rows) {
+		const a = art.get(r.slug) ?? { backdropUrl: null, posters: [] };
+		art.set(r.slug, a);
+		a.backdropUrl ??= imageUrl(r.id, 'backdrop', r.backdrop);
+		const posterUrl = imageUrl(r.id, 'poster', r.poster);
+		if (posterUrl && a.posters.length < POSTERS_SHOWN)
+			a.posters.push({ title: r.title, year: r.year, posterUrl });
+	}
+	return art;
 }
 
 export async function listFranchises(db: Db): Promise<FranchiseCard[]> {
@@ -38,7 +79,46 @@ export async function listFranchises(db: Db): Promise<FranchiseCard[]> {
 		})
 		.from(franchises)
 		.orderBy(asc(franchises.name));
-	return rows;
+	// Artwork is a nicety: a failed lookup leaves the cards on their drawn backgrounds.
+	const art: Awaited<ReturnType<typeof franchiseArt>> = await franchiseArt(db).catch(
+		() => new Map()
+	);
+	return rows.map((r): FranchiseCard => ({
+		...r,
+		backdropUrl: null,
+		posters: [],
+		...art.get(r.slug)
+	}));
+}
+
+export interface FranchiseHit {
+	slug: string;
+	name: string;
+	kind: string;
+	films: number;
+}
+
+/** Collections whose name contains the typed text (every word of it, any order). Names only: no artwork, cheap enough for suggestions. */
+export async function findFranchises(db: Db, query: string, limit = 3): Promise<FranchiseHit[]> {
+	const words = query
+		.toLowerCase()
+		.split(/\s+/)
+		.filter((w) => w.length >= 2)
+		.slice(0, 4);
+	if (!words.length) return [];
+	const like = (w: string) =>
+		sql`lower(${franchises.name}) like ${'%' + w.replace(/[\\%_]/g, '\\$&') + '%'}`;
+	return db
+		.select({
+			slug: franchises.slug,
+			name: franchises.name,
+			kind: franchises.kind,
+			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`
+		})
+		.from(franchises)
+		.where(and(...words.map(like)))
+		.orderBy(asc(franchises.name))
+		.limit(limit);
 }
 
 export interface FranchiseDetail {

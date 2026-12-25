@@ -29,6 +29,7 @@ const imageKey = (kind: 'poster' | 'backdrop') =>
 	>`(select i.id from images i where i.film_id = films.id and i.kind = ${kind} and i.source_url is not null order by i.provider, i.id limit 1)`;
 
 export const posterKey = imageKey('poster');
+export const backdropKey = imageKey('backdrop');
 /** Sort key that puts films with a poster first (image-led shelves). */
 export const posterFirst = sql`(${posterKey}) is null`;
 

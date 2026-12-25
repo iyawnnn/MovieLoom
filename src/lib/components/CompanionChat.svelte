@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import type { CompanionReply, CompanionWhy, HistoryTurn } from '../../routes/api/companion/types';
 	import Button from './Button.svelte';
+	import Skeleton from './Skeleton.svelte';
 	import CompanionPicks from './CompanionPicks.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import { MAX_COMPANION_PICKS } from '../../routes/api/companion/types';
@@ -26,7 +27,10 @@
 	const STARTERS = [
 		'Recommend a scary Filipino movie',
 		'Gusto ko ng nakakaiyak na pelikula',
-		'Something funny from the 1990s'
+		'Something funny from the 1990s',
+		'A short movie for tonight',
+		'Feel-good films the whole family can watch',
+		'Slow, thoughtful sci-fi'
 	];
 	const NOTES: Partial<Record<CompanionWhy, string>> = {
 		disabled: 'The AI companion is switched off right now. These come straight from the catalog.',
@@ -57,6 +61,23 @@
 	let input = $state<HTMLTextAreaElement>();
 	let errorBox = $state<HTMLDivElement>();
 	let logBox = $state<HTMLDivElement>();
+
+	function reset() {
+		turns = [];
+		error = null;
+		text = '';
+		input?.focus();
+	}
+	// The composer grows with what is typed, up to a few lines.
+	function grow() {
+		if (!input) return;
+		input.style.height = 'auto';
+		input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+	}
+	$effect(() => {
+		void text;
+		grow();
+	});
 
 	const history = (from: Turn[]): HistoryTurn[] =>
 		from
@@ -113,7 +134,26 @@
 	}
 </script>
 
-<div class="grid gap-4">
+<div class="grid gap-6">
+	{#if !turns.length}
+		<section aria-label="Suggestions" class="grid gap-3">
+			<p class="text-sm text-ink-muted">Try one of these, or write your own below.</p>
+			<ul class="grid gap-2 sm:grid-cols-2">
+				{#each STARTERS as s (s)}
+					<li class="grid">
+						<button
+							type="button"
+							onclick={() => send(s)}
+							class="min-h-11 rounded-lg border border-line bg-surface px-4 py-3 text-left text-[0.95rem] text-ink transition-colors duration-(--duration-fast) hover:border-line-strong hover:bg-raised"
+						>
+							{s}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
+
 	<!-- The log is the live region: each new reply is announced once, in order. -->
 	<div
 		bind:this={logBox}
@@ -121,36 +161,41 @@
 		aria-live="polite"
 		aria-relevant="additions"
 		aria-label="Conversation with the MovieLoom companion"
-		class="grid gap-4"
+		class="grid gap-7"
 	>
 		{#each turns as t, i (i)}
 			{#if t.role === 'user'}
 				<div class="justify-self-end">
 					<p
-						class="max-w-prose rounded-2xl rounded-br-sm bg-accent-deep px-4 py-2 [overflow-wrap:anywhere] text-accent-ink"
+						class="max-w-[34rem] rounded-2xl rounded-br-sm bg-accent-deep px-4 py-2.5 [overflow-wrap:anywhere] text-accent-ink"
 					>
 						<span class="sr-only">You: </span>{t.text}
 					</p>
 				</div>
 			{:else if t.reply}
-				<div class="max-w-prose scroll-mt-32 md:scroll-mt-20">
-					<p class="[overflow-wrap:anywhere]"><span class="sr-only">MovieLoom: </span>{t.text}</p>
+				<div class="max-w-[44rem] scroll-mt-32 md:scroll-mt-20">
+					<p class="leading-relaxed [overflow-wrap:anywhere]">
+						<span class="sr-only">MovieLoom: </span>{t.text}
+					</p>
 					{#if t.reply.mode !== 'ai' && t.reply.why && NOTES[t.reply.why]}
-						<p class="mt-2 flex gap-2 text-sm text-ink-muted" data-testid="fallback-note">
+						<p
+							class="mt-2 flex gap-2 border-l-2 border-line-strong pl-3 text-sm text-ink-muted"
+							data-testid="fallback-note"
+						>
 							<span class="mt-0.5 shrink-0"><Icon name="alert" size={16} /></span>
 							{NOTES[t.reply.why]}
 						</p>
 					{/if}
 					{#if t.reply.picks.length}<CompanionPicks picks={t.reply.picks} />{/if}
 					{#if t.reply.personal && t.reply.picks.length}
-						<p class="mt-2 text-sm text-ink-muted">
+						<p class="mt-3 text-sm text-ink-muted">
 							{t.reply.personal === 'library'
 								? 'Chosen from your own library.'
 								: 'General picks, with films you have watched left out.'}
 						</p>
 					{/if}
 					{#if t.reply.hiddenMature && i === turns.length - 1 && turns[i - 1]?.role === 'user'}
-						<div class="mt-3">
+						<div class="mt-4">
 							<Button variant="secondary" onclick={() => showMature(turns[i - 1].text)}>
 								Show mature films ({t.reply.hiddenMature} more)
 							</Button>
@@ -164,7 +209,18 @@
 			{/if}
 		{/each}
 		{#if pending}
-			<p class="text-ink-muted" role="status">Looking through the catalog…</p>
+			<div class="grid max-w-[44rem] gap-4" aria-busy="true">
+				<p class="text-ink-muted" role="status">Looking through the catalog…</p>
+				<div class="grid grid-cols-[5rem_1fr] gap-4 sm:grid-cols-[6.5rem_1fr]">
+					<Skeleton shape="poster" />
+					<div class="grid content-start gap-3 pt-1">
+						<Skeleton shape="line" class="w-2/3" />
+						<Skeleton shape="line" class="w-1/4" />
+						<Skeleton shape="line" />
+						<Skeleton shape="line" class="w-5/6" />
+					</div>
+				</div>
+			</div>
 		{/if}
 	</div>
 
@@ -181,47 +237,53 @@
 		</div>
 	{/if}
 
-	{#if !turns.length}
-		<div class="flex flex-wrap gap-2" aria-label="Example questions" role="group">
-			{#each STARTERS as s (s)}
-				<Button variant="secondary" onclick={() => send(s)}>{s}</Button>
-			{/each}
-		</div>
-	{/if}
-
+	<!-- Docked: stays in reach while the replies scroll, above the phone nav bar. -->
 	<form
-		class="grid gap-2"
+		class="composer sticky bottom-14 z-10 -mx-4 grid gap-2 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-sm lg:bottom-0"
 		onsubmit={(e) => {
 			e.preventDefault();
 			void send(text);
 		}}
 	>
 		<label for="ask-input" class="sr-only">Ask for a movie</label>
-		<textarea
-			id="ask-input"
-			bind:this={input}
-			bind:value={text}
-			rows="2"
-			maxlength="500"
-			enterkeyhint="send"
-			autocomplete="off"
-			placeholder="English or Taglish, for example: gusto ko ng kilig na movie"
-			aria-describedby="ask-help"
-			class="w-full rounded-lg border border-line-strong bg-surface px-4 py-3 text-base text-ink placeholder:text-ink-muted focus:border-ink"
-			onkeydown={(e) => {
-				if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-					e.preventDefault();
-					void send(text);
-				}
-			}}></textarea>
-		<div class="flex flex-wrap items-center justify-between gap-3">
-			<p id="ask-help" class="text-sm text-ink-muted">
-				{#if remaining !== undefined}{remaining} AI {remaining === 1 ? 'turn' : 'turns'} left today.{/if}
-				AI can be wrong, so check the film page. Built with Llama.
-			</p>
+		<div
+			class="flex items-end gap-2 rounded-xl border border-line-strong bg-surface p-2 focus-within:border-ink"
+		>
+			<textarea
+				id="ask-input"
+				bind:this={input}
+				bind:value={text}
+				rows="1"
+				maxlength="500"
+				enterkeyhint="send"
+				autocomplete="off"
+				placeholder="English or Taglish, for example: gusto ko ng kilig na movie"
+				aria-describedby="ask-help"
+				class="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted"
+				onkeydown={(e) => {
+					if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+						e.preventDefault();
+						void send(text);
+					}
+				}}></textarea>
 			<Button variant="primary" type="submit" disabled={pending || !text.trim()}>
 				{pending ? 'Thinking…' : 'Ask'}
 			</Button>
+		</div>
+		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+			<p id="ask-help" class="text-xs text-ink-muted">
+				{#if remaining !== undefined}{remaining} AI {remaining === 1 ? 'turn' : 'turns'} left today.{/if}
+				AI can be wrong, so check the film page. Built with Llama.
+			</p>
+			{#if turns.length}
+				<button
+					type="button"
+					onclick={reset}
+					class="inline-flex min-h-11 items-center text-sm font-semibold text-ink-muted hover:text-ink"
+				>
+					Start over
+				</button>
+			{/if}
 		</div>
 	</form>
 </div>

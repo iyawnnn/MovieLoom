@@ -9,25 +9,42 @@
 	let text = $state(query);
 	let items = $state<SuggestItem[]>([]);
 	let open = $state(false);
+	let loading = $state(false);
+	let settled = $state(false); // the answer on screen belongs to the text typed
 	let active = $state(-1);
+	let broken = $state<Record<string, boolean>>({});
 	const client = new SuggestClient(fetch);
 	const listId = 'site-search-list';
 	let root: HTMLFormElement | undefined;
 
-	// One extra row at the end always offers the full results page.
-	const rows = $derived([
-		...items.map((i) => ({ label: i.label, detail: i.detail, href: i.href, kind: i.kind })),
-		...(text.trim().length >= 2
-			? [
-					{
-						label: `Search for “${text.trim()}”`,
-						detail: '',
-						href: `/search?q=${encodeURIComponent(text.trim())}`,
-						kind: 'all' as const
-					}
-				]
-			: [])
-	]);
+	const GROUPS = [
+		{ kind: 'film', label: 'Films' },
+		{ kind: 'franchise', label: 'Franchises and universes' },
+		{ kind: 'person', label: 'People' },
+		{ kind: 'series', label: 'Series' }
+	] as const;
+	const KIND_LABEL = { film: 'Film', franchise: 'Collection', person: 'Person', series: 'Series' };
+
+	// One flat list drives the keyboard; the groups only decide where headings go. The last row always offers the full results page.
+	const rows = $derived.by(() => {
+		const q = text.trim();
+		const list: (SuggestItem & { group?: string })[] = [];
+		for (const g of GROUPS) {
+			const of = items.filter((i) => i.kind === g.kind);
+			of.forEach((i, n) => list.push({ ...i, group: n === 0 ? g.label : undefined }));
+		}
+		if (q.length >= 2)
+			list.push({
+				kind: 'film',
+				id: '__all',
+				label: `Search for “${q}”`,
+				detail: '',
+				href: `/search?q=${encodeURIComponent(q)}`,
+				group: undefined
+			});
+		return list;
+	});
+	const isAll = (i: number) => rows[i]?.id === '__all';
 
 	async function onInput() {
 		active = -1;
@@ -35,11 +52,19 @@
 		if (q.length < 2) {
 			items = [];
 			open = false;
+			loading = false;
+			settled = false;
 			client.cancel();
 			return;
 		}
 		open = true;
-		items = (await client.query(q)) ?? items; // null: a newer keystroke superseded this one
+		loading = true;
+		settled = false;
+		const got = await client.query(q);
+		if (got === null) return; // a newer keystroke superseded this one
+		items = got;
+		loading = false;
+		settled = true;
 	}
 
 	function pick(i: number) {
@@ -70,6 +95,11 @@
 	function onFocusOut(e: FocusEvent) {
 		if (!root?.contains(e.relatedTarget as Node | null)) open = false;
 	}
+
+	$effect(() => {
+		if (active >= 0)
+			document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' });
+	});
 </script>
 
 <form
@@ -92,14 +122,14 @@
 			name="q"
 			type="search"
 			role="combobox"
-			aria-expanded={open && rows.length > 0}
+			aria-expanded={open && text.trim().length >= 2}
 			aria-controls={listId}
 			aria-autocomplete="list"
 			aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
 			bind:value={text}
 			oninput={onInput}
 			onkeydown={onKeydown}
-			onfocus={() => (open = rows.length > 0)}
+			onfocus={() => (open = text.trim().length >= 2 && (settled || loading))}
 			placeholder="Search films, people, series"
 			autocomplete="off"
 			autocapitalize="off"
@@ -110,39 +140,93 @@
 	</div>
 	<button type="submit" class="sr-only">Search</button>
 
-	{#if open && rows.length}
+	{#if open && text.trim().length >= 2}
 		<ul
 			id={listId}
 			role="listbox"
 			aria-label="Suggestions"
-			class="absolute top-full right-0 left-0 z-50 mt-1 max-h-96 overflow-auto rounded-md border border-line-strong bg-surface py-1 shadow-lift"
+			class="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(30rem,70dvh)] overflow-auto rounded-xl border border-line-strong bg-surface py-1 shadow-lift lg:left-auto lg:w-[28rem]"
 		>
-			{#each rows as row, i (row.href + i)}
+			{#each rows as row, i (row.kind + row.id)}
+				{#if row.group}
+					<li role="presentation" class="px-3 pt-3 pb-1 text-xs font-bold text-ink-muted">
+						{row.group}
+					</li>
+				{/if}
+				{#if i === rows.length - 1 && !loading && settled && rows.length === 1}
+					<li role="presentation" class="px-3 py-3 text-sm text-ink-muted">
+						No quick matches. Search the full catalog, or describe what you want on the Ask page.
+					</li>
+				{/if}
 				<li
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
-					class="flex min-h-11 cursor-pointer items-baseline gap-2 px-3 py-2 aria-selected:bg-raised {row.kind ===
-					'all'
-						? 'border-t border-line text-accent-strong'
+					class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 aria-selected:bg-raised {isAll(
+						i
+					)
+						? 'mt-1 border-t border-line font-semibold text-accent-strong'
 						: ''}"
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => pick(i)}
 					onkeydown={() => {}}
 					onmousemove={() => (active = i)}
 				>
-					<span class="min-w-0 flex-1 truncate">{row.label}</span>
-					{#if row.kind === 'person' || row.kind === 'series'}
-						<span class="rounded-sm bg-raised px-1.5 text-xs text-ink-muted uppercase">
-							{row.kind === 'person' ? 'Person' : 'Series'}
+					{#if row.kind === 'film' && !isAll(i)}
+						<span
+							class="grid h-[3.75rem] w-10 shrink-0 place-items-center overflow-hidden rounded-sm bg-raised text-ink-muted"
+						>
+							{#if row.thumb && !broken[row.id]}
+								<img
+									src={row.thumb}
+									alt=""
+									width="40"
+									height="60"
+									loading="lazy"
+									decoding="async"
+									onerror={() => (broken[row.id] = true)}
+									class="size-full object-cover"
+								/>
+							{:else}
+								<Icon name="film" size={18} />
+							{/if}
+						</span>
+					{:else if isAll(i)}
+						<span class="grid size-10 shrink-0 place-items-center text-ink-muted">
+							<Icon name="search" size={18} />
+						</span>
+					{:else}
+						<span
+							class="grid size-10 shrink-0 place-items-center rounded-full bg-raised text-ink-muted"
+						>
+							<Icon name={row.kind === 'person' ? 'user' : 'film'} size={18} />
 						</span>
 					{/if}
-					{#if row.detail}<span class="shrink-0 text-xs text-ink-muted">{row.detail}</span>{/if}
+					<span class="grid min-w-0 flex-1">
+						<span class="truncate {isAll(i) ? '' : 'font-semibold text-ink'}">{row.label}</span>
+						{#if row.detail}
+							<span class="truncate text-xs text-ink-muted">
+								{row.detail}
+							</span>
+						{/if}
+					</span>
+					{#if !isAll(i) && row.kind !== 'film'}
+						<span
+							class="shrink-0 rounded-full border border-line-strong px-2 text-xs text-ink-muted"
+						>
+							{KIND_LABEL[row.kind]}
+						</span>
+					{/if}
 				</li>
 			{/each}
+			{#if loading}
+				<li role="presentation" class="px-3 py-2 text-sm text-ink-muted">Searching…</li>
+			{/if}
 		</ul>
 	{/if}
 	<span class="sr-only" role="status">
-		{open && rows.length ? `${rows.length} suggestions available` : ''}
+		{#if loading}Searching{:else if open && settled}{items.length
+				? `${items.length} suggestions available`
+				: 'No quick matches'}{/if}
 	</span>
 </form>

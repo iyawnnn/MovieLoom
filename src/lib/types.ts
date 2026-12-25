@@ -15,6 +15,13 @@ export interface FilmSummary {
 	backdropUrl: string | null;
 }
 
+/** A film featured in the home hero, with the text the hero shows. */
+export interface HeroFilm extends FilmSummary {
+	overview: string | null;
+	cast: string[];
+	castTotal: number;
+}
+
 export interface Shelf {
 	id: string;
 	title: string;

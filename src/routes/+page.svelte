@@ -41,27 +41,29 @@
 	</div>
 {:else}
 	<HeroCarousel films={data.heroes} />
-	{#if data.forYou.length}
-		<section aria-labelledby="for-you-h" class="py-6">
-			<header class="page-x mb-4">
-				<h2 id="for-you-h" class="text-xl">For you</h2>
-			</header>
-			<ul
-				aria-label="For you, scroll sideways for more"
-				class="hide-scrollbar flex snap-x snap-mandatory scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) pt-2 pb-4 sm:gap-4"
-			>
-				{#each data.forYou as item, i (item.film.id)}
-					<li
-						class="grid w-[38vw] max-w-56 min-w-28 shrink-0 snap-start content-start gap-2 sm:w-44 lg:w-52"
-					>
-						<FilmCard film={item.film} defer={i >= 5} />
-						<p class="text-xs text-ink-muted">{item.reason}</p>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
-	{#each data.shelves as shelf (shelf.id)}
-		<Shelf {shelf} priorityFirst={false} />
-	{/each}
+	<div id="shelves">
+		{#if data.forYou.length}
+			<section aria-labelledby="for-you-h" class="py-6">
+				<header class="page-x mb-4">
+					<h2 id="for-you-h" class="text-xl">For you</h2>
+				</header>
+				<ul
+					aria-label="For you, scroll sideways for more"
+					class="hide-scrollbar flex snap-x snap-mandatory scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) pt-2 pb-4 sm:gap-4"
+				>
+					{#each data.forYou as item, i (item.film.id)}
+						<li
+							class="grid w-[38vw] max-w-56 min-w-28 shrink-0 snap-start content-start gap-2 sm:w-44 lg:w-52"
+						>
+							<FilmCard film={item.film} defer={i >= 5} />
+							<p class="text-xs text-ink-muted">{item.reason}</p>
+						</li>
+					{/each}
+				</ul>
+			</section>
+		{/if}
+		{#each data.shelves as shelf (shelf.id)}
+			<Shelf {shelf} priorityFirst={false} />
+		{/each}
+	</div>
 {/if}

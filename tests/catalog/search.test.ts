@@ -154,11 +154,11 @@ describe('searchAll and suggest', () => {
 		expect(r.strong).toBe(true);
 		expect((await searchAll(db, 'zzzz qqqq')).strong).toBe(false);
 	});
-	it('returns text-only suggestions with year and director', async () => {
+	it('returns suggestions with year, director and a poster thumbnail field', async () => {
 		const s = await suggest(db, 'zebra');
 		expect(s[0]).toMatchObject({ kind: 'film', id: 'Q7', href: '/film/Q7' });
 		expect(s[0].detail).toContain('Agnès Varda');
-		expect(Object.keys(s[0]).sort()).toEqual(['detail', 'href', 'id', 'kind', 'label']);
+		expect(Object.keys(s[0]).sort()).toEqual(['detail', 'href', 'id', 'kind', 'label', 'thumb']);
 		expect(await suggest(db, 'q')).toEqual([]);
 	});
 });

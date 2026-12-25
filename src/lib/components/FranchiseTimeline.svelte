@@ -3,81 +3,132 @@
 	import Poster from './Poster.svelte';
 	import Icon from '../ui/Icon.svelte';
 
-	// One viewing-order list. A number is shown only when the view gives one: release order is counted from dates,
-	// story order shows the sourced position. Entries the catalog does not hold keep their place, unlinked.
+	// One viewing order as a poster wall. A number is shown only when the view gives one: release order is counted
+	// from dates, story order shows the sourced position. Entries the catalog does not hold keep their place, unlinked.
 	let {
 		items,
 		numbered = 'index',
-		groups = {}
+		groups = {},
+		next = null,
+		continuityNames = {}
 	}: {
 		items: TimelineEntry[];
 		numbered?: 'index' | 'story' | 'none';
 		/** Group key to display name; a heading appears where the group changes. */
 		groups?: Record<string, string>;
+		/** The entry to highlight as the next one to watch. */
+		next?: TimelineEntry | null;
+		/** Continuity key to name; entries of a continuity are labelled when this is given. */
+		continuityNames?: Record<string, string>;
 	} = $props();
 
 	// A heading appears when the group differs from the last entry that had one (shorts and series often carry none).
+	// No names given (story order, where groups would repeat): no headings, rather than raw keys.
+	const hasGroups = $derived(Object.keys(groups).length > 0);
 	const headings = $derived.by(() => {
 		let last: string | null = null;
 		return items.map((e) => {
-			if (!e.group || e.group === last) return null;
+			if (!hasGroups || !e.group || e.group === last) return null;
 			last = e.group;
 			return groups[e.group] ?? e.group;
 		});
 	});
 	const number = (e: TimelineEntry, i: number) =>
 		numbered === 'story' ? e.storyOrder : numbered === 'index' ? i + 1 : null;
+	const rows = $derived(
+		items.map((e, i) => ({
+			e,
+			i,
+			n: number(e, i),
+			isNext: next?.position === e.position,
+			heading: headings[i]
+		}))
+	);
+	const badge =
+		'absolute grid min-w-7 place-items-center rounded-full border border-line-strong bg-canvas/90 px-1.5 text-xs font-bold text-ink backdrop-blur-sm';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic -->
-<ol class="grid gap-0">
-	{#each items as e, i (e.position)}
-		{#if headings[i]}
+<ol
+	class="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7"
+>
+	{#each rows as { e, i, n, isNext, heading } (e.position)}
+		{#if heading}
 			<li
-				class="mt-8 list-none border-b border-accent-deep pb-1.5 text-sm font-bold tracking-wider text-ink uppercase"
+				class="col-span-full mt-4 list-none border-b border-accent-deep pb-1.5 text-lg font-bold text-ink first:mt-0"
 			>
-				{headings[i]}
+				{heading}
 			</li>
 		{/if}
-		<li class="flex items-center gap-3 border-b border-line py-3 sm:gap-4" data-entry={e.position}>
-			<span class="w-8 shrink-0 text-right text-xl font-bold text-ink-muted tabular-nums sm:w-10">
-				{#if number(e, i) !== null}<span class="sr-only">Step </span>{/if}{number(e, i) ?? ''}
-			</span>
-			<span class="w-12 shrink-0 sm:w-14">
+		<li class="grid min-w-0 content-start gap-2" data-entry={e.position}>
+			<div
+				class="relative rounded-md {isNext
+					? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
+					: ''}"
+			>
 				{#if e.film}
-					<Poster film={e.film} defer={i >= 6} sizes="56px" />
+					<a
+						href="/film/{e.film.id}"
+						aria-label="{e.title}{e.year ? `, ${e.year}` : ''}"
+						class="block rounded-md no-underline transition-transform duration-(--duration-base) hover:-translate-y-0.5"
+					>
+						<Poster film={e.film} defer={i >= 8} sizes="(min-width: 1280px) 10rem, 30vw" />
+					</a>
 				{:else}
-					<span class="block aspect-[2/3] rounded-md border border-dashed border-line"></span>
-				{/if}
-			</span>
-			<span class="min-w-0 flex-1">
-				<span class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-					{#if e.film}
-						<a href="/film/{e.film.id}" class="inline-flex min-h-11 items-center text-lg font-bold">
-							{e.film.title}
-						</a>
-					{:else}
-						<span class="inline-flex min-h-11 items-center text-lg font-bold">{e.title}</span>
-					{/if}
-					<span class="text-sm text-ink-muted">{e.year ?? 'Year unknown'}</span>
-					<span class="rounded-sm border border-line-strong px-1.5 text-xs text-ink-muted">
-						{TYPE_LABEL[e.type]}
-					</span>
-					{#if e.film?.mature}<span class="text-xs text-ink-muted">Mature</span>{/if}
-					{#if e.watched}
-						<span class="inline-flex items-center gap-1 text-sm font-semibold text-ink">
-							<Icon name="check" size={16} /> Watched
+					<div
+						class="grid aspect-[2/3] w-full content-between rounded-md border border-dashed border-line-strong p-2.5 text-left"
+					>
+						<span class="text-ink-muted"><Icon name="film" size={20} /></span>
+						<span class="grid gap-0.5">
+							<span class="text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
+								{e.title}
+							</span>
+							<span class="text-xs text-ink-muted">
+								{e.type === 'film'
+									? 'Not in the catalog'
+									: `${TYPE_LABEL[e.type]}, not in the catalog`}
+							</span>
 						</span>
-					{/if}
-				</span>
-				{#if (e.type === 'film' && !e.film) || e.confidence === 'uncertain' || e.note}
-					<span class="block text-sm text-ink-muted">
-						{#if e.type === 'film' && !e.film}Not in the catalog.{/if}
-						{#if e.confidence === 'uncertain'}Order uncertain.{/if}
-						{#if e.note}{e.note}{/if}
+					</div>
+				{/if}
+				{#if n !== null}
+					<span class="{badge} top-1.5 left-1.5 h-7"><span class="sr-only">Step </span>{n}</span>
+				{/if}
+				{#if e.watched}
+					<span
+						class="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-full bg-accent-deep text-accent-ink"
+					>
+						<Icon name="check" size={16} /><span class="sr-only">Watched</span>
 					</span>
 				{/if}
-			</span>
+				{#if e.type !== 'film' && e.film}
+					<span class="{badge} bottom-1.5 left-1.5 h-6 text-ink-muted">{TYPE_LABEL[e.type]}</span>
+				{/if}
+				{#if isNext}
+					<span
+						class="absolute inset-x-0 -bottom-3 mx-auto w-fit rounded-full bg-accent-deep px-2.5 py-0.5 text-xs font-bold text-accent-ink"
+					>
+						Next up
+					</span>
+				{/if}
+			</div>
+			<div class="min-w-0 {isNext ? 'pt-2' : ''}">
+				<p class="text-sm leading-snug font-semibold [overflow-wrap:anywhere] text-ink">
+					{e.title}
+				</p>
+				<p class="text-xs text-ink-muted">
+					{e.year ?? 'Year unknown'}{#if e.film?.mature}, Mature{/if}
+				</p>
+				{#if e.continuity && continuityNames[e.continuity]}
+					<p class="mt-0.5 text-xs text-ink-muted">{continuityNames[e.continuity]}</p>
+				{/if}
+				{#if e.confidence === 'uncertain' || e.note}
+					<p class="mt-0.5 text-xs text-ink-muted">
+						{#if e.confidence === 'uncertain'}Order uncertain.
+						{/if}{e.note ?? ''}
+					</p>
+				{/if}
+			</div>
 		</li>
 	{/each}
 </ol>

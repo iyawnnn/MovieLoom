@@ -1,47 +1,45 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import SeoHead from '#lib/components/SeoHead.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
+	import FranchiseCard from '#lib/components/FranchiseCard.svelte';
+	import SeoHead from '#lib/components/SeoHead.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const universes = $derived(data.franchises.filter((f) => f.kind === 'universe'));
+	const rest = $derived(data.franchises.filter((f) => f.kind !== 'universe'));
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; slugs are dynamic -->
 <SeoHead
 	title="Franchises and universes"
 	description="Viewing orders for film franchises and universes, with sources and the date each was last checked."
 	url={page.url.origin + '/franchises'}
 />
 
-<div class="page-x py-10">
-	<h1 class="text-3xl font-extrabold md:text-4xl">Franchises and universes</h1>
-	<div class="mt-8">
-		{#if data.failed}
+<div class="page-x py-8 md:py-10">
+	<h1 class="text-xl font-extrabold">Franchises and universes</h1>
+	{#if data.failed}
+		<div class="mt-6">
 			<ErrorState title="Franchises could not be loaded" description="Try again in a moment." />
-		{:else if data.franchises.length === 0}
+		</div>
+	{:else if data.franchises.length === 0}
+		<div class="mt-6">
 			<EmptyState
 				title="No franchises yet"
 				description="They appear once the franchise data is loaded."
 			/>
-		{:else}
-			<ul class="grid gap-x-8 md:grid-cols-2">
-				{#each data.franchises as f (f.slug)}
-					<li class="border-b border-line">
-						<a
-							href="/franchises/{f.slug}"
-							class="block min-h-11 rounded-md px-1 py-4 no-underline hover:bg-raised"
-						>
-							<span class="flex items-baseline justify-between gap-4">
-								<span class="text-xl font-bold">{f.name}</span>
-								<span class="shrink-0 text-sm text-ink-muted">{f.films} films</span>
-							</span>
-							<span class="mt-1 block text-sm text-ink-muted">{f.description}</span>
-						</a>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</div>
+		</div>
+	{:else}
+		<div class="mt-6 grid gap-4 md:gap-5">
+			{#each universes as f (f.slug)}
+				<FranchiseCard franchise={f} featured />
+			{/each}
+		</div>
+		<ul class="mt-4 grid gap-4 sm:grid-cols-2 md:mt-5 md:gap-5 xl:grid-cols-3">
+			{#each rest as f (f.slug)}
+				<li class="grid"><FranchiseCard franchise={f} /></li>
+			{/each}
+		</ul>
+	{/if}
 </div>

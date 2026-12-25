@@ -10,6 +10,7 @@ import type { FilmSummary } from '../../types';
 import { norm } from '../ingest/match';
 import { films as sqlFilms } from '../db/schema';
 import type { Db } from '../db/types';
+import { findFranchises, type FranchiseHit } from '../franchise/queries';
 import { clampLimit, clampOffset, summaryCols, toSummary, type CatalogOptions } from './common';
 
 export interface SearchOptions extends CatalogOptions {
@@ -214,17 +215,22 @@ export async function searchFilms(
 }
 
 export interface Suggestion {
-	kind: 'film' | 'person' | 'series';
+	kind: 'film' | 'person' | 'series' | 'franchise';
 	id: string;
 	label: string;
-	/** Year and director for a film (tells same-title films apart), film count for a person or series. */
+	/** Year and director for a film (tells same-title films apart), film count for a person, series or franchise. */
 	detail: string;
 	href: string;
+	/** A film's poster, so the row can show a thumbnail. Never for Mature films: this answer is shared and cached. */
+	thumb?: string | null;
 }
 
-/** Text-only suggestions: no artwork, so typing never triggers an image fetch. */
+/** Suggestions per kind: films with a poster thumbnail, then franchises, people and series (names only). */
 export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
-	const { films, people, series } = await searchAll(db, query, { limit: 6 });
+	const [{ films, people, series }, hits] = await Promise.all([
+		searchAll(db, query, { limit: 5 }),
+		findFranchises(db, query, 2).catch((): FranchiseHit[] => [])
+	]);
 	return [
 		...films.map((f): Suggestion => ({
 			kind: 'film',
@@ -234,7 +240,15 @@ export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
 					? `${f.title} (${f.titleEn})`
 					: f.title,
 			detail: [f.year, f.director].filter(Boolean).join(' · '),
-			href: `/film/${f.id}`
+			href: `/film/${f.id}`,
+			thumb: f.mature ? null : f.posterUrl
+		})),
+		...hits.map((h): Suggestion => ({
+			kind: 'franchise',
+			id: h.slug,
+			label: h.name,
+			detail: `${h.films} ${h.films === 1 ? 'film' : 'films'}`,
+			href: `/franchises/${encodeURIComponent(h.slug)}`
 		})),
 		...people.slice(0, 2).map((p): Suggestion => ({
 			kind: 'person',
@@ -250,5 +264,5 @@ export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
 			detail: `${s.films} ${s.films === 1 ? 'film' : 'films'}`,
 			href: `/series/${encodeURIComponent(s.id)}`
 		}))
-	].slice(0, 8);
+	];
 }

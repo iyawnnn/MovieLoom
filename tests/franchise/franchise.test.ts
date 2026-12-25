@@ -6,11 +6,15 @@ import {
 	namedFranchise
 } from '../../src/lib/server/franchise/companion';
 import { loadFranchise, loadLinks, validateFranchise } from '../../src/lib/server/franchise/import';
-import { getFranchise, listFranchises } from '../../src/lib/server/franchise/queries';
+import {
+	findFranchises,
+	getFranchise,
+	listFranchises
+} from '../../src/lib/server/franchise/queries';
 import { franchiseEntries, user, watchEvents } from '../../src/lib/server/db/schema';
 import { retrieveCandidates } from '../../src/lib/server/ai/retrieve';
 import { testDb } from '../helpers/db';
-import { addFilm } from '../catalog/seed';
+import { addFilm, addImage } from '../catalog/seed';
 
 const { db, close } = await testDb();
 afterAll(close);
@@ -188,6 +192,20 @@ describe('loaded franchise data', () => {
 		expect(await db.select().from(franchiseEntries)).toHaveLength(5);
 		const cards = await listFranchises(db);
 		expect(cards).toMatchObject([{ slug: 'alpha', films: 4, entries: 5 }]);
+	});
+
+	it('gives each collection banner and poster art from its own films, never tier C, and finds collections by name', async () => {
+		await addImage(db, 'Q1', 'poster');
+		await addImage(db, 'Q1', 'backdrop');
+		await addImage(db, 'Q3', 'poster'); // tier C: must never surface
+		const [card] = await listFranchises(db);
+		expect(card.backdropUrl).toBe('/art/Q1/backdrop');
+		expect(card.posters.map((p) => p.title)).toEqual(['Alpha One']);
+		expect(card.posters[0].posterUrl).toBe('/art/Q1/poster');
+		expect((await findFranchises(db, 'saga alpha')).map((h) => h.slug)).toEqual(['alpha']);
+		expect(await findFranchises(db, 'zzz')).toEqual([]);
+		expect(await findFranchises(db, '%%')).toEqual([]); // a wildcard is text, not a pattern
+		expect(await findFranchises(db, 'a')).toEqual([]);
 	});
 
 	it('lists Mature films by name, never tier C, and marks watched only for the signed-in viewer', async () => {

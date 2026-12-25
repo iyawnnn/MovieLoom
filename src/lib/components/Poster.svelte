@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { FilmSummary } from '../types';
+	import Icon from '../ui/Icon.svelte';
 
 	// Posters are always 2:3. width/height are the intrinsic size of the largest cached thumb, they reserve space (no layout shift).
 	let {
@@ -102,15 +103,15 @@
 				: 'opacity-0'}"
 		/>
 	{:else}
-		<!-- Generated typographic placeholder: the title is the poster. -->
+		<!-- Generated placeholder: a dark panel with the film mark, the title is the poster. -->
 		<div
 			role="img"
 			aria-label="{label}, no poster available"
-			class="grain grid size-full content-between bg-gradient-to-b from-raised to-surface p-3 text-left @max-[8rem]:p-1.5"
+			class="placeholder grid size-full content-between p-3 text-left @max-[8rem]:p-1.5"
 		>
-			<span class="eyebrow @max-[8rem]:hidden">No poster</span>
+			<span class="text-ink-muted/60 @max-[8rem]:hidden"><Icon name="film" size={22} /></span>
 			<span
-				class="text-lg leading-tight font-bold [overflow-wrap:anywhere] text-ink @max-[8rem]:text-xs"
+				class="text-base leading-tight font-bold [overflow-wrap:anywhere] text-ink @max-[14rem]:text-sm @max-[8rem]:text-xs"
 			>
 				{film.title}
 				{#if film.year}<span
@@ -122,3 +123,11 @@
 		</div>
 	{/if}
 </div>
+
+<style>
+	.placeholder {
+		background:
+			linear-gradient(160deg, rgb(255 255 255 / 0.04), transparent 45%),
+			linear-gradient(to bottom, #1f1f1f, #141414);
+	}
+</style>

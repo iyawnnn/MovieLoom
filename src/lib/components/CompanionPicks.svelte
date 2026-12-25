@@ -1,30 +1,116 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import type { CompanionPick } from '../../routes/api/companion/types';
+	import { loginHref, postLibrary } from '../library-client';
+	import Icon from '../ui/Icon.svelte';
+	import Badge from './Badge.svelte';
 	import Poster from './Poster.svelte';
 
 	let { picks }: { picks: CompanionPick[] } = $props();
+
+	// What the viewer did to each pick here. The film page remains the place for ratings and favourites.
+	interface Mark {
+		saved: boolean;
+		watched: boolean;
+		eventId: number | null;
+	}
+	let marks = $state<Record<string, Mark>>({});
+	let busy = $state<string | null>(null);
+	let problem = $state<{ id: string; text: string } | null>(null);
+	const mark = (id: string): Mark => marks[id] ?? { saved: false, watched: false, eventId: null };
+
+	// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path
+	const needLogin = () => goto(loginHref(page.url.pathname, page.url.search));
+
+	async function act(id: string, body: Record<string, unknown>, next: Mark) {
+		if (!page.data.user) return needLogin();
+		busy = id;
+		problem = null;
+		try {
+			const res = await postLibrary({ ...body, filmId: id });
+			marks[id] = {
+				...next,
+				eventId: typeof res.eventId === 'number' ? res.eventId : next.eventId
+			};
+		} catch (e) {
+			problem = { id, text: e instanceof Error ? e.message : 'That did not save. Try again.' };
+		} finally {
+			busy = null;
+		}
+	}
+	const save = (id: string) => {
+		const m = mark(id);
+		return act(id, { action: 'watchlist', on: !m.saved }, { ...m, saved: !m.saved });
+	};
+	const watched = (id: string) => {
+		const m = mark(id);
+		if (m.watched && m.eventId !== null)
+			return act(
+				id,
+				{ action: 'undo-watched', eventId: m.eventId, restoreWatchlist: false },
+				{ saved: false, watched: false, eventId: null }
+			);
+		if (m.watched) return;
+		return act(id, { action: 'watched' }, { saved: false, watched: true, eventId: null });
+	};
+
+	const rows = $derived(picks.map((p) => ({ p, m: mark(p.film.id) })));
+
+	const chip =
+		'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-4 text-sm font-semibold text-ink no-underline transition-colors duration-(--duration-fast) hover:bg-raised aria-pressed:border-accent-deep aria-pressed:bg-accent-deep aria-pressed:text-accent-ink disabled:opacity-60';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are plain paths like the rest of the shell -->
-<ul class="mt-3 grid gap-3">
-	{#each picks as p (p.film.id)}
-		<li class="flex gap-3 rounded-lg border border-line bg-surface p-3">
-			<div class="w-16 shrink-0 sm:w-20">
-				<Poster film={p.film} sizes="5rem" />
+<ul class="mt-4 grid gap-4">
+	{#each rows as { p, m } (p.film.id)}
+		<li class="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 sm:grid-cols-[6.5rem_1fr]">
+			<div class="self-start">
+				<Poster film={p.film} sizes="6.5rem" />
 			</div>
-			<div class="grid min-w-0 content-start gap-1">
-				<a
-					href="/film/{p.film.id}"
-					class="text-lg leading-tight font-bold [overflow-wrap:anywhere]"
-				>
-					{p.film.title}
-				</a>
-				<span class="text-sm text-ink-muted">
-					{p.film.year ?? 'Year unknown'}{p.film.titleEn && p.film.titleEn !== p.film.title
-						? ` · ${p.film.titleEn}`
-						: ''}
-				</span>
-				{#if p.reason}<p class="text-sm">{p.reason}</p>{/if}
+			<div class="grid min-w-0 content-start gap-1.5">
+				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<a
+						href="/film/{p.film.id}"
+						class="text-lg leading-tight font-bold [overflow-wrap:anywhere] text-ink hover:underline"
+					>
+						{p.film.title}
+					</a>
+					{#if p.film.mature}<Badge kind="mature" />{/if}
+				</div>
+				<p class="text-sm text-ink-muted">
+					{p.film.year ?? 'Year unknown'}{#if p.film.titleEn && p.film.titleEn !== p.film.title}, {p
+							.film.titleEn}{/if}
+				</p>
+				{#if p.reason}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
+						{p.reason}
+					</p>{/if}
+				<div class="mt-1.5 flex flex-wrap gap-2">
+					<a href="/film/{p.film.id}" class={chip}>Details</a>
+					<button
+						type="button"
+						class={chip}
+						aria-pressed={m.saved}
+						disabled={busy === p.film.id}
+						onclick={() => save(p.film.id)}
+					>
+						<Icon name="bookmark" size={16} filled={m.saved} />
+						{m.saved ? 'Saved' : 'Save'}
+					</button>
+					<button
+						type="button"
+						class={chip}
+						aria-pressed={m.watched}
+						disabled={busy === p.film.id}
+						onclick={() => watched(p.film.id)}
+					>
+						<Icon name="check" size={16} />
+						{m.watched ? 'Watched' : 'Mark watched'}
+					</button>
+				</div>
+				{#if problem?.id === p.film.id}
+					<p role="alert" class="text-sm text-danger">{problem.text}</p>
+				{/if}
 			</div>
 		</li>
 	{/each}

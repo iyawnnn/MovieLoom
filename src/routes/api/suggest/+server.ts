@@ -5,7 +5,7 @@ import { suggest } from '#lib/server/catalog/index.ts';
 import { allow } from '#lib/server/ratelimit.ts';
 import { errorLabel } from '#lib/server/security.ts';
 
-/** Text-only title, person and series suggestions. No provider calls, no artwork; edge-cacheable (nothing here is personal). */
+/** Title, franchise, person and series suggestions. No provider calls (a thumbnail is just a /art URL the browser may load); edge-cacheable, nothing here is personal. */
 export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	if (q.length < 2) return json([], { headers: { 'cache-control': 'public, max-age=300' } });
