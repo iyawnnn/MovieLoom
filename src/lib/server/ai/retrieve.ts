@@ -563,6 +563,13 @@ function exclusionWhere(f: Filter): SQL[] {
 		out.push(
 			sql`not exists (select 1 from ${seriesMembers} inner join ${series} on ${series.id} = ${seriesMembers.seriesId} where ${seriesMembers.filmId} = ${films.id} and ${series.name} ilike ${pat})`
 		);
+		// Who is in it and what its lead says: a name ruled out must not appear in either.
+		out.push(
+			sql`not exists (select 1 from ${credits} inner join ${people} on ${people.id} = ${credits.personId} where ${credits.filmId} = ${films.id} and ${people.searchText} like ${pat})`
+		);
+		out.push(
+			sql`not exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} ~* ${'\\m' + t.replace(/[^a-z0-9' -]/g, '')})`
+		);
 	}
 	if (out.length)
 		for (const g of f.genres)
@@ -963,7 +970,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			// Among equal matches a film whose labels are mostly the requested genre beats one that merely carries it among many
 			// (Wikidata genre lists are long and uneven).
 			const purity = sql`(${rank})::float / greatest(cardinality(${films.genres}), 1)`;
-			const rows = await db
+			const base = await db
 				.select(summaryCols)
 				.from(films)
 				.where(and(visible(opts), ...where))
@@ -976,6 +983,21 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 					asc(films.id)
 				)
 				.limit(MAX_CANDIDATES);
+			let rows: FilmSummary[] = base.map(toSummary);
+			// What the viewer described ("cozy small town") ranks the films that already satisfy every constraint, by meaning.
+			if (o.semantic && f.query) {
+				const v = await o.semantic(f.query).catch(() => null);
+				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 60 }) : [];
+				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
+				if (top >= MIN_SIM - 0.05) {
+					const close = sem
+						.filter((h) => h.sim >= top - 0.1)
+						.sort((a, b) => hybridScore(b) - hybridScore(a))
+						.map((h) => h.film);
+					const seen = new Set(close.map((c) => c.id));
+					rows = [...close, ...rows.filter((r) => !seen.has(r.id))].slice(0, MAX_CANDIDATES);
+				}
+			}
 			// The reason shown is the catalog's own labels that matched, never model prose (which can invent plot).
 			const wanted = [...f.genres, ...(f.themes ?? [])].flatMap(genreStems);
 			// "Romantic comedy": when enough films carry every requested genre, films with only one of them are left out.
@@ -985,7 +1007,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				)
 			);
 			for (const r of f.genres.length >= 2 && every.length >= 3 ? every : rows) {
-				found.set(r.id, toSummary(r));
+				found.set(r.id, r);
 				const hit = r.genres.filter((g) => wanted.some((st) => g.toLowerCase().includes(st)));
 				if (hit.length) reasons.set(r.id, `Genres: ${hit.slice(0, 3).join(', ')}`);
 			}
@@ -1147,13 +1169,29 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			.orderBy(asc(credits.filmId), asc(people.name));
 		for (const r of rows) dirs.set(r.filmId, [...(dirs.get(r.filmId) ?? []), r.name]);
 	}
+	const about = new Map<string, string>();
+	if (ids.length) {
+		const rows = await db
+			.select({ id: filmText.filmId, lead: sql<string>`left(${filmText.lead}, 500)` })
+			.from(filmText)
+			.where(inArray(filmText.filmId, ids));
+		for (const r of rows) {
+			// "Title (1999) is a ..." -> "a ...": the title is already in the row.
+			const m = / (?:is|was) (?:an?|the) /.exec(r.lead ?? '');
+			const t = (m ? r.lead.slice(m.index + 4) : (r.lead ?? ''))
+				.replace(/\s*\([^)]*\)/g, '')
+				.trim();
+			if (t.length >= 20) about.set(r.id, t.slice(0, 170));
+		}
+	}
 	let candidates = [...found.values()].map((s): Candidate => ({
 		id: s.id,
 		title: s.title,
 		altTitles: s.titleEn && s.titleEn !== s.title ? [s.titleEn] : [],
 		year: s.year,
 		genres: s.genres,
-		directors: dirs.get(s.id) ?? []
+		directors: dirs.get(s.id) ?? [],
+		...(about.has(s.id) ? { about: about.get(s.id) } : {})
 	}));
 	const hit = (t: string) => t.length >= 2 && hasPhrase(req.query, t);
 	if (!match && structured && !req.similar) {

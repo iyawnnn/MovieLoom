@@ -144,7 +144,7 @@ export const EVIDENCE: Record<string, string[]> = {
 };
 
 const CUE =
-	/\b(?:(?:isn't|aren't|doesn't|does not|is not|are not) (?:about|having|involving|including|featuring|with)|without|nothing(?: with)?|none of the|excluding|exclude|except(?: for)?|avoid(?:ing)?|minus|skip|other than|apart from|free (?:of|from)|ayaw ko ng|ayoko ng|walang|huwag|wag|non|no|not)\b/g;
+	/\b(?:(?:isn't|aren't|doesn't|does not|is not|are not) (?:about|having|involving|including|featuring|with)|(?:don't|do not|doesn't|does not|didn't|did not) (?:want|include|have|star|stars|feature|features|show|contain|contains|involve|involves|need|like)|without|nothing(?: with)?|none of the|excluding|exclude|except(?: for)?|avoid(?:ing)?|minus|skip|other than|apart from|free (?:of|from)|ayaw ko ng|ayoko ng|walang|huwag|wag|non|no|not)\b/g;
 // Where a list of exclusions ends: punctuation that closes a clause, another cue, or the start of a new request.
 const STOP =
 	/[.;!?\n]|\b(?:but|pero|though|however|i|i'd|i'm|something|anything|give|show|recommend|suggest|find|tell|please|only|also|with|that)\b/;
@@ -160,8 +160,11 @@ const INTENSITY = new Set([
 	'that',
 	'too'
 ]);
+// "nothing longer than 100 minutes", "no older than 1990": a limit, left for the date and runtime reader.
+const LIMIT =
+	/^\s*(?:longer|shorter|more|less|over|under|older|newer|before|after|earlier|later|above|below|than|at least|at most|up to)\b/;
 const FILLER = new Set(
-	'a an the of or and nor in to me my it is are be for on at by as from all any kind type sort of element elements stuff things thing scene scenes content movie movies film films watched seen yet already ever before again one more other others'.split(
+	'ones those these stuff a an the of or and nor in to me my it is are be for on at by as from all any kind type sort of element elements stuff things thing scene scenes content movie movies film films watched seen yet already ever before again one more other others'.split(
 		' '
 	)
 );
@@ -184,13 +187,17 @@ export interface Exclusions {
 const WORLD_WAR_II = /\b(?:world war (?:ii|2|two)|second world war|ww ?(?:ii|2)|wwii)\b/g;
 const WORLD_WAR_I = /\b(?:world war (?:i|1|one)|first world war|ww ?(?:i|1)|wwi)\b/g;
 
+// Two or more capitalised words ("Hugh Grant", "Walt Disney") are one name, checked whole against credits and leads.
+const NAME = /[A-Z][\p{L}'.-]*(?:\s+[A-Z][\p{L}'.-]*)+/gu;
+
 /** Split a request into what it rules out and what is left to read as a request. */
 export function extractExclusions(raw: string): Exclusions {
-	const text = raw
-		.toLowerCase()
-		.replace(/[\u2019\u2018]/g, "'")
-		.replace(WORLD_WAR_II, 'wwtwo')
-		.replace(WORLD_WAR_I, 'wwone');
+	const clean = raw.replace(/[\u2019\u2018]/g, "'");
+	const lower = clean.toLowerCase();
+	const text = lower.replace(WORLD_WAR_II, 'wwtwo').replace(WORLD_WAR_I, 'wwone');
+	// Capitals can be read only while both strings still line up (a world-war phrase shortens `text`).
+	const aligned = lower.length === text.length;
+	const names: string[] = [];
 	const words: string[] = [];
 	let rest = '';
 	let milder = false;
@@ -207,9 +214,20 @@ export function extractExclusions(raw: string): Exclusions {
 		if (quoted || named) continue;
 		const start = m.index + m[0].length;
 		const tail = text.slice(start);
+		if (LIMIT.test(tail)) continue;
 		const stop = tail.search(new RegExp(`${STOP.source}|${CUE.source}`));
 		const span = stop === -1 ? tail : tail.slice(0, stop);
-		const list = span.match(/[a-z']+/g) ?? [];
+		if (aligned)
+			for (const n of clean.slice(start, start + span.length).match(NAME) ?? [])
+				names.push(n.toLowerCase());
+		const list =
+			(names.length
+				? span.replace(
+						new RegExp(names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g'),
+						' '
+					)
+				: span
+			).match(/[a-z']+/g) ?? [];
 		const lead = list.find((w) => !FILLER.has(w) || INTENSITY.has(w));
 		if (!list.length || (lead && INTENSITY.has(lead))) {
 			// "not too scary": keep the words, remember the wish.
@@ -223,7 +241,7 @@ export function extractExclusions(raw: string): Exclusions {
 	}
 	rest += text.slice(at);
 	const concepts = new Set<string>();
-	const terms = new Set<string>();
+	const terms = new Set<string>(names);
 	for (const w of words) {
 		const key = Object.keys(CONCEPT_WORDS).find((k) =>
 			CONCEPT_WORDS[k].some((s) => w.startsWith(s))

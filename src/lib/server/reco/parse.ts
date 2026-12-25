@@ -25,6 +25,8 @@ export interface Filter {
 	excludeGenres?: string[];
 	/** Other words the viewer ruled out ("Batman"): films whose title or series carries one are never offered. */
 	excludeTerms?: string[];
+	/** What the viewer described in words ("cozy small town, heartwarming"), kept so follow-ups still rank by that meaning. */
+	query?: string;
 	/** "Something less scary": ease off the intensity of the previous answer. */
 	milder?: boolean;
 	/** "More", "five more": the previous answer's request again, minus what was already shown. */
@@ -287,6 +289,11 @@ const NUMBERS: Record<string, number> = {
 	nine: 9,
 	ten: 10
 };
+const FUNCTION_WORDS = new Set(
+	'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too'.split(
+		' '
+	)
+);
 const MILDER =
 	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
 /** A request that only asks to change the subject ("let's discuss a different movie"): nothing left to search for. */
@@ -339,6 +346,7 @@ export function sanitizeFilter(v: unknown): Partial<Filter> {
 	if (after !== null) out.after = after;
 	const maxRuntime = int(o.maxRuntime, 1, 600);
 	if (maxRuntime !== null) out.maxRuntime = maxRuntime;
+	if (typeof o.query === 'string' && /^[^\n\r<>]{4,240}$/u.test(o.query)) out.query = o.query;
 	if (typeof o.anchor === 'string' && /^[^\n\r<>]{1,100}$/u.test(o.anchor)) out.anchor = o.anchor;
 	return out;
 }
@@ -413,6 +421,33 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 	}
 	if (excludeTerms.length) q.excludeTerms = excludeTerms;
 	const nraw = norm(raw);
+	// The viewer's own description, minus what they ruled out. A short follow-up ("something darker") adds to the earlier
+	// description; a new topic starts over.
+	const said = ex.rest
+		.replace(
+			/\b(?:nothing|no|not)?\s*(?:longer|shorter|more|less|over|under|older|newer|before|after|since) than\s+\d+\s*(?:minutes?|mins?|hours?|hrs?)?/gi,
+			' '
+		)
+		.replace(/\b(?:under|within|before|after|since)\s+\d+\s*(?:minutes?|mins?|hours?|hrs?)?/gi, ' ')
+		.replace(/\s+/g, ' ')
+		.replace(/^[ ,.]+|[ ,.]+$/g, '')
+		.trim();
+	const saidWords = said.split(' ').filter((w) => w.length > 2).length;
+	// Only words that say something beyond genre, place, era and politeness are a description worth ranking by meaning.
+	const describing = said
+		.split(' ')
+		.filter(
+			(w) =>
+				w.length > 2 &&
+				!FUNCTION_WORDS.has(w.toLowerCase()) &&
+				!vocabKey(w) &&
+				!COUNTRY_WORDS[w.toLowerCase()] &&
+				!LANGUAGE_WORDS[w.toLowerCase()] &&
+				!/^\d+s?$/.test(w)
+		);
+	if (describing.length >= 2) q.query = said.slice(0, 240);
+	else if (keepPrev && prev.query)
+		q.query = (saidWords && !MORE.test(raw) ? `${prev.query} ${said}` : prev.query).slice(0, 240);
 	if (MORE.test(raw) && !genres.length) q.more = true;
 	const num = nraw.match(
 		/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?= (?:more|other|another|new|different|movies|films|recommendations|suggestions|picks))/
@@ -444,12 +479,19 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		/ (?:under|below|less than|shorter than|within|at most|max) (\d(?: \d)?|one|two|three|four) ?(?:hour|hours|hr|hrs) /
 	);
 	// "Under 10" with no unit is an age ("kids under 10"), not ten minutes.
-	if (mins && (mins[2] || Number(mins[1]) >= 40)) q.maxRuntime = Number(mins[1]);
+	const cap = t.match(
+		/ (?:nothing|no|not|never) (?:any )?(?:longer|more|over) than (\d{2,3}) ?(?:min|mins|minutes)? /
+	);
+	if (cap) q.maxRuntime = Number(cap[1]);
+	else if (mins && (mins[2] || Number(mins[1]) >= 40)) q.maxRuntime = Number(mins[1]);
 	else if (hours) {
 		const n = NUMBER_WORDS.indexOf(hours[1]);
 		q.maxRuntime = Math.round((n >= 0 ? n + 1 : Number(hours[1].replace(' ', '.'))) * 60);
 	} else if (prev.maxRuntime && !genres.length) q.maxRuntime = prev.maxRuntime;
 	const decade = t.match(/ ((?:19|20)\d\d)s /) ?? t.match(DECADE);
+	const bound = t.match(
+		/ (before|prior to|earlier than|after|since|later than) ((?:18|19|20)\d\d) /
+	);
 	const oldEra = !decade && OLD_ERA.test(t);
 	if (decade) {
 		// "1990s" is the year; "90s" is 1990 from 30 up and 2000 and later below it.
@@ -457,6 +499,15 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		const y = decade[1].length === 4 ? Number(decade[1]) : two! >= 30 ? 1900 + two! : 2000 + two!;
 		q.after = y - 1;
 		q.before = y + 10;
+	} else if (bound) {
+		// "before 1960" is the years up to 1959; "after 1990" is the years from 1991.
+		if (/^(?:before|prior to|earlier than)$/.test(bound[1])) {
+			q.before = Number(bound[2]);
+			q.after = null;
+		} else {
+			q.after = Number(bound[2]);
+			q.before = null;
+		}
 	} else if (oldEra) {
 		q.before = 1990;
 		q.after = null;

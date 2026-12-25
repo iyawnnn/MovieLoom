@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { parseQuery, type Filter } from '../../src/lib/server/reco/parse';
 
 const base = { before: null, after: null, exclude: [] };
+// `query` (the viewer's description, for ranking by meaning) is covered in tests/reco/query.test.ts.
+const plain = (...a: Parameters<typeof parseQuery>) => {
+	const { query: _query, ...rest } = parseQuery(...a);
+	return rest;
+};
 
 describe('parseQuery (cases from the lab no-AI run)', () => {
 	it.each([
@@ -16,11 +21,11 @@ describe('parseQuery (cases from the lab no-AI run)', () => {
 		['Gusto ko ng nakakatakot na pelikulang Pinoy', { genres: ['horror'], origin: 'PH' }],
 		['funny foreign movie', { genres: ['comedy'], origin: 'INTL' }]
 	])('%s', (text, expected) => {
-		expect(parseQuery(text)).toEqual({ ...base, ...expected });
+		expect(plain(text)).toEqual({ ...base, ...expected });
 	});
 
 	it('reads a decade as an exclusive year window', () => {
-		expect(parseQuery('Recommend Thai musical movies from the 1960s.')).toEqual({
+		expect(plain('Recommend Thai musical movies from the 1960s.')).toEqual({
 			...base,
 			genres: ['musical'],
 			origin: null,
@@ -50,7 +55,7 @@ describe('parseQuery follow-ups', () => {
 	};
 
 	it('"older" keeps the topic and caps the date at the oldest year already shown', () => {
-		expect(parseQuery('May mas luma pa ba?', prev)).toEqual({
+		expect(plain('May mas luma pa ba?', prev)).toEqual({
 			...prev,
 			before: 2004,
 			lastYears: undefined
