@@ -26,7 +26,7 @@ const env = (): CompanionEnv => ({
 	accountId: 'acct',
 	token: 'tok',
 	ipSecret: 's',
-	fetch: aiCalls as unknown as typeof fetch,
+	fetch: aiCalls,
 	now: () => new Date('2026-12-24T10:00:00Z')
 });
 const ask = (body: Record<string, unknown>) => handleCompanion(env(), { body, ip: '203.0.113.9' });

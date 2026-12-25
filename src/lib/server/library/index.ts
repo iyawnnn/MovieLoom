@@ -1,5 +1,6 @@
 // User library logic (CP-08). userId always comes from the server session, never from client input.
 // No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
+import { exportConversations } from '../companion/conversations';
 import { and, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';
 import { films, library, usage, user, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
@@ -132,10 +133,17 @@ export async function exportUser(db: Db, userId: string) {
 		db.select().from(library).where(eq(library.userId, userId)),
 		db.select().from(watchEvents).where(eq(watchEvents.userId, userId))
 	]);
+	// Saved chats are the person's data too. A database that has not been migrated yet has none to give.
+	const chats = await exportConversations(db, userId).catch(() => ({
+		conversations: [],
+		messages: []
+	}));
 	// Dates become ISO strings so the result is plain JSON.
-	return JSON.parse(JSON.stringify({ library: libraryRows, watchEvents: events })) as {
+	return JSON.parse(JSON.stringify({ library: libraryRows, watchEvents: events, ...chats })) as {
 		library: Record<string, unknown>[];
 		watchEvents: Record<string, unknown>[];
+		conversations: Record<string, unknown>[];
+		messages: Record<string, unknown>[];
 	};
 }
 

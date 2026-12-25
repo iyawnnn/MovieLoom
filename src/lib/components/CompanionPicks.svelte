@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import type { CompanionPick } from '../../routes/api/companion/types';
 	import { loginHref, postLibrary } from '../library-client';
+	import { openQuickView } from '../quickview.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import Badge from './Badge.svelte';
 	import Poster from './Poster.svelte';
@@ -65,9 +66,14 @@
 <ul class="mt-4 grid gap-4">
 	{#each rows as { p, m } (p.film.id)}
 		<li class="grid grid-cols-[5rem_1fr] gap-x-4 gap-y-3 sm:grid-cols-[6.5rem_1fr]">
-			<div class="self-start">
+			<button
+				type="button"
+				class="block self-start rounded-md text-left"
+				aria-label="Quick view: {p.film.title}"
+				onclick={() => openQuickView(p.film.id, { reason: p.reason })}
+			>
 				<Poster film={p.film} sizes="6.5rem" />
-			</div>
+			</button>
 			<div class="grid min-w-0 content-start gap-1.5">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					<a
@@ -87,7 +93,14 @@
 						{p.reason}
 					</p>{/if}
 				<div class="mt-1.5 flex flex-wrap gap-2">
-					<a href="/film/{p.film.id}" class={chip} aria-describedby="pick-{p.film.id}">Details</a>
+					<button
+						type="button"
+						class={chip}
+						aria-label="Quick view: {p.film.title}"
+						onclick={() => openQuickView(p.film.id, { reason: p.reason })}
+					>
+						Quick view
+					</button>
 					<button
 						type="button"
 						class={chip}

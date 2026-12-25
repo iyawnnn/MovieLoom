@@ -57,6 +57,13 @@
       "when": 1798150700000,
       "tag": "0007_franchise_data",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798219494162,
+      "tag": "0008_conversations",
+      "breakpoints": true
     }
   ]
 }

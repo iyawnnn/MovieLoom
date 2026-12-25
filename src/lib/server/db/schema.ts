@@ -477,3 +477,50 @@ export const jobRuns = pgTable(
 	},
 	(t) => [index('job_runs_job_started_idx').on(t.job, t.startedAt)]
 );
+
+// ---- Ask MovieLoom conversations (signed-in users only; anonymous chats stay in the visitor's own tab) -------------------
+/**
+ * One saved chat. `state` holds what the next turn needs and nothing else: the resolved intent and the film ids already
+ * shown. Every read and write is keyed by `user_id`, so another account's id is simply not found.
+ */
+export const conversations = pgTable(
+	'conversations',
+	{
+		id: text('id').primaryKey(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		title: text('title').notNull().default('New chat'),
+		state: jsonb('state')
+			.notNull()
+			.default(sql`'{}'::jsonb`),
+		messageCount: integer('message_count').notNull().default(0),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+		updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(t) => [index('conversations_user_updated_idx').on(t.userId, t.updatedAt)]
+);
+
+/** Picks are stored as film ids with their reason, never as film data: art and Mature rules are applied when read. */
+export const conversationMessages = pgTable(
+	'conversation_messages',
+	{
+		id: serial('id').primaryKey(),
+		conversationId: text('conversation_id')
+			.notNull()
+			.references(() => conversations.id, { onDelete: 'cascade' }),
+		role: text('role').notNull(),
+		content: text('content').notNull(),
+		picks: jsonb('picks')
+			.notNull()
+			.default(sql`'[]'::jsonb`),
+		meta: jsonb('meta')
+			.notNull()
+			.default(sql`'{}'::jsonb`),
+		createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(t) => [
+		index('conversation_messages_conv_idx').on(t.conversationId, t.id),
+		check('conversation_messages_role', sql`${t.role} in ('user', 'assistant')`)
+	]
+);

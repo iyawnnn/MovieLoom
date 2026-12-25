@@ -10,7 +10,7 @@
 	/>
 </svelte:head>
 
-<div class="mx-auto grid max-w-3xl gap-5 px-4 pt-6 pb-2 md:pt-8">
+<div class="mx-auto grid max-w-5xl gap-5 px-4 pt-6 pb-2 md:pt-8">
 	<header class="grid gap-1">
 		<h1 class="text-xl font-extrabold">Ask MovieLoom</h1>
 		<p class="text-ink-muted">What do you feel like watching? English or Taglish both work.</p>
