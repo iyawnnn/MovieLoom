@@ -597,7 +597,7 @@ export async function retrieveCandidates(
 ): Promise<Retrieved> {
 	// Strict first (every unrecognised content word must hold), then without them when that leaves too few films.
 	let first = await retrieveOnce(db, text, o);
-	if (first.candidates.length < 3 && first.strict && !o.relaxed) {
+	if (first.candidates.length < 3 && !o.relaxed) {
 		const loose = await retrieveOnce(db, text, { ...o, relaxed: true });
 		if (loose.candidates.length > first.candidates.length) first = loose;
 	}
@@ -686,8 +686,9 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				])
 			);
 	}
-	// "Set in Paris", "about time travel": a topic the labels may not carry is looked for in the label or the lead.
-	if (!req.similar)
+	// "Set in Paris", "about time travel": a topic the labels may not carry is looked for in the label or the lead. When that
+	// finds too few films (most leads are short) the relaxed retry drops it and ranks by the meaning of the whole request.
+	if (!req.similar && !o.relaxed)
 		for (const w of topicWords(text))
 			where.push(
 				anyOf([
@@ -985,8 +986,10 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				.limit(MAX_CANDIDATES);
 			let rows: FilmSummary[] = base.map(toSummary);
 			// What the viewer described ("cozy small town") ranks the films that already satisfy every constraint, by meaning.
-			if (o.semantic && f.query) {
-				const v = await o.semantic(f.query).catch(() => null);
+			// (A relaxed retry means a word of the request matched nothing: the words themselves are then the best signal left.)
+			const meaning = f.query ?? (o.relaxed ? extractExclusions(text).rest : undefined);
+			if (o.semantic && meaning) {
+				const v = await o.semantic(meaning).catch(() => null);
 				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 60 }) : [];
 				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
 				if (top >= MIN_SIM - 0.05) {
