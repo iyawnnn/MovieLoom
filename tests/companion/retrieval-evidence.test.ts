@@ -161,3 +161,24 @@ describe('topics, themes and dates that must hold', () => {
 		expect(r.match.kind).not.toBe('franchise');
 	});
 });
+
+describe('words the vocabulary does not know are still required', () => {
+	it('"submarine thrillers" keeps thrillers that say it when enough do, and relaxes with a note when too few', async () => {
+		for (const [id, text] of [
+			['SUB1', 'a thriller film aboard a submarine'],
+			['SUB2', 'a thriller film about a submarine crew'],
+			['SUB3', 'a thriller film set on a submarine'],
+			['LAND1', 'a thriller film about a bank robbery']
+		] as const) {
+			await addFilm(db, id, { titleOriginal: 'T ' + id, genres: ['thriller film'], year: 1995 });
+			await lead(id, `T ${id} is a 1995 ${text}.`);
+		}
+		const strict = await ask('submarine thrillers');
+		expect(ids(strict)).toEqual(['SUB1', 'SUB2', 'SUB3']);
+		const few = await ask('bank robbery thrillers');
+		expect(ids(few)).toContain('LAND1');
+		const none = await ask('zeppelin thrillers');
+		expect(ids(none).length).toBeGreaterThan(0); // relaxed, not empty
+		expect(none.notes).toContainEqual(expect.objectContaining({ kind: 'unmatched' }));
+	});
+});

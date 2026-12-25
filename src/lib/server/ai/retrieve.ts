@@ -40,6 +40,8 @@ export interface RetrieveOptions {
 	seed?: string;
 	/** Offer films already shown again. Set by the retry below, never by a caller. */
 	allowShown?: boolean;
+	/** Do not require the request's unrecognised content words. Set by the retry below, never by a caller. */
+	relaxed?: boolean;
 	/** The signed-in viewer, so "what should I watch next" can read their watched log. Never sent to a model. */
 	userId?: string;
 }
@@ -75,6 +77,8 @@ export interface Retrieved {
 	intent: Filter;
 	/** How this answer used the viewer's own library, so the reply can say so: never set for a signed-out viewer. */
 	personal?: 'library' | 'watched';
+	/** Unrecognised content words were required of every film (retried without them when that left too few). */
+	strict?: boolean;
 }
 
 /** The part of a sentence that names a film: a quoted span, else what follows "similar to" and friends. */
@@ -173,10 +177,10 @@ const UNUSED_STOP = new Set(
  * used when parsing it alone gives a genre, place, era or runtime. Conservative: short, common and unrecognised-but-
  * harmless words are skipped, at most three are named.
  */
-function unusedWords(text: string, max = 3): string[] {
+function unusedWords(text: string, max = 3, minLength = 4): string[] {
 	const out: string[] = [];
 	for (const w of norm(text).split(' ')) {
-		if (w.length < 4 || UNUSED_STOP.has(w) || out.includes(w)) continue;
+		if (w.length < minLength || UNUSED_STOP.has(w) || out.includes(w)) continue;
 		const g = parseQuery(w);
 		const used =
 			g.genres.length ||
@@ -584,7 +588,12 @@ export async function retrieveCandidates(
 	text: string,
 	o: RetrieveOptions = {}
 ): Promise<Retrieved> {
-	const first = await retrieveOnce(db, text, o);
+	// Strict first (every unrecognised content word must hold), then without them when that leaves too few films.
+	let first = await retrieveOnce(db, text, o);
+	if (first.candidates.length < 3 && first.strict && !o.relaxed) {
+		const loose = await retrieveOnce(db, text, { ...o, relaxed: true });
+		if (loose.candidates.length > first.candidates.length) first = loose;
+	}
 	if (
 		first.candidates.length >= 3 ||
 		!o.shown?.length ||
@@ -621,13 +630,19 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		lastRuntimes: facts.runtimes
 	});
 	// Words the vocabulary does not know but the catalog's own genre labels do ("boxing", "western", "courtroom").
-	if (!req.similar) f.genres = [...f.genres, ...(await catalogGenreWords(db, text, f.genres))];
+	if (!req.similar)
+		f.genres = [
+			...f.genres,
+			...(await catalogGenreWords(db, extractExclusions(text).rest, f.genres))
+		];
 	const opts = { includeMature: o.includeMature };
 	const found = new Map<string, FilmSummary>();
 	const reasons = new Map<string, string>();
 	const notes: Note[] = [];
 
 	const where: SQL[] = [];
+	// Required only when listing by genre: a named person's or franchise's films do not need to say the words.
+	const strictWhere: SQL[] = [];
 	if (f.origin === 'PH') where.push(sql`'Philippines' = any(${films.countries})`);
 	if (f.origin === 'INTL') where.push(sql`not ('Philippines' = any(${films.countries}))`);
 	if (f.after !== null) where.push(sql`${films.year} > ${f.after}`);
@@ -652,6 +667,18 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
+	// Words the vocabulary does not know ("cop", "spy", "courtroom"): in a genre request they are part of what was asked for,
+	// so a film must carry them in its labels or lead. Dropping them silently returned popular films that fit only the genre.
+	if (!req.similar && !o.relaxed && (f.genres.length || f.themes?.length)) {
+		const known = new Set([...f.genres, ...topicWords(text)]);
+		for (const w of unusedWords(extractExclusions(text).rest, 3, 3).filter((x) => !known.has(x)))
+			strictWhere.push(
+				anyOf([
+					like(w.slice(0, 6)),
+					sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 400) ~* ${'\\m' + escapeRe(w.slice(0, 6))})`
+				])
+			);
+	}
 	// "Set in Paris", "about time travel": a topic the labels may not carry is looked for in the label or the lead.
 	if (!req.similar)
 		for (const w of topicWords(text))
@@ -793,7 +820,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			}
 		}
 		const hidden = ranked.slice(0, NEEDED * 2).filter((r) => !shown.includes(r)).length;
-		if (hidden) notes.push({ kind: 'hidden_mature', count: hidden });
+		if (hidden && !opts.includeMature) notes.push({ kind: 'hidden_mature', count: hidden });
 		for (const r of shown.slice(0, NEEDED)) {
 			found.set(r.id, byId.get(r.id)!);
 			const why = describeLink(r);
@@ -924,6 +951,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	const genrePreds = f.genres.map((g) => anyOf([...stems(g), leadSays(g)]));
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
 	if (!match && !req.similar) {
+		where.push(...strictWhere);
 		if (f.genres.length) where.unshift(anyOf(genrePreds));
 		else if (themePreds.length) where.unshift(anyOf(themePreds)); // "coming-of-age films": a theme alone is still a filter
 		// The watched filter alone is not a request for anything: only the viewer's own words make this a listing.
@@ -971,6 +999,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			}
 			// A title that holds a genre word ("Scary Movie") may be tier B, which only title search reaches. Such a hit is kept
 			// only if it still has the requested genre and date.
+			const extras: FilmSummary[] = [];
 			if (f.genres.length && !f.origin)
 				for (const s of await searchFilms(db, req.query, {
 					...opts,
@@ -983,9 +1012,29 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 					const yearOk =
 						(f.after === null || (s.year !== null && s.year > f.after)) &&
 						(f.before === null || (s.year !== null && s.year < f.before));
-					if (found.size < MAX_CANDIDATES && genreOk && yearOk && !found.has(s.id))
-						found.set(s.id, s);
+					if (found.size < MAX_CANDIDATES && genreOk && yearOk && !found.has(s.id)) extras.push(s);
 				}
+			// Titles are matched on words only: the request's exclusions are checked for them like for every other film.
+			if (extras.length) {
+				const okIds = new Set(
+					(
+						await db
+							.select({ id: films.id })
+							.from(films)
+							.where(
+								and(
+									inArray(
+										films.id,
+										extras.map((e) => e.id)
+									),
+									...exclusionWhere(f)
+								)
+							)
+					).map((r) => r.id)
+				);
+				for (const s of extras)
+					if (okIds.has(s.id) && found.size < MAX_CANDIDATES) found.set(s.id, s);
+			}
 			structured = true;
 		} else {
 			// Title or person search reaches tier A and B; a name that is not in the catalog is looked up once.
@@ -1134,6 +1183,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		match,
 		reasons,
 		notes,
-		...(personal ? { personal } : {})
+		...(personal ? { personal } : {}),
+		...(strictWhere.length ? { strict: true } : {})
 	};
 }

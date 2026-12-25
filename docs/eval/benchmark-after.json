@@ -25,15 +25,8 @@
 			"turns": ["I want a scary movie but nothing supernatural"],
 			"pass": true,
 			"failures": [],
-			"last": [
-				"Saw IV (2007)",
-				"Saw V (2008)",
-				"Friday the 13th Part III (1982)",
-				"Saw VI (2009)",
-				"Hostel: Part II (2007)",
-				"A Quiet Place: Day One (2024)"
-			],
-			"notes": []
+			"last": ["Happy Death Day (2017)", "Trap (2024)", "Family Plot (1976)"],
+			"notes": ["few_verified"]
 		},
 		{
 			"id": 3,
@@ -57,15 +50,8 @@
 			"turns": ["horror movies but no zombies or vampires"],
 			"pass": true,
 			"failures": [],
-			"last": [
-				"Saw IV (2007)",
-				"Saw V (2008)",
-				"Friday the 13th Part III (1982)",
-				"Saw VI (2009)",
-				"Hostel: Part II (2007)",
-				"A Quiet Place: Day One (2024)"
-			],
-			"notes": []
+			"last": ["Happy Death Day (2017)", "Trap (2024)", "Family Plot (1976)"],
+			"notes": ["few_verified"]
 		},
 		{
 			"id": 5,
@@ -74,12 +60,12 @@
 			"pass": true,
 			"failures": [],
 			"last": [
-				"Dune (1984)",
-				"Dawn of the Planet of the Apes (2014)",
-				"F9 (2021)",
-				"Transformers: The Last Knight (2017)",
-				"Fast X (2023)",
-				"பாகுபலி (2015)"
+				"London Has Fallen (2016)",
+				"Transporter 3 (2008)",
+				"The Bounty Hunter (2010)",
+				"Unknown (2011)",
+				"Olympus Has Fallen (2013)",
+				"RocknRolla (2008)"
 			],
 			"notes": []
 		},
@@ -122,12 +108,10 @@
 			"pass": true,
 			"failures": [],
 			"last": [
-				"Harry Potter and the Order of the Phoenix (2007)",
-				"Mary Poppins Returns (2018)",
-				"Hachi: A Dog's Tale (2009)",
-				"The Cat in the Hat (2003)",
-				"Beverly Hills Chihuahua (2008)",
-				"Dolphin Tale (2011)"
+				"Dolphin Tale (2011)",
+				"Where the Wild Things Are (2009)",
+				"The 7th Voyage of Sinbad (1958)",
+				"Are We There Yet? (2005)"
 			],
 			"notes": []
 		},
@@ -250,12 +234,11 @@
 			"pass": true,
 			"failures": [],
 			"last": [
-				"You Can't Take It With You (1938)",
-				"Coming to America (1988)",
-				"Ninotchka (1939)",
-				"Moonstruck (1987)",
-				"A Countess from Hong Kong (1967)",
-				"Pillow Talk (1959)"
+				"Manhattan (1979)",
+				"Кавказская пленница, или Новые приключения Шурика (1967)",
+				"Going My Way (1944)",
+				"The Graduate (1967)",
+				"The Lady Vanishes (1938)"
 			],
 			"notes": []
 		},
@@ -599,11 +582,11 @@
 			"pass": true,
 			"failures": [],
 			"last": [
-				"Yes Man (2008)",
-				"The Secret Life of Pets 2 (2019)",
-				"You Can't Take It With You (1938)",
-				"La grande bellezza (2013)",
-				"Hitch (2005)"
+				"A Night at the Opera (1935)",
+				"What to Expect When You're Expecting (2012)",
+				"Big Daddy (1999)",
+				"Grown Ups (2010)",
+				"Domicile conjugal (1970)"
 			],
 			"notes": ["unmatched"]
 		},
