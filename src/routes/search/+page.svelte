@@ -131,11 +131,12 @@
 				</section>
 			{/if}
 
-			<section aria-labelledby="search-films" data-sveltekit-noscroll data-sveltekit-keepfocus>
+			<section aria-labelledby="search-films" data-sveltekit-reset="false">
 				<h2 id="search-films" class="text-xl font-extrabold">Films</h2>
 				{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
 					<div class="mt-3 grid gap-2">
 						{#if data.facets.decades.length > 0}
+							<p class="mt-1 text-xs font-bold text-ink-muted" aria-hidden="true">Decade</p>
 							<nav aria-label="Decade" class="scroller flex gap-1.5">
 								{#each data.facets.decades as d (d.value)}
 									<a
@@ -149,6 +150,7 @@
 							</nav>
 						{/if}
 						{#if data.facets.genres.length > 0}
+							<p class="mt-1 text-xs font-bold text-ink-muted" aria-hidden="true">Genre</p>
 							<nav aria-label="Genre" class="scroller flex gap-1.5">
 								{#each data.facets.genres as g (g.value)}
 									<a
@@ -162,6 +164,7 @@
 								{/each}
 							</nav>
 						{/if}
+						<p class="mt-1 text-xs font-bold text-ink-muted" aria-hidden="true">Sort by</p>
 						<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
 							<nav aria-label="Sort" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
 								{#each ['relevance', 'newest', 'oldest'] as const as s (s)}
@@ -189,9 +192,7 @@
 				{#if data.films.length}
 					<p class="mt-4 mb-3 text-sm text-ink-muted" role="status">
 						{data.films.length}
-						{data.films.length === 1 ? 'film' : 'films'} on page {data.page}{data.hasMore
-							? ', more on the next'
-							: ''}{filtering ? ', filtered across all matches' : ''}.
+						{data.films.length === 1 ? 'film' : 'films'}{data.page > 1 ? `, page ${data.page}` : ''}
 					</p>
 					<ul
 						class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"

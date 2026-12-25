@@ -3,7 +3,7 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { browseFilms } from '#lib/server/catalog/index.ts';
 import { applyCache, catalogOptions } from '#lib/seo.ts';
-import { PAGE_SIZE, parseBrowse } from './params.ts';
+import { DEFAULT_SORT, PAGE_SIZE, parseBrowse } from './params.ts';
 import { facets } from './facets.server.ts';
 
 const NO_FACETS = { genres: [], countries: [], languages: [], decades: [] } as Awaited<
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders })
 				decade: params.decade,
 				country: params.country,
 				language: params.language,
-				sort: params.sort,
+				sort: params.sort ?? DEFAULT_SORT,
 				limit: PAGE_SIZE,
 				offset: (params.page - 1) * PAGE_SIZE
 			}),

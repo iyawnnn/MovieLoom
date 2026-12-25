@@ -41,7 +41,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
 
 {#if bySource.length || canon}
-	<details class="pt-1">
+	<details class="page-x py-6">
 		<summary class="flex min-h-11 items-center text-lg font-extrabold">Sources</summary>
 		<ul class="mt-2 grid gap-2 text-sm text-ink-muted">
 			{#each bySource as [source, e] (source)}

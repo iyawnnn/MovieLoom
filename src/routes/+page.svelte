@@ -13,7 +13,15 @@
 
 	let { data }: PageProps = $props();
 	// Collections sit after the first two shelves, so the page opens on films and the franchises follow above the fold of a second screen.
-	const before = $derived(data.shelves.slice(0, 2));
+	// The hero already features these films: the "Recently added" row does not repeat them.
+	const heroIds = $derived(data.heroes.map((h) => h.id));
+	const before = $derived(
+		data.shelves
+			.slice(0, 2)
+			.map((s) =>
+				s.id === 'recent' ? { ...s, films: s.films.filter((f) => !heroIds.includes(f.id)) } : s
+			)
+	);
 	const after = $derived(data.shelves.slice(2));
 </script>
 

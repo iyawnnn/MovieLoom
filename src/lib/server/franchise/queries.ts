@@ -96,6 +96,8 @@ export interface FranchiseHit {
 	name: string;
 	kind: string;
 	films: number;
+	/** Wikidata id of the same franchise, when known: lets a search drop the series of the same id. */
+	wikidata: string | null;
 }
 
 /** Collections whose name contains the typed text (every word of it, any order). Names only: no artwork, cheap enough for suggestions. */
@@ -113,6 +115,7 @@ export async function findFranchises(db: Db, query: string, limit = 3): Promise<
 			slug: franchises.slug,
 			name: franchises.name,
 			kind: franchises.kind,
+			wikidata: franchises.wikidata,
 			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`
 		})
 		.from(franchises)

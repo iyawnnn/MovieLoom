@@ -10,7 +10,7 @@
 	import { page } from '$app/state';
 	import Button from './Button.svelte';
 
-	// The original MovieLoom hero: full-bleed backdrop under a dark scrim, "what's on the screen" rail with a counter,
+	// The original MovieLoom hero: full-bleed backdrop under a dark scrim, "featured films" rail with a counter,
 	// big title and overview, and a footer with wide arrow buttons, the cast and the two actions.
 	const EVERY_MS = 7000;
 	const FADE_MS = 600;
@@ -111,10 +111,8 @@
 		class="page-x grid w-full gap-x-8 gap-y-4 pt-4 pb-24 sm:pb-28 lg:grid-cols-[13rem_1fr] lg:items-center"
 	>
 		<aside class="flex items-center gap-x-4 gap-y-2 lg:flex-col lg:items-start lg:self-center">
-			<p
-				class="text-xs leading-tight font-extrabold tracking-[0.08em] text-ink/80 lg:text-base lg:whitespace-nowrap"
-			>
-				WHAT'S ON<br />THE SCREEN?
+			<p class="text-sm leading-tight font-extrabold text-ink/80 lg:text-base lg:whitespace-nowrap">
+				Featured films
 			</p>
 			<div class="flex items-center gap-1.5" aria-hidden="true">
 				<span

@@ -7,7 +7,14 @@ import { expect, test } from '@playwright/test';
 const live = !!process.env.A11Y_BASE;
 const base = process.env.A11Y_BASE ?? 'http://localhost:4173';
 const staticPages = ['/about', '/legal', '/privacy', '/terms', '/ask', '/search', '/styleguide'];
-const dataPages = ['/', '/browse', '/search?q=anak', '/series', process.env.A11Y_FILM ?? '/browse'];
+const dataPages = [
+	'/',
+	'/browse',
+	'/search?q=anak',
+	'/series',
+	'/franchises',
+	process.env.A11Y_FILM ?? '/browse'
+];
 
 for (const width of [360, 1280]) {
 	for (const path of live ? [...staticPages, ...dataPages] : staticPages) {
@@ -103,7 +110,7 @@ test('with prefers-reduced-motion nothing animates or transitions for more than 
 
 test('content reflows at 320px (400% zoom) without sideways scrolling', async ({ page }) => {
 	await page.setViewportSize({ width: 320, height: 640 });
-	for (const path of staticPages) {
+	for (const path of live ? [...staticPages, ...dataPages] : staticPages) {
 		await page.goto(base + path, { waitUntil: 'networkidle' });
 		const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 		expect(over, `${path} overflows by ${over}px`).toBeLessThanOrEqual(0);

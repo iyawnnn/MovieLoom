@@ -26,7 +26,10 @@
 
 <section
 	aria-label="Film"
-	class="projector-light relative isolate flex min-h-[26rem] items-end overflow-hidden md:min-h-[32rem]"
+	class="projector-light relative isolate flex items-end overflow-hidden {film.backdropUrl &&
+	!failed
+		? 'min-h-[26rem] md:min-h-[32rem]'
+		: ''}"
 >
 	{#if film.backdropUrl && !failed}
 		<img
@@ -42,7 +45,11 @@
 		/>
 	{/if}
 	<div class="film-scrim absolute inset-0 -z-10"></div>
-	<div class="page-x grid w-full gap-8 pt-24 pb-8 md:grid-cols-[minmax(0,11rem)_1fr] md:items-end">
+	<div
+		class="page-x grid w-full gap-8 {film.backdropUrl && !failed
+			? 'pt-24'
+			: 'pt-10'} pb-8 md:grid-cols-[minmax(0,11rem)_1fr] md:items-end"
+	>
 		{#if showPoster}
 			<div class="hidden w-44 md:block">
 				<Poster {film} {priority} sizes="176px" />

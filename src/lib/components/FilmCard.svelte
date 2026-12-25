@@ -51,7 +51,7 @@
 		{/if}
 	</span>
 	<span class="mt-2 grid gap-0.5 px-0.5">
-		<span class="line-clamp-1 text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
+		<span class="line-clamp-2 text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
 			{film.title}
 		</span>
 		<span class="line-clamp-1 text-xs text-ink-muted">

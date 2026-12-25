@@ -7,7 +7,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
 	import { genreLabel } from '#lib/genres.ts';
-	import { SORTS } from './params.ts';
+	import { DEFAULT_SORT, SORTS } from './params.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -82,7 +82,7 @@
 			<label for="f-sort" class="mb-1 block text-xs font-semibold text-ink-muted">Sort</label>
 			<select id="f-sort" name="sort" class={select}>
 				{#each SORTS as [value, label] (value)}
-					<option {value} selected={value === (data.params.sort ?? 'year-asc')}>{label}</option>
+					<option {value} selected={value === (data.params.sort ?? DEFAULT_SORT)}>{label}</option>
 				{/each}
 			</select>
 		</div>

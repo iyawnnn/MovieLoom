@@ -3,11 +3,13 @@ import type { BrowseOptions } from '../../lib/server/catalog';
 
 export const PAGE_SIZE = 24;
 export const SORTS = [
-	['year-asc', 'Oldest first'],
+	['recent', 'Recently added'],
 	['year-desc', 'Newest first'],
-	['title', 'Title A to Z'],
-	['recent', 'Recently added']
+	['year-asc', 'Oldest first'],
+	['title', 'Title A to Z']
 ] as const;
+/** What a page without ?sort shows: not the oldest films first. */
+export const DEFAULT_SORT = 'recent';
 
 export interface BrowseParams {
 	genre?: string;

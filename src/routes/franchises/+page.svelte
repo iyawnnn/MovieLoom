@@ -35,7 +35,7 @@
 			/>
 		</div>
 	{:else}
-		<div class="mt-5 grid gap-3 md:grid-cols-2">
+		<div class="mt-5 grid gap-3 {universes.length > 1 ? 'md:grid-cols-2' : ''}">
 			{#each universes as f (f.slug)}
 				<FranchiseCard franchise={f} featured />
 			{/each}

@@ -86,6 +86,12 @@
 		--touch: 2.75rem; /* 44px minimum target */
 		--focus-ring: 2px solid var(--color-ink);
 	}
+	/* Below md the header wraps the search box onto a second row. */
+	@media (max-width: 47.99rem) {
+		:root {
+			--header-h: 6.8125rem;
+		}
+	}
 	html {
 		background: var(--color-canvas);
 		/* Reserve the scrollbar's width so locking page scroll (quick view) never shifts the layout. */

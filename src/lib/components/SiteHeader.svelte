@@ -74,9 +74,9 @@
 		<a
 			href={l.href}
 			aria-current={current(l.href) ? 'page' : undefined}
-			class="grid min-h-14 place-items-center content-center gap-0.5 text-xs font-bold text-ink-muted no-underline aria-[current=page]:text-ink"
+			class="grid min-h-14 place-items-center content-center gap-0.5 border-t-2 border-transparent text-xs font-bold text-ink-muted no-underline aria-[current=page]:border-accent aria-[current=page]:text-ink"
 		>
-			<Icon name={l.icon} filled={current(l.href)} />
+			<Icon name={l.icon} />
 			{l.label}
 		</a>
 	{/each}

@@ -48,98 +48,160 @@
 			heading: headings[i]
 		}))
 	);
+	// With groups (phases), each group is a collapsible section with a jump bar; the first and the one holding the
+	// next film start open. Without groups it is one plain list.
+	const sections = $derived.by(() => {
+		const out: { id: string; title: string | null; rows: typeof rows }[] = [];
+		for (const r of rows) {
+			if (r.heading || out.length === 0)
+				out.push({
+					id: `phase-${out.length + 1}`,
+					title: r.heading ?? (hasGroups ? 'Other entries' : null),
+					rows: []
+				});
+			out[out.length - 1].rows.push(r);
+		}
+		return out;
+	});
+	let toggled = $state<Record<string, boolean>>({});
+	const isOpen = (s: (typeof sections)[number], k: number) =>
+		toggled[s.id] ?? (k === 0 || s.rows.some((r) => r.isNext));
+	const jump = (id: string) => {
+		toggled[id] = true;
+	};
+	// A bare Wikidata id is not a title: show nothing in its place.
+	const named = (t: string) => t.trim() !== '' && !/^Q\d+$/i.test(t.trim());
 	const badge =
 		'absolute grid min-w-6 place-items-center rounded-sm bg-canvas/80 px-1.5 text-xs font-bold text-ink ring-1 ring-ink/20 backdrop-blur-sm';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic -->
-<ol
-	class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
->
-	{#each rows as { e, i, n, isNext, heading } (e.position)}
-		{#if heading}
-			<li
-				role="presentation"
-				class="col-span-full mt-4 list-none text-xl font-extrabold text-ink first:mt-0"
-			>
-				{heading}
-			</li>
-		{/if}
-		<li class="grid min-w-0 content-start gap-2" data-entry={e.position}>
-			<div
-				class="relative rounded-md {isNext
-					? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
-					: ''} {e.confidence === 'uncertain'
-					? 'outline-2 outline-offset-2 outline-ink-muted outline-dashed'
-					: ''}"
-			>
-				{#if e.film}
-					<a
-						href="/film/{e.film.id}"
-						aria-label="{e.title}{e.year ? `, ${e.year}` : ''}"
-						onclick={(ev) => quickViewClick(ev, e.film!.id)}
-						class="block rounded-md no-underline transition-transform duration-(--duration-base) motion-safe:hover:-translate-y-0.5"
-					>
-						<Poster film={e.film} defer={i >= 8} sizes="(min-width: 1280px) 10rem, 30vw" />
-					</a>
-				{:else}
-					<div
-						class="grid aspect-[2/3] w-full content-between rounded-md bg-surface p-2.5 text-left outline-1 -outline-offset-1 outline-line-strong outline-dashed"
-					>
-						<span class="text-ink-muted"><Icon name="film" size={20} /></span>
-						<span class="grid gap-0.5">
-							<span class="text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
-								{e.title}
-							</span>
-							<span class="text-xs text-ink-muted">
-								{e.type === 'film'
-									? 'Not in the catalog'
-									: `${TYPE_LABEL[e.type]}, not in the catalog`}
-							</span>
+{#snippet entry({ e, i, n, isNext }: (typeof rows)[number])}
+	<li class="grid min-w-0 content-start gap-2" data-entry={e.position}>
+		<div
+			class="relative rounded-md {isNext
+				? 'ring-2 ring-accent ring-offset-2 ring-offset-canvas'
+				: ''} {e.confidence === 'uncertain'
+				? 'outline-2 outline-offset-2 outline-ink-muted outline-dashed'
+				: ''}"
+		>
+			{#if e.film}
+				<a
+					href="/film/{e.film.id}"
+					aria-label="{e.title}{e.year ? `, ${e.year}` : ''}"
+					onclick={(ev) => quickViewClick(ev, e.film!.id)}
+					class="block rounded-md no-underline transition-transform duration-(--duration-base) motion-safe:hover:-translate-y-0.5"
+				>
+					<Poster film={e.film} defer={i >= 8} sizes="(min-width: 1280px) 10rem, 30vw" />
+				</a>
+			{:else}
+				<div
+					class="grid aspect-[2/3] w-full content-between rounded-md bg-surface p-2.5 text-left outline-1 -outline-offset-1 outline-line-strong outline-dashed"
+				>
+					<span class="text-ink-muted"><Icon name="film" size={20} /></span>
+					<span class="grid gap-0.5">
+						<span class="text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
+							{named(e.title) ? e.title : ''}
 						</span>
-					</div>
-				{/if}
-				{#if n !== null}
-					<span class="{badge} top-1.5 left-1.5 h-6"><span class="sr-only">Step </span>{n}</span>
-				{/if}
-				{#if e.watched}
-					<span
-						class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm bg-accent-deep text-accent-ink"
-					>
-						<Icon name="check" size={14} /><span class="sr-only">Watched</span>
+						<span class="text-xs text-ink-muted">
+							{e.type === 'film'
+								? 'Not in the catalog'
+								: `${TYPE_LABEL[e.type]}, not in the catalog`}
+						</span>
 					</span>
-				{/if}
-				{#if e.type !== 'film' && e.film}
-					<span class="{badge} bottom-1.5 left-1.5 h-6 text-ink-muted">{TYPE_LABEL[e.type]}</span>
-				{/if}
-			</div>
-			<div class="min-w-0">
-				{#if isNext}<p class="text-xs font-bold text-accent-strong">Next up</p>{/if}
+				</div>
+			{/if}
+			{#if e.watched}
+				<span
+					class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm bg-accent-deep text-accent-ink"
+				>
+					<Icon name="check" size={14} /><span class="sr-only">Watched</span>
+				</span>
+			{/if}
+			{#if e.type !== 'film' && e.film}
+				<span class="{badge} bottom-1.5 left-1.5 h-6 text-ink-muted">{TYPE_LABEL[e.type]}</span>
+			{/if}
+		</div>
+		<div class="min-w-0">
+			{#if isNext}<p class="text-xs font-bold text-accent-strong">Next up</p>{/if}
+			{#if n !== null || named(e.title) || e.film}
 				<p class="text-sm leading-snug font-semibold [overflow-wrap:anywhere] text-ink">
-					{e.title}
+					<!-- The step number sits with the title, not on the artwork, where it covered a placeholder title. -->
+					{#if n !== null}<span
+							class="mr-1.5 inline-block min-w-6 rounded-sm bg-ink/15 px-1.5 text-center text-xs font-bold tabular-nums"
+						>
+							<span class="sr-only">Step </span>{n}
+						</span>{/if}{named(e.title) || e.film ? e.title : ''}
 				</p>
-				<p class="text-xs text-ink-muted">
-					{e.year ?? 'Year unknown'}{#if e.film?.mature}, Mature{/if}
+			{/if}
+			<p class="text-xs text-ink-muted">
+				{e.year ?? 'Year unknown'}{#if e.film?.mature}, Mature{/if}
+			</p>
+			{#if e.continuity && alternates.includes(e.continuity)}
+				<p class="mt-1 w-fit rounded-sm bg-ink/10 px-1.5 text-xs font-semibold text-ink">
+					Alternate continuity
 				</p>
-				{#if e.continuity && alternates.includes(e.continuity)}
-					<p class="mt-1 w-fit rounded-sm bg-ink/10 px-1.5 text-xs font-semibold text-ink">
-						Alternate continuity
-					</p>
-				{/if}
-				{#if e.continuity && continuityNames[e.continuity]}
-					<p class="mt-0.5 text-xs text-ink-muted">{continuityNames[e.continuity]}</p>
-				{/if}
-				{#if e.confidence === 'uncertain' || e.note}
-					<p class="mt-0.5 text-xs text-ink-muted">
-						{#if e.confidence === 'uncertain'}<span
-								class="inline-flex items-center gap-1 font-semibold text-ink-soft"
-							>
-								<Icon name="alert" size={12} />Order uncertain.
-							</span>
-						{/if}{e.note ?? ''}
-					</p>
-				{/if}
-			</div>
-		</li>
-	{/each}
-</ol>
+			{/if}
+			{#if e.continuity && continuityNames[e.continuity]}
+				<p class="mt-0.5 text-xs text-ink-muted">{continuityNames[e.continuity]}</p>
+			{/if}
+			{#if e.confidence === 'uncertain' || e.note}
+				<p class="mt-0.5 text-xs text-ink-muted">
+					{#if e.confidence === 'uncertain'}<span
+							class="inline-flex items-center gap-1 font-semibold text-ink-soft"
+						>
+							<Icon name="alert" size={12} />Order uncertain.
+						</span>
+					{/if}{e.note ?? ''}
+				</p>
+			{/if}
+		</div>
+	</li>
+{/snippet}
+
+{#snippet list(rs: typeof rows)}
+	<ol
+		class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
+	>
+		{#each rs as r (r.e.position)}
+			{@render entry(r)}
+		{/each}
+	</ol>
+{/snippet}
+
+{#if hasGroups && sections.length > 1}
+	<nav
+		aria-label="Jump to a phase"
+		class="sticky top-(--header-h) z-30 -mx-(--page-gutter) mb-4 flex gap-1 overflow-x-auto bg-canvas/95 px-(--page-gutter) py-1.5 backdrop-blur-md"
+	>
+		{#each sections as s (s.id)}
+			<a
+				href="#{s.id}"
+				onclick={() => jump(s.id)}
+				class="inline-flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline hover:bg-ink/10"
+			>
+				{s.title}
+			</a>
+		{/each}
+	</nav>
+	<div class="grid gap-3">
+		{#each sections as s, k (s.id)}
+			<details
+				id={s.id}
+				open={isOpen(s, k)}
+				ontoggle={(ev) => (toggled[s.id] = ev.currentTarget.open)}
+				class="scroll-mt-[calc(var(--header-h)+3.5rem)] rounded-lg bg-surface/60"
+			>
+				<summary
+					class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-lg font-extrabold"
+				>
+					<span>{s.title}</span>
+					<span class="text-sm font-semibold text-ink-muted">{s.rows.length}</span>
+				</summary>
+				<div class="px-4 pt-1 pb-5">{@render list(s.rows)}</div>
+			</details>
+		{/each}
+	</div>
+{:else}
+	{@render list(rows)}
+{/if}

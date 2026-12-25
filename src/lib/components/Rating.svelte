@@ -13,7 +13,10 @@
 	);
 </script>
 
-<div class="inline-flex items-center gap-3">
+<div class="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+	{#if onchange}<span class="text-sm font-semibold text-ink" aria-hidden="true">
+			Your rating
+		</span>{/if}
 	<span
 		role="img"
 		aria-label={value === null ? 'Not yet rated' : `Rated ${value} out of 10`}

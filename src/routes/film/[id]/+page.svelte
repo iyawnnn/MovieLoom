@@ -71,14 +71,23 @@
 
 <div class="page-x grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
 	<div class="grid content-start gap-8">
-		<section aria-labelledby="synopsis-h">
-			<h2 id="synopsis-h" class="text-xl font-extrabold">Synopsis</h2>
-			{#if f.synopsis}
-				<p class="mt-2 max-w-prose text-base leading-relaxed text-ink-soft">{f.synopsis}</p>
-			{:else}
-				<p class="mt-3 text-ink-muted">No synopsis is available for this film yet.</p>
-			{/if}
-		</section>
+		{#if f.lead}
+			<section aria-labelledby="synopsis-h">
+				<h2 id="synopsis-h" class="text-xl font-extrabold">About</h2>
+				<p class="mt-2 max-w-prose text-base leading-relaxed text-ink-soft">{f.lead.text}</p>
+				<p class="text-xs text-ink-muted">
+					From
+					<a
+						href={f.lead.url}
+						rel="noopener noreferrer"
+						class="inline-flex min-h-11 items-center underline hover:text-ink"
+					>
+						Wikipedia
+					</a>
+					({f.lead.license ?? 'CC BY-SA 4.0'}).
+				</p>
+			</section>
+		{/if}
 
 		{#if f.trailer}
 			<section aria-labelledby="trailer-h">
@@ -133,6 +142,4 @@
 	/>
 {/if}
 
-<div class="page-x py-6">
-	<SourcesList sources={f.sources} canon={f.canon} />
-</div>
+<SourcesList sources={f.sources} canon={f.canon} />

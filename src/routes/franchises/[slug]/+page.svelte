@@ -93,11 +93,11 @@
 			{#if span}<span>{span}</span>{/if}
 		</p>
 		{#if f.related.length}
-			<p class="text-sm text-ink/80">
+			<p class="flex flex-wrap items-center gap-x-4 text-sm text-ink/80">
 				Related:
-				{#each f.related as r, i (r.slug)}{i ? ', ' : ''}<a
+				{#each f.related as r (r.slug)}<a
 						href="/franchises/{r.slug}"
-						class="text-ink underline"
+						class="inline-flex min-h-11 items-center text-ink underline"
 					>
 						{r.name}
 					</a>{/each}
@@ -107,12 +107,7 @@
 </header>
 
 <div class="page-x grid gap-6 py-6 md:py-8">
-	<section
-		aria-label="Viewing options"
-		class="grid gap-4"
-		data-sveltekit-noscroll
-		data-sveltekit-keepfocus
-	>
+	<section aria-label="Viewing options" class="grid gap-4" data-sveltekit-reset="false">
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 			<nav aria-label="Viewing order" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
 				<a
@@ -209,8 +204,8 @@
 		</section>
 	{:else if !f.personal}
 		<p class="text-sm text-ink-muted">
-			<a href="/login" class="text-ink underline">Sign in</a> to track what you have watched and see what
-			is next.
+			<a href="/login" class="py-3 text-ink underline">Sign in</a> to track what you have watched and
+			see what is next.
 		</p>
 	{/if}
 
@@ -218,7 +213,7 @@
 		A dashed outline and “Order uncertain” mark an entry whose place no source fixes; every other
 		entry is placed by a source or a reviewed date (see “How these orders are built”).
 	</p>
-	<div>
+	<div class="min-w-0">
 		{#if view.items.length === 0}
 			<p class="text-ink-muted">Nothing in this view.</p>
 		{:else}
@@ -269,7 +264,13 @@
 				<ul class="mt-1 grid gap-1">
 					{#each f.sources as s (s.id)}
 						<li>
-							<a href={s.url} rel="noopener noreferrer" class="underline">{s.title}</a>
+							<a
+								href={s.url}
+								rel="noopener noreferrer"
+								class="inline-flex min-h-11 items-center underline"
+							>
+								{s.title}
+							</a>
 							({s.publisher}, read {s.accessed})
 						</li>
 					{/each}

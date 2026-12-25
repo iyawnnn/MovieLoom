@@ -208,7 +208,7 @@
 									<a
 										href={film.synopsis.url}
 										rel="noopener noreferrer"
-										class="underline hover:text-ink"
+										class="inline-flex min-h-11 items-center underline hover:text-ink"
 									>
 										Wikipedia
 									</a>

@@ -4,6 +4,7 @@ import type { FilmSummary } from '../../types';
 import {
 	canon,
 	credits,
+	filmText,
 	films,
 	people,
 	related,
@@ -26,6 +27,8 @@ export interface Person {
 
 export interface FilmDetail extends FilmSummary {
 	synopsis: string | null;
+	/** The Wikipedia lead (CC BY-SA) with its page link, when we hold one. */
+	lead: { text: string; url: string; license: string | null } | null;
 	runtime: number | null;
 	countries: string[];
 	languages: string[];
@@ -79,34 +82,39 @@ export async function getFilm(
 		.where(eq(films.id, String(id)));
 	if (!row || (row.tier === 'C' && !o.allowTierC)) return null;
 
-	const [creditRows, [trailerRow], [membership], relatedRows, [canonRow]] = await Promise.all([
-		db
-			.select({ id: people.id, name: people.name, role: credits.role })
-			.from(credits)
-			.innerJoin(people, eq(people.id, credits.personId))
-			.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
-			.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id)),
-		trailerQuery(db, id),
-		db
-			.select({ id: series.id, name: series.name })
-			.from(seriesMembers)
-			.innerJoin(series, eq(series.id, seriesMembers.seriesId))
-			.where(eq(seriesMembers.filmId, id))
-			.orderBy(asc(series.id))
-			.limit(1),
-		db
-			.select(summaryCols)
-			.from(related)
-			.innerJoin(films, eq(films.id, related.relatedId))
-			.where(and(eq(related.filmId, id), visible(o)))
-			.groupBy(films.id)
-			.orderBy(desc(sql`max(${related.score})`), asc(films.id))
-			.limit(RELATED_LIMIT),
-		db
-			.select({ reason: canon.reason, sourceUrl: canon.sourceUrl })
-			.from(canon)
-			.where(eq(canon.filmId, id))
-	]);
+	const [creditRows, [trailerRow], [membership], relatedRows, [canonRow], [leadRow]] =
+		await Promise.all([
+			db
+				.select({ id: people.id, name: people.name, role: credits.role })
+				.from(credits)
+				.innerJoin(people, eq(people.id, credits.personId))
+				.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
+				.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id)),
+			trailerQuery(db, id),
+			db
+				.select({ id: series.id, name: series.name })
+				.from(seriesMembers)
+				.innerJoin(series, eq(series.id, seriesMembers.seriesId))
+				.where(eq(seriesMembers.filmId, id))
+				.orderBy(asc(series.id))
+				.limit(1),
+			db
+				.select(summaryCols)
+				.from(related)
+				.innerJoin(films, eq(films.id, related.relatedId))
+				.where(and(eq(related.filmId, id), visible(o)))
+				.groupBy(films.id)
+				.orderBy(desc(sql`max(${related.score})`), asc(films.id))
+				.limit(RELATED_LIMIT),
+			db
+				.select({ reason: canon.reason, sourceUrl: canon.sourceUrl })
+				.from(canon)
+				.where(eq(canon.filmId, id)),
+			db
+				.select({ text: filmText.lead, url: filmText.pageUrl, license: filmText.license })
+				.from(filmText)
+				.where(eq(filmText.filmId, id))
+		]);
 
 	const members = membership
 		? await db
@@ -138,6 +146,7 @@ export async function getFilm(
 	return {
 		...toSummary(summary),
 		synopsis,
+		lead: leadRow?.text.trim() ? { ...leadRow, text: leadRow.text.trim() } : null,
 		runtime,
 		countries,
 		languages,

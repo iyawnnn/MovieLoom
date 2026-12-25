@@ -51,7 +51,8 @@ export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders })
 				f.mature && !o.includeMature ? { ...f, posterUrl: null, backdropUrl: null } : f
 			),
 		people: result.people,
-		series: result.series,
+		// A series that is the same franchise (same Wikidata id) is already listed as the franchise.
+		series: result.series.filter((s) => !franchises.some((f) => f.wikidata === s.id)),
 		franchises,
 		strong: result.strong,
 		failed

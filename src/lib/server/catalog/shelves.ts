@@ -117,7 +117,7 @@ async function planHomeShelves(db: Db, o: ShelfOptions): Promise<PlanItem[]> {
 		},
 		{
 			id: 'canon',
-			title: 'On canon lists',
+			title: 'On curated film lists',
 			reason: 'Films named by the canon lists we track, each with a cited source.',
 			variant: 'landscape',
 			load: () => pick(undefined, wide, true)

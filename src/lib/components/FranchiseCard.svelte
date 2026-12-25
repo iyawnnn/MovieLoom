@@ -30,7 +30,7 @@
 		? 'min-h-56 md:min-h-72'
 		: compact
 			? 'aspect-video'
-			: 'aspect-video min-h-44'}"
+			: 'aspect-video'}"
 >
 	<div
 		class="absolute inset-0 -z-10 transition-transform duration-500 ease-projector motion-safe:group-hover:scale-[1.04]"
