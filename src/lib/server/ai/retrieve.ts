@@ -38,6 +38,8 @@ export interface RetrieveOptions {
 	intent?: Partial<Filter>;
 	/** Varies a "surprise me" pick from one request to the next. */
 	seed?: string;
+	/** Offer films already shown again. Set by the retry below, never by a caller. */
+	allowShown?: boolean;
 	/** The signed-in viewer, so "what should I watch next" can read their watched log. Never sent to a model. */
 	userId?: string;
 }
@@ -125,7 +127,7 @@ async function namedPerson(db: Db, text: string): Promise<{ id: string; name: st
 		if (seen.has(key) || key === all) continue;
 		seen.add(key);
 		if (seen.size > 4) break;
-		const r = await searchAll(db, name, { limit: 1 });
+		const r = await searchAll(db, name, { limit: 1, includeMature: true });
 		const hit = r.people.find((p) => likeness(name, p.name) >= 0.9);
 		if (hit) return { id: hit.id, name: hit.name };
 	}
@@ -237,7 +239,9 @@ async function resolveAnchor(db: Db, variants: string[]) {
 				0,
 				...titles.map((t) => (hasPhrase(v, t) || hasPhrase(t, v) ? 1 : likeness(v, t)))
 			);
-			if (like >= SAME_TITLE && (!best || like > best.like)) best = { s, like };
+			// A long title can carry two slips ("Shuter Ilend"); a short one cannot without becoming a different word.
+			const need = Math.max(...titles.map((t) => norm(t).length), 0) >= 12 ? 0.75 : SAME_TITLE;
+			if (like >= need && (!best || like > best.like)) best = { s, like };
 		}
 		if (best) return { film: best.s, variant: v };
 	}
@@ -415,8 +419,18 @@ async function namedSeries(
 	text: string,
 	query = ''
 ): Promise<Array<{ id: string; name: string }>> {
-	const t = ` ${norm(text)} `;
+	const spoken = norm(text)
+		.split(' ')
+		.filter((w) => !SERIES_NOISE.has(w));
+	const t = ` ${spoken.join(' ')} `;
 	const tokens = new Set(norm(text).split(' '));
+	// A one-word series name ("Scary Movie") is also an ordinary word: inside a request for a genre, place or era it is the
+	// description, and only the bare name asks for the series.
+	const generic = (c: string) =>
+		c.split(' ').every((w) => /^(?:movies?|films?)$/.test(w) || parseQuery(w).genres.length > 0);
+	const g = parseQuery(text);
+	const descriptive = !!(g.genres.length || g.origin || g.countries?.length);
+	const bareName = norm(query || text);
 	// A request that is only one word ("<brand> movies") names a series by its first word.
 	const lone = norm(query)
 		.split(' ')
@@ -427,6 +441,7 @@ async function namedSeries(
 			.split(' ')
 			.filter((x) => !SERIES_NOISE.has(x))
 			.join(' ');
+		if (descriptive && generic(core) && bareName !== norm(name)) return false;
 		if (core.length >= 4 && t.includes(` ${core} `)) return true;
 		if (first && core.split(' ')[0] === first) return true;
 		return acronyms(name).some((a) => a.length >= 3 && tokens.has(a));
@@ -488,6 +503,11 @@ function exclusionWhere(f: Filter): SQL[] {
 	const out: SQL[] = [];
 	for (const g of f.excludeGenres ?? []) {
 		out.push(sql`not ${anyOf(genreStems(g).map(like))}`);
+		// The first sentence of the lead names what a film is ("a romantic comedy"); labels alone miss it.
+		if (!CONCEPT_WORDS[g] && genreStems(g).length)
+			out.push(
+				sql`not exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m(' + genreStems(g).map(escapeRe).join('|') + ')'})`
+			);
 		const words = CONCEPT_WORDS[g];
 		if (words) {
 			const re = '\\m(' + [...words, ...(CONCEPT_SCAN[g] ?? [])].join('|') + ')';
@@ -521,11 +541,28 @@ const WATCHED_ASK =
 	/\b(?:exclude|skip|without|not|hide|ignore|leave out|except)\b[^.!?]*\b(?:watched|seen)\b|hindi ko pa napanood/i;
 const PRONOUN = /^(that|this|it|them|those|these|the same|same)\b/i;
 
+/**
+ * Candidates for one message. A refinement ("only Filipino movies") may leave too few once what was shown is removed;
+ * then the earlier films that still fit are allowed back. "More" never repeats.
+ */
 export async function retrieveCandidates(
 	db: Db,
 	text: string,
 	o: RetrieveOptions = {}
 ): Promise<Retrieved> {
+	const first = await retrieveOnce(db, text, o);
+	if (
+		first.candidates.length >= 3 ||
+		!o.shown?.length ||
+		first.intent.more ||
+		first.intent.surprise
+	)
+		return first;
+	const again = await retrieveOnce(db, text, { ...o, allowShown: true });
+	return again.candidates.length > first.candidates.length ? again : first;
+}
+
+async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<Retrieved> {
 	let req = titleRequest(text);
 	// "Something similar but shorter": the film the last answer was built around is the one to be similar to.
 	const lastAnchor = o.intent?.anchor;
@@ -568,9 +605,16 @@ export async function retrieveCandidates(
 				sql`, `
 			)}]::text[]`
 		);
+	if (f.languages?.length)
+		where.push(
+			sql`${films.languages} && array[${sql.join(
+				f.languages.map((l) => sql`${l}`),
+				sql`, `
+			)}]::text[]`
+		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
-	if (shown.length) where.push(sql`${films.id} not in (${idList(shown)})`);
+	if (shown.length && !o.allowShown) where.push(sql`${films.id} not in (${idList(shown)})`);
 	// Recommendations skip what this viewer has watched (their own log only: the subquery is keyed by the session user),
 	// unless they ask to see something again. Title, person and franchise lookups are not recommendations and keep it.
 	const skipWatched = !!o.userId && !REWATCH.test(text);
@@ -588,7 +632,7 @@ export async function retrieveCandidates(
 		PICK_FOR_ME.test(text) &&
 		!/\b(?:ignore|instructions?|prompt|system)\b/i.test(text) &&
 		!describe(f).length &&
-		!(f.countries?.length || f.maxRuntime || f.excludeGenres?.length);
+		!(f.countries?.length || f.languages?.length || f.maxRuntime || f.excludeGenres?.length);
 
 	// ---- 1. "like X"
 	let anchor: Awaited<ReturnType<typeof resolveAnchor>> = null;
@@ -621,15 +665,39 @@ export async function retrieveCandidates(
 				.from(related)
 				.where(and(eq(related.filmId, a.id), eq(related.source, 'trakt')))
 		).map((r) => r.id);
+		const hints = norm(text.replace(new RegExp(escapeRe(anchorTitle), 'i'), ' '))
+			.split(' ')
+			.filter((w) => w.length >= 5 && !UNUSED_STOP.has(w) && !OPENERS.has(w))
+			.slice(0, 3);
 		const ranked = rankSimilar(
 			a,
 			pool.map((p) => p.t),
 			{
-				limit: NEEDED * 3,
+				// Looking for words in leads needs a wider pool than the answer itself.
+				limit: hints.length ? 400 : NEEDED * 3,
 				boost: new Map(trakt.map((id) => [id, 0.25]))
 			}
 		);
 		const byId = new Map(pool.map((p) => [p.s.id, p.s]));
+		// "But more about space exploration": words the request adds are looked for in each film's Wikipedia lead, and the
+		// films that say them come first.
+		if (hints.length) {
+			const leads = await db
+				.select({ id: filmText.filmId, lead: filmText.lead })
+				.from(filmText)
+				.where(
+					inArray(
+						filmText.filmId,
+						ranked.slice(0, 400).map((r) => r.id)
+					)
+				);
+			const re = new RegExp(
+				'\\b(?:' + hints.map((h) => escapeRe(h.slice(0, 6))).join('|') + ')',
+				'i'
+			);
+			const said = new Set(leads.filter((l) => re.test(l.lead)).map((l) => l.id));
+			if (said.size) ranked.sort((x, y) => Number(said.has(y.id)) - Number(said.has(x.id)));
+		}
 		// "Like X with psychological twists": the extra words narrow the related films, when enough of them fit.
 		const want = [...f.genres, ...(f.themes ?? [])].flatMap(genreStems);
 		const fits = want.length
@@ -640,6 +708,31 @@ export async function retrieveCandidates(
 		const shown = (fits.length >= 4 ? fits : ranked).filter(
 			(r) => opts.includeMature || !byId.get(r.id)!.mature
 		);
+		// The related films rarely include ones that are about the extra thing asked for ("space exploration"): films of the
+		// same genre whose lead says it are added first.
+		if (hints.length) {
+			// Every extra word must be in the lead, or a loose word ("twists") drags in unrelated films.
+			const hre = hints.map((h) => '(?=.*\\m' + escapeRe(h.slice(0, 6)) + ')').join('');
+			const kinds = want.length ? want : a.genres.slice(0, 2);
+			const extra = await db
+				.select(summaryCols)
+				.from(films)
+				.where(
+					and(
+						visible(opts),
+						ne(films.id, a.id),
+						anyOf(kinds.map(like)),
+						sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} ~* ${'^' + hre})`,
+						...where
+					)
+				)
+				.orderBy(desc(NOTABLE), asc(films.id))
+				.limit(NEEDED);
+			for (const r of extra) {
+				found.set(r.id, toSummary(r));
+				reasons.set(r.id, `Like ${anchorTitle}, and about ${hints.slice(0, 2).join(' and ')}`);
+			}
+		}
 		const hidden = ranked.slice(0, NEEDED * 2).filter((r) => !shown.includes(r)).length;
 		if (hidden) notes.push({ kind: 'hidden_mature', count: hidden });
 		for (const r of shown.slice(0, NEEDED)) {
@@ -733,20 +826,31 @@ export async function retrieveCandidates(
 				.where(and(visible(opts), credited, ...genreWhere, ...where))
 				.orderBy(desc(NOTABLE), posterFirst, asc(films.id))
 				.limit(MAX_CANDIDATES);
+			// Films the Mature setting is hiding are counted even when nothing else is left, so the answer can offer them.
+			if (!opts.includeMature) {
+				const [h] = await db
+					.select({ n: sql<number>`count(*)::int` })
+					.from(films)
+					.where(
+						and(
+							visible({ includeMature: true }),
+							eq(films.mature, true),
+							credited,
+							...genreWhere,
+							...where
+						)
+					);
+				if (h?.n) notes.push({ kind: 'hidden_mature', count: h.n });
+			}
 			if (rows.length) {
 				for (const r of rows) {
 					found.set(r.id, toSummary(r));
 					reasons.set(r.id, `With ${who.name}`);
 				}
-				if (!opts.includeMature) {
-					const [h] = await db
-						.select({ n: sql<number>`count(*)::int` })
-						.from(films)
-						.where(
-							and(visible({ includeMature: true }), eq(films.mature, true), credited, ...genreWhere)
-						);
-					if (h?.n) notes.push({ kind: 'hidden_mature', count: h.n });
-				}
+				match = { kind: 'person', name: who.name };
+				structured = true;
+			} else if (!opts.includeMature && notes.some((n) => n.kind === 'hidden_mature')) {
+				// Their films exist but are all hidden by the Mature setting: offer those, not some other films.
 				match = { kind: 'person', name: who.name };
 				structured = true;
 			}
@@ -755,7 +859,10 @@ export async function retrieveCandidates(
 
 	// ---- 3. genre, origin, era
 	const stems = (genre: string) => genreStems(genre).map(like);
-	const genrePreds = f.genres.map((g) => anyOf(stems(g)));
+	// The first sentence of the lead says what a film is ("a Filipino horror film") for the many that carry no genre label.
+	const leadSays = (g: string) =>
+		sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m(' + genreStems(g).map(escapeRe).join('|') + ')'})`;
+	const genrePreds = f.genres.map((g) => anyOf([...stems(g), leadSays(g)]));
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
 	if (!match && !req.similar) {
 		if (f.genres.length) where.unshift(anyOf(genrePreds));
@@ -919,7 +1026,7 @@ export async function retrieveCandidates(
 		}
 	} else if (skipWatched && structured && (await hasWatched(db, o.userId!))) personal = 'watched';
 
-	for (const id of shown) found.delete(id); // title and anchor paths do not carry the SQL filter
+	if (!o.allowShown) for (const id of shown) found.delete(id); // title and anchor paths do not carry the SQL filter
 	const ids = [...found.keys()];
 	const dirs = new Map<string, string[]>();
 	if (ids.length) {

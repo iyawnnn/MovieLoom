@@ -19,6 +19,8 @@ export interface Filter {
 	maxRuntime?: number;
 	/** Countries of origin as the catalog spells them ("South Korea"); any one matches. */
 	countries?: string[];
+	/** Spoken languages as the catalog spells them ("Spanish"), for "Spanish language" or "in Korean"; any one matches. */
+	languages?: string[];
 	/** Genre or concept keys the viewer does not want ("without supernatural elements"). A hard constraint. */
 	excludeGenres?: string[];
 	/** Other words the viewer ruled out ("Batman"): films whose title or series carries one are never offered. */
@@ -62,6 +64,38 @@ const COUNTRY_WORDS: Record<string, string> = {
 	australian: 'Australia',
 	canadian: 'Canada'
 };
+// "<language>-language" and "in <language>" name what is spoken, which is not where the film was made.
+const LANGUAGE_WORDS: Record<string, string> = {
+	spanish: 'Spanish',
+	french: 'French',
+	japanese: 'Japanese',
+	korean: 'Korean',
+	hindi: 'Hindi',
+	tagalog: 'Tagalog',
+	filipino: 'Filipino',
+	mandarin: 'Mandarin',
+	cantonese: 'Cantonese',
+	german: 'German',
+	italian: 'Italian',
+	portuguese: 'Portuguese',
+	russian: 'Russian',
+	thai: 'Thai',
+	tamil: 'Tamil',
+	turkish: 'Turkish',
+	arabic: 'Arabic'
+};
+const LANGUAGES = new Set(Object.values(LANGUAGE_WORDS));
+const LANGUAGE_RE = new RegExp(
+	` (?:(${Object.keys(LANGUAGE_WORDS).join('|')}) language|in (${Object.keys(LANGUAGE_WORDS).join('|')})) `,
+	'g'
+);
+const NUMBER_WORDS = 'one two three four'.split(' ');
+// "Old romantic comedies", "classic horror": an era word followed by what is wanted. A bare "Old" is a film title.
+const OLD_ERA =
+	/ (?:old(?: school)?|classic|vintage|retro) (?:movies?|films?|romcoms?|comed(?:y|ies)|romantic|romance|horror|westerns?|dramas?|thrillers?|musicals?|[a-z]+ (?:movies?|films?|comed(?:y|ies))) | oldies /;
+// Rewrites a spoken decade ("the 90s", "90's") as the year it starts.
+const DECADE = / (\d0) ?s /;
+
 // Keys are substrings of Wikidata genre labels ("horror" matches "horror film"). A trailing * matches a word prefix,
 // so Tagalog affixed forms (nakakatakot, nakakatakutan, katatakut-takot) need one entry.
 const GENRE_WORDS: Record<string, string[]> = {
@@ -296,6 +330,8 @@ export function sanitizeFilter(v: unknown): Partial<Filter> {
 	if (terms.length) out.excludeTerms = terms;
 	const countries = list(o.countries, (s) => COUNTRIES.has(s));
 	if (countries.length) out.countries = countries;
+	const languages = list(o.languages, (s) => LANGUAGES.has(s));
+	if (languages.length) out.languages = languages;
 	if (o.origin === 'PH' || o.origin === 'INTL') out.origin = o.origin;
 	const before = int(o.before, 1850, 2100);
 	const after = int(o.after, 1850, 2100);
@@ -384,22 +420,40 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 	const countries = [
 		...new Set(words.flatMap((w) => (COUNTRY_WORDS[w] ? [COUNTRY_WORDS[w]] : [])))
 	];
-	if (countries.length) q.countries = countries;
-	else if (prev.countries?.length && !genres.length) q.countries = prev.countries;
+	// A language is what is spoken: "Spanish language thrillers" must not turn into films made in Spain.
+	const spoken = [...t.matchAll(LANGUAGE_RE)].flatMap((m) => [m[1] ?? m[2]]);
+	if (spoken.length) {
+		q.languages = [...new Set(spoken.map((w) => LANGUAGE_WORDS[w]))];
+		const drop = new Set(spoken.flatMap((w) => (COUNTRY_WORDS[w] ? [COUNTRY_WORDS[w]] : [])));
+		const kept = countries.filter((c) => !drop.has(c));
+		if (kept.length) q.countries = kept;
+	} else if (prev.languages?.length && !genres.length) q.languages = prev.languages;
+	if (!spoken.length) {
+		if (countries.length) q.countries = countries;
+		else if (prev.countries?.length && !genres.length) q.countries = prev.countries;
+	}
 	const mins = t.match(
 		/ (?:under|below|less than|shorter than|within|at most|max|maximum) (\d{2,3}) ?(?:min|mins|minutes)? /
 	);
 	const hours = t.match(
-		/ (?:under|below|less than|shorter than|within|at most|max) (\d(?: \d)?) ?(?:hour|hours|hr|hrs) /
+		/ (?:under|below|less than|shorter than|within|at most|max) (\d(?: \d)?|one|two|three|four) ?(?:hour|hours|hr|hrs) /
 	);
 	if (mins) q.maxRuntime = Number(mins[1]);
-	else if (hours) q.maxRuntime = Math.round(Number(hours[1].replace(' ', '.')) * 60);
-	else if (prev.maxRuntime && !genres.length) q.maxRuntime = prev.maxRuntime;
-	const decade = t.match(/ ((?:19|20)\d\d)s /);
+	else if (hours) {
+		const n = NUMBER_WORDS.indexOf(hours[1]);
+		q.maxRuntime = Math.round((n >= 0 ? n + 1 : Number(hours[1].replace(' ', '.'))) * 60);
+	} else if (prev.maxRuntime && !genres.length) q.maxRuntime = prev.maxRuntime;
+	const decade = t.match(/ ((?:19|20)\d\d)s /) ?? t.match(DECADE);
+	const oldEra = !decade && OLD_ERA.test(t);
 	if (decade) {
-		const y = Number(decade[1]);
+		// "1990s" is the year; "90s" is 1990 from 30 up and 2000 and later below it.
+		const two = decade[1].length === 2 ? Number(decade[1]) : null;
+		const y = decade[1].length === 4 ? Number(decade[1]) : two! >= 30 ? 1900 + two! : 2000 + two!;
 		q.after = y - 1;
 		q.before = y + 10;
+	} else if (oldEra) {
+		q.before = 1990;
+		q.after = null;
 	} else if (prev.lastYears?.length) {
 		if (OLDER.some(has)) {
 			q.before = Math.min(...prev.lastYears);

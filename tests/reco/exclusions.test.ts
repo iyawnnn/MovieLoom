@@ -94,3 +94,31 @@ describe('follow-ups, counts and the client-supplied intent', () => {
 		]);
 	});
 });
+
+describe('era, length and language words', () => {
+	it('reads "90s", "the 80s" and "90\'s" as decades', () => {
+		expect(parseQuery('90s comedies')).toMatchObject({ after: 1989, before: 2000 });
+		expect(parseQuery('scary movies from the 80s')).toMatchObject({ after: 1979, before: 1990 });
+		expect(parseQuery("movies from the 90's")).toMatchObject({ after: 1989, before: 2000 });
+		expect(parseQuery('2000s action')).toMatchObject({ after: 1999, before: 2010 });
+	});
+	it('reads number words for hours', () => {
+		expect(parseQuery('action movies under two hours').maxRuntime).toBe(120);
+		expect(parseQuery('under 2 hours').maxRuntime).toBe(120);
+	});
+	it('reads "old" and "classic" as an era only when they describe what is wanted', () => {
+		expect(parseQuery('old romantic comedies').before).toBe(1990);
+		expect(parseQuery('classic horror films').before).toBe(1990);
+		expect(parseQuery('Old').before).toBeNull();
+		expect(parseQuery('movies like Old').before).toBeNull();
+	});
+	it('keeps a spoken language apart from a country', () => {
+		const f = parseQuery('Spanish language thrillers');
+		expect(f.languages).toEqual(['Spanish']);
+		expect(f.countries).toBeUndefined();
+		expect(parseQuery('Spanish thrillers').countries).toEqual(['Spain']);
+		expect(sanitizeFilter({ languages: ['Spanish', "x'; drop"] })).toEqual({
+			languages: ['Spanish']
+		});
+	});
+});

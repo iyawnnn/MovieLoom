@@ -1,0 +1,809 @@
+{
+	"label": "after",
+	"passed": 53,
+	"total": 53,
+	"results": [
+		{
+			"id": 1,
+			"group": "exclusion",
+			"turns": ["horror movies without ghosts, demons, or supernatural elements"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Saw IV (2007)",
+				"Saw V (2008)",
+				"Friday the 13th Part III (1982)",
+				"Saw VI (2009)",
+				"Dead Calm (1989)",
+				"Hostel: Part II (2007)"
+			],
+			"notes": []
+		},
+		{
+			"id": 2,
+			"group": "exclusion",
+			"turns": ["I want a scary movie but nothing supernatural"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Saw IV (2007)",
+				"Saw V (2008)",
+				"Friday the 13th Part III (1982)",
+				"Saw VI (2009)",
+				"Dead Calm (1989)",
+				"Hostel: Part II (2007)"
+			],
+			"notes": []
+		},
+		{
+			"id": 3,
+			"group": "exclusion",
+			"turns": ["horror without ghosts"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Saw IV (2007)",
+				"Saw V (2008)",
+				"Friday the 13th Part III (1982)",
+				"Saw VI (2009)",
+				"Dead Calm (1989)",
+				"Hostel: Part II (2007)"
+			],
+			"notes": []
+		},
+		{
+			"id": 4,
+			"group": "exclusion",
+			"turns": ["horror movies but no zombies or vampires"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Saw IV (2007)",
+				"Saw V (2008)",
+				"Friday the 13th Part III (1982)",
+				"Saw VI (2009)",
+				"Dead Calm (1989)",
+				"Hostel: Part II (2007)"
+			],
+			"notes": []
+		},
+		{
+			"id": 5,
+			"group": "exclusion",
+			"turns": ["action movies but not superhero ones"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Dune (1984)",
+				"Dawn of the Planet of the Apes (2014)",
+				"F9 (2021)",
+				"Transformers: The Last Knight (2017)",
+				"Fast X (2023)",
+				"பாகுபலி (2015)"
+			],
+			"notes": []
+		},
+		{
+			"id": 6,
+			"group": "exclusion",
+			"turns": ["comedies with no romance"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Hangover (2009)",
+				"The Reluctant Dragon (1941)",
+				"The Dictator (2012)",
+				"The Secret Life of Pets 2 (2019)",
+				"La grande bellezza (2013)",
+				"Legally Blonde (2001)"
+			],
+			"notes": []
+		},
+		{
+			"id": 7,
+			"group": "exclusion",
+			"turns": ["Christopher Nolan movies excluding Batman"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Interstellar (2014)",
+				"Inception (2010)",
+				"Oppenheimer (2023)",
+				"The Prestige (2006)",
+				"Memento (2000)",
+				"The Odyssey (2026)"
+			],
+			"notes": []
+		},
+		{
+			"id": 8,
+			"group": "exclusion",
+			"turns": ["family movies that are not animated"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Wonder (2017)",
+				"万引き家族 (2018)",
+				"Festen (1998)",
+				"Cheaper by the Dozen 2 (2005)",
+				"Secrets & Lies (1996)",
+				"Fjord (2026)"
+			],
+			"notes": []
+		},
+		{
+			"id": 9,
+			"group": "exclusion",
+			"turns": ["thrillers without violence"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Flight (2012)",
+				"Nóż w wodzie (1962)",
+				"It Was Just an Accident (2025)",
+				"The Beguiled (2017)",
+				"Dead Calm (1989)",
+				"The Passenger (1975)"
+			],
+			"notes": []
+		},
+		{
+			"id": 10,
+			"group": "similar",
+			"turns": ["movies like Shutter Island with psychological twists"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Lost Highway (1997)",
+				"Taxi Driver (1976)",
+				"Nightmare Alley (2021)",
+				"Cape Fear (1962)",
+				"Split (2016)",
+				"Cape Fear (1991)"
+			],
+			"notes": []
+		},
+		{
+			"id": 11,
+			"group": "similar",
+			"turns": ["movies like Coherence"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Ex Machina (2014)",
+				"Split (2016)",
+				"Solaris (2002)",
+				"Alphaville, une étrange aventure de Lemmy Caution (1965)",
+				"Joker (2019)",
+				"Dark City (1998)"
+			],
+			"notes": []
+		},
+		{
+			"id": 12,
+			"group": "similar",
+			"turns": ["something like Interstellar but more about space exploration"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Prometheus (2012)",
+				"District 9 (2009)",
+				"Dune: Part Two (2024)",
+				"Gattaca (1997)",
+				"Terminator Genisys (2015)",
+				"The Flash (2023)"
+			],
+			"notes": []
+		},
+		{
+			"id": 13,
+			"group": "similar",
+			"turns": ["movies like Inception"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Now You See Me 2 (2016)",
+				"Heat (1995)",
+				"Reservoir Dogs (1992)",
+				"Public Enemies (2009)",
+				"Ocean's Eleven (2001)",
+				"High Crimes (2002)"
+			],
+			"notes": []
+		},
+		{
+			"id": 14,
+			"group": "similar",
+			"turns": ["movies like Parasite"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Relatos salvajes (2014)",
+				"One Battle After Another (2025)",
+				"Promising Young Woman (2020)",
+				"Raising Arizona (1987)",
+				"Burn After Reading (2008)",
+				"Three Billboards Outside Ebbing, Missouri (2017)"
+			],
+			"notes": []
+		},
+		{
+			"id": 15,
+			"group": "similar",
+			"turns": ["something like The Notebook"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Good Will Hunting (1997)",
+				"Splendor in the Grass (1961)",
+				"Mona Lisa Smile (2003)",
+				"कुछ कुछ होता है (1998)",
+				"A Walk to Remember (2002)",
+				"मोहब्बतें (2000)"
+			],
+			"notes": []
+		},
+		{
+			"id": 16,
+			"group": "filters",
+			"turns": ["old romantic comedies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"You Can't Take It With You (1938)",
+				"Coming to America (1988)",
+				"Ninotchka (1939)",
+				"Moonstruck (1987)",
+				"A Countess from Hong Kong (1967)",
+				"Pillow Talk (1959)"
+			],
+			"notes": []
+		},
+		{
+			"id": 17,
+			"group": "filters",
+			"turns": ["Filipino romantic comedies, gusto ko yung kilig"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Noy (2010)",
+				"That Thing Called Tadhana (2014)",
+				"Saving Sally (2016)",
+				"Kita Kita (2017)",
+				"A Very Special Love (2008)",
+				"My Future You (2024)"
+			],
+			"notes": []
+		},
+		{
+			"id": 18,
+			"group": "filters",
+			"turns": ["Korean thriller movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"버닝 (2018)",
+				"기생충 (2019)",
+				"올드보이 (2003)",
+				"부산행 (2016)",
+				"설국열차 (2013)"
+			],
+			"notes": []
+		},
+		{
+			"id": 19,
+			"group": "filters",
+			"turns": ["90s comedies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"There's Something About Mary (1998)",
+				"Bean (1997)",
+				"My Best Friend's Wedding (1997)",
+				"Ace Ventura: When Nature Calls (1995)",
+				"Happy Gilmore (1996)",
+				"Green Card (1990)"
+			],
+			"notes": []
+		},
+		{
+			"id": 20,
+			"group": "filters",
+			"turns": ["short sci-fi movies under 100 minutes"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Battle for Terra (2007)",
+				"Ratchet & Clank (2016)",
+				"Superman IV (1987)",
+				"Dr. Jekyll and Mr. Hyde (1931)",
+				"The Nutty Professor (1996)",
+				"Escape from the Planet of the Apes (1971)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 21,
+			"group": "filters",
+			"turns": ["action movies under two hours"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Zoolander (2001)",
+				"Tron: Ares (2025)",
+				"Zoolander 2 (2016)",
+				"The Naked Gun (2025)",
+				"Battle for Terra (2007)",
+				"Saving Sally (2016)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 22,
+			"group": "filters",
+			"turns": ["Filipino horror movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Kisapmata (1981)",
+				"Of the Flesh (1983)",
+				"Nasaan Ka Man (2005)",
+				"Feng Shui (2004)",
+				"Zombadings 1: Patayin sa Shokot si Remington (2011)",
+				"Mallari (null)"
+			],
+			"notes": []
+		},
+		{
+			"id": 23,
+			"group": "filters",
+			"turns": ["Japanese animated movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Animatrix (2003)",
+				"Paddington in Peru (2024)",
+				"アキラ (1988)",
+				"千と千尋の神隠し (2001)",
+				"Sonic the Hedgehog 3 (2024)",
+				"Pokémon: Detective Pikachu (2019)"
+			],
+			"notes": []
+		},
+		{
+			"id": 24,
+			"group": "filters",
+			"turns": ["French dramas"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"La Grande Illusion (1937)",
+				"Belle de jour (1967)",
+				"Vivre sa vie (1962)",
+				"This Is My Country (1984)",
+				"Le Guépard (1963)",
+				"Le notti di Cabiria (1957)"
+			],
+			"notes": []
+		},
+		{
+			"id": 25,
+			"group": "filters",
+			"turns": ["Spanish language thrillers"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Passenger (1975)",
+				"La piel que habito (2011)",
+				"The Cold Light of Day (2012)",
+				"2 Fast 2 Furious (2003)",
+				"The Impossible (2012)",
+				"Assassins (1995)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 26,
+			"group": "people",
+			"turns": ["movies directed by Quentin Tarantino"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Pulp Fiction (1994)",
+				"Inglourious Basterds (2009)",
+				"Django Unchained (2012)",
+				"Reservoir Dogs (1992)",
+				"Once Upon a Time in Hollywood (2019)",
+				"Sin City (2005)"
+			],
+			"notes": []
+		},
+		{
+			"id": 27,
+			"group": "people",
+			"turns": ["Tom Hanks movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Forrest Gump (1994)",
+				"Saving Private Ryan (1998)",
+				"The Green Mile (1999)",
+				"Catch Me If You Can (2002)",
+				"The Da Vinci Code (2006)",
+				"Cast Away (2000)"
+			],
+			"notes": []
+		},
+		{
+			"id": 28,
+			"group": "people",
+			"turns": ["Bong Joon-ho films"],
+			"pass": true,
+			"failures": [],
+			"last": ["기생충 (2019)", "설국열차 (2013)", "Okja (2017)"],
+			"notes": []
+		},
+		{
+			"id": 29,
+			"group": "people",
+			"turns": ["Kathryn Bigelow war movies"],
+			"pass": true,
+			"failures": [],
+			"last": ["The Hurt Locker (2008)", "Zero Dark Thirty (2012)"],
+			"notes": []
+		},
+		{
+			"id": 30,
+			"group": "language",
+			"turns": ["gusto ko ng nakakaiyak na pelikula"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Kramer vs. Kramer (1979)",
+				"Babel (2006)",
+				"How Green Was My Valley (1941)",
+				"La strada (1954)",
+				"Room (2015)",
+				"A Streetcar Named Desire (1951)"
+			],
+			"notes": []
+		},
+		{
+			"id": 31,
+			"group": "language",
+			"turns": ["horor movis na pinoy"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Kisapmata (1981)",
+				"Of the Flesh (1983)",
+				"Nasaan Ka Man (2005)",
+				"Feng Shui (2004)",
+				"Zombadings 1: Patayin sa Shokot si Remington (2011)",
+				"Mallari (null)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 32,
+			"group": "language",
+			"turns": ["pelikulang pampamilya na masaya"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Wonder (2017)",
+				"万引き家族 (2018)",
+				"Festen (1998)",
+				"Cheaper by the Dozen 2 (2005)",
+				"Secrets & Lies (1996)",
+				"Fjord (2026)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 33,
+			"group": "language",
+			"turns": ["scarry movies from the 80s"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Friday the 13th Part III (1982)",
+				"Dead Calm (1989)",
+				"Kisapmata (1981)",
+				"Of the Flesh (1983)",
+				"Friday the 13th Part 2 (1981)",
+				"Hellraiser (1987)"
+			],
+			"notes": []
+		},
+		{
+			"id": 34,
+			"group": "franchise",
+			"turns": ["Marvel Cinematic Universe movies in release order"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Iron Man (2008)",
+				"The Incredible Hulk (2008)",
+				"Iron Man 2 (2010)",
+				"Thor (2011)",
+				"Captain America: The First Avenger (2011)",
+				"The Avengers (2012)"
+			],
+			"notes": []
+		},
+		{
+			"id": 35,
+			"group": "franchise",
+			"turns": ["X-Men movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"X-Men (2000)",
+				"X2 (2003)",
+				"X-Men: The Last Stand (2006)",
+				"X-Men Origins: Wolverine (2009)",
+				"X-Men: First Class (2011)",
+				"The Wolverine (2013)"
+			],
+			"notes": []
+		},
+		{
+			"id": 36,
+			"group": "franchise",
+			"turns": ["Star Wars movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Star Wars (1977)",
+				"Star Wars: Episode V (1980)",
+				"Star Wars Episode VI: Return of the Jedi (1983)",
+				"Star Wars Episode I: The Phantom Menace (1999)",
+				"Star Wars: Episode II – Attack of the Clones (2002)",
+				"스타워즈 에피소드 3: 시스의 복수 (2005)"
+			],
+			"notes": []
+		},
+		{
+			"id": 37,
+			"group": "franchise",
+			"turns": ["Fast and Furious movies in order"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Fast and the Furious (2001)",
+				"2 Fast 2 Furious (2003)",
+				"The Fast and the Furious: Tokyo Drift (2006)",
+				"Fast & Furious (2009)",
+				"Fast Five (2011)",
+				"Fast & Furious 6 (2013)"
+			],
+			"notes": []
+		},
+		{
+			"id": 38,
+			"group": "follow-up",
+			"turns": ["horror movies", "more"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Slender Man (2018)",
+				"Hostel: Part II (2007)",
+				"A Quiet Place: Day One (2024)",
+				"Kisapmata (1981)",
+				"Of the Flesh (1983)"
+			],
+			"notes": []
+		},
+		{
+			"id": 39,
+			"group": "follow-up",
+			"turns": ["comedy movies", "give me five more"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Yes Man (2008)",
+				"The Secret Life of Pets 2 (2019)",
+				"You Can't Take It With You (1938)",
+				"La grande bellezza (2013)",
+				"Hitch (2005)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 40,
+			"group": "follow-up",
+			"turns": ["action movies from the 90s", "something newer"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Dawn of the Planet of the Apes (2014)",
+				"F9 (2021)",
+				"Transformers: The Last Knight (2017)",
+				"Fast X (2023)",
+				"பாகுபலி (2015)",
+				"RRR (2022)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 41,
+			"group": "follow-up",
+			"turns": ["horror movies", "less scary"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Conclave (2024)",
+				"Blowup (1966)",
+				"The Cable Guy (1996)",
+				"The Net (1995)",
+				"Flightplan (2005)",
+				"The Commuter (2018)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 42,
+			"group": "follow-up",
+			"turns": ["horror movies", "only Filipino movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Kisapmata (1981)",
+				"Of the Flesh (1983)",
+				"Nasaan Ka Man (2005)",
+				"Feng Shui (2004)",
+				"Zombadings 1: Patayin sa Shokot si Remington (2011)",
+				"Mallari (null)"
+			],
+			"notes": []
+		},
+		{
+			"id": 43,
+			"group": "follow-up",
+			"turns": ["movies like Inception", "similar but shorter"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Toy Story (1995)",
+				"12 Angry Men (1957)",
+				"Gravity (2013)",
+				"Peter Pan (1953)",
+				"Saludos Amigos (1942)",
+				"Dr. Strangelove (1964)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 44,
+			"group": "follow-up",
+			"turns": ["surprise me", "surprise me"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Frequency (2000)",
+				"2 Fast 2 Furious (2003)",
+				"Reality Bites (1994)",
+				"Krótki film o zabijaniu (1988)",
+				"Lincoln (2012)",
+				"Point Break (1991)"
+			],
+			"notes": []
+		},
+		{
+			"id": 45,
+			"group": "follow-up",
+			"turns": ["horror without ghosts or demons", "let's discuss a different movie", "comedies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"An American in Paris (1951)",
+				"The Hangover (2009)",
+				"Anora (2024)",
+				"The Reluctant Dragon (1941)",
+				"50 First Dates (2004)",
+				"The Dictator (2012)"
+			],
+			"notes": []
+		},
+		{
+			"id": 46,
+			"group": "follow-up",
+			"turns": ["horror without ghosts", "actually show me comedies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"An American in Paris (1951)",
+				"The Hangover (2009)",
+				"Anora (2024)",
+				"The Reluctant Dragon (1941)",
+				"50 First Dates (2004)",
+				"The Dictator (2012)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 47,
+			"group": "follow-up",
+			"turns": ["thrillers", "exclude movies I already watched"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Aus dem Nichts (2017)",
+				"Dead Calm (1989)",
+				"Did You Hear About the Morgans? (2009)",
+				"The Passenger (1975)",
+				"Fjord (2026)",
+				"Birdshot (2017)"
+			],
+			"notes": ["unmatched", "watched_signin"]
+		},
+		{
+			"id": 48,
+			"group": "follow-up",
+			"turns": ["Filipino horror", "more", "more"],
+			"pass": true,
+			"failures": [],
+			"last": [],
+			"notes": []
+		},
+		{
+			"id": 49,
+			"group": "follow-up",
+			"turns": ["horror without ghosts or demons", "more"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"A Quiet Place: Day One (2024)",
+				"Kisapmata (1981)",
+				"Of the Flesh (1983)",
+				"Nasaan Ka Man (2005)",
+				"Mallari (null)"
+			],
+			"notes": []
+		},
+		{
+			"id": 50,
+			"group": "titles",
+			"turns": ["movies like Shuter Ilend"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Departed (2006)",
+				"Heat (1995)",
+				"Frenzy (1972)",
+				"No Country for Old Men (2007)",
+				"Lost Highway (1997)",
+				"Taxi Driver (1976)"
+			],
+			"notes": ["corrected"]
+		},
+		{
+			"id": 51,
+			"group": "titles",
+			"turns": ["movies like Zxqv Blorp Chronicles"],
+			"pass": true,
+			"failures": [],
+			"last": [],
+			"notes": []
+		},
+		{
+			"id": 52,
+			"group": "mature",
+			"turns": ["movies directed by Quentin Tarantino"],
+			"pass": true,
+			"failures": [],
+			"last": [],
+			"notes": ["hidden_mature"]
+		},
+		{
+			"id": 53,
+			"group": "mature",
+			"turns": ["Kathryn Bigelow war movies"],
+			"pass": true,
+			"failures": [],
+			"last": [],
+			"notes": ["hidden_mature"]
+		}
+	]
+}

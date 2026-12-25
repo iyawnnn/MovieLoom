@@ -1,0 +1,866 @@
+{
+	"label": "before",
+	"passed": 26,
+	"total": 53,
+	"results": [
+		{
+			"id": 1,
+			"group": "exclusion",
+			"turns": ["horror movies without ghosts, demons, or supernatural elements"],
+			"pass": false,
+			"failures": [
+				"Scary Movie 2 (2001): ruled out by the request",
+				"The Black Phone (2021): ruled out by the request",
+				"Insidious: The Last Key (2018): ruled out by the request",
+				"Annabelle Comes Home (2019): ruled out by the request",
+				"Poltergeist (1982): ruled out by the request",
+				"リング (1998): ruled out by the request"
+			],
+			"last": [
+				"Scary Movie 2 (2001)",
+				"The Black Phone (2021)",
+				"Insidious: The Last Key (2018)",
+				"Annabelle Comes Home (2019)",
+				"Poltergeist (1982)",
+				"リング (1998)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 2,
+			"group": "exclusion",
+			"turns": ["I want a scary movie but nothing supernatural"],
+			"pass": false,
+			"failures": [
+				"Scary Movie (2000): ruled out by the request",
+				"Scary Movie 2 (2001): ruled out by the request",
+				"Scary Movie 3 (2003): ruled out by the request"
+			],
+			"last": [
+				"Scary Movie (2000)",
+				"Scary Movie 2 (2001)",
+				"Scary Movie 3 (2003)",
+				"Scary Movie 4 (2006)",
+				"Scary Movie 5 (2013)"
+			],
+			"notes": []
+		},
+		{
+			"id": 3,
+			"group": "exclusion",
+			"turns": ["horror without ghosts"],
+			"pass": false,
+			"failures": [
+				"Scary Movie 2 (2001): ruled out by the request",
+				"The Black Phone (2021): ruled out by the request",
+				"Insidious: The Last Key (2018): ruled out by the request",
+				"Annabelle Comes Home (2019): ruled out by the request",
+				"Poltergeist (1982): ruled out by the request",
+				"リング (1998): ruled out by the request"
+			],
+			"last": [
+				"Scary Movie 2 (2001)",
+				"The Black Phone (2021)",
+				"Insidious: The Last Key (2018)",
+				"Annabelle Comes Home (2019)",
+				"Poltergeist (1982)",
+				"リング (1998)"
+			],
+			"notes": []
+		},
+		{
+			"id": 4,
+			"group": "exclusion",
+			"turns": ["horror movies but no zombies or vampires"],
+			"pass": false,
+			"failures": [
+				"Dracula (1931): ruled out by the request",
+				"Shadow of the Vampire (2000): ruled out by the request",
+				"Dracula: Dead and Loving It (1995): ruled out by the request",
+				"Nosferatu – Eine Symphonie des Grauens (1922): ruled out by the request",
+				"Nosferatu (2024): ruled out by the request",
+				"I Am Legend (2007): ruled out by the request"
+			],
+			"last": [
+				"Dracula (1931)",
+				"Shadow of the Vampire (2000)",
+				"Dracula: Dead and Loving It (1995)",
+				"Nosferatu – Eine Symphonie des Grauens (1922)",
+				"Nosferatu (2024)",
+				"I Am Legend (2007)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 5,
+			"group": "exclusion",
+			"turns": ["action movies but not superhero ones"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Dune (1984)",
+				"F9 (2021)",
+				"Transformers: The Last Knight (2017)",
+				"Fast X (2023)",
+				"பாகுபலி (2015)",
+				"RRR (2022)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 6,
+			"group": "exclusion",
+			"turns": ["comedies with no romance"],
+			"pass": false,
+			"failures": [
+				"The Godfather (1972): not a comedy",
+				"Avatar (2009): not a comedy",
+				"The Matrix (1999): not a comedy",
+				"千と千尋の神隠し (2001): not a comedy",
+				"Gladiator (2000): not a comedy"
+			],
+			"last": [
+				"The Godfather (1972)",
+				"Avatar (2009)",
+				"Toy Story (1995)",
+				"The Matrix (1999)",
+				"千と千尋の神隠し (2001)",
+				"Gladiator (2000)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 7,
+			"group": "exclusion",
+			"turns": ["Christopher Nolan movies excluding Batman"],
+			"pass": false,
+			"failures": [
+				"Batman (1989): not by Nolan",
+				"Batman Returns (1992): not by Nolan",
+				"Batman Forever (1995): not by Nolan",
+				"Batman & Robin (1997): not by Nolan",
+				"Batman: should not be offered",
+				"Batman Returns: should not be offered",
+				"Batman Forever: should not be offered",
+				"Batman & Robin: should not be offered"
+			],
+			"last": [
+				"Batman (1989)",
+				"Batman Returns (1992)",
+				"Batman Forever (1995)",
+				"Batman & Robin (1997)"
+			],
+			"notes": []
+		},
+		{
+			"id": 8,
+			"group": "exclusion",
+			"turns": ["family movies that are not animated"],
+			"pass": false,
+			"failures": [
+				"Charlotte's Web (2006): animated",
+				"Smurfs: The Lost Village (2017): animated",
+				"Planes: Fire & Rescue (2014): animated"
+			],
+			"last": [
+				"Harry Potter and the Order of the Phoenix (2007)",
+				"Charlotte's Web (2006)",
+				"Mary Poppins Returns (2018)",
+				"Hachi: A Dog's Tale (2009)",
+				"Smurfs: The Lost Village (2017)",
+				"Planes: Fire & Rescue (2014)"
+			],
+			"notes": []
+		},
+		{
+			"id": 9,
+			"group": "exclusion",
+			"turns": ["thrillers without violence"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Absolute Power (1997)",
+				"Dead Calm (1989)",
+				"Nasaan Ka Man (2005)",
+				"Seklusyon (2016)",
+				"Venom (2018)",
+				"The Fast and the Furious: Tokyo Drift (2006)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 10,
+			"group": "similar",
+			"turns": ["movies like Shutter Island with psychological twists"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Departed (2006)",
+				"Heat (1995)",
+				"Frenzy (1972)",
+				"No Country for Old Men (2007)",
+				"Lost Highway (1997)",
+				"Taxi Driver (1976)"
+			],
+			"notes": []
+		},
+		{
+			"id": 11,
+			"group": "similar",
+			"turns": ["movies like Coherence"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Ex Machina (2014)",
+				"Split (2016)",
+				"Solaris (2002)",
+				"Alphaville, une étrange aventure de Lemmy Caution (1965)",
+				"Joker (2019)",
+				"Dark City (1998)"
+			],
+			"notes": []
+		},
+		{
+			"id": 12,
+			"group": "similar",
+			"turns": ["something like Interstellar but more about space exploration"],
+			"pass": false,
+			"failures": ["fewer than half are about space"],
+			"last": [
+				"Terminator Genisys (2015)",
+				"Tenet (2020)",
+				"X-Men: Days of Future Past (2014)",
+				"Terminator 2 (1991)",
+				"Terminator 3: Rise of the Machines (2003)",
+				"The Terminator (1984)"
+			],
+			"notes": []
+		},
+		{
+			"id": 13,
+			"group": "similar",
+			"turns": ["movies like Inception"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Now You See Me 2 (2016)",
+				"Heat (1995)",
+				"Reservoir Dogs (1992)",
+				"Public Enemies (2009)",
+				"Ocean's Eleven (2001)",
+				"High Crimes (2002)"
+			],
+			"notes": []
+		},
+		{
+			"id": 14,
+			"group": "similar",
+			"turns": ["movies like Parasite"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Relatos salvajes (2014)",
+				"One Battle After Another (2025)",
+				"Promising Young Woman (2020)",
+				"Raising Arizona (1987)",
+				"Burn After Reading (2008)",
+				"Three Billboards Outside Ebbing, Missouri (2017)"
+			],
+			"notes": []
+		},
+		{
+			"id": 15,
+			"group": "similar",
+			"turns": ["something like The Notebook"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Good Will Hunting (1997)",
+				"Splendor in the Grass (1961)",
+				"Mona Lisa Smile (2003)",
+				"कुछ कुछ होता है (1998)",
+				"A Walk to Remember (2002)",
+				"मोहब्बतें (2000)"
+			],
+			"notes": []
+		},
+		{
+			"id": 16,
+			"group": "filters",
+			"turns": ["old romantic comedies"],
+			"pass": false,
+			"failures": [
+				"50 First Dates (2004): not old",
+				"Yes Man (2008): not old",
+				"Hitch (2005): not old",
+				"My Big Fat Greek Wedding (2002): not old",
+				"Marty (1955): not a romance or comedy"
+			],
+			"last": [
+				"50 First Dates (2004)",
+				"Yes Man (2008)",
+				"Marty (1955)",
+				"You Can't Take It With You (1938)",
+				"Hitch (2005)",
+				"My Big Fat Greek Wedding (2002)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 17,
+			"group": "filters",
+			"turns": ["Filipino romantic comedies, gusto ko yung kilig"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Donsol (2006)",
+				"Noy (2010)",
+				"That Thing Called Tadhana (2014)",
+				"Saving Sally (2016)",
+				"Kita Kita (2017)",
+				"A Very Special Love (2008)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 18,
+			"group": "filters",
+			"turns": ["Korean thriller movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"버닝 (2018)",
+				"기생충 (2019)",
+				"올드보이 (2003)",
+				"부산행 (2016)",
+				"설국열차 (2013)"
+			],
+			"notes": []
+		},
+		{
+			"id": 19,
+			"group": "filters",
+			"turns": ["90s comedies"],
+			"pass": false,
+			"failures": ["only 0 picks (need 3)"],
+			"last": [],
+			"notes": []
+		},
+		{
+			"id": 20,
+			"group": "filters",
+			"turns": ["short sci-fi movies under 100 minutes"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Battle for Terra (2007)",
+				"Ratchet & Clank (2016)",
+				"Superman IV (1987)",
+				"Dr. Jekyll and Mr. Hyde (1931)",
+				"The Nutty Professor (1996)",
+				"Escape from the Planet of the Apes (1971)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 21,
+			"group": "filters",
+			"turns": ["action movies under two hours"],
+			"pass": false,
+			"failures": [
+				"Dune (1984): runtime over 120 or unknown",
+				"F9 (2021): runtime over 120 or unknown",
+				"Transformers: The Last Knight (2017): runtime over 120 or unknown",
+				"Fast X (2023): runtime over 120 or unknown",
+				"பாகுபலி (2015): runtime over 120 or unknown",
+				"RRR (2022): runtime over 120 or unknown"
+			],
+			"last": [
+				"Dune (1984)",
+				"F9 (2021)",
+				"Transformers: The Last Knight (2017)",
+				"Fast X (2023)",
+				"பாகுபலி (2015)",
+				"RRR (2022)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 22,
+			"group": "filters",
+			"turns": ["Filipino horror movies"],
+			"pass": false,
+			"failures": ["only 2 picks (need 3)"],
+			"last": ["Feng Shui (2004)", "Sukob (2006)"],
+			"notes": []
+		},
+		{
+			"id": 23,
+			"group": "filters",
+			"turns": ["Japanese animated movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Paddington in Peru (2024)",
+				"Sonic the Hedgehog 3 (2024)",
+				"Pokémon: Detective Pikachu (2019)"
+			],
+			"notes": []
+		},
+		{
+			"id": 24,
+			"group": "filters",
+			"turns": ["French dramas"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"La Grande Illusion (1937)",
+				"Belle de jour (1967)",
+				"Vivre sa vie (1962)",
+				"This Is My Country (1984)",
+				"Le Guépard (1963)",
+				"Le notti di Cabiria (1957)"
+			],
+			"notes": []
+		},
+		{
+			"id": 25,
+			"group": "filters",
+			"turns": ["Spanish language thrillers"],
+			"pass": false,
+			"failures": ["Buried (2010): not in Spanish", "The Machinist (2004): not in Spanish"],
+			"last": [
+				"La piel que habito (2011)",
+				"Buried (2010)",
+				"The Cold Light of Day (2012)",
+				"The Machinist (2004)",
+				"The Impossible (2012)",
+				"Relatos salvajes (2014)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 26,
+			"group": "people",
+			"turns": ["movies directed by Quentin Tarantino"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Pulp Fiction (1994)",
+				"Inglourious Basterds (2009)",
+				"Django Unchained (2012)",
+				"Reservoir Dogs (1992)",
+				"Once Upon a Time in Hollywood (2019)",
+				"Sin City (2005)"
+			],
+			"notes": []
+		},
+		{
+			"id": 27,
+			"group": "people",
+			"turns": ["Tom Hanks movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Forrest Gump (1994)",
+				"Saving Private Ryan (1998)",
+				"The Green Mile (1999)",
+				"Catch Me If You Can (2002)",
+				"The Da Vinci Code (2006)",
+				"Cast Away (2000)"
+			],
+			"notes": []
+		},
+		{
+			"id": 28,
+			"group": "people",
+			"turns": ["Bong Joon-ho films"],
+			"pass": true,
+			"failures": [],
+			"last": ["기생충 (2019)", "설국열차 (2013)", "Okja (2017)"],
+			"notes": []
+		},
+		{
+			"id": 29,
+			"group": "people",
+			"turns": ["Kathryn Bigelow war movies"],
+			"pass": true,
+			"failures": [],
+			"last": ["The Hurt Locker (2008)", "Zero Dark Thirty (2012)"],
+			"notes": []
+		},
+		{
+			"id": 30,
+			"group": "language",
+			"turns": ["gusto ko ng nakakaiyak na pelikula"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Kramer vs. Kramer (1979)",
+				"Babel (2006)",
+				"How Green Was My Valley (1941)",
+				"La strada (1954)",
+				"Room (2015)",
+				"A Streetcar Named Desire (1951)"
+			],
+			"notes": []
+		},
+		{
+			"id": 31,
+			"group": "language",
+			"turns": ["horor movis na pinoy"],
+			"pass": false,
+			"failures": ["only 2 picks (need 3)"],
+			"last": ["Feng Shui (2004)", "Sukob (2006)"],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 32,
+			"group": "language",
+			"turns": ["pelikulang pampamilya na masaya"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Harry Potter and the Order of the Phoenix (2007)",
+				"Charlotte's Web (2006)",
+				"Mary Poppins Returns (2018)",
+				"Hachi: A Dog's Tale (2009)",
+				"Smurfs: The Lost Village (2017)",
+				"Planes: Fire & Rescue (2014)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 33,
+			"group": "language",
+			"turns": ["scarry movies from the 80s"],
+			"pass": false,
+			"failures": [
+				"Annabelle (2014): not from the 80s",
+				"Saw VI (2009): not from the 80s",
+				"Slender Man (2018): not from the 80s",
+				"Hostel: Part II (2007): not from the 80s",
+				"A Quiet Place: Day One (2024): not from the 80s"
+			],
+			"last": [
+				"Annabelle (2014)",
+				"Friday the 13th Part III (1982)",
+				"Saw VI (2009)",
+				"Slender Man (2018)",
+				"Hostel: Part II (2007)",
+				"A Quiet Place: Day One (2024)"
+			],
+			"notes": []
+		},
+		{
+			"id": 34,
+			"group": "franchise",
+			"turns": ["Marvel Cinematic Universe movies in release order"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Iron Man (2008)",
+				"The Incredible Hulk (2008)",
+				"Iron Man 2 (2010)",
+				"Thor (2011)",
+				"Captain America: The First Avenger (2011)",
+				"The Avengers (2012)"
+			],
+			"notes": []
+		},
+		{
+			"id": 35,
+			"group": "franchise",
+			"turns": ["X-Men movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"X-Men (2000)",
+				"X2 (2003)",
+				"X-Men: The Last Stand (2006)",
+				"X-Men Origins: Wolverine (2009)",
+				"X-Men: First Class (2011)",
+				"The Wolverine (2013)"
+			],
+			"notes": []
+		},
+		{
+			"id": 36,
+			"group": "franchise",
+			"turns": ["Star Wars movies"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Star Wars (1977)",
+				"Star Wars: Episode V (1980)",
+				"Star Wars Episode VI: Return of the Jedi (1983)",
+				"Star Wars Episode I: The Phantom Menace (1999)",
+				"Star Wars: Episode II – Attack of the Clones (2002)",
+				"스타워즈 에피소드 3: 시스의 복수 (2005)"
+			],
+			"notes": []
+		},
+		{
+			"id": 37,
+			"group": "franchise",
+			"turns": ["Fast and Furious movies in order"],
+			"pass": false,
+			"failures": ["only 1 picks (need 3)"],
+			"last": ["The Fast and the Furious (2001)"],
+			"notes": []
+		},
+		{
+			"id": 38,
+			"group": "follow-up",
+			"turns": ["horror movies", "more"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Feng Shui (2004)",
+				"Sukob (2006)",
+				"Obsession (2025)",
+				"Saw III (2006)",
+				"The Addams Family (1991)",
+				"Final Destination 5 (2011)"
+			],
+			"notes": []
+		},
+		{
+			"id": 39,
+			"group": "follow-up",
+			"turns": ["comedy movies", "give me five more"],
+			"pass": false,
+			"failures": ["6 picks, asked for 5"],
+			"last": [
+				"You Can't Take It With You (1938)",
+				"La grande bellezza (2013)",
+				"Hitch (2005)",
+				"My Big Fat Greek Wedding (2002)",
+				"Meet the Fockers (2004)",
+				"There's Something About Mary (1998)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 40,
+			"group": "follow-up",
+			"turns": ["action movies from the 90s", "something newer"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"The Naked Gun (2025)",
+				"Avatar: Fire and Ash (2025)",
+				"Mission: Impossible – The Final Reckoning (2025)",
+				"F1 (2025)",
+				"Kingdom of the Planet of the Apes (2024)",
+				"The Beekeeper (2024)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 41,
+			"group": "follow-up",
+			"turns": ["horror movies", "less scary"],
+			"pass": false,
+			"failures": ["6 of 6 are still horror"],
+			"last": [
+				"Feng Shui (2004)",
+				"Sukob (2006)",
+				"Obsession (2025)",
+				"Saw III (2006)",
+				"The Addams Family (1991)",
+				"Final Destination 5 (2011)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 42,
+			"group": "follow-up",
+			"turns": ["horror movies", "only Filipino movies"],
+			"pass": false,
+			"failures": ["only 2 picks (need 3)"],
+			"last": ["Feng Shui (2004)", "Sukob (2006)"],
+			"notes": []
+		},
+		{
+			"id": 43,
+			"group": "follow-up",
+			"turns": ["movies like Inception", "similar but shorter"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"Toy Story (1995)",
+				"12 Angry Men (1957)",
+				"Gravity (2013)",
+				"Peter Pan (1953)",
+				"Saludos Amigos (1942)",
+				"Dr. Strangelove (1964)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 44,
+			"group": "follow-up",
+			"turns": ["surprise me", "surprise me"],
+			"pass": true,
+			"failures": [],
+			"last": [
+				"千と千尋の神隠し (2001)",
+				"Gladiator (2000)",
+				"Pulp Fiction (1994)",
+				"Casablanca (1942)",
+				"The Dark Knight (2008)",
+				"The Shawshank Redemption (1994)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 45,
+			"group": "follow-up",
+			"turns": ["horror without ghosts or demons", "let's discuss a different movie", "comedies"],
+			"pass": false,
+			"failures": [
+				"Titanic (1997): not a comedy",
+				"The Godfather (1972): not a comedy",
+				"Avatar (2009): not a comedy",
+				"The Matrix (1999): not a comedy"
+			],
+			"last": [
+				"Titanic (1997)",
+				"Forrest Gump (1994)",
+				"The Godfather (1972)",
+				"Avatar (2009)",
+				"Toy Story (1995)",
+				"The Matrix (1999)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 46,
+			"group": "follow-up",
+			"turns": ["horror without ghosts", "actually show me comedies"],
+			"pass": false,
+			"failures": [
+				"Insidious (2010): not a comedy",
+				"Sleepy Hollow (1999): not a comedy",
+				"The Shining (1980): not a comedy",
+				"The Lovely Bones (2009): not a comedy",
+				"A Nightmare on Elm Street (1984): not a comedy"
+			],
+			"last": [
+				"Insidious (2010)",
+				"Scary Movie 3 (2003)",
+				"Sleepy Hollow (1999)",
+				"The Shining (1980)",
+				"The Lovely Bones (2009)",
+				"A Nightmare on Elm Street (1984)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 47,
+			"group": "follow-up",
+			"turns": ["thrillers", "exclude movies I already watched"],
+			"pass": false,
+			"failures": ["a signed-out viewer is not told there is no watched log"],
+			"last": [
+				"Fast & Furious (2009)",
+				"The Expendables (2010)",
+				"Mission: Impossible – Rogue Nation (2015)",
+				"The Expendables 2 (2012)",
+				"Fast & Furious Presents (2019)",
+				"Le Transporteur (2002)"
+			],
+			"notes": ["unmatched"]
+		},
+		{
+			"id": 48,
+			"group": "follow-up",
+			"turns": ["Filipino horror", "more", "more"],
+			"pass": false,
+			"failures": [
+				"Titanic (1997): not Filipino",
+				"Forrest Gump (1994): not Filipino",
+				"The Godfather (1972): not Filipino",
+				"Avatar (2009): not Filipino",
+				"Toy Story (1995): not Filipino",
+				"The Matrix (1999): not Filipino"
+			],
+			"last": [
+				"Titanic (1997)",
+				"Forrest Gump (1994)",
+				"The Godfather (1972)",
+				"Avatar (2009)",
+				"Toy Story (1995)",
+				"The Matrix (1999)"
+			],
+			"notes": []
+		},
+		{
+			"id": 49,
+			"group": "follow-up",
+			"turns": ["horror without ghosts or demons", "more"],
+			"pass": false,
+			"failures": [
+				"Insidious (2010): ruled out by the request",
+				"Scary Movie 3 (2003): ruled out by the request",
+				"Sleepy Hollow (1999): ruled out by the request",
+				"The Shining (1980): ruled out by the request",
+				"The Lovely Bones (2009): ruled out by the request",
+				"A Nightmare on Elm Street (1984): ruled out by the request"
+			],
+			"last": [
+				"Insidious (2010)",
+				"Scary Movie 3 (2003)",
+				"Sleepy Hollow (1999)",
+				"The Shining (1980)",
+				"The Lovely Bones (2009)",
+				"A Nightmare on Elm Street (1984)"
+			],
+			"notes": []
+		},
+		{
+			"id": 50,
+			"group": "titles",
+			"turns": ["movies like Shuter Ilend"],
+			"pass": false,
+			"failures": ["only 0 picks (need 3)"],
+			"last": [],
+			"notes": []
+		},
+		{
+			"id": 51,
+			"group": "titles",
+			"turns": ["movies like Zxqv Blorp Chronicles"],
+			"pass": true,
+			"failures": [],
+			"last": [],
+			"notes": []
+		},
+		{
+			"id": 52,
+			"group": "mature",
+			"turns": ["movies directed by Quentin Tarantino"],
+			"pass": false,
+			"failures": ["nothing shown and no offer to show hidden films"],
+			"last": [],
+			"notes": []
+		},
+		{
+			"id": 53,
+			"group": "mature",
+			"turns": ["Kathryn Bigelow war movies"],
+			"pass": false,
+			"failures": ["not her films, and no offer to show hidden ones"],
+			"last": [
+				"Tora! Tora! Tora! (1970)",
+				"Greyhound (2019)",
+				"The Bridge on the River Kwai (1957)",
+				"War Horse (2011)",
+				"La Grande Vadrouille (1966)",
+				"The Book Thief (2013)"
+			],
+			"notes": ["hidden_mature", "unmatched"]
+		}
+	]
+}
