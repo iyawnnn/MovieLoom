@@ -16,16 +16,18 @@ for (const { filmId, rating, sourceUrl } of JSON.parse(
 		throw new Error(`Invalid reviewed adult rating for ${filmId}`);
 	reviewedAdultRatings.set(filmId, `${rating}: ${sourceUrl}`);
 }
-const r = await assignTiers(db, { now: () => new Date(), dryRun, reviewedAdultRatings });
+const useLead = process.argv.includes('--lead');
+const r = await assignTiers(db, { now: () => new Date(), dryRun, reviewedAdultRatings, useLead });
 const brief = {
 	...r,
 	aToC: r.aToC.slice(0, 50),
 	aToB: r.aToB.slice(0, 50),
 	bToA: r.bToA.length,
+	bToASample: r.bToA.slice(0, 5),
 	heldC: r.heldC.slice(0, 50)
 };
 if (!dryRun) await recordRun(db, 'enrich:tiers', 'succeeded', brief);
-console.log(JSON.stringify({ dryRun, ...brief }));
+console.log(JSON.stringify({ dryRun, useLead, ...brief }));
 if (r.aToB.length)
 	console.log(`NOTE: ${r.aToB.length} film(s) moved from A to B (conflicting rating or evidence)`);
 if (r.heldC.length)

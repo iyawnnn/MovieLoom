@@ -1,3 +1,5 @@
+import { leadClears } from './lead';
+
 export type Tier = 'A' | 'B' | 'C';
 
 export interface TierInput {
@@ -20,6 +22,8 @@ export interface TierInput {
 	 * Like an award this says "not adult", never "for everyone": it cannot make a film visible by default.
 	 */
 	sitelinks?: number;
+	/** The film's Wikipedia lead, only when the caller opts in (enrich:tiers --lead). Never the sole reason for a film to be A by default. */
+	lead?: string | null;
 }
 
 /** About the top 1,900 of all films on Wikidata (2026-12). A data-derived bar, not a list of titles. */
@@ -103,5 +107,8 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 		// got in without canon (an award, a bare R/NR, no rating at all) is hidden from default shelves.
 		return { tier: 'A', mature: !(cert !== null && ALLOWED_CERT.has(cert)) };
 	}
+	// Opt-in (docs/TIERS.md section 8): an unrated film whose own lead describes an ordinary genre film with nothing
+	// sexual in it joins the Mature opt-in pool. Unrecognised ratings returned above; adult signals returned first.
+	if (leadClears(film.lead)) return { tier: 'A', mature: true };
 	return { tier: 'B', mature: false };
 }

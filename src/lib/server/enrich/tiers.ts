@@ -47,6 +47,8 @@ export async function assignTiers(
 		reviewedAdultRatings?: ReadonlyMap<string, string>;
 		/** Classify only these films (a film just imported on demand). Everything else is left exactly as it is. */
 		only?: string[];
+		/** Let a neutral unrated film into the opt-in Mature pool when its Wikipedia lead clears it (docs/TIERS.md section 8). */
+		useLead?: boolean;
 	}
 ): Promise<TierReport> {
 	const canon = new Map(
@@ -62,10 +64,12 @@ export async function assignTiers(
 			src: s.films.src,
 			tier: s.films.tier,
 			mature: s.films.mature,
-			evidence: s.filmEvidence
+			evidence: s.filmEvidence,
+			lead: s.filmText.lead
 		})
 		.from(s.films)
 		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
+		.leftJoin(s.filmText, eq(s.filmText.filmId, s.films.id))
 		.where(o.only ? inArray(s.films.id, o.only) : undefined);
 	const report: TierReport = {
 		distribution: { A: 0, B: 0, C: 0 },
@@ -99,7 +103,8 @@ export async function assignTiers(
 					? ((f.src as Src).sitelinks!.value as number)
 					: undefined,
 			distributors: [],
-			adultSignals: signals
+			adultSignals: signals,
+			...(o.useLead ? { lead: f.lead } : {})
 		};
 		const companies = ev ? [...ev.distributors, ...ev.producers] : [];
 		const c = canonCert(cert);
