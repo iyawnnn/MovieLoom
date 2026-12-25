@@ -198,6 +198,8 @@ describe('loaded franchise data', () => {
 		await addImage(db, 'Q1', 'poster');
 		await addImage(db, 'Q1', 'backdrop');
 		await addImage(db, 'Q3', 'poster'); // tier C: must never surface
+		await addImage(db, 'Q2', 'poster'); // Mature: the shared index never shows its art
+		await addImage(db, 'Q2', 'backdrop');
 		const [card] = await listFranchises(db);
 		expect(card.backdropUrl).toBe('/art/Q1/backdrop');
 		expect(card.posters.map((p) => p.title)).toEqual(['Alpha One']);

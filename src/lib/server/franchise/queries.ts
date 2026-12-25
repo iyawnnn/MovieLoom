@@ -39,7 +39,7 @@ export interface FranchiseCard {
 
 const POSTERS_SHOWN = 4;
 
-/** Artwork for every franchise in one query: member films in file order, tier C never. Data only, nothing named here. */
+/** Artwork for every franchise in one query: member films in file order, never tier C and never Mature (the index is shared, so it cannot know the viewer's setting). Data only, nothing named here. */
 async function franchiseArt(db: Db) {
 	const rows = await db
 		.select({
@@ -52,7 +52,7 @@ async function franchiseArt(db: Db) {
 		})
 		.from(franchiseEntries)
 		.innerJoin(films, eq(films.id, franchiseEntries.filmId))
-		.where(visible({ includeMature: true }, { allowB: true }))
+		.where(visible({ includeMature: false }, { allowB: true }))
 		.orderBy(asc(franchiseEntries.franchiseSlug), asc(franchiseEntries.position));
 	const art = new Map<string, Pick<FranchiseCard, 'backdropUrl' | 'posters'>>();
 	for (const r of rows) {
