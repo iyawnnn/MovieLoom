@@ -122,6 +122,38 @@ await t('NOISY', 12, {
 	keywords: ['vietnam war']
 });
 
+// Action films for the "less violent" rule: three that pass (PG, no violence tags), one that does not (R).
+// "Less violent" fixtures: three action films that pass (G/PG/PG-13, no violence tags) and one that does not (violence tags);
+// westerns have only two that pass, so the request falls back to the loose search and cannot be called verified.
+for (const [i, cert] of ['PG', 'PG-13', 'G', 'PG-13'].entries()) {
+	await addFilm(db, `ACT${i}`, {
+		titleOriginal: `Action ${i}`,
+		year: 2012 + i,
+		genres: ['action film']
+	});
+	await t(`ACT${i}`, 20 + i, {
+		voteAverage: 7,
+		voteCount: 3000 - i,
+		genres: ['Action'],
+		certification: cert,
+		keywords: i === 3 ? ['violence', 'fight'] : ['chase', 'heist']
+	});
+}
+for (const [i, cert] of ['PG', 'PG-13', 'PG-13'].entries()) {
+	await addFilm(db, `WES${i}`, {
+		titleOriginal: `Western ${i}`,
+		year: 2002 + i,
+		genres: ['western film']
+	});
+	await t(`WES${i}`, 30 + i, {
+		voteAverage: 7,
+		voteCount: 3000 - i,
+		genres: ['Western'],
+		certification: cert,
+		keywords: i === 2 ? ['violence', 'fight'] : ['horse', 'desert']
+	});
+}
+
 describe('toRating', () => {
 	it('names the provider and refuses a score with almost no votes', () => {
 		expect(toRating(7.24, 1200)).toEqual({ source: 'TMDB', score: 7.2, votes: 1200 });
@@ -215,5 +247,23 @@ describe('genres: TMDB decides once it has described a film', () => {
 	it('with TMDB off the labels are all there is, so the film is a horror film again', async () => {
 		const r = await retrieveCandidates(db, 'horror movies', {});
 		expect(r.candidates.map((c) => c.id)).toContain('NOISY');
+	});
+});
+
+describe('claims are made per film, and for the list only when every film passed', () => {
+	it('"less violent" is verified for a list of films that all passed, and each reason says why', async () => {
+		configureProviders({ tmdb: true });
+		const r = await retrieveCandidates(db, 'less violent action movies', {});
+		expect(r.candidates.map((c) => c.id).sort()).toEqual(['ACT0', 'ACT1', 'ACT2']);
+		expect(r.verified.milder).toBe(true);
+		expect(r.reasons.get('ACT0')).toMatch(/PG-13 or below with no violence-related tags/);
+	});
+	it('a film that does not pass is never described as milder, and the list is then unverified', async () => {
+		configureProviders({ tmdb: true });
+		const r = await retrieveCandidates(db, 'less violent westerns', {});
+		expect(r.candidates.map((c) => c.id)).toContain('WES2');
+		expect(r.reasons.get('WES2') ?? '').not.toMatch(/PG-13 or below/);
+		expect(r.reasons.get('WES0') ?? '').not.toMatch(/PG-13 or below/); // nothing is claimed on the loose path
+		expect(r.verified.milder).toBe(false);
 	});
 });

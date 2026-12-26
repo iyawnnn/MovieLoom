@@ -25,6 +25,7 @@ import {
 	CONCEPTS,
 	RELEASE,
 	TMDB_GENRE,
+	described,
 	milder,
 	notSupernatural,
 	tmdbGenreOr,
@@ -90,6 +91,8 @@ export interface Retrieved {
 	match: Match;
 	/** Fixed "why" text for picks chosen through an anchor ("Like X: ..."); the model cannot know it. */
 	reasons: Map<string, string>;
+	/** Claims about violence, the supernatural and twists that hold for EVERY film in the list (the only ones a reply may make). */
+	verified: { milder: boolean; noSupernatural: boolean; twist: boolean };
 	notes: Note[];
 	/** What this turn understood the request to be, to carry into the next one. */
 	intent: Filter;
@@ -1301,16 +1304,49 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		...(s.rating ? { rating: { score: s.rating.score, votes: s.rating.votes } } : {})
 	}));
 	// The line under each pick: what matched, from evidence, then the provider's score. The model never writes it.
-	for (const s of found.values())
+	// A claim is made for a film only if that film passes the rule: films also arrive through the franchise, person, title and
+	// "similar" paths, which do not apply the request's rules, so each id is checked against them here.
+	const wantMilder = !!f.milder && !o.looseMilder;
+	const wantConcepts = req.similar ? [] : (f.concepts ?? []).filter((c) => CONCEPTS[c]);
+	const wantNoSuper = !!f.excludeGenres?.includes('supernatural') && tmdbEnabled();
+	const passes = new Map<string, { milder: boolean; noSuper: boolean; concepts: string[] }>();
+	if (found.size && (wantMilder || wantNoSuper || wantConcepts.length)) {
+		const checked = await db
+			.select({
+				id: films.id,
+				milder: wantMilder ? sql<boolean>`${milder()}` : sql<boolean>`false`,
+				noSuper: wantNoSuper
+					? sql<boolean>`(${described} and ${notSupernatural()})`
+					: sql<boolean>`false`,
+				concepts: sql<string[]>`array_remove(array[${sql.join(
+					wantConcepts.map((c) => sql`case when ${CONCEPTS[c].has()} then ${c} end`),
+					sql`, `
+				)}]::text[], null)`
+			})
+			.from(films)
+			.where(inArray(films.id, [...found.keys()]));
+		for (const r of checked) passes.set(r.id, r);
+	}
+	for (const s of found.values()) {
+		const p = passes.get(s.id);
 		reasons.set(
 			s.id,
 			evidenceReason(s, {
 				basis: reasons.get(s.id),
-				concepts: req.similar ? [] : (f.concepts ?? []),
-				milder: !!f.milder && !o.looseMilder,
-				noSupernatural: !!f.excludeGenres?.includes('supernatural') && tmdbEnabled()
+				concepts: p?.concepts ?? [],
+				milder: !!p?.milder,
+				noSupernatural: !!p?.noSuper
 			})
 		);
+	}
+	// What may be said about the whole list (to the model, which writes one reply for all of it): only what every film passed.
+	const every = (pick: (p: { milder: boolean; noSuper: boolean; concepts: string[] }) => boolean) =>
+		found.size > 0 && [...found.keys()].every((id) => !!passes.get(id) && pick(passes.get(id)!));
+	const verified = {
+		milder: wantMilder && every((p) => p.milder),
+		noSupernatural: wantNoSuper && every((p) => p.noSuper),
+		twist: wantConcepts.includes('plot_twist') && every((p) => p.concepts.includes('plot_twist'))
+	};
 	const hit = (t: string) => t.length >= 2 && hasPhrase(req.query, t);
 	if (!match && structured && !req.similar) {
 		const words = unusedWords(extractExclusions(spoken).rest).filter((w) => !f.genres.includes(w));
@@ -1338,6 +1374,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		structured,
 		match,
 		reasons,
+		verified,
 		notes,
 		...(personal ? { personal } : {}),
 		...(strictWhere.length ? { strict: true } : {})

@@ -1,6 +1,5 @@
 // The companion turn as a plain function: the route is a thin wrapper, so tests inject the DB, the store and fetch.
 import { error } from '@sveltejs/kit';
-import { tmdbEnabled } from '#lib/server/providers.ts';
 import { askCompanion } from '#lib/server/ai/workers-ai.ts';
 import {
 	byteLength,
@@ -256,11 +255,7 @@ export async function handleCompanion(
 		structured,
 		match,
 		avoid: ruledOut,
-		verified: {
-			milder: !!intent?.milder && !retrieved?.notes.some((n) => n.kind === 'milder_unverified'),
-			noSupernatural: !!intent?.excludeGenres?.includes('supernatural') && tmdbEnabled(),
-			twist: !!intent?.concepts?.includes('plot_twist')
-		}
+		verified: retrieved?.verified
 	}).catch(() => null);
 	// Settle the books first: a cost we cannot see is charged in full, and a quota error stops AI for the day.
 	await budget

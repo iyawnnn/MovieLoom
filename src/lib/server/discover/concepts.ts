@@ -70,7 +70,7 @@ const anyGenre = (pairs: [string, string][]): SQL =>
 	)})`;
 
 /** TMDB has described this film at all: silence is not evidence that something is absent. */
-const described = sql`${whenTmdb(
+export const described = sql`${whenTmdb(
 	() =>
 		sql`exists (select 1 from film_tmdb t where t.film_id = films.id and cardinality(t.keywords) >= 3)`,
 	() => sql`false`
