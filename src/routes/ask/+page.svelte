@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import CompanionChat from '#lib/components/CompanionChat.svelte';
 </script>
 
@@ -17,5 +18,8 @@
 			What do you feel like watching? This chat lasts as long as this tab.
 		</p>
 	</header>
-	<CompanionChat />
+	<!-- A different account (signed out or in elsewhere) remounts the chat empty, so no turn is ever saved under the wrong owner. -->
+	{#key page.data.chatOwner}
+		<CompanionChat />
+	{/key}
 </div>
