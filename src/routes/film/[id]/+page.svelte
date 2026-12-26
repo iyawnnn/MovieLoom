@@ -32,7 +32,7 @@
 		'@context': 'https://schema.org',
 		'@type': 'Movie',
 		name: f.title,
-		...(f.titleEn && f.titleEn !== f.title ? { alternateName: f.titleEn } : {}),
+		...(f.titleOriginal ? { alternateName: f.titleOriginal } : {}),
 		...(f.year ? { datePublished: String(f.year) } : {}),
 		...(f.posterUrl ? { image: f.posterUrl } : {}),
 		...(f.synopsis ? { description: f.synopsis } : {}),

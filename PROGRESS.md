@@ -548,3 +548,22 @@ Evidence: `docs/DISCOVERY.md` (design), `docs/eval/backend/README.md` (blind eva
   (base 9.0% / 9.4%). Target of 80% met by one judge and missed by 0.2 points by the strict one; the no-violation target is NOT met.
 - **Open:** TMDB permission still not granted (docs/TMDB-QUESTIONS.md), so no public launch; model turn not evaluated; gentle-horror and
   two-film taste requests are weak.
+
+## Personalized discovery and recommendation refinement (2026-12-27)
+
+Branch `v2`. Details: `docs/PERSONALIZATION.md`, `docs/DISCOVERY.md`, `docs/ARTWORK.md` (failure investigation),
+`docs/research/discovery-research.md`, `docs/eval/personalized/README.md`.
+
+- English-first display titles (`FilmSummary.title` is English; original is secondary and searchable); Mature badge removed everywhere
+  (classification and adult safeguards unchanged); recommendation cards show year, runtime, genres, rating with source, a spoiler-free
+  overview, and a reason only when it adds something.
+- Home: four core rows plus four rotating from eight, led by the viewer's profile; new evidence concepts (mind-bending, rom-com,
+  comfort, beyond reality) with no title lists.
+- For You: content-based profile from library, like/dislike, views, searches and assistant themes, with decay, diversity and cold
+  start, reset on the Account page. Migration `0012_personalization` applied to the dev branch.
+- Assistant chats are session-only (tab `sessionStorage`); old `conversations` tables are kept, read only for export, and need
+  your approval to drop (`docs/PERSONALIZATION.md`).
+- Artwork: per-minute refusal is uncached `503` + poster retries; language-aware poster selection and hotlinking are decisions left to the owner.
+- Blind evaluation (43 fresh prompts, two judges, catalog path): small gain over the last commit (+2 to +3 points GOOD+OK), more
+  violations from era phrases (fixed after judging, not re-judged). Live AI turn not measured: the AI breaker has been open since the
+  earlier 429. TMDB licensing is still unresolved; nothing is public.

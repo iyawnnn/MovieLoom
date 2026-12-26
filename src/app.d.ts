@@ -10,7 +10,10 @@ declare global {
 		}
 
 		// interface Error {}
-		// interface PageData {}
+		interface PageData {
+			/** From the root layout: a one-way tag of the signed-in account ('anon' when signed out). */
+			chatOwner?: string;
+		}
 		// interface PageState {}
 		// interface Platform {}
 	}

@@ -21,7 +21,7 @@ const html = (c: Component<any>, props: Record<string, unknown> = {}) => render(
 const film = (n: number, over: Partial<FilmSummary> = {}): FilmSummary => ({
 	id: `sample-${n}`,
 	title: `Sample Film ${n}`,
-	titleEn: null,
+	titleOriginal: null,
 	year: 2000 + n,
 	genres: ['Drama'],
 	tier: 'A',
@@ -64,9 +64,9 @@ describe('FilmCard', () => {
 		expect(out).toContain('Sample Film 3');
 		expect(out).toContain('2003');
 	});
-	it('shows a text badge for mature films, not colour alone', () => {
+	it('does not badge mature films: the age rating is the classification shown', () => {
 		const out = html(FilmCard, { film: film(4, { mature: true }) });
-		expect(out).toContain('Mature');
+		expect(out).not.toContain('Mature');
 	});
 });
 

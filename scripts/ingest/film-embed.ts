@@ -26,6 +26,7 @@ const day = new Date().toISOString().slice(0, 10);
 interface Row {
 	id: string;
 	title: string;
+	title_original: string;
 	title_en: string | null;
 	year: number | null;
 	genres: string[];
@@ -39,7 +40,7 @@ interface Row {
 }
 const rows = (
 	(await db.execute(sql`
-	select f.id, coalesce(f.title_en, f.title_original) as title, f.title_en, f.year, f.genres, f.countries,
+	select f.id, coalesce(f.title_en, f.title_original) as title, f.title_original, f.title_en, f.year, f.genres, f.countries,
 	  (select p.name from credits c join people p on p.id = c.person_id where c.film_id = f.id and c.role = 'director' limit 1) as director,
 	  t.lead, m.overview as tmdb_overview, m.genres as tmdb_genres, m.keywords as tmdb_keywords, e.doc_hash
 	from films f
@@ -55,7 +56,7 @@ const work = rows
 	.map((r) => {
 		const text = embedText({
 			...r,
-			titleEn: r.title_en,
+			titleOriginal: r.title_en && r.title_en !== r.title_original ? r.title_original : null,
 			lead: r.lead,
 			tmdb: r.tmdb_genres
 				? { overview: r.tmdb_overview, genres: r.tmdb_genres, keywords: r.tmdb_keywords ?? [] }

@@ -11,9 +11,10 @@ export interface FilmRating {
 
 export interface FilmSummary {
 	id: string;
-	/** Display title: the original title first (SPEC), English as a fallback. */
+	/** Display title: the English distribution title when stored, else the original. */
 	title: string;
-	titleEn: string | null;
+	/** The original title when it differs from `title`: secondary text, never the headline. */
+	titleOriginal: string | null;
 	year: number | null;
 	genres: string[];
 	tier: Tier;

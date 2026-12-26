@@ -90,6 +90,15 @@ describe('searchFilms', () => {
 		expect(await ids('Gisaengchung')).toEqual(['Q8']);
 		// Hangul and kana keys work on Neon (en_US.UTF-8, checked); PGlite's C locale does not treat them as letters.
 	});
+	it('shows the English title as the title and keeps the original as a second title', async () => {
+		const [hit] = await searchFilms(db, 'parasite');
+		expect(hit.title).toBe('Parasite'); // not 기생충
+		expect(hit.titleOriginal).toBe('기생충');
+		// A film whose English title is its own (or missing) shows no second title.
+		const [same] = await searchFilms(db, 'zebra tale');
+		expect(same.title).toBe('Zebra Tale');
+		expect(same.titleOriginal).toBeNull();
+	});
 	it('matches partial titles by word starts', async () => {
 		expect((await ids('prest ho'))[0]).toBe('Q9');
 		expect((await ids('zeb'))[0]).toBe('Q7');

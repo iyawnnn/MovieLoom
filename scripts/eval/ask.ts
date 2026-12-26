@@ -69,12 +69,12 @@ for (const [i, q] of queries.entries()) {
 		shown = [...shown, ...r.picks.map((p) => p.film.id)];
 		intent = r.intent;
 		if (turns.length > 1) md += `### turn ${t + 1}: ${message}\n\n`;
-		md += `Mode: ${r.mode}. Reply: ${r.reply}\n\n`;
+		md += `Mode: ${r.mode}${r.why ? ` (${r.why})` : ''}. Reply: ${r.reply}\n\n`;
 		md += r.picks.length
 			? r.picks
 					.map(
 						(p) =>
-							`- ${p.film.title}${p.film.titleEn && p.film.titleEn !== p.film.title ? ` / ${p.film.titleEn}` : ''} (${p.film.year ?? '?'}) [${p.film.genres.slice(0, 3).join(', ')}]${p.film.certification ? ` ${p.film.certification}` : ''}${p.film.rating ? ` | ${p.film.rating.score.toFixed(1)}/10 ${p.film.rating.source}, ${p.film.rating.votes} votes` : ''}${p.reason ? ` | why: ${p.reason}` : ''} id=${p.film.id}`
+							`- ${p.film.title}${p.film.titleOriginal ? ` / ${p.film.titleOriginal}` : ''} (${p.film.year ?? '?'}) [${p.film.genres.slice(0, 3).join(', ')}]${p.film.certification ? ` ${p.film.certification}` : ''}${p.film.rating ? ` | ${p.film.rating.score.toFixed(1)}/10 ${p.film.rating.source}, ${p.film.rating.votes} votes` : ''}${p.reason ? ` | why: ${p.reason}` : ''} id=${p.film.id}`
 					)
 					.join('\n')
 			: '- (no films shown)';

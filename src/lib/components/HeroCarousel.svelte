@@ -2,7 +2,6 @@
 	import { onImageError } from '../ui/attach.ts';
 	import type { HeroFilm } from '../types';
 	import Icon from '../ui/Icon.svelte';
-	import Badge from './Badge.svelte';
 	import IconButton from './IconButton.svelte';
 	import { genreLabel } from '#lib/genres.ts';
 	import { loginHref, postLibrary } from '../library-client';
@@ -140,14 +139,13 @@
 		</aside>
 
 		<div class="grid max-w-3xl gap-3" aria-live={paused || stopped ? 'polite' : 'off'}>
-			{#if film.mature}<div><Badge kind="mature" /></div>{/if}
 			<h1
 				class="text-display leading-[1.02] font-extrabold tracking-tight [overflow-wrap:anywhere] [text-shadow:0_4px_20px_rgb(0_0_0/0.5)]"
 			>
 				{film.title}
 			</h1>
-			{#if film.titleEn && film.titleEn !== film.title}
-				<p class="-mt-1 text-sm text-ink-soft/80">{film.titleEn}</p>
+			{#if film.titleOriginal}
+				<p class="-mt-1 text-sm text-ink-soft/80">{film.titleOriginal}</p>
 			{/if}
 			{#if meta}<p class="text-sm font-bold text-ink-soft">{meta}</p>{/if}
 			{#if film.overview}

@@ -8,13 +8,20 @@ import {
 	undoWatched,
 	unwatchFilm
 } from './index';
+import { recordCasual, resetPreferences, setReaction } from '../personal/store';
 
 export type LibraryAction =
 	| { action: 'watchlist' | 'favorite'; filmId: string; on: boolean }
 	| { action: 'rating'; filmId: string; rating: number | null }
 	| { action: 'watched'; filmId: string; watchedOn?: string }
 	| { action: 'unwatch'; filmId: string }
-	| { action: 'undo-watched'; eventId: number; restoreWatchlist: boolean };
+	| { action: 'undo-watched'; eventId: number; restoreWatchlist: boolean }
+	/** "More like this" / "Not for me" (null clears it). Optional: nothing requires a reaction. */
+	| { action: 'reaction'; filmId: string; reaction: 'like' | 'dislike' | null }
+	/** The viewer opened this film: a casual taste signal. */
+	| { action: 'view'; filmId: string }
+	/** Forget what recommendations learned; the library is untouched. */
+	| { action: 'reset-preferences' };
 
 export class BadRequest extends Error {}
 
@@ -60,6 +67,14 @@ export function parseLibraryAction(body: unknown): LibraryAction {
 				eventId: b.eventId as number,
 				restoreWatchlist: b.restoreWatchlist === true
 			};
+		case 'reaction':
+			if (b.reaction !== null && b.reaction !== 'like' && b.reaction !== 'dislike')
+				throw new BadRequest('reaction');
+			return { action: 'reaction', filmId: filmId(), reaction: b.reaction };
+		case 'view':
+			return { action: 'view', filmId: filmId() };
+		case 'reset-preferences':
+			return { action: 'reset-preferences' };
 		default:
 			throw new BadRequest('action');
 	}
@@ -84,6 +99,15 @@ export async function runLibraryAction(
 			return { ok: true, ...(await markWatched(db, userId, a.filmId, a.watchedOn)) };
 		case 'unwatch':
 			return { ok: true, removed: await unwatchFilm(db, userId, a.filmId) };
+		case 'reaction':
+			await setReaction(db, userId, a.filmId, a.reaction);
+			return { ok: true };
+		case 'view':
+			await recordCasual(db, userId, a.filmId, 'view');
+			return { ok: true };
+		case 'reset-preferences':
+			await resetPreferences(db, userId);
+			return { ok: true };
 		case 'undo-watched':
 			return {
 				ok: await undoWatched(db, userId, a.eventId, { restoreWatchlist: a.restoreWatchlist })

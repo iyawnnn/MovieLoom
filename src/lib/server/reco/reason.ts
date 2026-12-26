@@ -32,11 +32,8 @@ export function evidenceReason(s: FilmSummary, f: ReasonFacts): string {
 	if (f.milder) parts.push(sentence(MILDER_BASIS));
 	if (f.noSupernatural && s.rating && !f.concepts.includes('non_supernatural_horror'))
 		parts.push('No supernatural tags or description on TMDB');
-	const rated = ratingText(s.rating);
-	if (rated) parts.push(rated);
 	const evidence = parts.filter(Boolean);
-	// "Genres: ..." says what the card already shows; it stays only when it is all there is to say.
+	// The card already shows the title, genres, runtime and rating; the reason is only what those do not say.
 	const specific = f.basis && !/^Genres: /.test(f.basis) ? f.basis : '';
-	if (!evidence.length) return f.basis ?? '';
 	return [specific, ...evidence].filter(Boolean).join('. ');
 }

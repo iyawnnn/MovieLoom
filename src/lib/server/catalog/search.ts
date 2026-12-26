@@ -304,10 +304,7 @@ export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
 		...films.map((f): Suggestion => ({
 			kind: 'film',
 			id: f.id,
-			label:
-				f.titleEn && f.titleEn !== f.title && f.match !== 'exact'
-					? `${f.title} (${f.titleEn})`
-					: f.title,
+			label: f.titleOriginal && f.match !== 'exact' ? `${f.title} (${f.titleOriginal})` : f.title,
 			detail: [f.year, f.director].filter(Boolean).join(' · '),
 			href: `/film/${f.id}`,
 			thumb: f.posterUrl

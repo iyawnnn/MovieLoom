@@ -10,7 +10,7 @@ export const estimateNeurons = (texts: string[]) =>
 
 export interface EmbedDoc {
 	title: string;
-	titleEn?: string | null;
+	titleOriginal?: string | null;
 	year: number | null;
 	genres: string[];
 	countries: string[];
@@ -22,7 +22,8 @@ export interface EmbedDoc {
 
 /** Labels and catalog facts first, then the Wikipedia lead. Same shape for every film so queries land near them. */
 export function embedText(d: EmbedDoc): string {
-	const name = d.titleEn && d.titleEn !== d.title ? `${d.title} (${d.titleEn})` : d.title;
+	const name =
+		d.titleOriginal && d.titleOriginal !== d.title ? `${d.title} (${d.titleOriginal})` : d.title;
 	const facts = [
 		d.year ? String(d.year) : null,
 		d.countries.slice(0, 2).join(', ') || null,

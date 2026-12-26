@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import WatchActions from './WatchActions.svelte';
 	import Rating from './Rating.svelte';
@@ -77,6 +77,17 @@
 		else if (res) message = 'Could not undo. It may already be removed.';
 	}
 
+	// Opening a film is a weak taste signal; it never blocks or reports an error.
+	onMount(() => {
+		if (signedIn) void postLibrary({ action: 'view', filmId }).catch(() => undefined);
+	});
+
+	async function react(next: 'like' | 'dislike') {
+		if (!signedIn) return needLogin();
+		const reaction = film.reaction === next ? null : next;
+		await run({ action: 'reaction', reaction }, { action: 'reaction', reaction });
+	}
+
 	async function rate(rating: number | null) {
 		if (!signedIn) return needLogin();
 		await run({ action: 'rating', rating }, { action: 'rating', rating });
@@ -110,6 +121,32 @@
 				{/if}
 			</div>
 		</details>
+	{/if}
+	{#if signedIn}
+		<div
+			class="flex flex-wrap items-center gap-2"
+			role="group"
+			aria-label="Tune your recommendations"
+		>
+			<Button
+				variant="ghost"
+				class="aria-pressed:bg-accent-deep aria-pressed:text-accent-ink"
+				aria-pressed={film.reaction === 'like'}
+				disabled={pending}
+				onclick={() => react('like')}
+			>
+				More like this
+			</Button>
+			<Button
+				variant="ghost"
+				class="aria-pressed:bg-accent-deep aria-pressed:text-accent-ink"
+				aria-pressed={film.reaction === 'dislike'}
+				disabled={pending}
+				onclick={() => react('dislike')}
+			>
+				Not for me
+			</Button>
+		</div>
 	{/if}
 	{#if !signedIn}
 		<p class="text-sm text-ink-muted">

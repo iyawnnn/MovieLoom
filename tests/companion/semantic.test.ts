@@ -21,7 +21,7 @@ const hit = (id: string, title: string, sim: number) => ({
 	film: {
 		id,
 		title,
-		titleEn: null,
+		titleOriginal: null,
 		year: 2000,
 		genres: ['drama film'],
 		tier: 'A' as const,

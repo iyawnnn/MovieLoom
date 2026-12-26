@@ -57,21 +57,31 @@
 {:else}
 	<HeroCarousel films={data.heroes} signedIn={!!data.user} />
 	<div id="shelves" class="-mt-2">
-		{#if data.forYou.length}
+		{#if data.forYou?.items.length}
 			<section aria-labelledby="for-you-h" class="py-(--space-shelf)">
 				<header class="page-x mb-2.5">
-					<h2 id="for-you-h" class="text-xl font-extrabold">For you</h2>
+					<h2 id="for-you-h" class="text-xl font-extrabold">For You</h2>
+					{#if data.forYou.mode === 'popular'}
+						<p class="text-sm text-ink-muted">
+							Popular picks for now. Save, like or mark a few films watched and this row learns your
+							taste.
+						</p>
+					{/if}
 				</header>
 				<ul
 					aria-label="For you, scroll sideways for more"
 					class="hide-scrollbar flex snap-x snap-proximity scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) py-2"
 				>
-					{#each data.forYou as item, i (item.film.id)}
+					{#each data.forYou.items as item, i (item.film.id)}
 						<li
 							class="grid w-[32vw] max-w-44 min-w-28 shrink-0 snap-start content-start gap-1.5 sm:w-32 lg:w-36 2xl:w-40"
 						>
 							<FilmCard film={item.film} defer={i >= 5} reason={item.reason} />
-							<p class="line-clamp-3 px-0.5 text-xs text-ink-muted">{item.reason}</p>
+							{#if data.forYou.mode === 'personal'}<p
+									class="line-clamp-3 px-0.5 text-xs text-ink-muted"
+								>
+									{item.reason}
+								</p>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -106,7 +116,7 @@
 		{#each after as shelf (shelf.id)}
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
-		<MoreShelves next={data.next} />
+		<MoreShelves next={data.next} order={data.order} />
 		<div class="page-x pt-2 pb-4">
 			<Button href="/browse">Browse the whole catalog</Button>
 		</div>

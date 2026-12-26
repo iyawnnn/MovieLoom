@@ -24,14 +24,22 @@ await addFilm(db, 'TW1', { titleOriginal: 'Twist One', year: 2006, genres: ['dra
 await t('TW1', 1, {
 	voteAverage: 8.2,
 	voteCount: 18000,
-	keywords: ['plot twist'],
+	keywords: ['plot twist', 'unreliable narrator', 'amnesia'],
 	genres: ['Drama']
 });
 await addFilm(db, 'TW2', { titleOriginal: 'Twist Two', year: 2010, genres: ['drama film'] });
 await t('TW2', 2, {
 	voteAverage: 7.1,
-	voteCount: 900,
-	keywords: ['twist ending'],
+	voteCount: 1500,
+	keywords: ['twist ending', 'time loop'],
+	genres: ['Thriller']
+});
+// A twist tag and nothing else is not a mind-bending film.
+await addFilm(db, 'TW4', { titleOriginal: 'Twist Only', year: 2011, genres: ['drama film'] });
+await t('TW4', 13, {
+	voteAverage: 8,
+	voteCount: 9000,
+	keywords: ['plot twist', 'family'],
 	genres: ['Drama']
 });
 await addFilm(db, 'TW3', { titleOriginal: 'Twist Few Votes', year: 2012, genres: ['drama film'] });
@@ -167,7 +175,7 @@ describe('ratings on summaries', () => {
 	it('carry the TMDB score, vote count and age rating only while TMDB is on', async () => {
 		await db.update(filmTmdb).set({ certification: 'PG-13' }).where(eq(filmTmdb.filmId, 'TW1'));
 		configureProviders({ tmdb: true });
-		const on = (await loadCategory(db, {}, cat('plot-twists'), NOW)).find((f) => f.id === 'TW1');
+		const on = (await loadCategory(db, {}, cat('mind-bending'), NOW)).find((f) => f.id === 'TW1');
 		expect(on?.rating).toEqual({ source: 'TMDB', score: 8.2, votes: 18000 });
 		expect(on?.certification).toBe('PG-13');
 		configureProviders({ tmdb: false });
@@ -177,18 +185,18 @@ describe('ratings on summaries', () => {
 });
 
 describe('home categories are evidence, not lists', () => {
-	it('plot twists need a twist tag and real votes, best weighted rating first', async () => {
+	it('mind-bending needs two kinds of theme and real votes; a twist tag alone is not enough', async () => {
 		configureProviders({ tmdb: true });
-		// A 9.4 from 12 voters is not a classic: it needs 500 votes to be listed at all.
-		expect(await load('plot-twists')).toEqual(['TW1', 'TW2']);
+		// TW3 (9.4 from 12 voters) has the votes problem, TW4 (a twist tag only) the evidence problem.
+		expect(await load('mind-bending')).toEqual(['TW1', 'TW2']);
 	});
 	it('horror without the supernatural drops the haunted film and the film TMDB cannot describe', async () => {
 		configureProviders({ tmdb: true });
 		expect(await load('horror-realistic')).toEqual(['HR1']);
 	});
-	it('romantic comedies from 2000 to 2009 leave animation out', async () => {
+	it('rom-com throwbacks leave animation out and need comedy and romance as the main genres', async () => {
 		configureProviders({ tmdb: true });
-		expect(await load('romcoms-2000s')).toEqual(['RC1']);
+		expect(await load('romcoms-throwbacks')).toEqual(['RC1']);
 	});
 	it('new releases are the last six months; upcoming comes from the stored TMDB list and a future date', async () => {
 		configureProviders({ tmdb: true });
@@ -198,10 +206,10 @@ describe('home categories are evidence, not lists', () => {
 	it('shows a row only when enough films qualify, so nothing is padded', async () => {
 		configureProviders({ tmdb: true });
 		const rows = await getHomeShelves(db);
-		expect(rows.find((s) => s.id === 'plot-twists')).toBeUndefined(); // 2 films, minimum 6
+		expect(rows.find((s) => s.id === 'mind-bending')).toBeUndefined(); // 2 films, minimum 6
 	});
 	it('with TMDB off no category invents evidence', async () => {
-		for (const id of ['plot-twists', 'horror-realistic', 'romcoms-2000s'])
+		for (const id of ['mind-bending', 'horror-realistic', 'romcoms-throwbacks', 'comfort'])
 			expect(await load(id)).toEqual([]);
 	});
 });
@@ -212,7 +220,7 @@ describe('the assistant uses the same evidence', () => {
 	it('"a great plot twist" asks for the evidence and ranks established films first', async () => {
 		configureProviders({ tmdb: true });
 		const r = await ask('movies with a great plot twist');
-		expect(ids(r)).toEqual(['TW1', 'TW2', 'TW3'].filter((i) => ids(r).includes(i)));
+		expect(ids(r)).toEqual(['TW1', 'TW4', 'TW2', 'TW3'].filter((i) => ids(r).includes(i)));
 		expect(r.intent.concepts).toEqual(['plot_twist']);
 		expect(ids(r)[0]).toBe('TW1');
 	});

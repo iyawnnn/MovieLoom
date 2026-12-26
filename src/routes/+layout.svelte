@@ -6,9 +6,13 @@
 	import QuickView from '#lib/components/QuickView.svelte';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import { loginHref } from '#lib/library-client.ts';
+	import { syncChatSession } from '#lib/chat-session.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
+
+	// A chat kept for one account (or for nobody) is dropped as soon as the tab belongs to another.
+	$effect(() => syncChatSession(data.chatOwner));
 </script>
 
 {#snippet account()}

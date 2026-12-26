@@ -135,7 +135,7 @@
 				</p>
 			{/if}
 			<p class="text-xs text-ink-muted">
-				{e.year ?? 'Year unknown'}{#if e.film?.mature}, Mature{/if}
+				{e.year ?? 'Year unknown'}
 			</p>
 			{#if e.continuity && alternates.includes(e.continuity)}
 				<p class="mt-1 w-fit rounded-sm bg-ink/10 px-1.5 text-xs font-semibold text-ink">

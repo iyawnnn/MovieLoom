@@ -17,6 +17,7 @@ import {
 import type { Db } from '../db/types';
 import {
 	backdropKey,
+	displayTitle,
 	posterKey,
 	summaryCols,
 	toSummary,
@@ -50,7 +51,7 @@ async function franchiseArt(db: Db) {
 		.select({
 			slug: franchiseEntries.franchiseSlug,
 			id: films.id,
-			title: films.titleOriginal,
+			title: displayTitle,
 			year: films.year,
 			poster: posterKey,
 			backdrop: backdropKey
@@ -109,7 +110,7 @@ async function featuredSeries(db: Db): Promise<FranchiseCard[]> {
 			sid: series.id,
 			name: series.name,
 			id: films.id,
-			title: films.titleOriginal,
+			title: displayTitle,
 			year: films.year,
 			poster: posterKey,
 			backdrop: backdropKey

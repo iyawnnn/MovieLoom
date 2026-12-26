@@ -5,7 +5,7 @@ const payload = {
 	film: {
 		id: 'sample-4',
 		title: 'Sample Film 4',
-		titleEn: null,
+		titleOriginal: null,
 		year: 1994,
 		runtime: 101,
 		genres: ['Drama'],

@@ -194,7 +194,7 @@ test('library unmarks watched and clears a rating', async ({ page, context }) =>
 	await expect(page.getByText('You have not rated any film.')).toBeVisible();
 });
 
-test('For you appears only for signed-in users with enough signals, with a reason, and stays private', async ({
+test('For You is personal only for signed-in users with enough signals, with a reason, and stays private', async ({
 	page,
 	context,
 	request
@@ -207,7 +207,8 @@ test('For you appears only for signed-in users with enough signals, with a reaso
 
 	await signIn(context, users.c);
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'For you' })).toHaveCount(0); // new account: no filler
+	// A new account gets popular films, said to be so, with no personal reasons.
+	await expect(page.getByText(/^Because you like/)).toHaveCount(0);
 
 	for (const [i, id] of LIKED.entries()) {
 		const r = await page.request.post('/api/library', {
@@ -221,7 +222,7 @@ test('For you appears only for signed-in users with enough signals, with a reaso
 	}
 	const res = await page.goto('/');
 	expect(res?.headers()['cache-control']).toContain('no-store');
-	const shelf = page.getByRole('region', { name: 'For you' });
+	const shelf = page.getByRole('region', { name: 'For You' });
 	await expect(shelf.getByRole('link', { name: new RegExp(CANDIDATE.slice(-8)) })).toBeVisible();
 	await expect(shelf.getByText(`Because you like ${GENRE}`)).toBeVisible();
 	for (const id of LIKED) await expect(shelf.locator(`a[href="/film/${id}"]`)).toHaveCount(0);

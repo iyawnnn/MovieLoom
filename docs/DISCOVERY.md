@@ -32,15 +32,43 @@ or pick reason that claims "less violent", "no ghosts", a twist or a rating the 
 
 ## Home categories (`src/lib/server/discover/categories.ts`)
 
-New releases (6 months), trending and upcoming (TMDB lists stored in `discover_list`), top rated (at least 2,500 votes and 7.5),
-plot twists, psychological thrillers, recent rom-coms (3 years), rom-coms 2000 to 2009 (no animation), horror without the
-supernatural, sci-fi with time travel, feel-good, Filipino cinema (made only in the Philippines). A row appears only with at least its
-minimum number of films. Personalised recommendations are the signed-in "For you" row. New and upcoming films enter through
-`pnpm enrich:discover` (TMDB trending, now playing, upcoming window, popular), classified before they are stored.
+Research behind the set: `docs/research/discovery-research.md`. Four **core** rows always show: New Releases (last six months,
+TMDB audience or buzz), Trending Now and Coming Soon (TMDB lists stored in `discover_list`), Top Rated (at least 2,500 votes and 7.5).
+Eight **rotating** rows follow, four of them per visit: Mind-Bending Movies, Psychological Thrillers, Modern Rom-Coms (last ten years),
+Rom-Com Throwbacks (1995 to 2009), Comfort Movies, Grounded Horror, Beyond Reality, Filipino Cinema (made only in the Philippines).
+A signed-in viewer with a taste profile gets the rows closest to it first; everyone else gets a daily rotation (`homeOrder` in
+`catalog/shelves.ts`, `chooseShelves` in `personal/model.ts`). A row appears only with at least its minimum number of films.
+Genre, decade, award, canon and series shelves are off the home page (the franchise collections row stays). The first page
+carries its row ids to `/api/shelves?order=...` so scrolling continues the same order. New and upcoming films enter through
+`pnpm enrich:discover`, classified before they are stored. The signed-in **For You** row is described in `docs/PERSONALIZATION.md`.
+
+Criteria are evidence, not title lists:
+
+- `mind_bending`: two or more of five theme groups in TMDB keywords (how it is told, reality/simulation, identity, time, memory), a genre
+  that can carry it (Thriller, Mystery, Science Fiction, Fantasy, Drama; not Comedy, Family, Animation, Documentary or superheroes),
+  at least 1,000 votes and 6.8. A twist tag is one weak group, never enough alone. Ranked by theme fit (capped at 3 groups) plus quality.
+- `romcom`: TMDB lists Comedy and Romance in its first three genres, one of them first, and not Animation (a drama with a comic
+  subplot is out; Legally Blonde is tagged Comedy only on TMDB and is out too).
+- `comfort`: a warm genre, PG-13 or below, none of thriller/horror/crime/war/mystery/documentary, 1,500 votes at 7 or higher, and
+  family/animation or a mood keyword.
+- `beyond_reality`: science fiction or fantasy with 2,500 votes at 7 or higher.
+
+Measured on the dev catalog (2026-12-27): Mind-Bending leads with 12 Monkeys, Mulholland Drive, The Butterfly Effect, Memento,
+Eternal Sunshine, The Usual Suspects, Donnie Darko; Rom-Com Throwbacks has 114 films, led by 10 Things I Hate About You,
+(500) Days of Summer, Amélie, The Proposal, Notting Hill, Love Actually; How to Lose a Guy in 10 Days is 19th, Hitch 21st, 13 Going on 30
+17th (it was missing from the assistant earlier because "rom coms" was not parsed, then outranked by acclaimed art-house films).
+
+## English-first display
+
+`FilmSummary.title` is the English title (`coalesce(title_en, title_original)`); `titleOriginal` is the original only when it differs,
+shown as secondary text and kept in the search text. No title is ever translated by us. Amélie and 3 Idiots showed their original
+titles because the summary query selected `title_original` as the headline; they both have an English title and now show it. Only 22
+foreign-language tier A/B films lack an English title; those keep their original. In general requests (no language or country named)
+films originally in English get a small ranking lift (`englishBoost`); naming a language or country removes it, and nothing is excluded.
 
 ## Maturity
 
-The "Show mature films" toggle and cookie are gone. A film rated mature shows with a Mature badge when something vouches for it as
+The "Show mature films" toggle and cookie are gone. A film rated mature shows (no badge any more; the age rating is on its page) when something vouches for it as
 mainstream (canon list, Wikipedia reach, TMDB audience size); otherwise it stays out. Adult content is tier C and never shown: TMDB's
 adult flag, Wikidata adult classes, or an explicit-category tag (softcore, adult film, hentai, X-rated ...). Themes such as eroticism or
 a porn-industry setting no longer count, which had wrongly hidden mainstream R-rated films.
@@ -53,7 +81,7 @@ Mission: Impossible, Pirates, Matrix, Indiana Jones, Back to the Future, Termina
 Star Trek, Transformers); members and order come from the data files or Wikidata. Filipino franchise groups stay in the database,
 their pages and the assistant, and are not promoted. Verified release, story and timeline orders and watched progress are untouched.
 
-## English first
+## Answer language
 
 The assistant answers in English whatever the viewer writes; Filipino films are searched and recommended in English. No language
 selection, no Taglish templates. A safeguard for explicit-content requests in Filipino remains.

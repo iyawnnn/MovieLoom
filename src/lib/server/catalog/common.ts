@@ -51,10 +51,17 @@ export const backdropKey = imageKey('backdrop');
 /** Sort key that puts films with a poster first (image-led shelves). */
 export const posterFirst = sql`(${posterKey}) is null`;
 
+/** The title a viewer reads: the English distribution title when one is stored, else the original (never translated by us). */
+export const displayTitle = sql<string>`coalesce(${films.titleEn}, ${films.titleOriginal})`;
+/** The original title, only when it differs from the displayed one: secondary text and a search alias. */
+export const otherTitle = sql<
+	string | null
+>`case when ${films.titleEn} is not null and ${films.titleEn} <> ${films.titleOriginal} then ${films.titleOriginal} end`;
+
 export const summaryCols = {
 	id: films.id,
-	title: films.titleOriginal,
-	titleEn: films.titleEn,
+	title: displayTitle,
+	titleOriginal: otherTitle,
 	year: films.year,
 	genres: films.genres,
 	tier: films.tier,
@@ -69,7 +76,7 @@ export const summaryCols = {
 export function toSummary(r: {
 	id: string;
 	title: string;
-	titleEn: string | null;
+	titleOriginal: string | null;
 	year: number | null;
 	genres: string[];
 	tier: 'A' | 'B' | 'C';

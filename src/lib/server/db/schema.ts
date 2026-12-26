@@ -530,6 +530,51 @@ export const watchEvents = pgTable(
 );
 
 /**
+ * What MovieLoom has learned about a viewer's taste, kept as small derived signals: a film and what was done with it, never
+ * the text of a search or a chat. Library rows and watch events are signals too (read in place). Isolated by `user_id`;
+ * cleared by "Reset my recommendations" (docs/PERSONALIZATION.md).
+ */
+export const userSignal = pgTable(
+	'user_signal',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		/** like and dislike are explicit; view (opened a film) and search (a search that found it) are casual. */
+		kind: text('kind').notNull(),
+		count: integer('count').notNull().default(1),
+		updatedAt: now()
+	},
+	(t) => [
+		primaryKey({ columns: [t.userId, t.filmId, t.kind] }),
+		check('user_signal_kind', sql`${t.kind} in ('like', 'dislike', 'view', 'search')`)
+	]
+);
+/** A theme the viewer asked the assistant for ("genre:thriller", "concept:mind_bending"): a score that decays, not a transcript. */
+export const userInterest = pgTable(
+	'user_interest',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		facet: text('facet').notNull(),
+		score: real('score').notNull().default(0),
+		updatedAt: now()
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.facet] })]
+);
+/** Signals older than `reset_at` are ignored when recommending. The library itself is never touched by a reset. */
+export const userTaste = pgTable('user_taste', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => user.id, { onDelete: 'cascade' }),
+	resetAt: timestamp('reset_at', { withTimezone: true }).notNull()
+});
+
+/**
  * Budget counters (docs/SAFEGUARDS.md section 3). scope is 'global', 'user:<id>' or 'ip:<hash>'; day is the UTC day.
  * Not a foreign key because IP scopes have no user. Account deletion must also delete 'user:<id>' rows (CP-08).
  */

@@ -2,6 +2,7 @@
 // nothing generated. Art is withheld for a Mature film unless the viewer opted in (the answer may sit in a shared cache).
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FilmState } from '../../library-client';
+import { getReaction } from '../personal/store';
 import type { FilmRating } from '../../types';
 import { credits, filmText, films, library, people, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
@@ -15,7 +16,7 @@ const CAST_SHOWN = 5;
 export interface QuickView {
 	id: string;
 	title: string;
-	titleEn: string | null;
+	titleOriginal: string | null;
 	year: number | null;
 	runtime: number | null;
 	genres: string[];
@@ -72,7 +73,7 @@ export async function getQuickView(db: Db, id: string): Promise<QuickView | null
 	return {
 		id: s.id,
 		title: s.title,
-		titleEn: s.titleEn,
+		titleOriginal: s.titleOriginal,
 		year: s.year,
 		runtime,
 		genres: s.genres.length ? s.genres : (tmdb?.genres ?? []),
@@ -117,7 +118,8 @@ export async function filmLibraryState(db: Db, userId: string, filmId: string): 
 		watchlist: row?.watchlist ?? false,
 		favorite: row?.favorite ?? false,
 		rating: row?.rating ?? null,
-		watched: !!seen
+		watched: !!seen,
+		reaction: await getReaction(db, userId, filmId)
 	};
 }
 

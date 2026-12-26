@@ -38,6 +38,10 @@
 	let loaded = $state(false);
 	// A poster that fails (host down, blocked, deleted) falls back to the typographic placeholder, never a broken icon.
 	let failed = $state(false);
+	// The image proxy answers 503 "try again shortly" when many images are cold at once (a first visit to a busy page), and the
+	// answer is not cached; ask again twice, a few seconds apart, while the placeholder shows.
+	let attempt = $state(0);
+	const RETRY_MS = [4000, 12000];
 	let img = $state<HTMLImageElement>();
 	let frame = $state<HTMLDivElement>();
 	// Only the initial value matters: a card is deferred or not for its whole life.
@@ -66,7 +70,15 @@
 			else failed = true;
 		}
 		const done = () => (loaded = true);
-		const broke = () => (failed = true);
+		const broke = () => {
+			failed = true; // the placeholder shows at once; a retry may replace it
+			const wait = RETRY_MS[attempt];
+			if (wait !== undefined)
+				setTimeout(() => {
+					attempt += 1; // a new attempt re-creates the <img>
+					failed = false;
+				}, wait);
+		};
 		img.addEventListener('load', done);
 		img.addEventListener('error', broke);
 		return () => {
@@ -99,21 +111,23 @@
 			/>
 		</noscript>
 	{:else if src && !failed}
-		<img
-			bind:this={img}
-			{src}
-			{srcset}
-			{sizes}
-			alt={decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`}
-			width={dims.w}
-			height={dims.h}
-			loading={priority ? undefined : 'lazy'}
-			fetchpriority={priority ? 'high' : undefined}
-			decoding="async"
-			class="size-full object-cover transition-opacity duration-(--duration-base) {loaded || !lqip
-				? 'opacity-100'
-				: 'opacity-0'}"
-		/>
+		{#key attempt}
+			<img
+				bind:this={img}
+				{src}
+				{srcset}
+				{sizes}
+				alt={decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`}
+				width={dims.w}
+				height={dims.h}
+				loading={priority ? undefined : 'lazy'}
+				fetchpriority={priority ? 'high' : undefined}
+				decoding="async"
+				class="size-full object-cover transition-opacity duration-(--duration-base) {loaded || !lqip
+					? 'opacity-100'
+					: 'opacity-0'}"
+			/>
+		{/key}
 	{:else}
 		<!-- Generated placeholder: a dark panel with the film mark, the title is the poster. -->
 		<div

@@ -168,7 +168,8 @@ describe('handleCompanion', () => {
 		expect(r).toMatchObject({ mode: 'ai', notFound: false, remaining: 2 });
 		// The model named one film; the other candidate of the same structured search tops the list up to what fits.
 		expect(r.picks[0]).toMatchObject({ film: { id: 'Q1', title: 'Scary One' } });
-		expect(r.picks[0].reason).toContain('Genres:');
+		expect(r.picks[0].reason).toBe(''); // nothing to add beyond what the card shows
+		expect(r.picks[0]).toHaveProperty('overview');
 		expect(r.picks.length).toBeGreaterThanOrEqual(1);
 		// (1000 * 31876 + 100 * 50488) / 1e6 = 36.9248 neurons, replacing the 350 reserved
 		expect(await e.store.get('neurons', '2026-12-24')).toBeCloseTo(36.92, 1);

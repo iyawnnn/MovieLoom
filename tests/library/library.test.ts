@@ -141,7 +141,7 @@ describe('getLibrary and export', () => {
 		const lib = await getLibrary(db, 'A');
 		expect(lib.watchlist.map((f) => f.id)).toEqual(['Q1']);
 		expect(lib.favorites.map((f) => f.id)).toEqual(['Q2']);
-		expect(lib.rated[0]).toMatchObject({ id: 'Q2', rating: 8, title_original: 'Two', year: 2001 });
+		expect(lib.rated[0]).toMatchObject({ id: 'Q2', rating: 8, title: 'Two', year: 2001 });
 		expect(lib.watchlist[0]).toHaveProperty('mature');
 		expect(lib.watchlist[0]).toHaveProperty('tier');
 	});

@@ -11,8 +11,8 @@
 
 	type Row = {
 		id: string;
-		title_original: string;
-		title_en: string | null;
+		title: string;
+		title_original: string | null;
 		year: number | null;
 		tier: 'A' | 'B' | 'C';
 		mature: boolean;
@@ -39,14 +39,14 @@
 	// Rows arrive newest first, so "recent" keeps the server order.
 	const shown = $derived.by(() => {
 		const list = [...rows[tab]];
-		if (sort === 'title') list.sort((a, b) => a.title_original.localeCompare(b.title_original));
+		if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
 		if (sort === 'year') list.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 		return list;
 	});
 	const toFilm = (r: Row): FilmSummary => ({
 		id: r.id,
-		title: r.title_original,
-		titleEn: r.title_en,
+		title: r.title,
+		titleOriginal: r.title_original,
 		year: r.year,
 		genres: [],
 		tier: r.tier,
@@ -131,14 +131,14 @@
 							disabled={busy === r.id}
 							onclick={() => undo({ action: 'rating', filmId: r.id, rating: null }, r.id)}
 						>
-							Clear rating<span class="sr-only"> for {r.title_original}</span>
+							Clear rating<span class="sr-only"> for {r.title}</span>
 						</Button>
 					{:else if tab === 'watched'}
 						<Button
 							disabled={busy === r.id}
 							onclick={() => undo({ action: 'unwatch', filmId: r.id }, r.id)}
 						>
-							Unmark watched<span class="sr-only"> for {r.title_original}</span>
+							Unmark watched<span class="sr-only"> for {r.title}</span>
 						</Button>
 					{/if}
 				</li>

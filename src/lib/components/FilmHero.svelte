@@ -56,19 +56,16 @@
 			</div>
 		{/if}
 		<div class="grid max-w-3xl gap-3 {showPoster ? '' : 'md:col-span-2'}">
-			{#if film.mature || film.tier === 'B'}
-				<div class="flex flex-wrap gap-2">
-					{#if film.mature}<Badge kind="mature" />{/if}
-					{#if film.tier === 'B'}<Badge kind="not-rated" />{/if}
-				</div>
+			{#if film.tier === 'B'}
+				<div class="flex flex-wrap gap-2"><Badge kind="not-rated" /></div>
 			{/if}
 			<h1
 				class="text-display leading-[1.04] font-extrabold tracking-tight [overflow-wrap:anywhere]"
 			>
 				{film.title}
 			</h1>
-			{#if film.titleEn && film.titleEn !== film.title}
-				<p class="text-base text-ink-soft/80">{film.titleEn}</p>
+			{#if film.titleOriginal}
+				<p class="text-base text-ink-soft/80">{film.titleOriginal}</p>
 			{/if}
 			{@render children?.()}
 		</div>

@@ -24,11 +24,14 @@ describe('root layout load', () => {
 		const data = await (load as unknown as Load)({ locals: { user } });
 		expect(data).toEqual({
 			user: { name: 'Ann', image: null },
+			chatOwner: expect.stringMatching(/^[0-9a-f]{16}$/) as string,
 			providers: ['google'],
 			tmdb: false
 		});
+		// The tab learns a one-way tag of the account, never its id.
+		expect((data as { chatOwner: string }).chatOwner).not.toContain('u');
 		const anon = await (load as unknown as Load)({ locals: {} });
-		expect(anon).toMatchObject({ user: null });
+		expect(anon).toMatchObject({ user: null, chatOwner: 'anon' });
 	});
 });
 

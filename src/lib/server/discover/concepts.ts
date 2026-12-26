@@ -41,6 +41,10 @@ export const hasGenre = (tmdbName: string, labelStem: string): SQL =>
 		sql`exists (select 1 from unnest(films.genres) g where g ilike ${'%' + labelStem + '%'})`
 	);
 
+/** TMDB lists a film's genres by prominence: the position (1-based) of a genre, or null. Only meaningful once TMDB described the film. */
+const genreRank = (name: string): SQL =>
+	sql`(select array_position(t.genres, ${name}) from film_tmdb t where t.film_id = films.id)`;
+
 /** The request keys whose meaning is one of TMDB's genre names. */
 export const TMDB_GENRE: Record<string, string> = {
 	action: 'Action',
@@ -75,6 +79,37 @@ export const described = sql`${whenTmdb(
 		sql`exists (select 1 from film_tmdb t where t.film_id = films.id and cardinality(t.keywords) >= 3)`,
 	() => sql`false`
 )}`;
+
+/** How many different kinds of mind-bending theme the film's TMDB keywords show (0 to 5): how it is told, reality, identity, time, memory. */
+const MIND_GROUPS = [
+	'unreliable narrator|non-?linear|fragmented narrative|twist ending|plot twist|twist reveal',
+	'dream (sequence|world)|dreamlike|lucid dream|recurring dream|surreal\\w*|hallucinat\\w*|simulat\\w*|virtual reality|alternate (reality|dimension|universe|timeline)|parallel (world|universe|lives)|multiverse|reality',
+	'split personality|dissociat\\w*|multiple personalit\\w*|identity crisis|mind (game|control|transfer|manipulation|uploading)|schizophreni\\w*',
+	'time loop|time paradox|time travel',
+	'amnesia|memory loss|false memor\\w*|implanted memor\\w*|repressed memor\\w*|suppressed memor\\w*'
+];
+const mindKinds = (): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`(${sql.join(
+				MIND_GROUPS.map(
+					(g) =>
+						sql`(case when exists (select 1 from film_tmdb t, unnest(t.keywords) k where t.film_id = films.id and k ~* ${'\\m(' + g + ')'}) then 1 else 0 end)`
+				),
+				sql` + `
+			)})`,
+		() => sql`0`
+	)}`;
+/** The theme count as a ranking value. */
+export const mindKindsScore = mindKinds;
+
+/** Rated PG-13 or below (an unrated film is not a pass). */
+const gentle = (): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.certification in ('G','PG','PG-13'))`,
+		() => sql`false`
+	)}`;
 
 const SUPERNATURAL =
 	'\\m(supernatural|ghosts?|haunt\\w*|demon\\w*|possess\\w*|paranormal|vampires?|zombies?|witch\\w*|curses?|cursed|occult|exorcis\\w*|spirits?|devil|satan\\w*|werewol\\w*|undead|poltergeist|ghoul\\w*|monsters?|sorcer\\w*|black magic|evil force|reincarnat\\w*)';
@@ -125,7 +160,7 @@ export const CONCEPTS: Record<string, Concept> = {
 	psychological_thriller: {
 		id: 'psychological_thriller',
 		label: 'psychological thrillers',
-		phrases: /\bpsychological(?:\s+(?:thrillers?|suspense|dramas?|horror))?\b|\bmind[- ]?bending\b/,
+		phrases: /\bpsychological(?:\s+(?:thrillers?|suspense|dramas?|horror))?\b/,
 		// The genre's own tags count outright. Softer signals (paranoia, delusion, mental illness) count only for a
 		// thriller with nothing supernatural or science-fiction about it, or A Quiet Place is a "psychological thriller".
 		has: () =>
@@ -138,6 +173,83 @@ export const CONCEPTS: Record<string, Concept> = {
 			)})))`,
 		basis:
 			'a thriller tagged psychological, or tagged with several themes of paranoia, delusion or mental illness and nothing supernatural'
+	},
+	// A twist tag alone is a spoiler-shaped label, not a mind-bending film. This needs two different kinds of evidence (the way the
+	// story is told, the nature of reality, identity, time, memory) in a genre that can carry them, and an audience that rated it.
+	mind_bending: {
+		id: 'mind_bending',
+		label: 'mind-bending films',
+		phrases:
+			/\bmind[- ]?(?:bending|benders?|bogglin\w*|warp\w*)\b|\bhead[- ]?scratch\w*|\breality[- ]?bending\b|\btrippy\b|\bconfusing (?:plots?|timelines?)\b|\btwisty\b|\bmess(?:es|ing)? with (?:your|my|the) (?:head|mind|sense of reality|perception)\b|\b(?:can'?t|cannot) tell what'?s real\b|\bpuzzle[- ]?box\b|\bsense of reality\b/,
+		has: () =>
+			sql`(${mindKinds()} >= 2 and ${anyGenre([
+				['Thriller', 'thriller'],
+				['Mystery', 'mystery'],
+				['Science Fiction', 'science fiction'],
+				['Fantasy', 'fantasy'],
+				['Drama', 'drama']
+			])} and not ${anyGenre([
+				['Family', 'family'],
+				['Animation', 'animat'],
+				['Comedy', 'comedy'],
+				['Documentary', 'documentary']
+			])} and not ${keyword('superhero')})`,
+		basis:
+			'tagged with more than one mind-bending theme on TMDB (such as an unreliable narrator, shifting reality, identity, time or memory)'
+	},
+	romcom: {
+		id: 'romcom',
+		label: 'romantic comedies',
+		phrases: /\brom[- ]?coms?\b|\bromantic comed(?:y|ies)\b/,
+		// Comedy and romance are the film's first genres (TMDB lists them by prominence), so a drama with a comic subplot is not one.
+		has: () =>
+			sql`${whenTmdb(
+				() =>
+					sql`(case when exists (select 1 from film_tmdb t where t.film_id = films.id and cardinality(t.genres) > 0) then (coalesce(${genreRank('Comedy')}, 9) <= 3 and coalesce(${genreRank('Romance')}, 9) <= 3 and (select t.genres[1] from film_tmdb t where t.film_id = films.id) in ('Comedy', 'Romance') and ${genreRank('Animation')} is null) else (${hasGenre('Comedy', 'comedy')} and ${hasGenre('Romance', 'romance')} and not ${hasGenre('Animation', 'animat')}) end)`,
+				() =>
+					sql`(${hasGenre('Comedy', 'comedy')} and ${hasGenre('Romance', 'romance')} and not ${hasGenre('Animation', 'animat')})`
+			)}`,
+		basis: 'comedy and romance are its main genres on TMDB'
+	},
+	comfort: {
+		id: 'comfort',
+		label: 'comfort movies',
+		phrases:
+			/\bcomfort(?:ing)?(?: (?:movies?|films?|watch(?:es)?))?\b|\bcozy\b|\bcosy\b|\bpick[- ]me[- ]up\b/,
+		// A mood, so several kinds of evidence: a warm genre, an age rating a family could watch, no dark genre, a lot of people who
+		// liked it, and either mood tags or a family/animated film.
+		has: () =>
+			sql`(${anyGenre([
+				['Comedy', 'comedy'],
+				['Family', 'family'],
+				['Animation', 'animat'],
+				['Romance', 'romance'],
+				['Music', 'music'],
+				['Adventure', 'adventure']
+			])} and not ${anyGenre([
+				['Horror', 'horror'],
+				['Thriller', 'thriller'],
+				['Crime', 'crime'],
+				['War', 'war film'],
+				['Mystery', 'mystery'],
+				['Documentary', 'documentary']
+			])} and ${gentle()} and ${wellRated(1500, 7)} and (${anyGenre([
+				['Family', 'family'],
+				['Animation', 'animat']
+			])} or ${keyword('feel-?good|heartwarming|uplifting|wholesome|lighthearted|comforting|friendship|christmas|holiday|nostalgi\\w*|coming of age|road trip|dog|cat|found family')}))`,
+		basis:
+			'a warm genre rated PG-13 or below, well liked by thousands of viewers, with no thriller, horror, crime or war elements'
+	},
+	beyond_reality: {
+		id: 'beyond_reality',
+		label: 'films beyond reality',
+		phrases: /^$/,
+		has: () =>
+			sql`(${anyGenre([
+				['Science Fiction', 'science fiction'],
+				['Fantasy', 'fantasy']
+			])} and ${wellRated(2500, 7)})`,
+		basis: 'science fiction or fantasy that thousands of viewers rated 7 or higher on TMDB'
 	},
 	time_travel: {
 		id: 'time_travel',
@@ -176,13 +288,14 @@ export const CONCEPTS: Record<string, Concept> = {
 		label: 'horror without supernatural elements',
 		phrases: /^$/, // reached through the exclusion "no supernatural" on a horror request, not by its own words
 		has: () =>
-			sql`(${anyGenre([['Horror', 'horror']])} and ${described} and not ${anyGenre([
+			// CASE keeps the cheap genre test ahead of the text searches, which are slow on every film.
+			sql`(case when ${anyGenre([['Horror', 'horror']])} then (${described} and not ${anyGenre([
 				['Fantasy', 'fantasy'],
 				['Animation', 'animat'],
 				['Family', 'family'],
 				['Comedy', 'comedy'],
 				['Science Fiction', 'science fiction']
-			])} and not ${keyword(SUPERNATURAL + '|time (loop|travel)|immortal\\w*|magic\\w*|fantasy')} and not ${keyword(SUPERNATURAL)} and not exists (select 1 from film_tmdb t where t.film_id = films.id and t.overview ~* ${SUPERNATURAL_TEXT}))`,
+			])} and not ${keyword(SUPERNATURAL + '|time (loop|travel)|immortal\\w*|magic\\w*|fantasy')} and not ${keyword(SUPERNATURAL)} and not exists (select 1 from film_tmdb t where t.film_id = films.id and t.overview ~* ${SUPERNATURAL_TEXT})) else false end)`,
 		basis: 'horror with TMDB keywords and a plot summary that mention nothing supernatural'
 	}
 };
@@ -209,6 +322,9 @@ export const RELEASE = {
 	/** Out within the last three years. */
 	recent: (now = new Date()): SQL =>
 		sql`films.release_date between ${iso(new Date(+now - 3 * 365 * DAY))} and ${iso(now)}`,
+	/** Out within the last `years` years. */
+	since: (years: number, now = new Date()): SQL =>
+		sql`films.release_date between ${iso(new Date(+now - years * 365 * DAY))} and ${iso(now)}`,
 	/** Not out yet. */
 	upcoming: (now = new Date()): SQL => sql`films.release_date > ${iso(now)}`
 };

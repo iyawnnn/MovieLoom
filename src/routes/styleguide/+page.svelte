@@ -25,7 +25,7 @@
 	const film = (n: number, over: Partial<FilmSummary> = {}): FilmSummary => ({
 		id: `sample-${n}`,
 		title: `Sample Film ${n}`,
-		titleEn: n % 2 ? `Sample Film ${n} (English)` : null,
+		titleOriginal: n % 2 ? `Sample Film ${n} (original)` : null,
 		year: 1990 + n,
 		genres: ['Drama'],
 		tier: 'A',
@@ -145,7 +145,6 @@
 	<section aria-labelledby="sg-badges" class="grid gap-3">
 		<h2 id="sg-badges" class="text-xl font-extrabold">Badges</h2>
 		<div class="flex flex-wrap items-center gap-2">
-			<Badge kind="mature" />
 			<Badge kind="tier" tier="A" />
 			<Badge kind="tier" tier="B" />
 			<Badge kind="official-trailer" />

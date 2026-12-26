@@ -10,7 +10,14 @@
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { searchAll, searchFilms } from '../catalog';
 import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../catalog/semantic';
-import { posterFirst, relatedUsable, summaryCols, toSummary, visible } from '../catalog/common';
+import {
+	displayTitle,
+	posterFirst,
+	relatedUsable,
+	summaryCols,
+	toSummary,
+	visible
+} from '../catalog/common';
 import { tmdbEnabled } from '../providers';
 import { credits, films, people, related, series, seriesMembers } from '../db/schema';
 import { aboutFrom, aboutTable, tmdbHas } from './about';
@@ -32,7 +39,7 @@ import {
 	wellRated
 } from '../discover/concepts';
 import { evidenceReason } from '../reco/reason';
-import { hiddenGemScore, qualityScore } from '../catalog/quality';
+import { englishBoost, hiddenGemScore, qualityScore } from '../catalog/quality';
 import { CONCEPT_SCAN, CONCEPT_WORDS, EVIDENCE, extractExclusions } from '../reco/exclusions';
 import { describeLink, genreWords, rankSimilar, type Traits } from '../reco/similar';
 import type { FilmSummary } from '../../types';
@@ -189,7 +196,7 @@ function topicWords(text: string): string[] {
 }
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNUSED_STOP = new Set(
-	`about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
+	`recs pls plz about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
 		/\s+/
 	)
 );
@@ -288,7 +295,9 @@ async function resolveAnchor(db: Db, variants: string[]) {
 		const hits = await searchFilms(db, v, { limit: 6 });
 		let best: { s: FilmSummary; like: number } | null = null;
 		for (const s of hits) {
-			const titles = [s.title, s.titleEn].filter((t): t is string => !!t && norm(t).length >= 2);
+			const titles = [s.title, s.titleOriginal].filter(
+				(t): t is string => !!t && norm(t).length >= 2
+			);
 			const like = Math.max(
 				0,
 				...titles.map((t) => (hasPhrase(v, t) || hasPhrase(t, v) ? 1 : likeness(v, t)))
@@ -309,8 +318,7 @@ async function loadTraits(
 	const [f] = await db
 		.select({
 			id: films.id,
-			title: films.titleOriginal,
-			titleEn: films.titleEn,
+			title: displayTitle,
 			year: films.year,
 			genres: films.genres
 		})
@@ -327,7 +335,7 @@ async function loadTraits(
 	const lists = await listSeriesIds(db);
 	return {
 		id,
-		title: f.titleEn ?? f.title,
+		title: f.title,
 		year: f.year,
 		genres: f.genres,
 		directors: people_.filter((p) => p.role === 'director').map((p) => p.personId),
@@ -817,8 +825,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			const r = await o.lookup(req.query);
 			if (r.status === 'imported') {
 				anchor = await resolveAnchor(db, req.variants);
-				if (anchor)
-					notes.push({ kind: 'imported', title: anchor.film.titleEn ?? anchor.film.title });
+				if (anchor) notes.push({ kind: 'imported', title: anchor.film.title });
 			} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
 				notes.push({ kind: 'lookup_limited' });
 		}
@@ -1074,6 +1081,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			// Among equal matches a film whose labels are mostly the requested genre beats one that merely carries it among many
 			// (Wikidata genre lists are long and uneven).
 			const purity = sql`(${rank})::float / greatest(cardinality(${films.genres}), 1)`;
+			// Without a named language or country, films originally in English lead (others are never left out).
+			const prefersEnglish = !(f.countries?.length || f.languages?.length || f.origin);
 			const base = await db
 				.select(summaryCols)
 				.from(films)
@@ -1087,7 +1096,11 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					...(f.obscure ? [desc(hiddenGemScore)] : []),
 					// Relevance (how many requested genres) first, then how well established and liked the film is. Purity only
 					// breaks near-ties: it used to come first, which put obscure one-label films above established ones.
-					desc(genrePreds.length ? sql`${qualityScore} + 0.08 * ${purity}` : qualityScore),
+					desc(
+						genrePreds.length
+							? sql`${qualityScore} + 0.08 * ${purity} + ${prefersEnglish ? englishBoost : sql`0`}`
+							: sql`${qualityScore} + ${prefersEnglish ? englishBoost : sql`0`}`
+					),
 					desc(NOTABLE),
 					posterFirst,
 					asc(films.id)
@@ -1172,7 +1185,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				limit: MAX_CANDIDATES
 			});
 			const known = (s: FilmSummary) =>
-				[s.title, s.titleEn].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
+				[s.title, s.titleOriginal].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
 			// Chat is not a title: only a short, question-free text is worth a lookup, which costs a daily quota unit.
 			const titleLike =
 				req.query.length >= 2 &&
@@ -1188,7 +1201,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 						limit: MAX_CANDIDATES
 					});
 					const top = hits.find((s) => r.ids.includes(s.id));
-					if (top) notes.push({ kind: 'imported', title: top.titleEn ?? top.title });
+					if (top) notes.push({ kind: 'imported', title: top.title });
 				} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
 					notes.push({ kind: 'lookup_limited' });
 			}
@@ -1244,7 +1257,12 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				.select(summaryCols)
 				.from(films)
 				.where(and(visible(opts), ...where))
-				.orderBy(desc(qualityScore), desc(NOTABLE), posterFirst, asc(films.id))
+				.orderBy(
+					desc(sql`${qualityScore} + ${englishBoost}`),
+					desc(NOTABLE),
+					posterFirst,
+					asc(films.id)
+				)
 				.limit(NEEDED);
 			if (rows.length) {
 				found.clear();
@@ -1296,7 +1314,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	let candidates = [...found.values()].map((s): Candidate => ({
 		id: s.id,
 		title: s.title,
-		altTitles: s.titleEn && s.titleEn !== s.title ? [s.titleEn] : [],
+		altTitles: s.titleOriginal ? [s.titleOriginal] : [],
 		year: s.year,
 		genres: s.genres,
 		directors: dirs.get(s.id) ?? [],

@@ -69,6 +69,6 @@ for (const message of CASES) {
 	console.log(`  ${r.reply}`);
 	for (const p of r.picks)
 		console.log(
-			`   - ${p.film.titleEn ?? p.film.title} (${p.film.year ?? '?'}) [${p.film.genres.slice(0, 3).join(', ')}]${p.reason ? ' :: ' + p.reason : ''}${p.film.mature ? ' (mature)' : ''}`
+			`   - ${p.film.title} (${p.film.year ?? '?'}) [${p.film.genres.slice(0, 3).join(', ')}]${p.reason ? ' :: ' + p.reason : ''}${p.film.mature ? ' (mature)' : ''}`
 		);
 }

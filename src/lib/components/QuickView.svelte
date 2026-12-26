@@ -9,7 +9,6 @@
 	import { closeQuickView, quickView } from '../quickview.svelte.ts';
 	import Icon from '../ui/Icon.svelte';
 	import { onImageError } from '../ui/attach.ts';
-	import Badge from './Badge.svelte';
 	import ExternalRating from './ExternalRating.svelte';
 	import Button from './Button.svelte';
 	import FilmActions from './FilmActions.svelte';
@@ -179,12 +178,11 @@
 					</div>
 				{:else}
 					<div class="grid gap-1">
-						{#if film.mature}<div class="mb-1"><Badge kind="mature" /></div>{/if}
 						<h2 id="{uid}-h" class="text-2xl leading-tight font-extrabold [overflow-wrap:anywhere]">
 							{film.title}
 						</h2>
-						{#if film.titleEn && film.titleEn !== film.title}
-							<p class="text-sm text-ink-muted">{film.titleEn}</p>
+						{#if film.titleOriginal}
+							<p class="text-sm text-ink-muted">{film.titleOriginal}</p>
 						{/if}
 						{#if facts.length}
 							<p class="mt-1 text-sm font-semibold text-ink-soft">{facts.join(' · ')}</p>

@@ -32,6 +32,16 @@ export const qualityScore = sql<number>`coalesce(
 	0.25 * least(ln(1 + ${sitelinks}) / ln(121), 1)
 )`;
 
+/**
+ * A small lift for films originally in English, so general requests lead with them. Other languages are never excluded and a
+ * request that names a language or country ("Korean thrillers", "Filipino movies") leaves this out. Zero with TMDB off.
+ */
+export const englishBoost = sql<number>`${whenTmdb(
+	() =>
+		sql`(case when (select t.original_language from film_tmdb t where t.film_id = films.id) = 'en' then 0.06 else 0 end)`,
+	() => sql`0`
+)}`;
+
 /** For "hidden gems": well rated but not widely seen. Higher is better; films nobody has rated enough score 0. */
 export const hiddenGemScore = sql<number>`case
 	when ${ratingVotesCol} between 100 and 6000 and ${ratingScoreCol} >= 7 and ${sitelinks} < 60 then ${ratingScoreCol}

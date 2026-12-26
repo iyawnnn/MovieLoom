@@ -20,8 +20,11 @@ export type CompanionWhy =
 
 export interface CompanionPick {
 	film: FilmSummary;
-	/** Empty in fallback mode: the template has no reason to give. */
+	/** Why it was picked, only when that adds something the card does not already show (a matched tag, "Like X"). Often empty. */
 	reason: string;
+	/** Short spoiler-free overview and runtime in minutes, attached after the turn from the catalog. */
+	overview?: string | null;
+	runtime?: number | null;
 }
 export interface CompanionReply {
 	reply: string;

@@ -59,7 +59,7 @@ describe('retrieveCandidates', () => {
 		expect((await retrieveCandidates(db, 'drama')).candidates.length).toBeLessThanOrEqual(30);
 		expect((await retrieveCandidates(db, 'drama')).candidates.length).toBe(30);
 	});
-	it('builds candidates from catalog columns only, with directors and the English title as alt', async () => {
+	it('builds candidates from catalog columns only, with directors and the original title as alt', async () => {
 		const r = await retrieveCandidates(db, 'scary');
 		const q1 = r.candidates.find((c) => c.id === 'Q1')!;
 		expect(q1).toEqual({
@@ -70,7 +70,7 @@ describe('retrieveCandidates', () => {
 			genres: ['horror film'],
 			directors: ['Dir One']
 		});
-		expect(r.candidates.find((c) => c.id === 'Q2')!.altTitles).toEqual(['Scary Us EN']);
+		expect(r.candidates.find((c) => c.id === 'Q2')!.altTitles).toEqual(['Scary Us']);
 		expect(Object.keys(q1).sort()).toEqual([
 			'altTitles',
 			'directors',

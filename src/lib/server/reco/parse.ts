@@ -113,7 +113,7 @@ const GENRE_WORDS: Record<string, string[]> = {
 	horror: [
 		'horror',
 		'scary',
-		'creepy',
+		'creep*',
 		'spooky',
 		'nakakatakot*',
 		'nakakakilabot*',
@@ -200,8 +200,6 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'suspense',
 		'suspenseful',
 		'psychological',
-		'mind bending',
-		'mindbending',
 		'plot twist',
 		'twist',
 		'twists',
@@ -210,7 +208,7 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'kakaba',
 		'may twist'
 	],
-	mystery: ['mystery', 'misteryo', 'whodunit', 'detective', 'detektib', 'puzzle', 'mind bending'],
+	mystery: ['mystery', 'misteryo', 'whodunit', 'detective', 'detektib', 'puzzle'],
 	family: ['family', 'kids', 'pambata', 'pampamilya', 'pamilya'],
 	fantasy: ['fantasy', 'pantasya', 'engkanto*'],
 	adventure: ['adventure', 'pakikipagsapalaran'],
@@ -234,7 +232,7 @@ export const genreStems = (genre: string): string[] => STEMS[genre] ?? [genre];
 
 // Words that sharpen a genre request. Matched against genre labels only to rank, so a word no film carries does nothing.
 const THEME_WORDS: Record<string, string[]> = {
-	psychological: ['psychological', 'mind bending', 'mindbending', 'paranoid', 'paranoia', 'baliw'],
+	psychological: ['psychological', 'paranoid', 'paranoia', 'baliw'],
 	supernatural: ['supernatural', 'paranormal', 'ghost', 'haunted', 'multo', 'engkanto*'],
 	slasher: ['slasher'],
 	zombie: ['zombie', 'zombies'],
@@ -519,8 +517,12 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		// "1990s" is the year; "90s" is 1990 from 30 up and 2000 and later below it.
 		const two = decade[1].length === 2 ? Number(decade[1]) : null;
 		const y = decade[1].length === 4 ? Number(decade[1]) : two! >= 30 ? 1900 + two! : 2000 + two!;
-		q.after = y - 1;
-		q.before = y + 10;
+		// "early 2000s" is the first four years, "mid" the middle four, "late 90s" the last four.
+		const part = / (early|mid|late) (?:19|20)?\d0 ?s /.exec(t)?.[1];
+		const from = part === 'early' ? 0 : part === 'mid' ? 3 : part === 'late' ? 6 : 0;
+		const to = part === 'early' ? 3 : part === 'mid' ? 6 : 9;
+		q.after = y + from - 1;
+		q.before = y + to + 1;
 	} else if (bound) {
 		// "before 1960" is the years up to 1959; "after 1990" is the years from 1991.
 		if (/^(?:before|prior to|earlier than)$/.test(bound[1])) {

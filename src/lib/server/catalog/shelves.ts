@@ -3,7 +3,8 @@ import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
 import { genreLabel } from '../../genres';
 import type { FilmSummary, Shelf } from '../../types';
 import { canon, films, series, seriesMembers } from '../db/schema';
-import { CATEGORIES, loadCategory } from '../discover/categories';
+import { CATEGORIES, CORE_IDS, SECONDARY_SHOWN, loadCategory } from '../discover/categories';
+import { chooseShelves, type Profile } from '../personal/model';
 import type { Db } from '../db/types';
 import {
 	MAX_LIMIT,
@@ -179,6 +180,47 @@ export async function getHomeShelvesPage(
 		),
 		next: end < plan.length ? end : null
 	};
+}
+
+/**
+ * The ids of the home page's discovery rows, in order: the core rows (new, trending, top rated, coming soon) always, then a few
+ * of the others. Viewers with a taste profile get the rows closest to it first; everyone else gets a daily rotation, so no visit
+ * shows every row and two days differ.
+ */
+export function homeOrder(profile: Profile | null, day: string): string[] {
+	const secondary = CATEGORIES.filter((c) => !CORE_IDS.includes(c.id));
+	const chosen = chooseShelves(
+		secondary.map((c) => c.id),
+		Object.fromEntries(secondary.map((c) => [c.id, c.facets ?? []])),
+		profile,
+		day,
+		SECONDARY_SHOWN
+	);
+	return [...CORE_IDS, ...chosen];
+}
+
+/** Home discovery rows by id, `from` to `to` of `order` (ids that are not categories are ignored). */
+export async function getHomeRows(
+	db: Db,
+	o: ShelfOptions,
+	order: string[],
+	from: number,
+	to: number
+): Promise<{ shelves: Shelf[]; next: number | null }> {
+	const known = order.filter((id) => CATEGORIES.some((c) => c.id === id));
+	const slice = known.slice(Math.max(0, from), Math.max(0, to));
+	const loaded = await Promise.all(
+		slice.map(async (id) => {
+			const c = CATEGORIES.find((x) => x.id === id)!;
+			const rows = await loadCategory(db, o, c);
+			return rows.length >= c.min
+				? ([
+						{ id: c.id, title: c.title, reason: c.reason, variant: c.variant, films: rows }
+					] as Shelf[])
+				: [];
+		})
+	);
+	return { shelves: loaded.flat(), next: to < known.length ? to : null };
 }
 
 /** Every home shelf at once (tests and small catalogs). The page itself uses getHomeShelvesPage. */

@@ -23,6 +23,7 @@ import type { LookupResult } from '#lib/server/ingest/ondemand.ts';
 import type { Db } from '#lib/server/db/types.ts';
 import { visitorKey } from '#lib/server/ratelimit.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
+import { getPickDetails, type PickDetail } from '#lib/server/catalog/pick-detail.ts';
 import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
 import { MAX_COMPANION_PICKS } from './types';
 
@@ -112,6 +113,24 @@ export function parseCompanionBody(body: unknown): {
 const ipHash = visitorKey;
 
 export async function handleCompanion(
+	env: CompanionEnv,
+	req: { body: unknown; ip: string; userId?: string }
+): Promise<CompanionReply> {
+	const reply = await answerTurn(env, req);
+	if (!reply.picks.length) return reply;
+	// The overview and runtime come from the catalog, never from the model; a failed lookup leaves the card without them.
+	const detail: Record<string, PickDetail> = await getPickDetails(
+		env.db,
+		reply.picks.map((p) => p.film.id)
+	).catch(() => ({}));
+	for (const p of reply.picks) {
+		p.overview = detail[p.film.id]?.overview ?? null;
+		p.runtime = detail[p.film.id]?.runtime ?? null;
+	}
+	return reply;
+}
+
+async function answerTurn(
 	env: CompanionEnv,
 	req: { body: unknown; ip: string; userId?: string }
 ): Promise<CompanionReply> {

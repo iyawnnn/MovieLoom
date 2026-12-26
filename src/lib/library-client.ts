@@ -5,9 +5,12 @@ export interface FilmState {
 	favorite: boolean;
 	rating: number | null;
 	watched: boolean;
+	/** "More like this" or "Not for me": optional, and only shapes For you. */
+	reaction?: 'like' | 'dislike' | null;
 }
 
 export type OptimisticAction =
+	| { action: 'reaction'; reaction: 'like' | 'dislike' | null }
 	| { action: 'watchlist' | 'favorite'; on: boolean }
 	| { action: 'rating'; rating: number | null }
 	| { action: 'watched' }
@@ -22,6 +25,8 @@ export function applyOptimistic(s: FilmState, a: OptimisticAction): FilmState {
 			return { ...s, favorite: a.on };
 		case 'rating':
 			return { ...s, rating: a.rating };
+		case 'reaction':
+			return { ...s, reaction: a.reaction };
 		case 'watched':
 			return { ...s, watched: true, watchlist: false };
 		case 'undo-watched':

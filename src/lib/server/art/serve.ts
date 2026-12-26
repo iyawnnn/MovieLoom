@@ -48,6 +48,8 @@ export const CACHE_OK = 'public, max-age=604800, s-maxage=2592000, stale-while-r
 const CACHE_MISSING = 'public, max-age=300, s-maxage=3600';
 // Refused or failed: kept just long enough to stop a retry storm, short enough that the image appears once the budget frees.
 const CACHE_BACKOFF = 'public, max-age=30, s-maxage=60';
+// Over the per-minute upstream cap: a burst of cold images (one busy page) must not leave placeholders cached for a minute.
+// Nothing is stored, the answer says when to try again, and the page asks again (Poster.svelte).
 
 const tagOf = (id: string) => `art,art-${id.replace(/[^\w-]/g, '_')}`;
 const none = (cache: string, status = 404) =>
@@ -88,20 +90,17 @@ export function createArtServer(deps: ArtDeps) {
 	 * Reserve one upstream fetch against the per-client, day and minute caps; roll back everything taken on refusal.
 	 * 'client' means this client is over its own share, 'global' that the shared budget is spent.
 	 */
-	async function reserve(t: Date, ip: string): Promise<'ok' | 'client' | 'global'> {
+	async function reserve(t: Date, ip: string): Promise<'ok' | 'client' | 'global' | 'busy'> {
 		const taken: Array<[string, string]> = [];
 		const take = async (scope: string, key: string, max: number) => {
 			const v = await deps.store.increment(scope, key, 1);
 			taken.push([scope, key]);
 			return v <= max;
 		};
-		let verdict: 'ok' | 'client' | 'global' = 'ok';
+		let verdict: 'ok' | 'client' | 'global' | 'busy' = 'ok';
 		if (!(await take(`art-ip:${ip}`, day(t), limits.perIpDailyUpstream))) verdict = 'client';
-		else if (
-			!(await take('art-up', day(t), limits.dailyUpstream)) ||
-			!(await take('art-rate', minute(t), limits.perMinuteUpstream))
-		)
-			verdict = 'global';
+		else if (!(await take('art-up', day(t), limits.dailyUpstream))) verdict = 'global';
+		else if (!(await take('art-rate', minute(t), limits.perMinuteUpstream))) verdict = 'busy';
 		if (verdict !== 'ok') for (const [s, k] of taken) await deps.store.increment(s, k, -1);
 		return verdict;
 	}
@@ -114,6 +113,13 @@ export function createArtServer(deps: ArtDeps) {
 		const verdict = await reserve(t, ip);
 		if (verdict === 'client') return { refused: 'client' };
 		if (verdict === 'global') return { res: none(CACHE_BACKOFF) };
+		if (verdict === 'busy')
+			return {
+				res: new Response(null, {
+					status: 503,
+					headers: { 'cache-control': 'no-store', 'retry-after': '5' }
+				})
+			};
 		const img = await fetchImage(url, { fetch: deps.fetch });
 		if (!img.ok) {
 			await deps.store.increment('art-fail', day(t), 1);

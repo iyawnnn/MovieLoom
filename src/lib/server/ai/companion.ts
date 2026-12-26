@@ -149,7 +149,7 @@ export function fallback(
 		: match.kind === 'anchor'
 			? end(t.anchor(match.title))
 			: match.kind === 'filter'
-				? end(t.filter(match.terms.join(', ')))
+				? end(match.terms.length ? t.filter(match.terms.join(', ')) : t.general)
 				: match.kind === 'franchise'
 					? end(t.franchise(match.name))
 					: match.kind === 'title'

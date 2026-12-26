@@ -75,22 +75,20 @@ describe('evidenceReason', () => {
 		);
 		expect(ratingText(null)).toBeNull();
 	});
-	it('keeps a specific basis, adds the score, and drops a generic genre line', () => {
+	it('keeps a specific basis, never repeats the score, and drops a generic genre line', () => {
 		const r = { source: 'TMDB' as const, score: 8, votes: 9000 };
 		expect(evidenceReason(film(r), { ...facts, basis: 'Like Heat: crime' })).toBe(
-			'Like Heat: crime. 8.0/10 on TMDB from 9K votes'
+			'Like Heat: crime'
 		);
-		expect(evidenceReason(film(r), { ...facts, basis: 'Genres: horror film' })).toBe(
-			'8.0/10 on TMDB from 9K votes'
-		);
+		expect(evidenceReason(film(r), { ...facts, basis: 'Genres: horror film' })).toBe('');
 	});
 	it('states a verified rule in words and leaves the basis alone when there is no evidence', () => {
 		const r = { source: 'TMDB' as const, score: 7, votes: 500 };
 		expect(evidenceReason(film(r), { ...facts, concepts: ['plot_twist'] })).toMatch(
-			/^Tagged with a plot twist.*TMDB\. 7\.0\/10/
+			/^Tagged with a plot twist.*TMDB$/
 		);
 		expect(evidenceReason(film(r), { ...facts, milder: true })).toMatch(/^Rated PG-13 or below/);
-		expect(evidenceReason(film(null), { ...facts, basis: 'Genres: drama' })).toBe('Genres: drama');
+		expect(evidenceReason(film(null), { ...facts, basis: 'Genres: drama' })).toBe('');
 	});
 	it('claims the supernatural is absent only for a film TMDB described', () => {
 		const r = { source: 'TMDB' as const, score: 6.5, votes: 800 };

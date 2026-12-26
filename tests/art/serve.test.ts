@@ -162,11 +162,13 @@ describe('art server', () => {
 		expect((await r.req('Q7')).status).toBe(200);
 	});
 
-	it('stops at the per-minute cap', async () => {
+	it('stops at the per-minute cap, and tells the browser to ask again instead of caching a miss', async () => {
 		const r = rig({ limits: { perMinuteUpstream: 2 } });
-		const codes: number[] = [];
-		for (let n = 1; n <= 4; n++) codes.push((await r.req(`Q${n}`)).status);
-		expect(codes).toEqual([200, 200, 404, 404]);
+		const res = [];
+		for (let n = 1; n <= 4; n++) res.push(await r.req(`Q${n}`));
+		expect(res.map((x) => x.status)).toEqual([200, 200, 503, 503]);
+		expect(res[2].headers.get('cache-control')).toBe('no-store');
+		expect(res[2].headers.get('retry-after')).toBe('5');
 		r.advance(60_000);
 		expect((await r.req('Q9')).status).toBe(200);
 	});

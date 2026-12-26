@@ -6,7 +6,7 @@
 
 	// Loads the rest of the home shelves as the visitor nears the end of the page: one small request per few shelves,
 	// never all at once. Without JavaScript the first page of shelves and a Browse link remain.
-	let { next: start }: { next: number | null } = $props();
+	let { next: start, order }: { next: number | null; order: string[] } = $props();
 
 	let shelves = $state<ShelfData[]>([]);
 	// svelte-ignore state_referenced_locally
@@ -22,7 +22,9 @@
 		failed = false;
 		ctrl = new AbortController();
 		try {
-			const r = await fetch(`/api/shelves?from=${next}`, { signal: ctrl.signal });
+			const r = await fetch(`/api/shelves?from=${next}&order=${order.join(',')}`, {
+				signal: ctrl.signal
+			});
 			if (!r.ok) throw new Error(String(r.status));
 			const page = (await r.json()) as { shelves: ShelfData[]; next: number | null };
 			shelves = [...shelves, ...page.shelves];

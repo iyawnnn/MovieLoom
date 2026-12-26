@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { FilmSummary } from '../types';
 	import Poster from './Poster.svelte';
-	import Badge from './Badge.svelte';
 	import ExternalRating from './ExternalRating.svelte';
 	import { genreLabel } from '../genres';
 	import { quickViewClick } from '../quickview.svelte.ts';
@@ -47,18 +46,13 @@
 			{defer}
 			class="transition-[transform,box-shadow] duration-(--duration-base) ease-projector group-hover:shadow-lift motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]"
 		/>
-		{#if film.mature}
-			<span class="absolute top-1.5 left-1.5"><Badge kind="mature" /></span>
-		{/if}
 	</span>
 	<span class="mt-2 grid gap-0.5 px-0.5">
 		<span class="line-clamp-2 text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
 			{film.title}
 		</span>
 		<span class="line-clamp-1 text-xs text-ink-muted">
-			{meta || 'Year unknown'}{film.titleEn && film.titleEn !== film.title
-				? ` · ${film.titleEn}`
-				: ''}
+			{meta || 'Year unknown'}{film.titleOriginal ? ` · ${film.titleOriginal}` : ''}
 		</span>
 		<ExternalRating rating={film.rating} compact />
 	</span>

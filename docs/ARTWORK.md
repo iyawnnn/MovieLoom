@@ -97,3 +97,27 @@ That is plenty for the private beta and not for a public launch. The levers if t
 - **Repeat visits:** three visits to `/browse` in one browser profile caused 24, 0 and 0 provider fetches (browser cache, `max-age=604800`).
 - **CDN on a real deployment** (`movieloom-v2` preview, behind Vercel Authentication, requested with `vercel curl`): the same poster four times gave `x-vercel-cache: MISS`, `HIT`, `HIT`, `HIT` (`Age` 0, 3, 7, 10) and **one** provider fetch: the `art-up` counter in Postgres moved 159 → 160.
 - **Tests:** `tests/art/*` (source allowlist, bounded fetch and redirects, budgets, breaker, aliases, per-client caps, shared in-flight fetch, DB-down), enrichment now reference-only, CSP, migration, e2e for the route.
+
+## Failure investigation, 2026-12-27 (Atonement, 3 Idiots, Amélie)
+
+Read-only audit of the dev database and the live provider URLs, then one fix. Distinguishing the possible causes:
+
+| Cause                        | Finding                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Missing provider data        | **Not the cause for these three.** Each has TMDB and Trakt poster and backdrop rows. Across tier A (4,856 films): 69 have no poster at all (58 with no TMDB id, 49 of those already marked as TMDB misses, 9 with no IMDb id), 267 have no backdrop. Those show the typographic placeholder by design.                                                      |
+| Wrong path                   | None: the stored URLs return 200 `image/jpeg` with long cache lifetimes.                                                                                                                                                                                                                                                                                    |
+| Stale cache / negative cache | None: the `images` table holds no negative entries; failures are never written there.                                                                                                                                                                                                                                                                       |
+| Provider errors or breaker   | No `art-fail`, `art-breaker` or `art-off` counters on any recent day.                                                                                                                                                                                                                                                                                       |
+| Exhausted daily budget       | No: 315 provider fetches today of 1,000, 319 yesterday, 543 at the 12-24 peak.                                                                                                                                                                                                                                                                              |
+| **Per-minute cap**           | **Yes, intermittently.** `art-rate` (60 fetches a minute across all visitors) was reached in 2 of 13 active minutes. A cold home page asks for dozens of posters at once, the overflow got `404` with `s-maxage=60`, so the CDN cached the placeholder for a minute. This is inferred from counters and code, not observed in a browser.                    |
+| Language                     | The enrichment requests details with `language=en-US` and stores one `poster_path`; the images endpoint and `include_image_language` are not used, and poster language is not stored. So a foreign-language poster for a foreign film can be what TMDB calls primary, and a better English or textless poster is never selected. How often is not measured. |
+
+Fix shipped: the per-minute refusal is now `503` with `Cache-Control: no-store` and `Retry-After: 5` (never cached), and
+`Poster.svelte` asks again after 4 s and 12 s before settling for the placeholder. The daily cap, per-minute cap, per-client caps,
+breaker and the "browser only talks to us" rule are unchanged; no quota was raised and no object storage was reintroduced.
+
+Not done, needs a decision or an enrichment run:
+
+1. **Language-aware poster selection**: fetch `append_to_response=images&include_image_language=en,null` once per film (a token run, about one request per film) and store the best English-or-textless `file_path`. Needs the owner to approve the run.
+2. **Hotlinking `image.tmdb.org` from the browser** would remove the proxy and the per-minute cap, and cut Fast Data Transfer. It breaks "the browser only talks to us", sends visitors' IPs to TMDB, and sits inside the unresolved TMDB licensing question. Not done.
+3. The 69 posterless films keep the placeholder.

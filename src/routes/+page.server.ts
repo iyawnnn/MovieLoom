@@ -1,8 +1,8 @@
 import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
-import { getHomeShelvesPage, HOME_FIRST_PAGE } from '#lib/server/catalog/index.ts';
-import { getForYou, type ForYouItem } from '#lib/server/library/for-you.ts';
+import { getHomeRows, homeOrder, HOME_FIRST_PAGE } from '#lib/server/catalog/index.ts';
+import { getForYouShelf, type ForYouShelf } from '#lib/server/personal/recommend.ts';
 import { applyCache } from '#lib/seo.ts';
 import { getHeroDetails } from '#lib/server/catalog/hero.ts';
 import { listFeatured, type FranchiseCard } from '#lib/server/franchise/queries.ts';
@@ -14,21 +14,25 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	let shelves: Shelf[] = [];
 	let next: number | null = null;
 	let failed = false;
-	try {
-		// Only the first few shelves are built here; the rest arrive from /api/shelves as the visitor scrolls.
-		({ shelves, next } = await getHomeShelvesPage(db, {}, 0, HOME_FIRST_PAGE));
-	} catch (e) {
-		failed = true;
-		console.error('home shelves failed', errorLabel(e));
-	}
-	// Signed-in only, derived from the user's own library; a failure just hides the shelf.
-	let forYou: ForYouItem[] = [];
+	// Signed-in only, derived from the viewer's own signals; a failure just hides the shelf and leaves the order to the daily rotation.
+	let forYou: ForYouShelf | null = null;
 	if (locals.user) {
 		try {
-			forYou = await getForYou(db, locals.user.id);
+			forYou = await getForYouShelf(db, locals.user.id);
 		} catch (e) {
 			console.error('for-you failed', errorLabel(e));
 		}
+	}
+	const order = homeOrder(
+		forYou?.mode === 'personal' ? forYou.profile : null,
+		new Date().toISOString().slice(0, 10)
+	);
+	try {
+		// Only the first few rows are built here; the rest arrive from /api/shelves as the visitor scrolls.
+		({ shelves, next } = await getHomeRows(db, {}, order, 0, HOME_FIRST_PAGE));
+	} catch (e) {
+		failed = true;
+		console.error('home shelves failed', errorLabel(e));
 	}
 	// Collections are a bonus row: a failure leaves it out. The list is shared, so it never carries Mature artwork.
 	let franchises: FranchiseCard[] = [];
@@ -76,5 +80,13 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 		cast: details[h.id]?.cast ?? [],
 		castTotal: details[h.id]?.castTotal ?? 0
 	}));
-	return { shelves, next, heroes: heroFilms, failed, forYou, franchises };
+	return {
+		shelves,
+		next,
+		order,
+		heroes: heroFilms,
+		failed,
+		forYou: forYou ? { mode: forYou.mode, items: forYou.items } : null,
+		franchises
+	};
 };

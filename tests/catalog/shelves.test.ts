@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { getHomeShelves, imageUrl } from '../../src/lib/server/catalog';
+import { getHomeRows, getHomeShelves, homeOrder, imageUrl } from '../../src/lib/server/catalog';
+import { CATEGORIES, CORE_IDS, SECONDARY_SHOWN } from '../../src/lib/server/discover/categories';
 import { testDb } from '../helpers/db';
 import { addCanon, addFilm, addImage, addSeries } from './seed';
 
@@ -80,5 +81,39 @@ describe('getHomeShelves', () => {
 		]);
 		const s = (await getHomeShelves(db)).find((x) => x.id === 'series-s1');
 		expect(s?.films.map((f) => f.id)).toEqual(['Q8', 'Q9']);
+	});
+});
+
+describe('the home plan', () => {
+	const SECONDARY = CATEGORIES.filter((c) => !CORE_IDS.includes(c.id)).map((c) => c.id);
+
+	it('always shows the four core rows first, then a few of the others, never all of them', () => {
+		const order = homeOrder(null, '2026-12-27');
+		expect(order.slice(0, 4)).toEqual(['new-releases', 'trending', 'top-rated', 'upcoming']);
+		expect(order).toHaveLength(4 + SECONDARY_SHOWN);
+		expect(SECONDARY.length).toBeGreaterThan(SECONDARY_SHOWN);
+		expect(new Set(order).size).toBe(order.length);
+	});
+
+	it('is the same all day for a visitor and rotates from one day to the next', () => {
+		expect(homeOrder(null, '2026-12-27')).toEqual(homeOrder(null, '2026-12-27'));
+		const days = ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31'];
+		expect(new Set(days.map((d) => homeOrder(null, d).join())).size).toBeGreaterThan(1);
+	});
+
+	it('leads with what the viewer likes: a horror and thriller fan sees grounded horror every day', () => {
+		const fan = new Map([
+			['genre:horror', 9],
+			['genre:thriller', 6]
+		]);
+		for (const d of ['2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'])
+			expect(homeOrder(fan, d)).toContain('horror-realistic');
+	});
+
+	it('loads rows by id, skipping unknown ids, and says where the next page starts', async () => {
+		const page = await getHomeRows(db, {}, ['nope', 'top-rated', 'trending'], 0, 1);
+		expect(page.shelves).toEqual([]); // an empty catalog has no row to show
+		expect(page.next).toBe(1);
+		expect((await getHomeRows(db, {}, ['top-rated'], 0, 4)).next).toBeNull();
 	});
 });

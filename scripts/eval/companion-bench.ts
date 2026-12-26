@@ -145,7 +145,7 @@ for (const c of bench.cases) {
 			ms: Date.now() - t0,
 			picks: r.picks.map((p) => ({
 				id: p.film.id,
-				t: p.film.titleEn ?? p.film.title,
+				t: p.film.title,
 				y: p.film.year,
 				reason: p.reason
 			}))

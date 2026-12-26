@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/Button.svelte';
+	import { postLibrary } from '#lib/library-client.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -9,6 +10,17 @@
 	let confirm = $state('');
 	let busy = $state(false);
 	let error = $state('');
+
+	let resetState = $state<'idle' | 'busy' | 'done' | 'failed'>('idle');
+	async function resetTaste() {
+		resetState = 'busy';
+		try {
+			await postLibrary({ action: 'reset-preferences' });
+			resetState = 'done';
+		} catch {
+			resetState = 'failed';
+		}
+	}
 
 	async function remove() {
 		busy = true;
@@ -49,10 +61,30 @@
 		</ul>
 	</section>
 
+	<section aria-labelledby="sec-taste" class="grid gap-3">
+		<h2 id="sec-taste" class="text-xl">Recommendations</h2>
+		<p class="text-ink-muted">
+			The For You row learns from what you save, rate, mark watched, like and open, and from the
+			themes you ask the assistant about (never your messages). Resetting forgets all of that and
+			starts again from popular films. Your library and watched films stay as they are, and watched
+			films are still left out of recommendations.
+		</p>
+		<div class="flex flex-wrap items-center gap-3">
+			<Button disabled={resetState === 'busy'} onclick={resetTaste}>
+				Reset my recommendations
+			</Button>
+			<p role="status" class="text-sm text-ink-muted">
+				{#if resetState === 'done'}Done. For You starts fresh.{:else if resetState === 'failed'}That
+					did not work. Try again.{/if}
+			</p>
+		</div>
+	</section>
+
 	<section aria-labelledby="sec-data" class="grid gap-3">
 		<h2 id="sec-data" class="text-xl">Your data</h2>
 		<p class="text-ink-muted">
-			Download your watchlist, favorites, ratings and watched history as a JSON file.
+			Download your watchlist, favorites, ratings and watched history as a JSON file. Assistant
+			chats are no longer saved: they live in your browser tab and disappear when you close it.
 		</p>
 		<div>
 			<Button href="/api/library/export" download="movieloom-library.json">Export my data</Button>

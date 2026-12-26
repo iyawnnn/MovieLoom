@@ -14,7 +14,14 @@ import {
 } from '../db/schema';
 import type { Db } from '../db/types';
 import { tmdbInfo, type TmdbInfo } from './tmdb';
-import { summaryCols, toSummary, visible, relatedUsable, type CatalogOptions } from './common';
+import {
+	displayTitle,
+	summaryCols,
+	toSummary,
+	visible,
+	relatedUsable,
+	type CatalogOptions
+} from './common';
 
 export interface FilmDetailOptions extends CatalogOptions {
 	/** Admin only: tier C films are otherwise invisible everywhere. */
@@ -124,7 +131,7 @@ export async function getFilm(
 		? await db
 				.select({
 					id: films.id,
-					title: films.titleOriginal,
+					title: displayTitle,
 					year: films.year,
 					ordinal: sql<
 						number | null

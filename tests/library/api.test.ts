@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { films, user } from '../../src/lib/server/db/schema';
+import { eq } from 'drizzle-orm';
+import { films, user, userSignal } from '../../src/lib/server/db/schema';
 import { BadRequest, parseLibraryAction, runLibraryAction } from '../../src/lib/server/library/api';
 import { getLibrary } from '../../src/lib/server/library';
 import { testDb } from '../helpers/db';
@@ -48,7 +49,10 @@ describe('parseLibraryAction', () => {
 		[{ action: 'undo-watched', eventId: -1 }],
 		[{ action: 'undo-watched', eventId: '2' }],
 		[{ action: 'unwatch' }],
-		[{ action: 'unwatch', filmId: 'nope' }]
+		[{ action: 'unwatch', filmId: 'nope' }],
+		[{ action: 'reaction', filmId: 'Q1', reaction: 'love' }],
+		[{ action: 'reaction', filmId: 'Q1' }],
+		[{ action: 'view', filmId: 'q1' }]
 	])('rejects %j', (body) => {
 		expect(() => parseLibraryAction(body)).toThrow(BadRequest);
 	});
@@ -95,5 +99,23 @@ describe('runLibraryAction', async () => {
 			parseLibraryAction({ action: 'rating', filmId: 'Q1', rating: null })
 		);
 		expect((await getLibrary(db, 'a')).rated).toHaveLength(0);
+	});
+
+	it('reaction, view and reset-preferences act on the session user only', async () => {
+		await runLibraryAction(
+			db,
+			'a',
+			parseLibraryAction({ action: 'reaction', filmId: 'Q1', reaction: 'like', userId: 'b' })
+		);
+		await runLibraryAction(db, 'a', parseLibraryAction({ action: 'view', filmId: 'Q1' }));
+		const rows = async (u: string) =>
+			(await db.select().from(userSignal).where(eq(userSignal.userId, u)))
+				.map((r) => r.kind)
+				.sort();
+		expect(await rows('a')).toEqual(['like', 'view']);
+		expect(await rows('b')).toEqual([]);
+		await runLibraryAction(db, 'a', parseLibraryAction({ action: 'reset-preferences' }));
+		expect(await rows('a')).toEqual([]);
+		expect(await rows('b')).toEqual([]);
 	});
 });

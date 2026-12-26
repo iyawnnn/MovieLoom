@@ -4,7 +4,7 @@
 	import { loginHref, postLibrary } from '../library-client';
 	import { openQuickView } from '../quickview.svelte';
 	import Icon from '../ui/Icon.svelte';
-	import Badge from './Badge.svelte';
+	import { genreLabel } from '../genres';
 	import ExternalRating from './ExternalRating.svelte';
 	import Poster from './Poster.svelte';
 
@@ -58,6 +58,16 @@
 	};
 
 	const rows = $derived(picks.map((p) => ({ p, m: mark(p.film.id) })));
+	const runtime = (min?: number | null) =>
+		min
+			? min >= 60
+				? `${Math.floor(min / 60)}h ${min % 60 ? `${min % 60}m` : ''}`.trim()
+				: `${min}m`
+			: '';
+	const facts = (p: CompanionPick) =>
+		[p.film.year, runtime(p.runtime), p.film.genres.slice(0, 3).map(genreLabel).join(', ')]
+			.filter((x) => x != null && x !== '')
+			.join(' · ');
 
 	// One clear action (Quick view) and two icon buttons: three wide pills made each card two rows tall on a phone.
 	const primary =
@@ -87,14 +97,17 @@
 					>
 						{p.film.title}
 					</a>
-					{#if p.film.mature}<Badge kind="mature" />{/if}
 				</div>
 				<p class="text-sm text-ink-muted">
-					{p.film.year ?? 'Year unknown'}{#if p.film.titleEn && p.film.titleEn !== p.film.title}, {p
-							.film.titleEn}{/if}
+					{facts(p) || 'Year unknown'}{#if p.film.titleOriginal}<span class="block">
+							Original title: {p.film.titleOriginal}
+						</span>{/if}
 				</p>
 				<ExternalRating rating={p.film.rating} certification={p.film.certification} />
-				{#if p.reason}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
+				{#if p.overview}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
+						{p.overview}
+					</p>{/if}
+				{#if p.reason}<p class="max-w-[60ch] text-sm leading-snug text-ink-muted">
 						{p.reason}
 					</p>{/if}
 				<div class="mt-1.5 flex flex-wrap items-center gap-2">

@@ -18,6 +18,8 @@ export { filmsByIds } from './by-ids';
 export {
 	getHomeShelves,
 	getHomeShelvesPage,
+	getHomeRows,
+	homeOrder,
 	HOME_FIRST_PAGE,
 	SHELF_PAGE_MAX,
 	type ShelfOptions

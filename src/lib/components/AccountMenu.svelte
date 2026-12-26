@@ -2,6 +2,7 @@
 	import { goto, invalidateAll } from '$app/navigation';
 	import { tick } from 'svelte';
 	import { authClient } from '../auth-client';
+	import { clearChatSession } from '../chat-session';
 	import Icon from '../ui/Icon.svelte';
 
 	let { user }: { user: { name: string; image: string | null } } = $props();
@@ -53,6 +54,7 @@
 
 	async function signOut() {
 		close();
+		clearChatSession(); // the assistant chat belongs to this account and this tab
 		await authClient.signOut();
 		await invalidateAll();
 		await goto('/'); // eslint-disable-line svelte/no-navigation-without-resolve -- no base path

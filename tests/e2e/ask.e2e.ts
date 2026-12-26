@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const film = {
 	id: 'Q1',
 	title: 'Synthetic Film',
-	titleEn: null,
+	titleOriginal: null,
 	year: 1999,
 	genres: [],
 	tier: 'A',
@@ -93,4 +93,46 @@ test('a placeholder poster at pick size does not clip its label', async ({ page 
 	await expect(ph).toBeVisible();
 	await expect(ph.getByText('No poster')).toBeHidden(); // the "No poster" eyebrow is dropped when the frame is tiny
 	expect(await ph.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
+test('the conversation lives in this tab: it survives a refresh and a visit to a film, and New chat clears it', async ({
+	page,
+	context
+}) => {
+	await page.route('**/api/companion', (route) =>
+		route.fulfill({
+			json: {
+				reply: 'Here is one.',
+				picks: [{ film, reason: '' }],
+				notFound: false,
+				mode: 'fallback',
+				remaining: 3
+			}
+		})
+	);
+	await page.goto('/ask');
+	await page.getByLabel('Ask for a movie').fill('something quiet');
+	await page.getByRole('button', { name: 'Ask', exact: true }).click();
+	await expect(page.getByRole('log')).toContainText('Here is one.');
+
+	await page.reload();
+	await expect(page.getByRole('log')).toContainText('something quiet');
+	await expect(page.getByRole('log')).toContainText('Here is one.');
+
+	await page.goto('/about');
+	await page.goBack();
+	await expect(page.getByRole('log')).toContainText('Here is one.');
+
+	// Another tab has its own, empty, conversation: nothing was stored on the server or in shared storage.
+	const other = await context.newPage();
+	await other.route('**/api/companion', (r) => r.abort());
+	await other.goto('/ask');
+	await expect(other.getByRole('log')).not.toContainText('Here is one.');
+	await other.close();
+
+	await page.getByRole('button', { name: 'New chat' }).click();
+	await expect(page.getByRole('log')).not.toContainText('Here is one.');
+	await page.reload();
+	await expect(page.getByRole('log')).not.toContainText('Here is one.');
+	await expect(page.getByRole('link', { name: /your chats/i })).toHaveCount(0);
 });

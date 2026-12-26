@@ -1,16 +1,16 @@
 // User library logic (CP-08). userId always comes from the server session, never from client input.
 // No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
-import { exportConversations } from '../companion/conversations';
+import { exportConversations } from '../companion/legacy-chats';
 import { and, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';
-import { films, library, usage, user, watchEvents } from '../db/schema';
+import { films, library, usage, user, userInterest, userSignal, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 import { imageUrl } from '../catalog/images';
-import { posterKey } from '../catalog/common';
+import { displayTitle, otherTitle, posterKey } from '../catalog/common';
 
 const summary = {
 	id: films.id,
-	title_original: films.titleOriginal,
-	title_en: films.titleEn,
+	title: displayTitle,
+	title_original: otherTitle,
 	year: films.year,
 	tier: films.tier,
 	mature: films.mature,
@@ -129,9 +129,11 @@ export async function getLibrary(db: Db, userId: string) {
 }
 
 export async function exportUser(db: Db, userId: string) {
-	const [libraryRows, events] = await Promise.all([
+	const [libraryRows, events, signals, interests] = await Promise.all([
 		db.select().from(library).where(eq(library.userId, userId)),
-		db.select().from(watchEvents).where(eq(watchEvents.userId, userId))
+		db.select().from(watchEvents).where(eq(watchEvents.userId, userId)),
+		db.select().from(userSignal).where(eq(userSignal.userId, userId)),
+		db.select().from(userInterest).where(eq(userInterest.userId, userId))
 	]);
 	// Saved chats are the person's data too. A database that has not been migrated yet has none to give.
 	const chats = await exportConversations(db, userId).catch(() => ({
@@ -139,9 +141,13 @@ export async function exportUser(db: Db, userId: string) {
 		messages: []
 	}));
 	// Dates become ISO strings so the result is plain JSON.
-	return JSON.parse(JSON.stringify({ library: libraryRows, watchEvents: events, ...chats })) as {
+	return JSON.parse(
+		JSON.stringify({ library: libraryRows, watchEvents: events, signals, interests, ...chats })
+	) as {
 		library: Record<string, unknown>[];
 		watchEvents: Record<string, unknown>[];
+		signals: Record<string, unknown>[];
+		interests: Record<string, unknown>[];
 		conversations: Record<string, unknown>[];
 		messages: Record<string, unknown>[];
 	};
