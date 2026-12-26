@@ -43,9 +43,12 @@ console.log(`targets: ${targets.length} of ${rows.length} eligible`);
 
 const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 150 });
 const stats = await enrichTmdbFilms(db, { tmdb, now: () => new Date() }, targets);
-// Adult-flagged records never keep TMDB artwork, whichever code version stored it.
+// Adult-flagged records never keep TMDB artwork and are Mature (hidden unless opted in), whichever code version stored them.
 await db.execute(
 	sql`delete from images where provider = 'tmdb' and film_id in (select film_id from film_tmdb where adult)`
+);
+await db.execute(
+	sql`update films set mature = true where mature = false and id in (select film_id from film_tmdb where adult)`
 );
 const relatedEdges = stats.stoppedBy ? null : await buildTmdbRelated(db);
 await recordRun(db, 'enrich:tmdb', stats.stoppedBy ? 'failed' : 'succeeded', {

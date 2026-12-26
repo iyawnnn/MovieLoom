@@ -64,7 +64,11 @@ async function queueReview(db: Db, t: Target, why: string, extra: Record<string,
 		.select({ id: s.matchReview.id })
 		.from(s.matchReview)
 		.where(
-			and(eq(s.matchReview.filmId, t.id), sql`${s.matchReview.candidate}->>'provider' = 'tmdb'`)
+			and(
+				eq(s.matchReview.filmId, t.id),
+				sql`${s.matchReview.candidate}->>'provider' = 'tmdb'`,
+				sql`${s.matchReview.signals}->>'reason' = ${why}`
+			)
 		)
 		.limit(1);
 	if (open.length) return;
@@ -189,6 +193,8 @@ export async function enrichTmdbFilms(
 			await db
 				.delete(s.images)
 				.where(and(eq(s.images.filmId, t.id), eq(s.images.provider, 'tmdb')));
+			// Fail closed: Mature hides the film (and its art) from anyone who has not opted in until the owner has looked.
+			await db.update(s.films).set({ mature: true }).where(eq(s.films.id, t.id));
 			await queueReview(db, t, 'tmdb flags this film adult: check its tier and Mature flag', {
 				tmdbId: d.id
 			});

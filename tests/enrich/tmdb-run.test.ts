@@ -92,8 +92,13 @@ it('attaches the record, links the id and stores artwork references on image.tmd
 	expect(await db.select().from(s.filmTmdb)).toHaveLength(1);
 });
 
-it('stores no TMDB artwork for an adult-flagged film, removes what was stored, and queues it', async () => {
+it('stores no TMDB artwork for an adult-flagged film, removes what was stored, hides it as Mature and queues it despite an older unrelated review', async () => {
 	await seed(1);
+	await db.insert(s.matchReview).values({
+		filmId: 'Q1',
+		candidate: { provider: 'tmdb' },
+		signals: { reason: 'something else' }
+	});
 	await db.insert(s.images).values({
 		filmId: 'Q1',
 		kind: 'poster',
@@ -103,7 +108,9 @@ it('stores no TMDB artwork for an adult-flagged film, removes what was stored, a
 	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1, { adult: true }) }), [t(1)]);
 	expect(st).toMatchObject({ attached: 1, adult: 1, posters: 0, backdrops: 0 });
 	expect(await db.select().from(s.images)).toHaveLength(0);
-	expect(await db.select().from(s.matchReview)).toHaveLength(1);
+	expect(await db.select().from(s.matchReview)).toHaveLength(2);
+	const [f] = await db.select({ m: s.films.mature }).from(s.films).where(eq(s.films.id, 'Q1'));
+	expect(f.m).toBe(true);
 });
 
 it('queues review and attaches nothing when TMDB names a different IMDb id', async () => {
