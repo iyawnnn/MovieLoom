@@ -22,12 +22,25 @@ export interface TierInput {
 	 * Like an award this says "not adult", never "for everyone": it cannot make a film visible by default.
 	 */
 	sitelinks?: number;
+	/**
+	 * TMDB audience size, when known. Like sitelinks and awards it says "widely seen, not adult", never "for everyone":
+	 * adult signals are still checked first.
+	 */
+	tmdb?: { votes: number; popularity: number };
 	/** The film's Wikipedia lead, only when the caller opts in (enrich:tiers --lead). Never the sole reason for a film to be A by default. */
 	lead?: string | null;
 }
 
 /** About the top 1,900 of all films on Wikidata (2026-12). A data-derived bar, not a list of titles. */
 export const NOTABLE_SITELINKS = 40;
+/** A film this many TMDB users rated, or this popular right now (new releases), is a recognisable mainstream film. */
+export const NOTABLE_VOTES = 1000;
+export const NOTABLE_POPULARITY = 25;
+
+const ADULT_KEYWORD = /\b(erotic|erotica|softcore|sexploitation|pornograph\w*|adult film|hentai|pink film|bomba)\b/i;
+/** TMDB keywords that mean explicit adult content (not merely a mature theme or an R rating). */
+export const adultKeywords = (keywords: readonly string[]): string[] =>
+	keywords.filter((k) => ADULT_KEYWORD.test(k)).map((k) => `tmdb keyword: ${k}`);
 
 export interface TierContext {
 	/** Curated canon keyed by film id; `mature` canon is A but hidden from default shelves. */
@@ -98,6 +111,8 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 	if (
 		film.awards > 0 ||
 		(film.sitelinks ?? 0) >= NOTABLE_SITELINKS ||
+		(film.tmdb?.votes ?? 0) >= NOTABLE_VOTES ||
+		(film.tmdb?.popularity ?? 0) >= NOTABLE_POPULARITY ||
 		(cert !== null && ALLOWED_CERT.has(cert)) ||
 		// A company alone never promotes a film the rating calls mature (bare R/NR).
 		(!(cert !== null && BARE_CERT.has(cert)) &&

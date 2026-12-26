@@ -426,8 +426,33 @@ export const filmTmdb = pgTable('film_tmdb', {
 		.array()
 		.notNull()
 		.default(sql`'{}'::integer[]`),
+	/** TMDB's own audience score (0-10), vote count and popularity. Always labelled "TMDB" where shown, never IMDb. */
+	voteAverage: real('vote_average'),
+	voteCount: integer('vote_count'),
+	popularity: real('popularity'),
+	/** US age rating from TMDB's release dates (G, PG, PG-13, R, NC-17), null when TMDB has none. */
+	certification: text('certification'),
+	/** Released, Post Production, In Production, Planned ... */
+	status: text('status'),
 	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 });
+
+/**
+ * Ordered TMDB lists (trending, now playing, upcoming, popular) as last fetched. A category is evidence (a list TMDB
+ * publishes), never a list of titles in the code. Films outside our catalog are imported first by the discovery job.
+ */
+export const discoverList = pgTable(
+	'discover_list',
+	{
+		list: text('list').notNull(),
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		rank: integer('rank').notNull(),
+		fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
+	},
+	(t) => [primaryKey({ columns: [t.list, t.filmId] })]
+);
 
 /** Read-only view (migration 0010): the Wikipedia lead and TMDB's text as separate rows. Use via ai/about.ts. */
 export const filmAbout = pgView('film_about', {

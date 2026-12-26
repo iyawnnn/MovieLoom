@@ -2,6 +2,7 @@
 // Needs DATABASE_URL and TMDB_READ_TOKEN in .env. The token is for this job only: the web app never reads it.
 //   pnpm enrich:tmdb [--limit N]   films this run (default 6000, ceiling 8000). Rerun to resume: done films are skipped.
 //   pnpm enrich:tmdb --related     rebuild the TMDB related edges from what is stored (no TMDB calls)
+//   pnpm enrich:tmdb --backfill    refetch held films whose record has no rating yet (uses the stored TMDB id, no IMDb lookup)
 // Refresh: a record older than REFRESH_DAYS is fetched again, so nothing outlives TMDB's 6-month cache limit.
 import { isNotNull, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
@@ -22,15 +23,26 @@ const token = need('TMDB_READ_TOKEN');
 const l = live();
 const limit = Math.min(Math.max(Number(arg('limit', '6000')) || 6000, 1), 8000);
 
-const rows = await db
-	.select({ id: s.films.id, imdb: s.films.imdbId })
-	.from(s.films)
-	.where(
-		sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
+const backfill = process.argv.includes('--backfill');
+const rows = backfill
+	? await db
+			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: s.films.tmdbId })
+			.from(s.films)
+			.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
+			.where(
+				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and ${s.filmTmdb.voteCount} is null`
+			)
+	: await db
+			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: sql<number | null>`null` })
+			.from(s.films)
+			.where(
+				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
 			and (not exists (select 1 from film_tmdb t where t.film_id = films.id and t.fetched_at > now() - make_interval(days => ${REFRESH_DAYS}))
 			and coalesce((${s.films.src}->'tmdbMiss'->>'at')::timestamptz, 'epoch') < now() - interval '30 days')`
-	);
-const byId = new Map(rows.map((r) => [r.id, { id: r.id, imdb: r.imdb! }]));
+			);
+const byId = new Map(
+	rows.map((r) => [r.id, { id: r.id, imdb: r.imdb!, ...(r.tmdbId ? { tmdbId: r.tmdbId } : {}) }])
+);
 const targets = (
 	await priority(
 		db,
@@ -43,12 +55,12 @@ console.log(`targets: ${targets.length} of ${rows.length} eligible`);
 
 const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 150 });
 const stats = await enrichTmdbFilms(db, { tmdb, now: () => new Date() }, targets);
-// Adult-flagged records never keep TMDB artwork and are Mature (hidden unless opted in), whichever code version stored them.
+// Adult-flagged records never keep TMDB artwork and are tier C (hidden everywhere), whichever code version stored them.
 await db.execute(
 	sql`delete from images where provider = 'tmdb' and film_id in (select film_id from film_tmdb where adult)`
 );
 await db.execute(
-	sql`update films set mature = true where mature = false and id in (select film_id from film_tmdb where adult)`
+	sql`update films set tier = 'C', mature = false where tier <> 'C' and id in (select film_id from film_tmdb where adult)`
 );
 const relatedEdges = stats.stoppedBy ? null : await buildTmdbRelated(db);
 await recordRun(db, 'enrich:tmdb', stats.stoppedBy ? 'failed' : 'succeeded', {

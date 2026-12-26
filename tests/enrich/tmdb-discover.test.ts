@@ -1,0 +1,171 @@
+import { afterAll, beforeEach, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import * as s from '../../src/lib/server/db/schema';
+import { discoverTmdb, filmRow, genreLabels } from '../../src/lib/server/enrich/tmdb-discover';
+import type { TmdbDetails, TmdbListItem } from '../../src/lib/server/enrich/tmdb';
+import { testDb } from '../helpers/db';
+
+const { db, close } = await testDb();
+afterAll(close);
+
+const det = (id: number, over: Partial<TmdbDetails> = {}): TmdbDetails => ({
+	id,
+	title: `Film ${id}`,
+	original_title: `Film ${id}`,
+	release_date: '2026-11-20',
+	overview: 'A story.',
+	adult: false,
+	runtime: 101,
+	status: 'Released',
+	vote_average: 7.4,
+	vote_count: 1500,
+	popularity: 80,
+	genres: [
+		{ id: 35, name: 'Comedy' },
+		{ id: 10749, name: 'Romance' }
+	],
+	production_countries: [{ iso_3166_1: 'US', name: 'United States of America' }],
+	spoken_languages: [{ iso_639_1: 'en', english_name: 'English' }],
+	poster_path: `/p${id}.jpg`,
+	backdrop_path: `/b${id}.jpg`,
+	credits: {
+		cast: [
+			{ id: 1, name: 'Ann Actor' },
+			{ id: 2, name: 'Bo Actor' }
+		],
+		crew: [{ id: 9, name: 'Dee Director', job: 'Director' }]
+	},
+	keywords: { keywords: [{ id: 1, name: 'friendship' }] },
+	release_dates: {
+		results: [{ iso_3166_1: 'US', release_dates: [{ certification: 'PG-13', type: 3 }] }]
+	},
+	external_ids: { imdb_id: `tt90000${id}`, wikidata_id: null },
+	...over
+});
+const item = (id: number, over: Partial<TmdbListItem> = {}): TmdbListItem => ({
+	id,
+	title: `Film ${id}`,
+	release_date: '2026-11-20',
+	vote_average: 7.4,
+	vote_count: 1500,
+	popularity: 80,
+	adult: false,
+	...over
+});
+const rig = (lists: Record<string, TmdbListItem[]>, byId: Record<number, TmdbDetails>) => ({
+	tmdb: {
+		list: (path: string, _p?: Record<string, string | number>, page = 1) =>
+			Promise.resolve(
+				page === 1
+					? { kind: 'found' as const, results: lists[path] ?? [], totalPages: 1 }
+					: { kind: 'found' as const, results: [], totalPages: 1 }
+			),
+		details: (id: number) =>
+			Promise.resolve(
+				byId[id] ? { kind: 'found' as const, movie: byId[id] } : { kind: 'not_found' as const }
+			)
+	},
+	now: () => new Date('2026-12-26T00:00:00Z')
+});
+
+beforeEach(async () => {
+	await db.delete(s.discoverList);
+	await db.delete(s.films);
+});
+
+it('maps TMDB genres to the catalog labels, romantic comedy included', () => {
+	expect(genreLabels(['Comedy', 'Romance', 'Weird'])).toEqual([
+		'comedy film',
+		'romance film',
+		'romantic comedy film'
+	]);
+	expect(filmRow('T5', det(5))).toMatchObject({
+		id: 'T5',
+		year: 2026,
+		countries: ['United States'],
+		languages: ['English'],
+		runtime: 101,
+		imdbId: 'tt900005'
+	});
+});
+
+it('imports an unknown film with credits, ratings, artwork and a tier, and stores the list order', async () => {
+	const r = await discoverTmdb(
+		db,
+		rig({ 'trending/movie/week': [item(1), item(2, { adult: true })] }, { 1: det(1) }),
+		[
+			{
+				list: 'trending',
+				path: 'trending/movie/week',
+				pages: 2,
+				keep: true,
+				min: { votes: 100 }
+			}
+		]
+	);
+	expect(r).toMatchObject({ imported: 1, skippedAdult: 1, errors: 0, ranked: { trending: 1 } });
+	const [f] = await db.select().from(s.films).where(eq(s.films.tmdbId, 1));
+	expect(f).toMatchObject({ id: 'T1', tier: 'A', mature: false, matchStatus: 'verified' });
+	const [t] = await db.select().from(s.filmTmdb).where(eq(s.filmTmdb.filmId, 'T1'));
+	expect(t).toMatchObject({ voteCount: 1500, certification: 'PG-13', status: 'Released' });
+	expect(await db.select().from(s.credits).where(eq(s.credits.filmId, 'T1'))).toHaveLength(3);
+	expect(await db.select().from(s.images).where(eq(s.images.filmId, 'T1'))).toHaveLength(2);
+	expect(await db.select().from(s.discoverList)).toEqual([
+		expect.objectContaining({ list: 'trending', filmId: 'T1', rank: 1 })
+	]);
+});
+
+it('keeps a Wikidata id when TMDB knows one, and never duplicates a film held under that IMDb id', async () => {
+	await db.insert(s.films).values({ id: 'Q77', titleOriginal: 'Held', imdbId: 'tt900003' });
+	const r = await discoverTmdb(
+		db,
+		rig(
+			{ 'movie/popular': [item(3), item(4)] },
+			{
+				3: det(3), // same IMDb id as Q77: attach, no new row
+				4: det(4, { external_ids: { imdb_id: 'tt900004', wikidata_id: 'Q4444' } })
+			}
+		),
+		[{ list: 'popular', path: 'movie/popular', pages: 1, min: { votes: 100 } }]
+	);
+	expect(r).toMatchObject({ imported: 1, attached: 1 });
+	const ids = (await db.select({ id: s.films.id }).from(s.films)).map((x) => x.id).sort();
+	expect(ids).toEqual(['Q4444', 'Q77']);
+	expect((await db.select().from(s.films).where(eq(s.films.id, 'Q77')))[0].tmdbId).toBe(3);
+});
+
+it('does not import weak listings, and keeps an upcoming film that is popular but unrated', async () => {
+	const r = await discoverTmdb(
+		db,
+		rig(
+			{
+				'movie/upcoming': [
+					item(5, { vote_count: 0, popularity: 40 }),
+					item(6, { vote_count: 0, popularity: 2 })
+				]
+			},
+			{
+				5: det(5, { vote_count: 0, status: 'Post Production', release_dates: undefined }),
+				6: det(6)
+			}
+		),
+		[{ list: 'upcoming', path: 'movie/upcoming', pages: 1, keep: true, min: { popularity: 15 } }]
+	);
+	expect(r).toMatchObject({ imported: 1, skippedWeak: 1 });
+	const [f] = await db.select().from(s.films).where(eq(s.films.id, 'T5'));
+	expect(f.tier).toBe('A'); // popular enough to be recognisable even with no rating yet
+});
+
+it('refreshes ratings of held films from the list rows without a details call', async () => {
+	await db.insert(s.films).values({ id: 'Q8', titleOriginal: 'Held', tmdbId: 8 });
+	await db.insert(s.filmTmdb).values({ filmId: 'Q8', tmdbId: 8, voteCount: 1, voteAverage: 1 });
+	await discoverTmdb(
+		db,
+		rig({ 'movie/popular': [item(8, { vote_count: 4200, vote_average: 8.1 })] }, {}),
+		[{ list: 'popular', path: 'movie/popular', pages: 1, keep: true, min: { votes: 100 } }]
+	);
+	expect((await db.select().from(s.filmTmdb))[0]).toMatchObject({
+		voteCount: 4200,
+		voteAverage: 8.1
+	});
+});

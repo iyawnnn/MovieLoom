@@ -1,11 +1,22 @@
-// TMDB client, DISABLED by default and not called by any page, job or script (docs/PROVIDERS.md: TMDB's terms list
-// chatbot and AI use as commercial, so nothing may enable it before a written agreement; docs/LICENSING.md).
-// Offline-testable: fetch, sleep and clock are arguments. Identity lookup only: no TMDB text or images are returned.
+// TMDB client. Off unless TMDB_ENABLED=true and a read token is set (loadTmdb). Only ingest jobs use it; request-path code
+// never imports it (a test enforces this). TMDB has NOT granted permission for this use: docs/PROVIDERS.md, docs/LICENSING.md.
+// Offline-testable: fetch, sleep and clock are arguments.
 import { decide, type Decision } from '../ingest/match';
 
 export type TmdbMovie = { id: number; title?: string; release_date?: string };
 
-/** Catalog detail for display only (never sent to a model or embedded: TMDB terms 1.C and 2, docs/PROVIDERS.md). */
+/** One row of a TMDB list or discover page (trending, now playing, upcoming, top rated, discover). */
+export type TmdbListItem = {
+	id: number;
+	title?: string;
+	release_date?: string;
+	adult?: boolean;
+	vote_average?: number;
+	vote_count?: number;
+	popularity?: number;
+};
+
+/** Catalog detail kept in film_tmdb (owner-accepted licensing risk, docs/PROVIDERS.md). */
 export type TmdbDetails = {
 	id: number;
 	imdb_id?: string | null;
@@ -14,14 +25,26 @@ export type TmdbDetails = {
 	overview?: string;
 	tagline?: string;
 	adult?: boolean;
+	original_title?: string;
 	original_language?: string;
+	runtime?: number | null;
+	status?: string;
+	vote_average?: number;
+	vote_count?: number;
+	popularity?: number;
 	genres?: { id: number; name: string }[];
+	production_countries?: { iso_3166_1: string; name: string }[];
+	spoken_languages?: { iso_639_1: string; english_name: string }[];
 	poster_path?: string | null;
 	backdrop_path?: string | null;
 	credits?: {
-		cast?: { name: string; character?: string }[];
-		crew?: { name: string; job?: string }[];
+		cast?: { id?: number; name: string; character?: string }[];
+		crew?: { id?: number; name: string; job?: string }[];
 	};
+	release_dates?: {
+		results?: { iso_3166_1: string; release_dates?: { certification?: string; type?: number }[] }[];
+	};
+	external_ids?: { imdb_id?: string | null; wikidata_id?: string | null };
 	keywords?: { keywords?: { id: number; name: string }[] };
 	recommendations?: { results?: { id: number; title?: string }[] };
 	similar?: { results?: { id: number; title?: string }[] };
@@ -109,7 +132,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		let res: Response;
 		try {
 			res = await o.fetch(
-				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations,similar&language=en-US`,
+				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations,similar,release_dates,external_ids&language=en-US`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
 		} catch (e) {
@@ -129,7 +152,68 @@ export function createTmdb(o: Deps & { token: string }) {
 			? { kind: 'found', movie: body }
 			: { kind: 'error', why: 'unexpected response shape' };
 	}
-	return { byImdb, details };
+	/**
+	 * One page of a TMDB list or discover query, e.g. list('trending/movie/week') or list('discover/movie', {...}).
+	 * Region and language are fixed here so every caller reads the same English/US view.
+	 */
+	async function list(
+		path: string,
+		params: Record<string, string | number> = {},
+		page = 1
+	): Promise<
+		| { kind: 'found'; results: TmdbListItem[]; totalPages: number }
+		| { kind: 'rate_limited' }
+		| { kind: 'error'; why: string }
+	> {
+		if (!/^[a-z0-9_/]+$/.test(path)) return { kind: 'error', why: 'invalid path' };
+		await pace();
+		const q = new URLSearchParams({ language: 'en-US', region: 'US', page: String(page) });
+		for (const [k, v] of Object.entries(params)) q.set(k, String(v));
+		let res: Response;
+		try {
+			res = await o.fetch(`https://api.themoviedb.org/3/${path}?${q}`, {
+				headers: { accept: 'application/json', authorization: `Bearer ${o.token}` }
+			});
+		} catch (e) {
+			return { kind: 'error', why: `network: ${(e as Error).name}` };
+		}
+		if (res.status === 401 || res.status === 403) throw new TmdbAuthError(`HTTP ${res.status}`);
+		if (res.status === 429) return { kind: 'rate_limited' };
+		if (!res.ok) return { kind: 'error', why: `HTTP ${res.status}` };
+		let body: { results?: unknown; total_pages?: number } | null;
+		try {
+			body = (await res.json()) as typeof body;
+		} catch {
+			return { kind: 'error', why: 'malformed JSON' };
+		}
+		if (!Array.isArray(body?.results)) return { kind: 'error', why: 'unexpected response shape' };
+		const results = (body.results as TmdbListItem[]).filter(
+			(r) => r && Number.isInteger(r.id) && r.id > 0
+		);
+		return { kind: 'found', results, totalPages: Number(body.total_pages) || 1 };
+	}
+	/** TMDB keyword ids whose name equals `name` (case-insensitive): categories name evidence, ids are looked up here. */
+	async function keywordIds(name: string): Promise<number[]> {
+		await pace();
+		let res: Response;
+		try {
+			res = await o.fetch(
+				`https://api.themoviedb.org/3/search/keyword?query=${encodeURIComponent(name)}`,
+				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
+			);
+		} catch {
+			return [];
+		}
+		if (res.status === 401 || res.status === 403) throw new TmdbAuthError(`HTTP ${res.status}`);
+		if (!res.ok) return [];
+		const body = (await res.json().catch(() => null)) as {
+			results?: { id: number; name: string }[];
+		} | null;
+		return (body?.results ?? [])
+			.filter((k) => k.name?.toLowerCase() === name.toLowerCase())
+			.map((k) => k.id);
+	}
+	return { byImdb, details, list, keywordIds };
 }
 
 /** FR-C2/C3: /find does not echo an IMDb id, so the query id is no evidence; judge on title and year only. */

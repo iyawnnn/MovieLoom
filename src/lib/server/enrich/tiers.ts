@@ -6,6 +6,7 @@ import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { adultSignals, awardCount, deriveMainstream, readEvidence } from '../ingest/evidence';
 import {
+	adultKeywords,
 	canonCert,
 	classifyFilm,
 	isAdult,
@@ -66,7 +67,11 @@ export async function assignTiers(
 			mature: s.films.mature,
 			evidence: s.filmEvidence,
 			lead: s.filmText.lead,
-			tmdbAdult: s.filmTmdb.adult
+			tmdbAdult: s.filmTmdb.adult,
+			tmdbVotes: s.filmTmdb.voteCount,
+			tmdbPopularity: s.filmTmdb.popularity,
+			tmdbCert: s.filmTmdb.certification,
+			tmdbKeywords: s.filmTmdb.keywords
 		})
 		.from(s.films)
 		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
@@ -90,11 +95,13 @@ export async function assignTiers(
 		const ev = f.evidence ? readEvidence(f.evidence) : null; // garbage evidence is treated as none
 		const cert = worstCert([
 			typeof value === 'string' ? value : null,
+			f.tmdbCert,
 			...(ev?.ratings.map((r) => r.label) ?? [])
 		]);
 		const signals = ev ? adultSignals(ev) : [];
 		// TMDB's own adult flag counts even while TMDB is switched off: it can only make a film more restricted.
 		if (f.tmdbAdult) signals.push('tmdb: flagged adult');
+		signals.push(...adultKeywords(f.tmdbKeywords ?? []));
 		const reviewed = o.reviewedAdultRatings?.get(f.id);
 		if (reviewed) signals.push(reviewed);
 		const input: TierInput = {
@@ -108,6 +115,9 @@ export async function assignTiers(
 					: undefined,
 			distributors: [],
 			adultSignals: signals,
+			...(f.tmdbVotes != null || f.tmdbPopularity != null
+				? { tmdb: { votes: f.tmdbVotes ?? 0, popularity: f.tmdbPopularity ?? 0 } }
+				: {}),
 			...(o.useLead ? { lead: f.lead } : {})
 		};
 		const companies = ev ? [...ev.distributors, ...ev.producers] : [];

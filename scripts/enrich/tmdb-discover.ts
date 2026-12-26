@@ -1,0 +1,127 @@
+// Brings recognisable films into the catalog from TMDB (src/lib/server/enrich/tmdb-discover.ts) and stores the ordered
+// lists the home shelves read (trending, now playing, upcoming, popular). Needs DATABASE_URL and TMDB_READ_TOKEN in .env.
+//   pnpm enrich:discover [--max-new N]   new films this run (default 400). Rerun any day: it only adds what is missing.
+// Categories are evidence queries (a TMDB list, a keyword NAME, genres, a date range, a vote floor), never title lists.
+import { discoverTmdb, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
+import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
+import { createTmdb } from '../../src/lib/server/enrich/tmdb';
+import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
+import { recordRun } from './lib';
+
+const db = connect();
+const l = live();
+const tmdb = createTmdb({
+	token: need('TMDB_READ_TOKEN'),
+	fetch: l.fetch,
+	sleep: l.sleep,
+	now: l.now,
+	gapMs: 150
+});
+const maxNew = Math.min(Math.max(Number(arg('max-new', '400')) || 400, 1), 1500);
+
+const today = new Date();
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const yearsAgo = (n: number) =>
+	iso(new Date(today.getFullYear() - n, today.getMonth(), today.getDate()));
+
+/** `a|b` = any of these keywords. Names are resolved to TMDB ids at run time. */
+async function kw(names: string[]): Promise<string> {
+	const ids = (await Promise.all(names.map((n) => tmdb.keywordIds(n)))).flat();
+	return [...new Set(ids)].join('|');
+}
+const discover = (
+	list: string,
+	params: Record<string, string | number>,
+	votes: number,
+	pages: number
+): Plan => ({
+	list,
+	path: 'discover/movie',
+	params: {
+		sort_by: 'vote_count.desc',
+		include_adult: 'false',
+		'vote_count.gte': votes,
+		...params
+	},
+	pages,
+	min: { votes }
+});
+
+const twist = await kw(['plot twist', 'twist ending', 'plot twists', 'surprise ending']);
+const psych = await kw(['psychological thriller']);
+const timeTravel = await kw(['time travel', 'time loop']);
+const feelGood = await kw(['feel good', 'feel-good', 'heartwarming']);
+
+const plans: Plan[] = [
+	{
+		list: 'trending',
+		path: 'trending/movie/week',
+		pages: 3,
+		keep: true,
+		min: { votes: 100, popularity: 30 }
+	},
+	{
+		list: 'now_playing',
+		path: 'movie/now_playing',
+		pages: 3,
+		keep: true,
+		min: { votes: 50, popularity: 20 }
+	},
+	{ list: 'upcoming', path: 'movie/upcoming', pages: 4, keep: true, min: { popularity: 15 } },
+	{ list: 'popular', path: 'movie/popular', pages: 3, keep: true, min: { votes: 300 } },
+	// Recognisable films for the evidence categories (what the shelves and the assistant filter on later).
+	discover('top_rated', { sort_by: 'vote_average.desc' }, 8000, 5),
+	...(twist ? [discover('twist', { with_keywords: twist }, 2000, 3)] : []),
+	...(psych ? [discover('psychological', { with_keywords: psych }, 1500, 3)] : []),
+	...(timeTravel ? [discover('time_travel', { with_keywords: timeTravel }, 2000, 3)] : []),
+	...(feelGood ? [discover('feel_good', { with_keywords: feelGood }, 800, 2)] : []),
+	discover(
+		'romcom_2000s',
+		{
+			with_genres: '35,10749',
+			'primary_release_date.gte': '2000-01-01',
+			'primary_release_date.lte': '2009-12-31'
+		},
+		1500,
+		3
+	),
+	discover(
+		'romcom_recent',
+		{
+			with_genres: '35,10749',
+			'primary_release_date.gte': yearsAgo(3),
+			sort_by: 'popularity.desc'
+		},
+		150,
+		2
+	),
+	discover('horror', { with_genres: '27' }, 2000, 4),
+	discover(
+		'recent_hits',
+		{ 'primary_release_date.gte': yearsAgo(1), sort_by: 'popularity.desc' },
+		500,
+		3
+	)
+];
+
+const stats = await discoverTmdb(db, { tmdb, now: () => new Date() }, plans, { maxNew });
+const relatedEdges = stats.stoppedBy === 'rate_limited' ? null : await buildTmdbRelated(db);
+await recordRun(
+	db,
+	'enrich:discover',
+	stats.stoppedBy === 'rate_limited' ? 'failed' : 'succeeded',
+	{
+		...stats,
+		relatedEdges,
+		failures: stats.failures.slice(0, 50)
+	}
+);
+console.log(
+	JSON.stringify({
+		...stats,
+		relatedEdges,
+		failures: stats.failures.slice(0, 20),
+		requests: l.stats.requests,
+		peakPerMinute: peakPerMinute(l.stats.stamps)
+	})
+);

@@ -44,7 +44,7 @@ describe('TMDB provider is disabled unless explicitly switched on', () => {
 			readdirSync(d).flatMap((n) =>
 				statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]
 			);
-		const allowed = (f: string) => /enrich[\\/]tmdb(-run)?\.ts$|scripts[\\/]enrich[\\/]/.test(f);
+		const allowed = (f: string) => /enrich[\\/]tmdb(-run|-discover)?\.ts$|scripts[\\/]enrich[\\/]/.test(f);
 		const users = ['src', 'scripts']
 			.flatMap(walk)
 			.filter((f) => /\.(ts|js|mjs|svelte)$/.test(f) && !allowed(f))

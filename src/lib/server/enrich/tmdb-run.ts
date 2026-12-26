@@ -8,7 +8,8 @@ import type { Db } from '../db/types';
 import { parseArtSource } from '../art/source';
 import { TmdbAuthError, type TmdbDetails, type TmdbLookup } from './tmdb';
 
-export type Target = { id: string; imdb: string };
+/** `tmdbId` set means the TMDB id is already known (a refresh): the IMDb lookup is skipped. */
+export type Target = { id: string; imdb: string; tmdbId?: number };
 export type Deps = {
 	tmdb: {
 		byImdb(imdb: string): Promise<TmdbLookup>;
@@ -41,6 +42,14 @@ const ids = (r: { results?: { id: number }[] } | undefined, n: number) =>
 		.filter((x) => Number.isInteger(x))
 		.slice(0, n);
 
+/** US age rating from TMDB release dates: theatrical (type 3) first, then any other release that carries one. */
+export function usCertification(d: TmdbDetails): string | null {
+	const us = d.release_dates?.results?.find((r) => r.iso_3166_1 === 'US')?.release_dates ?? [];
+	const pick = (f: (x: { certification?: string; type?: number }) => boolean) =>
+		us.find((x) => f(x) && x.certification?.trim())?.certification?.trim();
+	return pick((x) => x.type === 3) ?? pick(() => true) ?? null;
+}
+
 /** The fields kept from a details response. Pure, so the mapping is testable without a database. */
 export function toRecord(d: TmdbDetails) {
 	const director = (d.credits?.crew ?? []).filter((c) => c.job === 'Director');
@@ -55,7 +64,12 @@ export function toRecord(d: TmdbDetails) {
 		originalLanguage: d.original_language || null,
 		adult: d.adult === true,
 		recommendations: ids(d.recommendations, 20),
-		similar: ids(d.similar, 20)
+		similar: ids(d.similar, 20),
+		voteAverage: typeof d.vote_average === 'number' ? d.vote_average : null,
+		voteCount: Number.isInteger(d.vote_count) ? d.vote_count! : null,
+		popularity: typeof d.popularity === 'number' ? d.popularity : null,
+		certification: usCertification(d),
+		status: d.status?.trim() || null
 	};
 }
 
@@ -120,7 +134,9 @@ export async function enrichTmdbFilms(
 	return st;
 
 	async function one(t: Target) {
-		const found = await deps.tmdb.byImdb(t.imdb);
+		const found: TmdbLookup = t.tmdbId
+			? { kind: 'found', movie: { id: t.tmdbId } }
+			: await deps.tmdb.byImdb(t.imdb);
 		if (found.kind === 'rate_limited') {
 			st.stoppedBy = 'rate_limited';
 			return;
@@ -173,58 +189,73 @@ export async function enrichTmdbFilms(
 			await queueReview(db, t, `tmdb id already held by ${held[0].id}`, { tmdbId: d.id });
 			return;
 		}
-		const rec = toRecord(d);
-		await db
-			.insert(s.filmTmdb)
-			.values({ filmId: t.id, ...rec, fetchedAt: deps.now() })
-			.onConflictDoUpdate({ target: s.filmTmdb.filmId, set: { ...rec, fetchedAt: deps.now() } });
-		await db
-			.update(s.films)
-			.set({
-				tmdbId: d.id,
-				src: sql`(${s.films.src} - 'tmdbMiss') || ${JSON.stringify({ tmdb: { source: 'tmdb', at } })}::jsonb`
-			})
-			.where(eq(s.films.id, t.id));
+		const saved = await saveTmdbRecord(db, deps.now(), t, d);
 		st.attached++;
-
-		// TMDB marks adult films itself. Such a film gets no TMDB artwork (any stored earlier is removed), and is queued so
-		// the owner can check its tier; its text is already kept out of pages, the AI view and embeddings (adult records).
-		if (rec.adult) {
-			await db
-				.delete(s.images)
-				.where(and(eq(s.images.filmId, t.id), eq(s.images.provider, 'tmdb')));
-			// Fail closed: Mature hides the film (and its art) from anyone who has not opted in until the owner has looked.
-			await db.update(s.films).set({ mature: true }).where(eq(s.films.id, t.id));
+		if (saved.adult) {
 			await queueReview(db, t, 'tmdb flags this film adult: check its tier and Mature flag', {
 				tmdbId: d.id
 			});
 			st.adult++;
 			return;
 		}
-		for (const [kind, path, size] of [
-			['poster', d.poster_path, 'w500'],
-			['backdrop', d.backdrop_path, 'w780']
-		] as const) {
-			const source = path ? parseArtSource(`${IMG}/${size}${path}`) : null;
-			if (!source) return;
-			await db
-				.insert(s.images)
-				.values({
-					filmId: t.id,
-					kind,
-					sourceUrl: source.href,
-					provider: 'tmdb',
-					attribution: { source: 'tmdb' },
-					fetchedAt: deps.now()
-				})
-				.onConflictDoUpdate({
-					target: [s.images.filmId, s.images.kind, s.images.provider],
-					set: { sourceUrl: source.href, fetchedAt: deps.now() }
-				});
-			if (kind === 'poster') st.posters++;
-			else st.backdrops++;
-		}
+		st.posters += saved.posters;
+		st.backdrops += saved.backdrops;
 	}
+}
+
+/**
+ * Stores TMDB's record for a film we hold: film_tmdb, films.tmdb_id and the artwork references. An adult-flagged record gets
+ * no artwork (any stored earlier is removed) and the film goes straight to tier C, which hides it everywhere.
+ */
+export async function saveTmdbRecord(
+	db: Db,
+	now: Date,
+	t: { id: string },
+	d: TmdbDetails
+): Promise<{ adult: boolean; posters: number; backdrops: number }> {
+	const rec = toRecord(d);
+	const at = now.toISOString();
+	await db
+		.insert(s.filmTmdb)
+		.values({ filmId: t.id, ...rec, fetchedAt: now })
+		.onConflictDoUpdate({ target: s.filmTmdb.filmId, set: { ...rec, fetchedAt: now } });
+	await db
+		.update(s.films)
+		.set({
+			tmdbId: d.id,
+			src: sql`(${s.films.src} - 'tmdbMiss') || ${JSON.stringify({ tmdb: { source: 'tmdb', at } })}::jsonb`
+		})
+		.where(eq(s.films.id, t.id));
+	if (rec.adult) {
+		await db.delete(s.images).where(and(eq(s.images.filmId, t.id), eq(s.images.provider, 'tmdb')));
+		await db.update(s.films).set({ tier: 'C', mature: false }).where(eq(s.films.id, t.id));
+		return { adult: true, posters: 0, backdrops: 0 };
+	}
+	const out = { adult: false, posters: 0, backdrops: 0 };
+	for (const [kind, path, size] of [
+		['poster', d.poster_path, 'w500'],
+		['backdrop', d.backdrop_path, 'w780']
+	] as const) {
+		const source = path ? parseArtSource(`${IMG}/${size}${path}`) : null;
+		if (!source) continue;
+		await db
+			.insert(s.images)
+			.values({
+				filmId: t.id,
+				kind,
+				sourceUrl: source.href,
+				provider: 'tmdb',
+				attribution: { source: 'tmdb' },
+				fetchedAt: now
+			})
+			.onConflictDoUpdate({
+				target: [s.images.filmId, s.images.kind, s.images.provider],
+				set: { sourceUrl: source.href, fetchedAt: now }
+			});
+		if (kind === 'poster') out.posters++;
+		else out.backdrops++;
+	}
+	return out;
 }
 
 /**
