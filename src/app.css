@@ -89,7 +89,11 @@
 		--focus-ring: 2px solid var(--color-ink);
 	}
 	html {
-		background: var(--color-canvas);
+		/* A faint warm and cool light for pages without artwork of their own; a film's colours sit on top of it. */
+		background:
+			radial-gradient(60rem 36rem at 12% -8%, rgb(229 9 20 / 0.13), transparent 70%) no-repeat fixed,
+			radial-gradient(64rem 40rem at 92% 4%, rgb(56 88 160 / 0.16), transparent 70%) no-repeat fixed,
+			var(--color-canvas);
 		/* Reserve the scrollbar's width so locking page scroll (quick view) never shifts the layout. */
 		scrollbar-gutter: stable;
 		-webkit-text-size-adjust: 100%;
@@ -203,6 +207,22 @@
 	/* Scrim keeps text at 4.5:1 over any backdrop. */
 	.scrim-bottom {
 		background: linear-gradient(to top, rgb(0 0 0 / 0.92) 8%, rgb(0 0 0 / 0.55) 45%, transparent);
+	}
+	/* The native arrow hugs a pill's edge: draw our own, inset. */
+	.select {
+		appearance: none;
+		background: var(--color-raised)
+			url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23d4d4d8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+			no-repeat right 0.9rem center;
+		padding-inline: 1.1rem 2.4rem;
+		min-height: 2.75rem;
+		border-radius: 9999px;
+		color: var(--color-ink);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.select:hover {
+		filter: brightness(1.2);
 	}
 	.hide-scrollbar {
 		scrollbar-width: none;

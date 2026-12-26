@@ -392,6 +392,14 @@ export const filmText = pgTable('film_text', {
  * TMDB's record for a film, kept as fetched (TMDB terms: refresh or delete within 150 days, see docs/PROVIDERS.md).
  * Read only while TMDB_ENABLED is true; with it off nothing here is shown, searched or sent to a model.
  */
+export interface TmdbExtras {
+	/** ISO date. */
+	releaseDate: string | null;
+	companies: string[];
+	/** Billing order. `profile` is a path on TMDB's image CDN. */
+	cast: { name: string; character: string | null; profile: string | null }[];
+}
+
 export const filmTmdb = pgTable('film_tmdb', {
 	filmId: text('film_id')
 		.primaryKey()
@@ -435,6 +443,8 @@ export const filmTmdb = pgTable('film_tmdb', {
 	certification: text('certification'),
 	/** Released, Post Production, In Production, Planned ... */
 	status: text('status'),
+	/** Shown on the film page only: nothing searches or ranks by it. Null until the record is next fetched. */
+	extras: jsonb('extras').$type<TmdbExtras>(),
 	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 });
 

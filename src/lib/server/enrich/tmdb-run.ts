@@ -75,7 +75,19 @@ export function toRecord(d: TmdbDetails) {
 		voteCount: Number.isInteger(d.vote_count) ? d.vote_count! : null,
 		popularity: typeof d.popularity === 'number' ? d.popularity : null,
 		certification: usCertification(d),
-		status: d.status?.trim() || null
+		status: d.status?.trim() || null,
+		extras: {
+			releaseDate: /^\d{4}-\d\d-\d\d$/.test(d.release_date ?? '') ? d.release_date! : null,
+			companies: names(d.production_companies, 4),
+			cast: (d.credits?.cast ?? [])
+				.filter((c) => c.name?.trim())
+				.slice(0, 20)
+				.map((c) => ({
+					name: c.name.trim(),
+					character: c.character?.trim() || null,
+					profile: /^\/[\w-]+\.(jpg|png)$/.test(c.profile_path ?? '') ? c.profile_path! : null
+				}))
+		}
 	};
 }
 

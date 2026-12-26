@@ -77,6 +77,30 @@ it('maps a details response to the stored fields', () => {
 	});
 });
 
+it('keeps the film page extras, and only well-formed portrait paths', () => {
+	const { extras } = toRecord(
+		details(1, {
+			release_date: '1999-03-31',
+			production_companies: [{ name: 'Studio' }],
+			credits: {
+				cast: [
+					{ name: 'A', character: 'Hero', profile_path: '/a.jpg' },
+					{ name: 'B', character: '', profile_path: '/../x?y' }
+				],
+				crew: []
+			}
+		})
+	);
+	expect(extras).toEqual({
+		releaseDate: '1999-03-31',
+		companies: ['Studio'],
+		cast: [
+			{ name: 'A', character: 'Hero', profile: '/a.jpg' },
+			{ name: 'B', character: null, profile: null }
+		]
+	});
+});
+
 it('attaches the record, links the id and stores artwork references on image.tmdb.org', async () => {
 	await seed(1);
 	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1) }), [t(1)]);

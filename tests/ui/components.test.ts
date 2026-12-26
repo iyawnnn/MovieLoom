@@ -125,11 +125,9 @@ describe('WatchActions', () => {
 });
 
 describe('shell', () => {
-	it('header has a GET search form to /search and the nav links', () => {
+	it('header links to the search page and the sections', () => {
 		const out = html(SiteHeader, { currentPath: '/franchises' });
-		expect(out).toMatch(/<form[^>]+action="\/search"/);
-		expect(out).toMatch(/method="GET"|method="get"/i);
-		expect(out).toContain('name="q"');
+		expect(out).toMatch(/<a[^>]+href="\/search"[^>]+aria-label="Search"/);
 		for (const l of ['Browse', 'Franchises', 'Library']) expect(out).toContain(l);
 		expect(out).toContain('aria-current="page"');
 	});

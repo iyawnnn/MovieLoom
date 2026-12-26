@@ -162,17 +162,16 @@
 
 <Ambient src={lit?.backdropUrl ?? lit?.posterUrl} />
 
-<div class="grid w-full min-w-0 content-start gap-7">
+<div class="grid w-full min-w-0 content-start gap-6">
 	{#if !turns.length}
 		<section aria-label="Suggestions" class="grid gap-3">
-			<p class="text-sm text-ink-muted">Try one of these, or write your own below.</p>
 			<ul class="grid gap-2 sm:grid-cols-2">
 				{#each STARTERS as s (s)}
 					<li class="grid">
 						<button
 							type="button"
 							onclick={() => send(s)}
-							class="min-h-11 rounded-lg bg-ink/7 px-4 py-3.5 text-left text-base text-ink transition-colors duration-(--duration-fast) hover:bg-ink/13"
+							class="min-h-11 rounded-lg bg-ink/8 px-5 py-4 text-left text-base font-semibold text-ink transition-colors duration-(--duration-fast) hover:bg-ink/15"
 						>
 							{s}
 						</button>

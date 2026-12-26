@@ -19,14 +19,19 @@ export const statusCol = tmdb<string>('status');
 /** Wikipedia language editions, the older popularity proxy (0 when unknown). */
 const sitelinks = sql`coalesce((films.src->'sitelinks'->>'value')::int, 0)`;
 
+/** The rating alone, 0..10, pulled toward the average when few people voted. Null without votes. */
+export const weightedRating = sql<
+	number | null
+>`((${ratingVotesCol}::float / (${ratingVotesCol} + 1000)) * coalesce(${ratingScoreCol}, 6.4)
+	+ (1000.0 / (${ratingVotesCol} + 1000)) * 6.4)`;
+
 /**
  * 0..1. A Bayesian weighted rating (a film with few votes is pulled toward the average, so 9.0 from 40 people cannot outrank
  * an established film) blended with how many people rated it. Relevance is sorted first; this decides among relevant films.
  */
 export const qualityScore = sql<number>`coalesce(
 	case when ${ratingVotesCol} is not null then
-		0.6 * ((${ratingVotesCol}::float / (${ratingVotesCol} + 1000)) * coalesce(${ratingScoreCol}, 6.4)
-			+ (1000.0 / (${ratingVotesCol} + 1000)) * 6.4) / 10
+		0.6 * ${weightedRating} / 10
 		+ 0.4 * least(ln(1 + ${ratingVotesCol}) / ln(30001), 1)
 	end,
 	0.25 * least(ln(1 + ${sitelinks}) / ln(121), 1)

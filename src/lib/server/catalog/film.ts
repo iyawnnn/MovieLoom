@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
 import {
 	canon,
+	channels,
 	credits,
 	filmText,
 	films,
@@ -13,9 +14,11 @@ import {
 	trailers
 } from '../db/schema';
 import type { Db } from '../db/types';
+import { imageUrl } from './images';
 import { tmdbInfo, type TmdbInfo } from './tmdb';
 import {
 	displayTitle,
+	imageKey,
 	summaryCols,
 	toSummary,
 	visible,
@@ -43,7 +46,10 @@ export interface FilmDetail extends FilmSummary {
 	countries: string[];
 	languages: string[];
 	credits: { directors: Person[]; cast: Person[] };
-	trailer: { videoId: string; status: 'official' | 'filmmaker' } | null;
+	/** Verified trailers, newest check first, with the channel that published each. */
+	trailers: { videoId: string; status: 'official' | 'filmmaker'; channel: string | null }[];
+	/** English title artwork; null when there is none (the title is set in type). */
+	logoUrl: string | null;
 	series: {
 		id: string;
 		name: string;
@@ -57,9 +63,9 @@ export interface FilmDetail extends FilmSummary {
 }
 
 const TRAILER_MAX_AGE_DAYS = 30;
-const RELATED_LIMIT = 12;
+const RELATED_LIMIT = 18;
+const TRAILERS_SHOWN = 3;
 
-/** The newest validated official or filmmaker trailer (at most 30 days old), as a one-row query. */
 /** A trailer we may play: from a verified channel and checked recently enough. */
 export const freshTrailer = () =>
 	and(
@@ -67,6 +73,7 @@ export const freshTrailer = () =>
 		sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
 	);
 
+/** The newest validated official or filmmaker trailer (at most 30 days old), as a one-row query. */
 export const trailerQuery = (db: Db, id: string) =>
 	db
 		.select({ videoId: trailers.videoId, status: trailers.status })
@@ -87,13 +94,14 @@ export async function getFilm(
 			runtime: films.runtime,
 			countries: films.countries,
 			languages: films.languages,
-			src: films.src
+			src: films.src,
+			logo: imageKey('logo')
 		})
 		.from(films)
 		.where(eq(films.id, String(id)));
 	if (!row || (row.tier === 'C' && !o.allowTierC)) return null;
 
-	const [creditRows, [trailerRow], [membership], relatedRows, [canonRow], [leadRow], tmdb] =
+	const [creditRows, trailerRows, [membership], relatedRows, [canonRow], [leadRow], tmdb] =
 		await Promise.all([
 			db
 				.select({ id: people.id, name: people.name, role: credits.role })
@@ -101,7 +109,17 @@ export async function getFilm(
 				.innerJoin(people, eq(people.id, credits.personId))
 				.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
 				.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id)),
-			trailerQuery(db, id),
+			db
+				.select({
+					videoId: trailers.videoId,
+					status: trailers.status,
+					channel: channels.name
+				})
+				.from(trailers)
+				.leftJoin(channels, eq(channels.channelId, trailers.channelId))
+				.where(and(eq(trailers.filmId, id), freshTrailer()))
+				.orderBy(desc(trailers.validatedAt), asc(trailers.videoId))
+				.limit(TRAILERS_SHOWN),
 			db
 				.select({ id: series.id, name: series.name })
 				.from(seriesMembers)
@@ -154,7 +172,7 @@ export async function getFilm(
 				)
 		: [];
 
-	const { synopsis, runtime, countries, languages, src, ...summary } = row;
+	const { synopsis, runtime, countries, languages, src, logo, ...summary } = row;
 	const shown = toSummary(summary);
 	return {
 		...shown,
@@ -172,9 +190,9 @@ export async function getFilm(
 				.map(({ id, name }) => ({ id, name })),
 			cast: creditRows.filter((c) => c.role === 'cast').map(({ id, name }) => ({ id, name }))
 		},
-		trailer: trailerRow
-			? { videoId: trailerRow.videoId, status: trailerRow.status as 'official' | 'filmmaker' }
-			: null,
+		trailers: trailerRows.map((t) => ({ ...t, status: t.status as 'official' | 'filmmaker' })),
+		// Logos exist only on TMDB's CDN, so the kind passed here is never used for a path of ours.
+		logoUrl: imageUrl(shown.id, 'poster', logo),
 		series: membership ? { ...membership, members } : null,
 		related: relatedRows.map((r) => toSummary(r)),
 		canon: canonRow ?? null,

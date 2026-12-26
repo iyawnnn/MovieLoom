@@ -5,16 +5,17 @@ export {
 	searchAll,
 	searchFacets,
 	searchFilms,
-	suggest,
 	parseQuery,
 	type SearchFacets,
 	type SearchHit,
 	type SearchOptions,
-	type SearchResult,
-	type Suggestion
+	type PersonHit,
+	type SeriesHit,
+	type SearchResult
 } from './search';
 export { getQuickView, filmLibraryState, getTrailer, type QuickView } from './quick';
 export { filmsByIds } from './by-ids';
+export { getHeroDetails, type HeroDetail } from './hero';
 export {
 	getHomeShelves,
 	getHomeShelvesPage,

@@ -4,11 +4,22 @@
 	import type { FilmSummary } from '../types';
 	import { onImageError } from '../ui/attach.ts';
 	import Ambient from './Ambient.svelte';
-	import Badge from './Badge.svelte';
 	import Poster from './Poster.svelte';
+	import TitleArt from './TitleArt.svelte';
 
-	// A film's opening: its still in the same frame as the home hero, the poster and the facts laid over the lower part.
-	let { film, children }: { film: FilmSummary; children?: Snippet } = $props();
+	// A film's opening. Its still runs edge to edge behind the header and dissolves into the page's ambient light; the facts
+	// sit on the dark lower left and a quiet fact list on the right.
+	let {
+		film,
+		logoUrl,
+		children,
+		aside
+	}: {
+		film: FilmSummary;
+		logoUrl: string | null;
+		children?: Snippet;
+		aside?: Snippet;
+	} = $props();
 
 	let failed = $state(false);
 	const still = $derived(failed ? null : film.backdropUrl);
@@ -16,17 +27,13 @@
 
 <Ambient src={still ?? film.posterUrl} />
 
-<section aria-label="Film" class="page-x pt-1">
-	<div
-		class="hero-frame flex items-end {still
-			? 'min-h-[30rem] sm:min-h-[clamp(30rem,38vw,44rem)]'
-			: 'bg-transparent!'}"
-	>
-		{#if still}
+<section aria-label="Film" class="relative">
+	{#if still}
+		<div class="still absolute inset-x-0 top-[calc(var(--header-h)*-1)] -z-10" aria-hidden="true">
 			<img
 				src={still}
 				srcset={artSrcset(still, 'backdrop')}
-				sizes="(min-width: 640px) 92vw, 180vw"
+				sizes="(min-width: 640px) 100vw, 180vw"
 				alt=""
 				width="1280"
 				height="720"
@@ -34,32 +41,41 @@
 				decoding="async"
 				referrerpolicy="no-referrer"
 				{@attach onImageError(() => (failed = true))}
-				class="absolute inset-0 -z-20 size-full object-cover object-[50%_22%]"
+				class="size-full object-cover object-[50%_20%]"
 			/>
-			<div class="hero-scrim absolute inset-0 -z-10"></div>
-		{/if}
-		<div
-			class="grid w-full gap-7 px-5 pt-40 pb-6 sm:px-[3.4%] sm:pb-[2.8%] md:grid-cols-[clamp(9rem,14vw,15rem)_minmax(0,1fr)] md:items-end {still
-				? ''
-				: 'pt-8!'}"
-		>
-			<div class="hidden md:block">
-				<Poster {film} priority sizes="15rem" class="shadow-pop" />
-			</div>
-			<div class="grid max-w-3xl gap-3">
-				{#if film.tier === 'B'}
-					<div class="flex flex-wrap gap-2"><Badge kind="not-rated" /></div>
-				{/if}
-				<h1
-					class="text-display leading-[1.02] [overflow-wrap:anywhere] [text-shadow:0_4px_24px_rgb(0_0_0/0.5)]"
-				>
-					{film.title}
-				</h1>
-				{#if film.titleOriginal}
-					<p class="-mt-1 text-base text-ink-soft/85">{film.titleOriginal}</p>
-				{/if}
+			<div class="shade absolute inset-0"></div>
+		</div>
+	{/if}
+	<div
+		class="page-x grid gap-x-12 gap-y-8 pb-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end {still
+			? 'pt-[clamp(11rem,22vw,24rem)]'
+			: 'pt-8'}"
+	>
+		<div class="flex items-end gap-8">
+			{#if !still}
+				<div class="hidden w-52 shrink-0 md:block">
+					<Poster {film} decorative priority sizes="13rem" class="shadow-pop" />
+				</div>
+			{/if}
+			<div class="grid max-w-[44rem] min-w-0 gap-4">
+				<h1><TitleArt title={film.title} {logoUrl} /></h1>
 				{@render children?.()}
 			</div>
 		</div>
+		{@render aside?.()}
 	</div>
 </section>
+
+<style>
+	.still {
+		height: clamp(30rem, 58vw, 58rem);
+		mask-image: linear-gradient(to bottom, #000 45%, transparent);
+	}
+	/* Dark at the header, on the left where the text is, and towards the bottom; clear in the middle of the picture. */
+	.shade {
+		background:
+			linear-gradient(to bottom, rgb(9 9 11 / 0.6), transparent 9rem),
+			linear-gradient(to right, rgb(9 9 11 / 0.82), rgb(9 9 11 / 0.35) 45%, transparent 75%),
+			linear-gradient(to top, rgb(9 9 11 / 0.85) 25%, transparent 75%);
+	}
+</style>

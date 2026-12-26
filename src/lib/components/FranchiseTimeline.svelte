@@ -63,6 +63,13 @@
 		}
 		return out;
 	});
+	// Release order can return to a group ("The Skywalker Saga" three times): its years tell the visits apart.
+	const years = (rs: typeof rows) => {
+		const ys = rs.flatMap((r) => (r.e.year ? [r.e.year] : []));
+		if (!ys.length) return '';
+		const [a, b] = [Math.min(...ys), Math.max(...ys)];
+		return a === b ? String(a) : `${a}–${b}`;
+	};
 	let toggled = $state<Record<string, boolean>>({});
 	const isOpen = (s: (typeof sections)[number], k: number) =>
 		toggled[s.id] ?? (k === 0 || s.rows.some((r) => r.isNext));
@@ -172,7 +179,7 @@
 {#if hasGroups && sections.length > 1}
 	<nav
 		aria-label="Jump to a phase"
-		class="sticky top-(--header-h) z-30 -mx-(--page-gutter) mb-4 flex gap-1 overflow-x-auto bg-canvas/80 px-(--page-gutter) py-1.5 backdrop-blur-xl"
+		class="hide-scrollbar sticky top-(--header-h) z-30 -mx-(--page-gutter) mb-4 flex gap-1 overflow-x-auto bg-canvas/80 px-(--page-gutter) py-1.5 backdrop-blur-xl"
 	>
 		{#each sections as s (s.id)}
 			<a
@@ -181,6 +188,7 @@
 				class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline hover:bg-ink/10"
 			>
 				{s.title}
+				<span class="ml-2 font-medium text-ink-muted tabular-nums">{years(s.rows)}</span>
 			</a>
 		{/each}
 	</nav>
@@ -195,8 +203,13 @@
 				<summary
 					class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-lg"
 				>
-					<span>{s.title}</span>
-					<span class="text-sm font-semibold text-ink-muted">{s.rows.length}</span>
+					<span>
+						{s.title}
+						<span class="ml-2 text-sm text-ink-muted tabular-nums">{years(s.rows)}</span>
+					</span>
+					<span class="text-sm font-semibold text-ink-muted">
+						{s.rows.length}<span class="sr-only"> entries</span>
+					</span>
 				</summary>
 				<div class="px-4 pt-1 pb-5">{@render list(s.rows)}</div>
 			</details>

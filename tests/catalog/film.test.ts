@@ -63,14 +63,13 @@ describe('getFilm', () => {
 		expect((await getFilm(db, 'Q9', { ...opts, allowTierC: true }))?.id).toBe('Q9');
 	});
 	it('shows a trailer only when validated within 30 days and official/filmmaker', async () => {
-		expect((await getFilm(db, 'Q1', opts))?.trailer).toEqual({
-			videoId: 'v-Q1',
-			status: 'official'
-		});
-		expect((await getFilm(db, 'Q2', opts))?.trailer).toBeNull(); // stale
-		expect((await getFilm(db, 'Q3', opts))?.trailer).toBeNull(); // never validated
-		expect((await getFilm(db, 'Q4', opts))?.trailer).toBeNull(); // unverified
-		expect((await getFilm(db, 'Q5', opts))?.trailer?.status).toBe('filmmaker');
+		expect((await getFilm(db, 'Q1', opts))?.trailers).toEqual([
+			{ videoId: 'v-Q1', status: 'official', channel: null }
+		]);
+		expect((await getFilm(db, 'Q2', opts))?.trailers).toEqual([]); // stale
+		expect((await getFilm(db, 'Q3', opts))?.trailers).toEqual([]); // never validated
+		expect((await getFilm(db, 'Q4', opts))?.trailers).toEqual([]); // unverified
+		expect((await getFilm(db, 'Q5', opts))?.trailers[0]?.status).toBe('filmmaker');
 	});
 	it('orders verified series members by ordinal', async () => {
 		const s = (await getFilm(db, 'Q1', opts))?.series;

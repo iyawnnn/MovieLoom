@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import WatchActions from './WatchActions.svelte';
 	import Rating from './Rating.svelte';
@@ -16,8 +16,19 @@
 
 	// Needs JavaScript: every change is a JSON POST to /api/library. Without JS the buttons do nothing, by design,
 	// because the library API is JSON-only (CSRF) and a form fallback would need its own endpoints.
-	let { filmId, signedIn, initial }: { filmId: string; signedIn: boolean; initial: FilmState } =
-		$props();
+	let {
+		filmId,
+		signedIn,
+		initial,
+		compact = false,
+		lead
+	}: {
+		filmId: string;
+		signedIn: boolean;
+		initial: FilmState;
+		compact?: boolean;
+		lead?: Snippet;
+	} = $props();
 
 	let film = $state<FilmState>({ ...untrack(() => initial) });
 	let pending = $state(false);
@@ -94,12 +105,14 @@
 	}
 </script>
 
-<div class="grid gap-4">
+<div class="grid gap-2.5">
 	<WatchActions
 		watchlist={film.watchlist}
 		watched={film.watched}
 		favorite={film.favorite}
 		{pending}
+		{compact}
+		{lead}
 		onwatchlist={(on: boolean) => toggle('watchlist', on)}
 		onwatched={watched}
 		onfavorite={(on: boolean) => toggle('favorite', on)}

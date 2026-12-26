@@ -1,8 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { afterNavigate } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import Icon from '../ui/Icon.svelte';
-	import SearchBox from './SearchBox.svelte';
 	import type { IconName } from '../ui/icons.ts';
 
 	let {
@@ -23,9 +22,6 @@
 
 	// Clear over the hero, a dark glass bar once content scrolls beneath it.
 	let y = $state(0);
-	let search = $state<HTMLDialogElement>();
-	const openSearch = () => search?.showModal();
-	afterNavigate(() => search?.close());
 
 	/** "/" opens search from anywhere that is not a text field. */
 	function shortcut(e: KeyboardEvent) {
@@ -33,7 +29,8 @@
 		if ((e.target as HTMLElement).closest('input, textarea, select, dialog, [contenteditable]'))
 			return;
 		e.preventDefault();
-		openSearch();
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path is configured
+		void goto('/search');
 	}
 </script>
 
@@ -63,16 +60,11 @@
 		</nav>
 
 		<div class="ml-auto flex items-center gap-2">
-			<!-- A link, so search still works before or without JavaScript. -->
 			<a
 				href="/search"
 				aria-label="Search"
-				onclick={(e) => {
-					if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-					e.preventDefault();
-					openSearch();
-				}}
-				class="grid size-11 place-items-center rounded-full text-ink hover:bg-ink/12"
+				aria-current={current('/search') ? 'page' : undefined}
+				class="grid size-11 place-items-center rounded-full text-ink hover:bg-ink/12 aria-[current=page]:bg-ink/14"
 			>
 				<Icon name="search" size={21} />
 			</a>
@@ -90,18 +82,6 @@
 	</div>
 </header>
 
-<!-- Search over the page: the picture stays behind it, dimmed. Clicking outside or Escape closes it. -->
-<dialog
-	bind:this={search}
-	aria-label="Search"
-	onclick={(e) => {
-		if (e.target === search) search?.close();
-	}}
-	class="search fixed inset-x-0 top-0 m-0 mx-auto max-h-dvh w-full max-w-2xl overflow-visible bg-transparent p-3 text-ink backdrop:bg-canvas/80 backdrop:backdrop-blur-md sm:top-[10dvh]"
->
-	<SearchBox onleave={() => search?.close()} />
-</dialog>
-
 <!-- Thumb-reach nav on small screens. -->
 <nav
 	aria-label="Primary, mobile"
@@ -118,15 +98,3 @@
 		</a>
 	{/each}
 </nav>
-
-<style>
-	.search[open] {
-		animation: drop var(--duration-base) var(--ease-projector);
-	}
-	@keyframes drop {
-		from {
-			opacity: 0;
-			transform: translateY(-0.75rem);
-		}
-	}
-</style>

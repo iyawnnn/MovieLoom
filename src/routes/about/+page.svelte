@@ -7,17 +7,19 @@
 	/>
 </svelte:head>
 
-<article class="page-narrow grid max-w-3xl gap-6 py-8">
+<article
+	class="page-narrow grid max-w-3xl gap-9 py-8 leading-relaxed text-ink-soft [&_h1]:text-ink [&_h2]:text-ink"
+>
 	<header class="grid gap-2">
-		<h1 class="text-2xl">About MovieLoom</h1>
+		<h1 class="text-3xl">About MovieLoom</h1>
 	</header>
 
 	<section class="grid gap-3" aria-labelledby="what">
 		<h2 id="what" class="text-xl">What it is</h2>
 		<p>
 			MovieLoom is a film guide. You can browse films, find similar ones, keep a watchlist, mark
-			what you have watched, rate films and ask for recommendations. Original titles come first,
-			because that is how a film is known at home.
+			what you have watched, rate films and ask for recommendations. English titles come first, with
+			the original title beside them.
 		</p>
 		<p>
 			It is a personal, non-commercial project. It has no ads, no donations and no paid features,

@@ -2,13 +2,16 @@
 	import type { Snippet } from 'svelte';
 	import IconButton from './IconButton.svelte';
 
-	// One sideways row: a heading, native overflow scroll with snap, and two buttons laid over its edges. Keyboard users tab
-	// through the cards; the buttons are an extra for a mouse. Pass the cards as <li> children.
+	// One sideways row: a heading, native overflow scroll with snap, and two arrows for a mouse. The arrows sit in the page
+	// gutter, outside the cards, appear while the row is hovered or holds focus, and only in a direction that has more.
+	// Touch swipes; the keyboard tabs through the cards. Pass the cards as <li> children.
 	let {
 		title,
 		reason,
 		note,
 		href,
+		hrefLabel = 'See all',
+		captioned = true,
 		children
 	}: {
 		title: string;
@@ -17,13 +20,16 @@
 		/** The same kind of thing when everyone should see it. */
 		note?: string;
 		href?: string;
+		hrefLabel?: string;
+		/** The cards have text under their picture: the arrows centre on the picture alone. */
+		captioned?: boolean;
 		children: Snippet;
 	} = $props();
 
 	const uid = $props.id();
 	let scroller = $state<HTMLUListElement>();
 	let canPrev = $state(false);
-	let canNext = $state(true);
+	let canNext = $state(false);
 
 	function sync() {
 		if (!scroller) return;
@@ -44,8 +50,10 @@
 		ro.observe(scroller);
 		return () => ro.disconnect();
 	});
-	const edge =
-		'absolute top-[calc(50%-3rem)] z-10 hidden bg-canvas/75 shadow-lift ring-1 ring-ink/15 hover:bg-raised disabled:pointer-events-none disabled:opacity-0 md:inline-grid';
+	const arrow = $derived(
+		`absolute z-10 hidden -translate-y-1/2 bg-canvas/70 opacity-0 pointer-fine:inline-grid ${captioned ? 'top-[calc(50%-1.6rem)]' : 'top-1/2'}`
+	);
+	const shown = 'group-hover/rail:opacity-100 group-focus-within/rail:opacity-100 hover:bg-raised';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
@@ -58,43 +66,63 @@
 					{href}
 					class="inline-flex min-h-11 items-center text-sm font-medium text-ink-muted no-underline hover:text-ink"
 				>
-					See all<span class="sr-only"> {title}</span>
+					{hrefLabel}<span class="sr-only"> {title}</span>
 				</a>
 			{/if}
 		</div>
 		{#if note}<p class="mt-0.5 text-sm text-ink-muted">{note}</p>{/if}
 		{#if reason}<p class="sr-only">{reason}</p>{/if}
 	</header>
-	<div class="relative">
+	<div class="group/rail relative">
+		<!-- `relative`: the cards' visually hidden labels are absolutely placed, and without a positioned scroller they
+		     escape its clipping and make the whole page scroll sideways. -->
 		<ul
 			bind:this={scroller}
 			onscroll={sync}
 			aria-label="{title}, scroll sideways for more"
-			class="hide-scrollbar flex snap-x snap-proximity scroll-px-(--page-gutter) gap-3.5 overflow-x-auto px-(--page-gutter) py-2.5 {canNext
-				? 'fade-end'
-				: ''}"
+			class={[
+				'hide-scrollbar relative flex snap-x snap-proximity scroll-px-(--page-gutter) gap-3.5 overflow-x-auto overflow-y-hidden px-(--page-gutter) py-3',
+				{ 'fade-start': canPrev, 'fade-end': canNext }
+			]}
 		>
 			{@render children()}
 		</ul>
 		<IconButton
 			icon="chevron-left"
 			label="Scroll left"
-			class="{edge} left-[calc(var(--page-gutter)-1.375rem)]"
-			disabled={!canPrev}
+			class="{arrow} left-[max(0px,calc((var(--page-gutter)-2.75rem)/2))] {canPrev
+				? shown
+				: 'invisible'}"
 			onclick={() => page(-1)}
 		/>
 		<IconButton
 			icon="chevron-right"
 			label="Scroll right"
-			class="{edge} right-[calc(var(--page-gutter)-1.375rem)]"
-			disabled={!canNext}
+			class="{arrow} right-[max(0px,calc((var(--page-gutter)-2.75rem)/2))] {canNext
+				? shown
+				: 'invisible'}"
 			onclick={() => page(1)}
 		/>
 	</div>
 </section>
 
 <style>
+	/* Cards dissolve into the gutter on a side that has more, which is also where the arrow sits. */
+	ul {
+		--from: #000;
+		--to: #000;
+		mask-image: linear-gradient(
+			to right,
+			var(--from),
+			#000 var(--page-gutter),
+			#000 calc(100% - var(--page-gutter)),
+			var(--to)
+		);
+	}
+	.fade-start {
+		--from: transparent;
+	}
 	.fade-end {
-		mask-image: linear-gradient(to left, transparent, #000 calc(var(--page-gutter) * 1.6));
+		--to: transparent;
 	}
 </style>

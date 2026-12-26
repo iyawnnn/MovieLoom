@@ -1,0 +1,1 @@
+ALTER TABLE "film_tmdb" ADD COLUMN "extras" jsonb;

@@ -12,7 +12,16 @@ export interface TmdbInfo {
 	keywords: string[];
 	cast: string[];
 	directors: string[];
+	/** ISO 639-1 code. */
+	originalLanguage: string | null;
+	/** ISO date, when TMDB gives a full one. */
+	releaseDate: string | null;
+	companies: string[];
+	/** Billing order, with the part played and a portrait where TMDB has them. */
+	billed: { name: string; character: string | null; photoUrl: string | null }[];
 }
+
+const PORTRAIT = 'https://image.tmdb.org/t/p/w185';
 
 export async function tmdbInfo(db: Db, filmId: string): Promise<TmdbInfo | null> {
 	if (!tmdbEnabled()) return null;
@@ -24,11 +33,23 @@ export async function tmdbInfo(db: Db, filmId: string): Promise<TmdbInfo | null>
 			keywords: filmTmdb.keywords,
 			cast: filmTmdb.cast,
 			directors: filmTmdb.directors,
+			originalLanguage: filmTmdb.originalLanguage,
+			extras: filmTmdb.extras,
 			adult: filmTmdb.adult
 		})
 		.from(filmTmdb)
 		.where(eq(filmTmdb.filmId, filmId));
 	if (!r) return null;
-	const { adult, ...info } = r;
+	const { adult, extras, ...rest } = r;
+	const info: TmdbInfo = {
+		...rest,
+		releaseDate: extras?.releaseDate ?? null,
+		companies: extras?.companies ?? [],
+		billed: (extras?.cast ?? []).map((c) => ({
+			name: c.name,
+			character: c.character,
+			photoUrl: c.profile ? PORTRAIT + c.profile : null
+		}))
+	};
 	return adult ? { ...info, overview: null, tagline: null } : info;
 }

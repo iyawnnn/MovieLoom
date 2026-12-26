@@ -7,6 +7,7 @@
 > - **Kinds:** `poster` (English, then wordless), `backdrop` (wordless), `card` (a still carrying the English title, used on landscape cards) and `logo` (title artwork for the hero). `pnpm enrich:tmdb --images` refreshes the references; it downloads no images.
 > - **Sizes:** `src/lib/art.ts` offers the browser TMDB's widths through `srcset`; `Poster.svelte` loads cards as they near the viewport.
 > - **When an image fails:** TMDB's CDN, then `/art`, then `/art` again after 5 seconds, then the film's poster over a blurred copy of itself (landscape cards), then the title card.
+> - **Cast portraits** (`w185`, lazy) load from the same host; only their paths are stored (`film_tmdb.extras`).
 > - **CSP:** `img-src` is `'self' data: https://image.tmdb.org`.
 > - **Privacy:** visitors' browsers now contact TMDB's CDN, which sees their IP address (no Referer is sent). The privacy page says so.
 

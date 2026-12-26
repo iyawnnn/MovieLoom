@@ -96,7 +96,7 @@
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
 		{#if data.franchises.length}
-			<Rail title="Featured Franchises" href="/franchises">
+			<Rail title="Featured Franchises" href="/franchises" captioned={false}>
 				{#each data.franchises as f (f.slug)}
 					<li
 						class="w-[70vw] max-w-[27rem] shrink-0 snap-start sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"

@@ -30,7 +30,9 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow grid max-w-md gap-6 py-16">
+<div
+	class="mx-auto my-8 grid w-[min(28rem,100%-2rem)] gap-6 rounded-xl bg-ink/6 p-7 ring-1 ring-ink/8 ring-inset sm:p-10 md:my-16"
+>
 	<h1 class="text-2xl">Sign in to MovieLoom</h1>
 	<p class="text-ink-muted">
 		Keep a watchlist, mark films as watched, rate and favorite them, and get picks based on your
@@ -46,7 +48,13 @@
 	{#if data.providers.length}
 		<div class="grid gap-3">
 			{#each data.providers as p (p)}
-				<Button variant="primary" disabled={busy !== null} onclick={() => signIn(p)} class="w-full">
+				<Button
+					variant="primary"
+					size="lg"
+					disabled={busy !== null}
+					onclick={() => signIn(p)}
+					class="w-full"
+				>
 					{busy === p ? 'Redirecting…' : 'Continue with Google'}
 				</Button>
 			{/each}

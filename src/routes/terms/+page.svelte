@@ -4,9 +4,11 @@
 	<meta name="description" content="The short terms for using MovieLoom." />
 </svelte:head>
 
-<article class="page-narrow grid max-w-3xl gap-6 py-8">
+<article
+	class="page-narrow grid max-w-3xl gap-9 py-8 leading-relaxed text-ink-soft [&_h1]:text-ink [&_h2]:text-ink"
+>
 	<header class="grid gap-2">
-		<h1 class="text-2xl">Terms of use</h1>
+		<h1 class="text-3xl">Terms of use</h1>
 	</header>
 
 	<section class="grid gap-3" aria-labelledby="use">

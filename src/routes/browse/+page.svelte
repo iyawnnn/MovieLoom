@@ -24,8 +24,7 @@
 		const s = q.toString();
 		return '/browse' + (s ? `?${s}` : '');
 	}
-	const select =
-		'bg-raised text-ink min-h-11 w-full rounded-full px-4 text-sm hover:brightness-125';
+	const select = 'select w-full';
 </script>
 
 <SeoHead
@@ -39,7 +38,7 @@
 <div class="page-x py-6 md:py-8">
 	<h1 class="text-3xl">Browse</h1>
 	<p class="mt-1 text-sm text-ink-muted">
-		{data.total}
+		{data.total.toLocaleString('en-US')}
 		{data.total === 1 ? 'film' : 'films'}{active ? ' match your filters' : ' in the catalog'}.
 	</p>
 

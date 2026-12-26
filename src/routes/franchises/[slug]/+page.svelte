@@ -211,10 +211,11 @@
 		</p>
 	{/if}
 
-	<p class="max-w-3xl text-xs text-ink-muted">
-		A dashed outline and “Order uncertain” mark an entry whose place no source fixes; every other
-		entry is placed by a source or a reviewed date (see “How these orders are built”).
-	</p>
+	{#if [...view.items, ...view.unplaced].some((e) => e.confidence === 'uncertain')}
+		<p class="max-w-3xl text-sm text-ink-muted">
+			A dashed outline marks an entry whose place no source fixes.
+		</p>
+	{/if}
 	<div class="min-w-0">
 		{#if view.items.length === 0}
 			<p class="text-ink-muted">Nothing in this view.</p>

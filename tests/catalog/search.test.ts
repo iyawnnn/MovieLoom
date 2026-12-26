@@ -1,14 +1,9 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import {
-	parseQuery,
-	searchAll,
-	searchFacets,
-	searchFilms,
-	suggest
-} from '../../src/lib/server/catalog';
+import { parseQuery, searchAll, searchFacets, searchFilms } from '../../src/lib/server/catalog';
+import { configureProviders } from '../../src/lib/server/providers';
 import { testDb } from '../helpers/db';
 import { addCredit, addFilm, addPerson } from './seed';
-import { series, seriesMembers } from '../../src/lib/server/db/schema';
+import { filmTmdb, series, seriesMembers } from '../../src/lib/server/db/schema';
 
 const { db, close } = await testDb();
 afterAll(close);
@@ -162,19 +157,12 @@ describe('searchFilms', () => {
 	});
 });
 
-describe('searchAll and suggest', () => {
+describe('searchAll', () => {
 	it('lists matching series and says whether a title match exists', async () => {
 		const r = await searchAll(db, 'space epic');
 		expect(r.series.map((s) => s.id)).toEqual(['S1']);
 		expect(r.strong).toBe(true);
 		expect((await searchAll(db, 'zzzz qqqq')).strong).toBe(false);
-	});
-	it('returns suggestions with year, director and a poster thumbnail field', async () => {
-		const s = await suggest(db, 'zebra');
-		expect(s[0]).toMatchObject({ kind: 'film', id: 'Q7', href: '/film/Q7' });
-		expect(s[0].detail).toContain('Agnès Varda');
-		expect(Object.keys(s[0]).sort()).toEqual(['detail', 'href', 'id', 'kind', 'label', 'thumb']);
-		expect(await suggest(db, 'q')).toEqual([]);
 	});
 });
 
@@ -207,6 +195,18 @@ describe('filters and sort run before pagination', () => {
 		// Sort: oldest and newest reorder the matches, with relevance as the tie-break.
 		expect((await searchAll(db, 'zorro', { sort: 'oldest' })).films[0].id).toBe('Z9');
 		expect((await searchAll(db, 'zorro', { sort: 'newest' })).films[0].id).toBe('Z5');
+	});
+
+	it('top rated follows the rating, not the number of votes; unrated films come last', async () => {
+		configureProviders({ tmdb: true });
+		await db.insert(filmTmdb).values([
+			{ filmId: 'Z2', tmdbId: 2, voteAverage: 6.5, voteCount: 20000 },
+			{ filmId: 'Z3', tmdbId: 3, voteAverage: 8, voteCount: 1000 }
+		]);
+		const r = await searchAll(db, 'zorro', { sort: 'rating' });
+		expect(r.films.slice(0, 2).map((f) => f.id)).toEqual(['Z3', 'Z2']);
+		configureProviders({ tmdb: false });
+		await db.delete(filmTmdb);
 	});
 
 	it('facet counts cover every match and ignore only their own filter', async () => {

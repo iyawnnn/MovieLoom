@@ -1,7 +1,7 @@
 // Title, person and series search. One ranking, strongest evidence first:
 //   exact title (any original, English, Tagalog or alternative title) > title prefix > every word starts a title word >
 //   title contains > a typo away from a title (edit distance, not loose trigram overlap) > a person in the film.
-// A year in the query ("dune 1984") separates same-title films; popularity (Wikipedia language editions) breaks ties.
+// A year in the query ("dune 1984") separates same-title films; popularity (Wikipedia language editions, or TMDB's when it is on) breaks ties.
 // Missing artwork never lowers a film. Tier C (adult) never appears. A film flagged Mature IS found by search: naming a
 // film is explicit intent, and the card carries the Mature badge. Shelves, browse and recommendations stay gated.
 // The query only ever reaches SQL as a bound parameter; the tokens interpolated into patterns are letters and digits only.
@@ -10,7 +10,7 @@ import type { FilmSummary } from '../../types';
 import { norm } from '../ingest/match';
 import { films as sqlFilms } from '../db/schema';
 import type { Db } from '../db/types';
-import { findFranchises, type FranchiseHit } from '../franchise/queries';
+import { popularityCol, ratingVotesCol, weightedRating } from './quality';
 import {
 	clampLimit,
 	clampOffset,
@@ -32,8 +32,8 @@ export interface SearchOptions extends CatalogOptions {
 	decade?: number;
 	/** Keep films tagged with this raw genre label. Applied in SQL before the page is cut. */
 	genre?: string;
-	/** Order of the matches. Relevance is the default; newest and oldest keep relevance as the tie-break. */
-	sort?: 'relevance' | 'newest' | 'oldest';
+	/** Order of the matches. Relevance is the default; the others keep relevance as the tie-break. */
+	sort?: 'relevance' | 'newest' | 'oldest' | 'rating';
 }
 
 export type MatchKind = 'exact' | 'prefix' | 'words' | 'contains' | 'fuzzy' | 'person';
@@ -100,7 +100,7 @@ export function parseQuery(raw: string): ParsedQuery | null {
 const col = (name: string) => sql.raw(`films.${name}`);
 const editLimit = (key: string) => (key.length <= 4 ? 1 : key.length <= 9 ? 2 : 3);
 
-/** SQL predicates and scores for one parsed query (shared by search and suggestions). */
+/** SQL predicates and scores for one parsed query (shared by search and its facets). */
 function predicates(q: ParsedQuery, personIds: string[]) {
 	const keys = sql`array[${q.key}, ${q.keyBare}]::text[]`;
 	const exact = sql`(${col('title_keys')} && ${keys})`;
@@ -136,7 +136,7 @@ function predicates(q: ParsedQuery, personIds: string[]) {
 	const year = q.year
 		? sql`case when ${col('year')} = ${q.year} then 30 when abs(${col('year')} - ${q.year}) <= 1 then 10 else -15 end`
 		: sql`0`;
-	const popularity = sql`least(ln(1 + coalesce((${col('src')} #>> '{sitelinks,value}')::int, 0)), 7) + (case when ${col('tier')} = 'A' then 1 else 0 end)`;
+	const popularity = sql`least(greatest(ln(1 + coalesce((${col('src')} #>> '{sitelinks,value}')::int, 0)), ln(1 + ${ratingVotesCol}) / 1.5, ln(1 + ${popularityCol})), 7) + (case when ${col('tier')} = 'A' then 1 else 0 end)`;
 	return {
 		where: sql`(${exact} or ${prefix} or ${words} or ${contains} or ${inSentence} or ${fuzzy} or ${person})`,
 		kind,
@@ -200,6 +200,7 @@ function filterWhere(o: SearchOptions, skip?: 'decade' | 'genre'): SQL {
 const orderBy = (score: SQL<number>, sort: SearchOptions['sort']) => {
 	const tail = [sql`${score} desc`, sql`${col('id')} asc`];
 	if (sort === 'newest') return [sql`${col('year')} desc nulls last`, ...tail];
+	if (sort === 'rating') return [sql`${weightedRating} desc nulls last`, ...tail];
 	if (sort === 'oldest') return [sql`${col('year')} asc nulls last`, ...tail];
 	return tail;
 };
@@ -281,54 +282,4 @@ export async function searchFilms(
 		delete (summary as Partial<SearchHit>).match;
 		return summary;
 	});
-}
-
-export interface Suggestion {
-	kind: 'film' | 'person' | 'series' | 'franchise';
-	id: string;
-	label: string;
-	/** Year and director for a film (tells same-title films apart), film count for a person, series or franchise. */
-	detail: string;
-	href: string;
-	/** A film's poster, so the row can show a thumbnail. Never for Mature films: this answer is shared and cached. */
-	thumb?: string | null;
-}
-
-/** Suggestions per kind: films with a poster thumbnail, then franchises, people and series (names only). */
-export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
-	const [{ films, people, series }, hits] = await Promise.all([
-		searchAll(db, query, { limit: 5 }),
-		findFranchises(db, query, 2).catch((): FranchiseHit[] => [])
-	]);
-	return [
-		...films.map((f): Suggestion => ({
-			kind: 'film',
-			id: f.id,
-			label: f.titleOriginal && f.match !== 'exact' ? `${f.title} (${f.titleOriginal})` : f.title,
-			detail: [f.year, f.director].filter(Boolean).join(' · '),
-			href: `/film/${f.id}`,
-			thumb: f.posterUrl
-		})),
-		...hits.map((h): Suggestion => ({
-			kind: 'franchise',
-			id: h.slug,
-			label: h.name,
-			detail: `${h.films} ${h.films === 1 ? 'film' : 'films'}`,
-			href: `/franchises/${encodeURIComponent(h.slug)}`
-		})),
-		...people.slice(0, 2).map((p): Suggestion => ({
-			kind: 'person',
-			id: p.id,
-			label: p.name,
-			detail: `${p.films} ${p.films === 1 ? 'film' : 'films'}`,
-			href: `/search?q=${encodeURIComponent(p.name)}`
-		})),
-		...series.slice(0, 2).map((s): Suggestion => ({
-			kind: 'series',
-			id: s.id,
-			label: s.name,
-			detail: `${s.films} ${s.films === 1 ? 'film' : 'films'}`,
-			href: `/series/${encodeURIComponent(s.id)}`
-		}))
-	];
 }

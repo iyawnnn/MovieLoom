@@ -579,3 +579,15 @@ Branch `v2`. Details: `DESIGN.md`, `docs/ARTWORK.md` (update at the top).
 - Migration `0013_artwork_kinds` applied to the dev branch. `enrich:tmdb --images` ran over 5,445 films: 3,987 title stills, 4,186 logos.
 - Trailers: 37 studio and distributor channels added to `data/channels.csv` with evidence; 47 to about 1,250 official trailers.
 - Checked by types, lint, unit, e2e and axe on pages that need no database. **Not reviewed by eye in a browser** (owner reviews the preview).
+
+## UI refinement: shelves, live search, film page (2026-12-27)
+
+Branch `v2`. Details: `DESIGN.md`.
+
+- **Shelves.** Cause of the cropped Top 10 posters and sideways page: hidden labels escaped the unpositioned scroller, and typeset
+  numerals overflowed it vertically. Fixed in `Rail`; numerals are now SVG. Arrows appear on hover or focus, only where there is more.
+- **Search** is one live page. The header overlay, `SearchBox`, `suggest-client` and `/api/suggest` are gone; `/api/search` replaces them.
+- **Film page** rebuilt: full-width still, title artwork, cast with portraits and roles, trailer cards, collection with progress.
+- Migration `0014_film_page_extras` applied to the dev branch only. `enrich:tmdb --backfill` refreshed 5,478 of 5,478 films, no errors.
+- Browse, franchise pages, Ask, Library, Account, sign-in and the information pages got lighter touches.
+- Looked at in Chromium on the dev database, signed out only. Signed-in Library, Account and watched progress were not seen by eye.

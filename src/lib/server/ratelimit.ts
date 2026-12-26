@@ -1,9 +1,9 @@
 import { createHmac } from 'node:crypto';
 import { clientNet } from './art/client';
 
-// Best-effort per-instance limiter for cheap, high-frequency endpoints (suggestions). Serverless instances do not share
+// Best-effort per-instance limiter for cheap, high-frequency endpoints (live search). Serverless instances do not share
 // memory, so this only blunts a single client hammering one instance; the real caps (lookups, AI turns) live in the usage
-// store. shortcut: in-memory sliding window, upgrade to the usage store if suggestions ever need a hard global cap.
+// store. shortcut: in-memory sliding window, upgrade to the usage store if search ever need a hard global cap.
 const hits = new Map<string, number[]>();
 const MAX_KEYS = 5_000;
 

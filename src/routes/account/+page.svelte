@@ -46,28 +46,27 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-narrow grid max-w-2xl gap-8 py-8">
-	<h1 class="text-2xl">Account</h1>
+<div class="page-narrow grid max-w-3xl gap-4 py-8">
+	<h1 class="mb-2 text-3xl">Account</h1>
 
-	<section aria-labelledby="sec-signin" class="grid gap-2">
+	<section aria-labelledby="sec-signin" class="grid gap-3 rounded-lg bg-ink/6 p-5 md:p-7">
 		<h2 id="sec-signin" class="text-xl">Signed in with</h2>
 		<p class="text-ink-muted">{data.email}</p>
 		<ul class="flex flex-wrap gap-2">
 			{#each data.connected as p (p)}
-				<li class="rounded-md bg-surface px-3 py-1 text-sm">{names[p] ?? p}</li>
+				<li class="rounded-full bg-ink/10 px-3.5 py-1 text-sm font-semibold">{names[p] ?? p}</li>
 			{:else}
 				<li class="text-sm text-ink-muted">No connected provider found.</li>
 			{/each}
 		</ul>
 	</section>
 
-	<section aria-labelledby="sec-taste" class="grid gap-3">
+	<section aria-labelledby="sec-taste" class="grid gap-3 rounded-lg bg-ink/6 p-5 md:p-7">
 		<h2 id="sec-taste" class="text-xl">Recommendations</h2>
 		<p class="text-ink-muted">
-			The For You row learns from what you save, rate, mark watched, like and open, and from the
-			themes you ask the assistant about (never your messages). Resetting forgets all of that and
-			starts again from popular films. Your library and watched films stay as they are, and watched
-			films are still left out of recommendations.
+			The For You row learns from what you save, rate, watch, like and open, and from the themes you
+			ask about (never your messages). Resetting forgets that. Your library stays, and films you
+			have watched are still left out.
 		</p>
 		<div class="flex flex-wrap items-center gap-3">
 			<Button disabled={resetState === 'busy'} onclick={resetTaste}>
@@ -80,18 +79,18 @@
 		</div>
 	</section>
 
-	<section aria-labelledby="sec-data" class="grid gap-3">
+	<section aria-labelledby="sec-data" class="grid gap-3 rounded-lg bg-ink/6 p-5 md:p-7">
 		<h2 id="sec-data" class="text-xl">Your data</h2>
 		<p class="text-ink-muted">
 			Download your watchlist, favorites, ratings and watched history as a JSON file. Assistant
-			chats are no longer saved: they live in your browser tab and disappear when you close it.
+			chats are not saved.
 		</p>
 		<div>
 			<Button href="/api/library/export" download="movieloom-library.json">Export my data</Button>
 		</div>
 	</section>
 
-	<section aria-labelledby="sec-del" class="grid gap-3 rounded-md border border-danger/60 p-4">
+	<section aria-labelledby="sec-del" class="grid gap-3 rounded-lg bg-ink/6 p-5 md:p-7">
 		<h2 id="sec-del" class="text-xl">Delete account</h2>
 		<p class="text-ink-muted">
 			This permanently deletes your account, library, ratings and watched history. It cannot be

@@ -15,7 +15,7 @@
 </script>
 
 {#if rating || certification}
-	<span class="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-soft">
+	<span class="inline-flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm text-ink-soft">
 		{#if rating}
 			<span class="inline-flex items-center gap-1">
 				<span class="sr-only">
@@ -24,7 +24,7 @@
 					)} people.
 				</span>
 				<span aria-hidden="true" class="inline-flex items-center gap-1">
-					<Icon name="star" size={12} filled />
+					<span class="text-gold"><Icon name="star" size={13} filled /></span>
 					<span class="font-bold text-ink">{rating.score.toFixed(1)}</span>
 					<span>{rating.source}{compact ? '' : ` · ${short.format(rating.votes)} votes`}</span>
 				</span>

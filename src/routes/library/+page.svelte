@@ -86,11 +86,7 @@
 		<h1 class="text-3xl">Your library</h1>
 		<div class="flex items-center gap-2">
 			<label for="sort" class="text-sm text-ink-muted">Sort by</label>
-			<select
-				id="sort"
-				bind:value={sort}
-				class="h-11 rounded-full bg-raised px-4 text-sm text-ink hover:brightness-125"
-			>
+			<select id="sort" bind:value={sort} class="select">
 				<option value="recent">Recently added</option>
 				<option value="title">Title</option>
 				<option value="year">Year, newest first</option>

@@ -11,6 +11,7 @@
 	import Ambient from './Ambient.svelte';
 	import Button from './Button.svelte';
 	import IconButton from './IconButton.svelte';
+	import TitleArt from './TitleArt.svelte';
 
 	// One framed picture at a time, lit by its own colours (Ambient), with the film's title artwork on it. The row of stills
 	// both shows what is next and counts down to it: the bar inside the current one is the timer.
@@ -45,34 +46,6 @@
 		index = (to + films.length) % films.length;
 		seen[index] = true;
 		seen[(index + 1) % films.length] = true;
-	}
-
-	// Some title artwork is drawn in black for white posters. Measure it once and turn it white, or it vanishes on the scrim.
-	let dark = $state<Record<string, boolean>>({});
-	const measure = (id: string) => (img: HTMLImageElement) => {
-		const run = () => (dark[id] = isDark(img));
-		if (img.complete) run();
-		else img.addEventListener('load', run, { once: true });
-		return () => img.removeEventListener('load', run);
-	};
-	function isDark(img: HTMLImageElement) {
-		try {
-			const c = document.createElement('canvas');
-			c.width = c.height = 32;
-			const g = c.getContext('2d')!;
-			g.drawImage(img, 0, 0, 32, 32);
-			const px = g.getImageData(0, 0, 32, 32).data;
-			let light = 0;
-			let n = 0;
-			for (let i = 0; i < px.length; i += 4)
-				if (px[i + 3] > 128) {
-					light += 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2];
-					n++;
-				}
-			return n > 0 && light / n < 60;
-		} catch {
-			return false; // an unreadable image keeps its own colours
-		}
 	}
 
 	// The hero does not know the viewer's library, so this only adds, then offers to take it back.
@@ -137,31 +110,7 @@
 		<div class="grid gap-3.5 px-5 pb-5 sm:px-[3.4%] sm:pb-[2.8%]">
 			<div class="grid max-w-[36rem] gap-3" aria-live={playing ? 'off' : 'polite'}>
 				<h1 class="mb-1">
-					{#if film.logoUrl && !broken[film.id + ':logo']}
-						{#key film.id}
-							<img
-								src={film.logoUrl}
-								alt={film.title}
-								width="500"
-								height="200"
-								crossorigin="anonymous"
-								referrerpolicy="no-referrer"
-								{@attach measure(film.id)}
-								{@attach onImageError(() => (broken[film.id + ':logo'] = true))}
-								class="h-auto max-h-24 w-auto max-w-[min(17rem,80%)] object-contain object-left drop-shadow-[0_4px_18px_rgb(0_0_0/0.55)] sm:max-h-36 sm:max-w-[23rem] xl:max-h-44 xl:max-w-[27rem] {dark[
-									film.id
-								]
-									? 'brightness-0 invert'
-									: ''}"
-							/>
-						{/key}
-					{:else}
-						<span
-							class="block text-display leading-none font-bold tracking-tight [overflow-wrap:anywhere] [text-shadow:0_4px_24px_rgb(0_0_0/0.55)]"
-						>
-							{film.title}
-						</span>
-					{/if}
+					{#key film.id}<TitleArt title={film.title} logoUrl={film.logoUrl} />{/key}
 				</h1>
 				{#if ranks[film.id]}
 					<p class="text-sm font-semibold sm:text-base">

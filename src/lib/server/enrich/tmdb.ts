@@ -44,12 +44,13 @@ export type TmdbDetails = {
 	vote_count?: number;
 	popularity?: number;
 	genres?: { id: number; name: string }[];
+	production_companies?: { name: string }[];
 	production_countries?: { iso_3166_1: string; name: string }[];
 	spoken_languages?: { iso_639_1: string; english_name: string }[];
 	poster_path?: string | null;
 	backdrop_path?: string | null;
 	credits?: {
-		cast?: { id?: number; name: string; character?: string }[];
+		cast?: { id?: number; name: string; character?: string; profile_path?: string | null }[];
 		crew?: { id?: number; name: string; job?: string }[];
 	};
 	release_dates?: {

@@ -4,9 +4,11 @@
 	<meta name="description" content="What MovieLoom stores about you and who processes it." />
 </svelte:head>
 
-<article class="page-narrow grid max-w-3xl gap-6 py-8">
+<article
+	class="page-narrow grid max-w-3xl gap-9 py-8 leading-relaxed text-ink-soft [&_h1]:text-ink [&_h2]:text-ink"
+>
 	<header class="grid gap-2">
-		<h1 class="text-2xl">Privacy policy</h1>
+		<h1 class="text-3xl">Privacy policy</h1>
 		<p class="text-ink-muted">
 			MovieLoom is a personal project. This page says plainly what it keeps and who else touches it.
 		</p>

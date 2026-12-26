@@ -1,6 +1,6 @@
 // Search filters live in the URL so every view is shareable.
 export const PAGE = 24;
-export const SORTS = ['relevance', 'newest', 'oldest'] as const;
+export const SORTS = ['relevance', 'newest', 'rating', 'oldest'] as const;
 
 /** Filters live in the URL (decade, genre, sort, page) and run in SQL before the page is cut. */
 export function parseSearch(params: URLSearchParams) {

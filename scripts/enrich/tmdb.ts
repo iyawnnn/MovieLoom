@@ -3,7 +3,7 @@
 //   pnpm enrich:tmdb [--limit N]   films this run (default 6000, ceiling 8000). Rerun to resume: done films are skipped.
 //   pnpm enrich:tmdb --related     rebuild the TMDB related edges from what is stored (no TMDB calls)
 //   pnpm enrich:tmdb --images      artwork only: English/wordless posters, stills and title logos for films already held
-//   pnpm enrich:tmdb --backfill    refetch held films whose record has no rating yet (uses the stored TMDB id, no IMDb lookup)
+//   pnpm enrich:tmdb --backfill    refetch held films whose record has no film-page extras yet (uses the stored TMDB id, no IMDb lookup)
 // Refresh: a record older than REFRESH_DAYS is fetched again, so nothing outlives TMDB's 6-month cache limit.
 import { isNotNull, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
@@ -88,7 +88,7 @@ const rows = backfill
 			.from(s.films)
 			.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
 			.where(
-				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and ${s.filmTmdb.voteCount} is null`
+				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and ${s.filmTmdb.extras} is null`
 			)
 	: await db
 			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: sql<number | null>`null` })
@@ -111,8 +111,30 @@ const targets = (
 	.map((id) => byId.get(id)!);
 console.log(`targets: ${targets.length} of ${rows.length} eligible`);
 
-const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 150 });
-const stats = await enrichTmdbFilms(db, { tmdb, now: () => new Date() }, targets);
+const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 100 });
+// Several slices share one paced client: the database round trips overlap, the request rate to TMDB does not rise.
+const WORKERS = 6;
+const parts = await Promise.all(
+	Array.from({ length: WORKERS }, (_, w) =>
+		enrichTmdbFilms(
+			db,
+			{ tmdb, now: () => new Date() },
+			targets.filter((_, i) => i % WORKERS === w)
+		)
+	)
+);
+const stats = parts.reduce((a, b) => ({
+	processed: a.processed + b.processed,
+	attached: a.attached + b.attached,
+	posters: a.posters + b.posters,
+	backdrops: a.backdrops + b.backdrops,
+	notFound: a.notFound + b.notFound,
+	review: a.review + b.review,
+	adult: a.adult + b.adult,
+	errors: a.errors + b.errors,
+	stoppedBy: a.stoppedBy ?? b.stoppedBy,
+	failures: [...a.failures, ...b.failures]
+}));
 // Adult-flagged records never keep TMDB artwork and are tier C (hidden everywhere), whichever code version stored them.
 await db.execute(
 	sql`delete from images where provider = 'tmdb' and film_id in (select film_id from film_tmdb where adult)`
