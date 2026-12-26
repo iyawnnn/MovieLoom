@@ -169,3 +169,61 @@ it('refreshes ratings of held films from the list rows without a details call', 
 		voteAverage: 8.1
 	});
 });
+
+it('hides a held film that TMDB lists as adult: flagged, artwork removed, tier C', async () => {
+	await db.insert(s.films).values({ id: 'Q9', titleOriginal: 'Held', tmdbId: 9, tier: 'A' });
+	await db.insert(s.filmTmdb).values({ filmId: 'Q9', tmdbId: 9 });
+	await db.insert(s.images).values({
+		filmId: 'Q9',
+		kind: 'poster',
+		provider: 'tmdb',
+		sourceUrl: 'https://image.tmdb.org/t/p/w500/x.jpg'
+	});
+	await discoverTmdb(db, rig({ 'movie/popular': [item(9, { adult: true })] }, {}), [
+		{ list: 'popular', path: 'movie/popular', pages: 1, min: { votes: 100 } }
+	]);
+	expect((await db.select().from(s.films).where(eq(s.films.id, 'Q9')))[0].tier).toBe('C');
+	expect((await db.select().from(s.filmTmdb))[0].adult).toBe(true);
+	expect(await db.select().from(s.images)).toHaveLength(0);
+});
+
+it('classifies an import from its own evidence: explicit keywords and NC-17 go to tier C', async () => {
+	const r = await discoverTmdb(
+		db,
+		rig(
+			{ 'movie/popular': [item(10), item(11)] },
+			{
+				10: det(10, { keywords: { keywords: [{ id: 5, name: 'Softcore' }] } }),
+				11: det(11, {
+					release_dates: {
+						results: [{ iso_3166_1: 'US', release_dates: [{ certification: 'NC-17', type: 3 }] }]
+					}
+				})
+			}
+		),
+		[{ list: 'popular', path: 'movie/popular', pages: 1, min: { votes: 100 } }]
+	);
+	expect(r.imported).toBe(2);
+	const rows = await db.select({ id: s.films.id, tier: s.films.tier }).from(s.films);
+	expect(rows.map((x) => x.tier)).toEqual(['C', 'C']);
+});
+
+it('attaches to a held Wikidata id instead of creating a T row, and queues a conflicting identity', async () => {
+	await db.insert(s.films).values({ id: 'Q500', titleOriginal: 'Held' });
+	await db.insert(s.films).values({ id: 'Q600', titleOriginal: 'Other', imdbId: 'tt1111111' });
+	await discoverTmdb(
+		db,
+		rig(
+			{ 'movie/popular': [item(12), item(13)] },
+			{
+				12: det(12, { external_ids: { imdb_id: 'tt900012', wikidata_id: 'Q500' } }),
+				13: det(13, { external_ids: { imdb_id: 'tt900013', wikidata_id: 'Q600' } })
+			}
+		),
+		[{ list: 'popular', path: 'movie/popular', pages: 1, min: { votes: 100 } }]
+	);
+	const ids = (await db.select({ id: s.films.id }).from(s.films)).map((x) => x.id).sort();
+	expect(ids).toEqual(['Q500', 'Q600']);
+	expect((await db.select().from(s.films).where(eq(s.films.id, 'Q500')))[0].tmdbId).toBe(12);
+	expect(await db.select().from(s.matchReview)).toHaveLength(1);
+});

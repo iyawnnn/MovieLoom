@@ -37,7 +37,9 @@ export const NOTABLE_SITELINKS = 40;
 export const NOTABLE_VOTES = 1000;
 export const NOTABLE_POPULARITY = 25;
 
-const ADULT_KEYWORD = /\b(erotic|erotica|softcore|sexploitation|pornograph\w*|adult film|hentai|pink film|bomba)\b/i;
+// "hardcore punk" is a music scene, so hardcore counts only next to porn or sex.
+const ADULT_KEYWORD =
+	/\b(erotic\w*|soft-?\s?core|hard-?\s?core\s+(?:porn\w*|sex)|sexploitation|porn\w*|adult film|hentai|pink film|pinku\w*|bomba)\b/i;
 /** TMDB keywords that mean explicit adult content (not merely a mature theme or an R rating). */
 export const adultKeywords = (keywords: readonly string[]): string[] =>
 	keywords.filter((k) => ADULT_KEYWORD.test(k)).map((k) => `tmdb keyword: ${k}`);

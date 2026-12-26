@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
+	adultKeywords,
 	classifyFilm,
 	isAdult,
 	worstCert,
@@ -213,5 +214,23 @@ describe('classifyFilm: notability', () => {
 		expect(tier({ sitelinks: 90, genres: ['erotic film'] })).toBe('C');
 		expect(tier({ sitelinks: 90, adultSignals: ['sexploitation film'] })).toBe('C');
 		expect(tier({ sitelinks: 90, cert: 'M18' })).toBe('B');
+	});
+});
+
+describe('adultKeywords', () => {
+	it('flags explicit-content keywords and their spellings, not music scenes or mere mature themes', () => {
+		for (const k of [
+			'Erotic Thriller',
+			'soft-core',
+			'softcore',
+			'hardcore porn',
+			'pornography',
+			'Sexploitation',
+			'pinku eiga',
+			'hentai'
+		])
+			expect(adultKeywords([k]), k).toHaveLength(1);
+		for (const k of ['hardcore punk', 'nudity', 'murder', 'sex education', 'love triangle'])
+			expect(adultKeywords([k]), k).toHaveLength(0);
 	});
 });
