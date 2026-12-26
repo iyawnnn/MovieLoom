@@ -10,3 +10,7 @@ bun.lockb
 /drizzle/
 src/lib/server/db/auth.schema.ts
 .impeccable
+
+# Raw evaluation evidence (model output, kept as produced)
+/docs/eval/tmdb/*.json
+/docs/eval/tmdb/answers-*.md
