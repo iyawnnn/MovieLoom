@@ -23,6 +23,7 @@ export type Stats = {
 	backdrops: number;
 	notFound: number;
 	review: number;
+	adult: number;
 	errors: number;
 	stoppedBy: 'rate_limited' | 'errors' | null;
 	failures: string[];
@@ -88,6 +89,7 @@ export async function enrichTmdbFilms(
 		backdrops: 0,
 		notFound: 0,
 		review: 0,
+		adult: 0,
 		errors: 0,
 		stoppedBy: null,
 		failures: []
@@ -181,6 +183,18 @@ export async function enrichTmdbFilms(
 			.where(eq(s.films.id, t.id));
 		st.attached++;
 
+		// TMDB marks adult films itself. Such a film gets no TMDB artwork (any stored earlier is removed), and is queued so
+		// the owner can check its tier; its text is already kept out of pages, the AI view and embeddings (adult records).
+		if (rec.adult) {
+			await db
+				.delete(s.images)
+				.where(and(eq(s.images.filmId, t.id), eq(s.images.provider, 'tmdb')));
+			await queueReview(db, t, 'tmdb flags this film adult: check its tier and Mature flag', {
+				tmdbId: d.id
+			});
+			st.adult++;
+			return;
+		}
 		for (const [kind, path, size] of [
 			['poster', d.poster_path, 'w500'],
 			['backdrop', d.backdrop_path, 'w780']

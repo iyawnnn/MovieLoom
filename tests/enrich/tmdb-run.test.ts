@@ -92,6 +92,20 @@ it('attaches the record, links the id and stores artwork references on image.tmd
 	expect(await db.select().from(s.filmTmdb)).toHaveLength(1);
 });
 
+it('stores no TMDB artwork for an adult-flagged film, removes what was stored, and queues it', async () => {
+	await seed(1);
+	await db.insert(s.images).values({
+		filmId: 'Q1',
+		kind: 'poster',
+		provider: 'tmdb',
+		sourceUrl: 'https://image.tmdb.org/t/p/w500/old.jpg'
+	});
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1, { adult: true }) }), [t(1)]);
+	expect(st).toMatchObject({ attached: 1, adult: 1, posters: 0, backdrops: 0 });
+	expect(await db.select().from(s.images)).toHaveLength(0);
+	expect(await db.select().from(s.matchReview)).toHaveLength(1);
+});
+
 it('queues review and attaches nothing when TMDB names a different IMDb id', async () => {
 	await seed(1);
 	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1, { imdb_id: 'tt9999999' }) }), [
