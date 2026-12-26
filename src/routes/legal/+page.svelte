@@ -1,3 +1,7 @@
+<script lang="ts">
+	let { data }: { data: { tmdb: boolean } } = $props();
+</script>
+
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; typed resolve() has no route ids for these static pages -->
 <svelte:head>
 	<title>Legal and sources | MovieLoom</title>
@@ -38,6 +42,32 @@
 			link to the file are shown with it. Public-domain files need no credit.
 		</p>
 	</section>
+
+	{#if data.tmdb}
+		<section class="grid gap-3" aria-labelledby="tmdb">
+			<h2 id="tmdb" class="text-xl">TMDB</h2>
+			<p>
+				Descriptions, genres, keywords, credits, posters and backdrops come from
+				<a
+					class="underline underline-offset-4"
+					rel="noopener noreferrer"
+					href="https://www.themoviedb.org"
+				>
+					TMDB
+				</a>.
+				<strong>
+					MovieLoom uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise
+					approved by TMDB.
+				</strong>
+			</p>
+			<p>
+				TMDB keeps its rights in this content. We keep a copy for no more than six months before it
+				is fetched again or removed. The film assistant also reads TMDB descriptions and keywords to
+				find and check films. MovieLoom is a personal, non-commercial project; TMDB has not given
+				MovieLoom a separate permission for that use.
+			</p>
+		</section>
+	{/if}
 
 	<section class="grid gap-3" aria-labelledby="trakt">
 		<h2 id="trakt" class="text-xl">Trakt</h2>

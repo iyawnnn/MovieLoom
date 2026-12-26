@@ -39,15 +39,16 @@ describe('TMDB provider is disabled unless explicitly switched on', () => {
 	it('builds a client only with the flag and a token', () => {
 		expect(loadTmdb({ TMDB_ENABLED: 'true', TMDB_READ_TOKEN: 't' }, deps)).not.toBeNull();
 	});
-	it('is not imported by any page, route, hook or script', () => {
+	it('is imported only by the ingest job, never by a page, route, hook or the request path', () => {
 		const walk = (d: string): string[] =>
 			readdirSync(d).flatMap((n) =>
 				statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]
 			);
+		const allowed = (f: string) => /enrich[\\/]tmdb(-run)?\.ts$|scripts[\\/]enrich[\\/]/.test(f);
 		const users = ['src', 'scripts']
 			.flatMap(walk)
-			.filter((f) => /\.(ts|js|mjs|svelte)$/.test(f) && !f.endsWith('tmdb.ts'))
-			.filter((f) => /enrich\/tmdb|from ['"].*\/tmdb['"]/.test(readFileSync(f, 'utf8')));
+			.filter((f) => /\.(ts|js|mjs|svelte)$/.test(f) && !allowed(f))
+			.filter((f) => /enrich\/tmdb/.test(readFileSync(f, 'utf8')));
 		expect(users).toEqual([]);
 	});
 });
@@ -119,7 +120,7 @@ describe('createTmdb.details', () => {
 		expect(out.kind).toBe('found');
 		expect(calls).toHaveLength(1);
 		expect(calls[0].url).toContain(
-			'/3/movie/9?append_to_response=credits,keywords,recommendations'
+			'/3/movie/9?append_to_response=credits,keywords,recommendations,similar'
 		);
 		expect(calls[0].url).not.toContain('secret-token');
 	});

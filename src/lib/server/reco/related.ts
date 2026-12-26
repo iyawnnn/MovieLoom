@@ -14,7 +14,7 @@ export interface RelFilm {
 export interface RelatedEdge {
 	filmId: string;
 	relatedId: string;
-	source: 'wikidata' | 'trakt';
+	source: 'wikidata' | 'trakt' | 'tmdb';
 	score: number;
 }
 

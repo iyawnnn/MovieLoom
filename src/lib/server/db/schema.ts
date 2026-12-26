@@ -10,6 +10,7 @@ import {
 	jsonb,
 	pgEnum,
 	pgTable,
+	pgView,
 	primaryKey,
 	real,
 	serial,
@@ -427,6 +428,12 @@ export const filmTmdb = pgTable('film_tmdb', {
 		.default(sql`'{}'::integer[]`),
 	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 });
+
+/** Read-only view (migration 0010): the Wikipedia lead and TMDB's text as separate rows. Use via ai/about.ts. */
+export const filmAbout = pgView('film_about', {
+	filmId: text('film_id').notNull(),
+	lead: text('lead')
+}).existing();
 
 export const related = pgTable(
 	'related',

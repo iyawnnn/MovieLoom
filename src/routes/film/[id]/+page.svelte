@@ -71,7 +71,32 @@
 
 <div class="page-x grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
 	<div class="grid content-start gap-8">
-		{#if f.lead}
+		{#if f.tmdb?.overview}
+			<section aria-labelledby="synopsis-h">
+				<h2 id="synopsis-h" class="text-xl font-extrabold">About</h2>
+				{#if f.tmdb.tagline}
+					<p class="mt-1 text-sm font-semibold text-ink-muted italic">{f.tmdb.tagline}</p>
+				{/if}
+				<p class="mt-2 max-w-prose text-base leading-relaxed text-ink-soft">{f.tmdb.overview}</p>
+				<p class="text-xs text-ink-muted">
+					From
+					<a
+						href="https://www.themoviedb.org"
+						rel="noopener noreferrer"
+						class="inline-flex min-h-11 items-center underline hover:text-ink"
+					>
+						TMDB
+					</a>.
+				</p>
+				{#if f.tmdb.keywords.length}
+					<ul class="mt-2 flex flex-wrap gap-2" aria-label="Keywords">
+						{#each f.tmdb.keywords.slice(0, 12) as k (k)}
+							<li class="rounded-full bg-surface px-3 py-1 text-xs text-ink-soft">{k}</li>
+						{/each}
+					</ul>
+				{/if}
+			</section>
+		{:else if f.lead}
 			<section aria-labelledby="synopsis-h">
 				<h2 id="synopsis-h" class="text-xl font-extrabold">About</h2>
 				<p class="mt-2 max-w-prose text-base leading-relaxed text-ink-soft">{f.lead.text}</p>

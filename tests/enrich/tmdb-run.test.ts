@@ -1,0 +1,143 @@
+import { afterAll, beforeEach, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import * as s from '../../src/lib/server/db/schema';
+import {
+	buildTmdbRelated,
+	enrichTmdbFilms,
+	toRecord,
+	type Deps
+} from '../../src/lib/server/enrich/tmdb-run';
+import type { TmdbDetails } from '../../src/lib/server/enrich/tmdb';
+import { testDb } from '../helpers/db';
+
+const { db, close } = await testDb();
+afterAll(close);
+
+const imdb = (n: number) => `tt000000${n}`;
+const details = (n: number, over: Partial<TmdbDetails> = {}): TmdbDetails => ({
+	id: 100 + n,
+	imdb_id: imdb(n),
+	title: `Film ${n}`,
+	overview: ' A story. ',
+	tagline: '',
+	adult: false,
+	original_language: 'tl',
+	genres: [{ id: 1, name: 'Horror' }],
+	poster_path: `/p${n}.jpg`,
+	backdrop_path: `/b${n}.jpg`,
+	credits: {
+		cast: [{ name: 'A' }, { name: 'B' }],
+		crew: [
+			{ name: 'D', job: 'Director' },
+			{ name: 'E', job: 'Editor' }
+		]
+	},
+	keywords: { keywords: [{ id: 1, name: 'ghost' }] },
+	recommendations: { results: [{ id: 102 }, { id: 999 }] },
+	similar: { results: [{ id: 103 }] },
+	...over
+});
+const rig = (by: Record<string, TmdbDetails | 'miss' | 'limited'>): Deps => ({
+	now: () => new Date('2026-12-26T00:00:00Z'),
+	tmdb: {
+		byImdb: (i) => {
+			const v = by[i];
+			if (v === 'miss' || !v) return Promise.resolve({ kind: 'not_found' as const });
+			if (v === 'limited') return Promise.resolve({ kind: 'rate_limited' as const });
+			return Promise.resolve({ kind: 'found' as const, movie: { id: v.id } });
+		},
+		details: (id) => {
+			const v = Object.values(by).find((x) => typeof x === 'object' && x.id === id) as TmdbDetails;
+			return Promise.resolve({ kind: 'found' as const, movie: v });
+		}
+	}
+});
+const seed = (n: number) =>
+	db
+		.insert(s.films)
+		.values({ id: `Q${n}`, imdbId: imdb(n), titleOriginal: `Film ${n}`, year: 2000 });
+const t = (n: number) => ({ id: `Q${n}`, imdb: imdb(n) });
+
+beforeEach(async () => {
+	for (const x of [s.related, s.images, s.filmTmdb, s.matchReview, s.films] as const)
+		await db.delete(x);
+});
+
+it('maps a details response to the stored fields', () => {
+	expect(toRecord(details(1))).toMatchObject({
+		tmdbId: 101,
+		overview: 'A story.',
+		tagline: null,
+		genres: ['Horror'],
+		keywords: ['ghost'],
+		cast: ['A', 'B'],
+		directors: ['D'],
+		recommendations: [102, 999],
+		similar: [103]
+	});
+});
+
+it('attaches the record, links the id and stores artwork references on image.tmdb.org', async () => {
+	await seed(1);
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1) }), [t(1)]);
+	expect(st).toMatchObject({ attached: 1, posters: 1, backdrops: 1, review: 0 });
+	const [f] = await db.select().from(s.films).where(eq(s.films.id, 'Q1'));
+	expect(f.tmdbId).toBe(101);
+	expect(f.id).toBe('Q1');
+	const imgs = await db.select().from(s.images);
+	expect(imgs.map((i) => i.sourceUrl).sort()).toEqual([
+		'https://image.tmdb.org/t/p/w500/p1.jpg',
+		'https://image.tmdb.org/t/p/w780/b1.jpg'
+	]);
+	expect(await db.select().from(s.filmTmdb)).toHaveLength(1);
+});
+
+it('queues review and attaches nothing when TMDB names a different IMDb id', async () => {
+	await seed(1);
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1, { imdb_id: 'tt9999999' }) }), [
+		t(1)
+	]);
+	expect(st).toMatchObject({ attached: 0, review: 1 });
+	expect(await db.select().from(s.filmTmdb)).toHaveLength(0);
+	expect(await db.select().from(s.matchReview)).toHaveLength(1);
+});
+
+it('queues review when another film already holds that TMDB id', async () => {
+	await seed(1);
+	await seed(2);
+	await db.update(s.films).set({ tmdbId: 101 }).where(eq(s.films.id, 'Q2'));
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1) }), [t(1)]);
+	expect(st.review).toBe(1);
+});
+
+it('remembers a miss, stops on a rate limit and never writes after it', async () => {
+	await seed(1);
+	await seed(2);
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: 'miss', [imdb(2)]: 'limited' }), [
+		t(1),
+		t(2)
+	]);
+	expect(st).toMatchObject({ notFound: 1, stoppedBy: 'rate_limited' });
+	const [f] = await db.select({ src: s.films.src }).from(s.films).where(eq(s.films.id, 'Q1'));
+	expect(f.src).toHaveProperty('tmdbMiss');
+});
+
+it('builds related edges between held films only, recommendations above similar, and replaces old ones', async () => {
+	for (const n of [1, 2, 3]) await seed(n);
+	await enrichTmdbFilms(
+		db,
+		rig({
+			[imdb(1)]: details(1),
+			[imdb(2)]: details(2, { recommendations: {}, similar: {} }),
+			[imdb(3)]: details(3, { recommendations: {}, similar: {} })
+		}),
+		[t(1), t(2), t(3)]
+	);
+	expect(await buildTmdbRelated(db)).toBe(2);
+	const rows = await db.select().from(s.related).where(eq(s.related.filmId, 'Q1'));
+	const score = (id: string) => rows.find((r) => r.relatedId === id)?.score;
+	expect(rows.every((r) => r.source === 'tmdb')).toBe(true);
+	expect(score('Q2')!).toBeGreaterThan(score('Q3')!);
+	expect(await buildTmdbRelated(db)).toBe(2);
+	expect(await db.select().from(s.related)).toHaveLength(2);
+});

@@ -10,8 +10,9 @@
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { searchAll, searchFilms } from '../catalog';
 import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../catalog/semantic';
-import { posterFirst, summaryCols, toSummary, visible } from '../catalog/common';
-import { credits, filmText, films, people, related, series, seriesMembers } from '../db/schema';
+import { posterFirst, relatedUsable, summaryCols, toSummary, visible } from '../catalog/common';
+import { credits, films, people, related, series, seriesMembers } from '../db/schema';
+import { aboutFrom, aboutTable, tmdbHas } from './about';
 import type { Db } from '../db/types';
 import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise/companion';
 import { getForYou } from '../library/for-you';
@@ -315,8 +316,11 @@ async function loadTraits(
 	};
 }
 
+/** A genre stem is carried by Wikidata's label or, while TMDB is on, by TMDB's genre name (Wikidata leaves 850 films unlabelled). */
 const like = (stem: string) =>
-	sql`exists (select 1 from unnest(${films.genres}) as g where g ilike ${'%' + stem.replace(/[%_\\]/g, '') + '%'})`;
+	sql`(exists (select 1 from unnest(${films.genres}) as g where g ilike ${'%' + stem.replace(/[%_\\]/g, '') + '%'}) or ${tmdbHas('genres', stem)})`;
+/** A theme ("coming of age") is also a TMDB keyword while TMDB is on. */
+const likeTheme = (stem: string) => sql`(${like(stem)} or ${tmdbHas('keywords', stem)})`;
 const anyOf = (preds: SQL[]) => sql`(${sql.join(preds, sql` or `)})`;
 const idList = (ids: string[]) =>
 	sql.join(
@@ -544,7 +548,7 @@ function exclusionWhere(f: Filter): SQL[] {
 		// The first sentence of the lead names what a film is ("a romantic comedy"); labels alone miss it.
 		if (!CONCEPT_WORDS[g] && genreStems(g).length)
 			out.push(
-				sql`not exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m(' + genreStems(g).map(escapeRe).join('|') + ')'})`
+				sql`not exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 220) ~* ${'\\m(' + genreStems(g).map(escapeRe).join('|') + ')'})`
 			);
 		const words = CONCEPT_WORDS[g];
 		if (words) {
@@ -552,8 +556,9 @@ function exclusionWhere(f: Filter): SQL[] {
 			// Titles and the Wikipedia lead say what the labels leave out ("a trio of witches"). A film with no lead has nothing
 			// that could clear it, so it is not offered: unknown is not a pass.
 			out.push(sql`${films.searchText} !~ ${re}`);
+			out.push(sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id})`);
 			out.push(
-				sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} !~* ${re})`
+				sql`not exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and lead ~* ${re})`
 			);
 		}
 	}
@@ -568,7 +573,7 @@ function exclusionWhere(f: Filter): SQL[] {
 			sql`not exists (select 1 from ${credits} inner join ${people} on ${people.id} = ${credits.personId} where ${credits.filmId} = ${films.id} and ${people.searchText} like ${pat})`
 		);
 		out.push(
-			sql`not exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} ~* ${'\\m' + t.replace(/[^a-z0-9' -]/g, '')})`
+			sql`not exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and lead ~* ${'\\m' + t.replace(/[^a-z0-9' -]/g, '')})`
 		);
 	}
 	if (out.length)
@@ -577,7 +582,7 @@ function exclusionWhere(f: Filter): SQL[] {
 				out.push(
 					anyOf([
 						...EVIDENCE[g].map(like),
-						sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and ${filmText.lead} ~* ${'\\m(' + g + '|' + EVIDENCE[g].join('|') + ')'})`
+						sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and lead ~* ${'\\m(' + g + '|' + EVIDENCE[g].join('|') + ')'})`
 					])
 				);
 	return out;
@@ -672,7 +677,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			anyOf(
 				f.languages.map(
 					(l) =>
-						sql`(${films.languages} = array[${l}]::text[] or exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m' + escapeRe(l) + '[- ]language|\\m' + escapeRe(l) + ' (?:film|movie)'}))`
+						sql`(${films.languages} = array[${l}]::text[] or exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 220) ~* ${'\\m' + escapeRe(l) + '[- ]language|\\m' + escapeRe(l) + ' (?:film|movie)'}))`
 				)
 			)
 		);
@@ -686,7 +691,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			strictWhere.push(
 				anyOf([
 					like(w.slice(0, 6)),
-					sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 400) ~* ${'\\m' + escapeRe(w.slice(0, 6))})`
+					sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 400) ~* ${'\\m' + escapeRe(w.slice(0, 6))})`
 				])
 			);
 	}
@@ -697,7 +702,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			where.push(
 				anyOf([
 					like(w.slice(0, 7)),
-					sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 400) ~* ${'\\m' + escapeRe(w.slice(0, 7))})`
+					sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 400) ~* ${'\\m' + escapeRe(w.slice(0, 7))})`
 				])
 			);
 	if (shown.length && !o.allowShown) where.push(sql`${films.id} not in (${idList(shown)})`);
@@ -753,12 +758,16 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				where.push(sql`${films.year} < ${a.year}`);
 		}
 		const pool = await loadPool(db, a, where);
-		const trakt = (
-			await db
-				.select({ id: related.relatedId })
-				.from(related)
-				.where(and(eq(related.filmId, a.id), eq(related.source, 'trakt')))
-		).map((r) => r.id);
+		// Edges from other providers nudge the ranking: Trakt's a little, TMDB's (while it is on) a bit more.
+		const edges = await db
+			.select({ id: related.relatedId, source: related.source })
+			.from(related)
+			.where(
+				and(eq(related.filmId, a.id), inArray(related.source, ['trakt', 'tmdb']), relatedUsable())
+			);
+		const boost = new Map<string, number>();
+		for (const e of edges)
+			boost.set(e.id, Math.max(boost.get(e.id) ?? 0, e.source === 'tmdb' ? 0.35 : 0.25));
 		const hints = norm(dropNegated(text.replace(new RegExp(escapeRe(anchorTitle), 'i'), ' ')))
 			.split(' ')
 			.filter((w) => w.length >= 5 && !UNUSED_STOP.has(w) && !OPENERS.has(w))
@@ -769,7 +778,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			{
 				// Looking for words in leads needs a wider pool than the answer itself.
 				limit: hints.length ? 400 : NEEDED * 3,
-				boost: new Map(trakt.map((id) => [id, 0.25]))
+				boost
 			}
 		);
 		const byId = new Map(pool.map((p) => [p.s.id, p.s]));
@@ -777,11 +786,11 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		// films that say them come first.
 		if (hints.length) {
 			const leads = await db
-				.select({ id: filmText.filmId, lead: filmText.lead })
-				.from(filmText)
+				.select({ id: aboutTable().filmId, lead: aboutTable().lead })
+				.from(aboutTable())
 				.where(
 					inArray(
-						filmText.filmId,
+						aboutTable().filmId,
 						ranked.slice(0, 400).map((r) => r.id)
 					)
 				);
@@ -807,10 +816,10 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		if (hints.length) {
 			// A film's lead rarely repeats the request's wording, so one hint word is enough; the more of them a lead says, the
 			// earlier the film comes.
-			const hitCount = sql<number>`(select coalesce(sum((${filmText.lead} ~* ('\\m' || h))::int), 0) from ${filmText}, unnest(${sql`array[${sql.join(
+			const hitCount = sql<number>`(select coalesce(sum((lead ~* ('\\m' || h))::int), 0) from ${aboutFrom()}, unnest(${sql`array[${sql.join(
 				hints.map((h) => sql`${escapeRe(h.slice(0, 6))}`),
 				sql`, `
-			)}]::text[]`}) as h where ${filmText.filmId} = ${films.id})`;
+			)}]::text[]`}) as h where film_id = ${films.id})`;
 			const kinds = want.length ? want : a.genres.slice(0, 2);
 			const extra = await db
 				.select(summaryCols)
@@ -959,9 +968,9 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	const stems = (genre: string) => genreStems(genre).map(like);
 	// The first sentence of the lead says what a film is ("a Filipino horror film") for the many that carry no genre label.
 	const leadSays = (g: string) =>
-		sql`exists (select 1 from ${filmText} where ${filmText.filmId} = ${films.id} and left(${filmText.lead}, 220) ~* ${'\\m(?:' + genreStems(g).map(escapeRe).join('|') + ')\\w*\\s+(?:film|movie)'})`;
+		sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 220) ~* ${'\\m(?:' + genreStems(g).map(escapeRe).join('|') + ')\\w*\\s+(?:film|movie)'})`;
 	const genrePreds = f.genres.map((g) => anyOf([...stems(g), leadSays(g)]));
-	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(like));
+	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(likeTheme));
 	if (!match && !req.similar) {
 		where.push(...strictWhere);
 		if (f.genres.length) where.unshift(anyOf(genrePreds));
@@ -1181,16 +1190,22 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	const about = new Map<string, string>();
 	if (ids.length) {
 		const rows = await db
-			.select({ id: filmText.filmId, lead: sql<string>`left(${filmText.lead}, 500)` })
-			.from(filmText)
-			.where(inArray(filmText.filmId, ids));
+			.select({ id: aboutTable().filmId, lead: sql<string>`left(lead, 500)` })
+			.from(aboutTable())
+			.where(inArray(aboutTable().filmId, ids));
+		// A film can have several rows (Wikipedia lead, TMDB text). The descriptive "is a ..." phrase wins; otherwise the first text.
+		const rank = new Map<string, number>();
 		for (const r of rows) {
 			// "Title (1999) is a ..." -> "a ...": the title is already in the row.
 			const m = / (?:is|was) (?:an?|the) /.exec(r.lead ?? '');
 			const t = (m ? r.lead.slice(m.index + 4) : (r.lead ?? ''))
 				.replace(/\s*\([^)]*\)/g, '')
 				.trim();
-			if (t.length >= 20) about.set(r.id, t.slice(0, 170));
+			const score = m ? 2 : 1;
+			if (t.length >= 20 && score > (rank.get(r.id) ?? 0)) {
+				about.set(r.id, t.slice(0, 170));
+				rank.set(r.id, score);
+			}
 		}
 	}
 	let candidates = [...found.values()].map((s): Candidate => ({

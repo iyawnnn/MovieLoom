@@ -2,7 +2,7 @@
 // Two dependent rounds, four bounded reads, no per-film queries.
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
-import { summaryCols, toSummary } from '../catalog/common';
+import { relatedUsable, summaryCols, toSummary } from '../catalog/common';
 import { films, library, related, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 import { eventWeight, type LibraryRow } from '../reco/affinity';
@@ -79,7 +79,7 @@ export async function getForYou(
 				score: related.score
 			})
 			.from(related)
-			.where(inArray(related.filmId, libIds))
+			.where(and(inArray(related.filmId, libIds), relatedUsable()))
 	]);
 
 	const summaries = new Map<string, FilmSummary>();

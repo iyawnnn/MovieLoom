@@ -16,6 +16,8 @@ export interface EmbedDoc {
 	countries: string[];
 	director?: string | null;
 	lead?: string | null;
+	/** TMDB's record, passed only while TMDB is on: its overview stands in for a missing lead and its keywords add themes. */
+	tmdb?: { overview?: string | null; genres: string[]; keywords: string[] } | null;
 }
 
 /** Labels and catalog facts first, then the Wikipedia lead. Same shape for every film so queries land near them. */
@@ -24,11 +26,16 @@ export function embedText(d: EmbedDoc): string {
 	const facts = [
 		d.year ? String(d.year) : null,
 		d.countries.slice(0, 2).join(', ') || null,
-		d.genres.slice(0, 5).join(', ') || null,
+		[...new Set([...d.genres, ...(d.tmdb?.genres ?? []).map((g) => g.toLowerCase())])]
+			.slice(0, 6)
+			.join(', ') || null,
 		d.director ? `directed by ${d.director}` : null
 	].filter(Boolean);
-	const lead = d.lead ? d.lead.slice(0, 700) : '';
-	return `${name}. ${facts.join('; ')}. ${lead}`.trim();
+	const lead = (d.lead || d.tmdb?.overview || '').slice(0, 700);
+	const themes = d.tmdb?.keywords.length
+		? ` Themes: ${d.tmdb.keywords.slice(0, 12).join(', ')}.`
+		: '';
+	return `${name}. ${facts.join('; ')}. ${lead}${themes}`.trim();
 }
 export const docHash = (text: string) => createHash('md5').update(text).digest('hex');
 

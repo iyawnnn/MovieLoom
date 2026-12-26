@@ -6,6 +6,7 @@ import { credits, filmText, films, library, people, watchEvents } from '../db/sc
 import type { Db } from '../db/types';
 import { summaryCols, toSummary, type CatalogOptions } from './common';
 import { trailerQuery } from './film';
+import { tmdbInfo } from './tmdb';
 
 const LEAD_MAX = 620;
 const CAST_SHOWN = 5;
@@ -20,10 +21,10 @@ export interface QuickView {
 	mature: boolean;
 	posterUrl: string | null;
 	backdropUrl: string | null;
-	/** The Wikipedia lead (CC BY-SA, with its page link) when we have it, otherwise the catalog's own one-line description. */
+	/** TMDB's overview while TMDB is on, else the Wikipedia lead (CC BY-SA, with its page link), otherwise the catalog's own one-line description. */
 	synopsis: {
 		text: string;
-		source: 'wikipedia' | 'catalog';
+		source: 'tmdb' | 'wikipedia' | 'catalog';
 		url?: string;
 		license?: string;
 	} | null;
@@ -64,6 +65,7 @@ export async function getQuickView(
 		.innerJoin(people, eq(people.id, credits.personId))
 		.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
 		.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id));
+	const tmdb = await tmdbInfo(db, id);
 	const { synopsis, runtime, ...rest } = row;
 	const s = toSummary(rest);
 	const hideArt = s.mature && !o.includeMature;
@@ -74,20 +76,26 @@ export async function getQuickView(
 		titleEn: s.titleEn,
 		year: s.year,
 		runtime,
-		genres: s.genres,
+		genres: s.genres.length ? s.genres : (tmdb?.genres ?? []),
 		mature: s.mature,
 		posterUrl: hideArt ? null : s.posterUrl,
 		backdropUrl: hideArt ? null : s.backdropUrl,
-		synopsis: text
-			? { text: clipLead(text), source: 'wikipedia', url: lead.url, license: lead.license }
-			: synopsis?.trim()
-				? { text: synopsis.trim().slice(0, LEAD_MAX), source: 'catalog' }
-				: null,
-		directors: people_.filter((p) => p.role === 'director').map((p) => p.name),
-		cast: people_
-			.filter((p) => p.role === 'cast')
-			.slice(0, CAST_SHOWN)
-			.map((p) => p.name)
+		synopsis: tmdb?.overview
+			? { text: clipLead(tmdb.overview), source: 'tmdb' }
+			: text
+				? { text: clipLead(text), source: 'wikipedia', url: lead.url, license: lead.license }
+				: synopsis?.trim()
+					? { text: synopsis.trim().slice(0, LEAD_MAX), source: 'catalog' }
+					: null,
+		directors: people_.some((p) => p.role === 'director')
+			? people_.filter((p) => p.role === 'director').map((p) => p.name)
+			: (tmdb?.directors ?? []),
+		cast: people_.some((p) => p.role === 'cast')
+			? people_
+					.filter((p) => p.role === 'cast')
+					.slice(0, CAST_SHOWN)
+					.map((p) => p.name)
+			: (tmdb?.cast.slice(0, CAST_SHOWN) ?? [])
 	};
 }
 

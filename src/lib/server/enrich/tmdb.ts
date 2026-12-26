@@ -8,9 +8,14 @@ export type TmdbMovie = { id: number; title?: string; release_date?: string };
 /** Catalog detail for display only (never sent to a model or embedded: TMDB terms 1.C and 2, docs/PROVIDERS.md). */
 export type TmdbDetails = {
 	id: number;
+	imdb_id?: string | null;
 	title?: string;
 	release_date?: string;
 	overview?: string;
+	tagline?: string;
+	adult?: boolean;
+	original_language?: string;
+	genres?: { id: number; name: string }[];
 	poster_path?: string | null;
 	backdrop_path?: string | null;
 	credits?: {
@@ -19,6 +24,7 @@ export type TmdbDetails = {
 	};
 	keywords?: { keywords?: { id: number; name: string }[] };
 	recommendations?: { results?: { id: number; title?: string }[] };
+	similar?: { results?: { id: number; title?: string }[] };
 };
 
 export type TmdbLookup =
@@ -90,7 +96,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		const movie = body.movie_results[0] as TmdbMovie | undefined;
 		return movie && typeof movie.id === 'number' ? { kind: 'found', movie } : { kind: 'not_found' };
 	}
-	/** One call for details, credits, keywords and recommendations (append_to_response) keeps the request count low. */
+	/** One call for details, credits, keywords, recommendations and similar (append_to_response) keeps the request count low. */
 	async function details(
 		tmdbId: number
 	): Promise<
@@ -103,7 +109,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		let res: Response;
 		try {
 			res = await o.fetch(
-				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations&language=en-US`,
+				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations,similar&language=en-US`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
 		} catch (e) {

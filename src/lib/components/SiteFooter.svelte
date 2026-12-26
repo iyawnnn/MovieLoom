@@ -1,3 +1,7 @@
+<script lang="ts">
+	let { tmdb = false }: { tmdb?: boolean } = $props();
+</script>
+
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured and these routes belong to later checkpoints, so typed resolve() has no route ids yet -->
 <footer class="mt-12 bg-surface/60">
 	<div class="page-x grid gap-1 py-6 text-xs text-ink-muted">
@@ -13,8 +17,16 @@
 			</a>
 		</nav>
 		<p class="max-w-3xl">
-			Film data from Wikidata (CC0), images from Trakt, trailers via YouTube, AI by Cloudflare
-			Workers AI (Built with Llama). MovieLoom uses Trakt but is not endorsed or certified by Trakt.
+			{#if tmdb}
+				Film data from TMDB and Wikidata (CC0), images from TMDB and Trakt, trailers via YouTube, AI
+				by Cloudflare Workers AI (Built with Llama). MovieLoom uses TMDB and the TMDB APIs but is
+				not endorsed, certified, or otherwise approved by TMDB, and uses Trakt but is not endorsed
+				or certified by Trakt.
+			{:else}
+				Film data from Wikidata (CC0), images from Trakt, trailers via YouTube, AI by Cloudflare
+				Workers AI (Built with Llama). MovieLoom uses Trakt but is not endorsed or certified by
+				Trakt.
+			{/if}
 		</p>
 	</div>
 </footer>

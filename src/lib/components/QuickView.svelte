@@ -202,7 +202,18 @@
 							<p class="max-w-[62ch] text-base leading-relaxed text-ink-soft">
 								{film.synopsis.text}
 							</p>
-							{#if film.synopsis.source === 'wikipedia' && film.synopsis.url}
+							{#if film.synopsis.source === 'tmdb'}
+								<p class="text-xs text-ink-muted">
+									From
+									<a
+										href="https://www.themoviedb.org"
+										rel="noopener noreferrer"
+										class="inline-flex min-h-11 items-center underline hover:text-ink"
+									>
+										TMDB
+									</a>.
+								</p>
+							{:else if film.synopsis.source === 'wikipedia' && film.synopsis.url}
 								<p class="text-xs text-ink-muted">
 									From
 									<a

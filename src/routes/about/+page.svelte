@@ -44,7 +44,10 @@
 		<h2 id="data" class="text-xl">Where the data comes from</h2>
 		<ul class="list-disc space-y-1 pl-6">
 			<li>Film facts (titles, years, directors, cast, genres): Wikidata, updated on a schedule.</li>
-			<li>Posters and backdrops: Trakt, with Wikimedia Commons for some classic films.</li>
+			<li>
+				Descriptions, genres, keywords, credits, posters and backdrops: TMDB when it is on, with
+				Trakt and Wikimedia Commons as fallbacks.
+			</li>
 			<li>Trailers: YouTube, shown only when you press play.</li>
 			<li>Recommendation wording: an AI model on Cloudflare Workers AI.</li>
 		</ul>

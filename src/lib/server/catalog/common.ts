@@ -1,7 +1,7 @@
 // Shared building blocks: visibility rules (SPEC FR-D1..D4), the FilmSummary projection and the image lookups.
 import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
-import { films } from '../db/schema';
+import { films, related } from '../db/schema';
 import { whenTmdb } from '../providers';
 import { imageUrl } from './images';
 
@@ -67,3 +67,10 @@ export function toSummary(r: {
 		backdropUrl: imageUrl(r.id, 'backdrop', backdrop)
 	};
 }
+
+/** Edges from TMDB count only while TMDB is on; every reader of `related` adds this to its filter. */
+export const relatedUsable = () =>
+	whenTmdb(
+		() => sql`true`,
+		() => sql`${related.source} <> 'tmdb'`
+	);

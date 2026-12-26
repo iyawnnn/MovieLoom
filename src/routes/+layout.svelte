@@ -37,6 +37,6 @@
 	<main id="main" tabindex="-1" class="flex-1 outline-none">
 		{@render children()}
 	</main>
-	<SiteFooter />
+	<SiteFooter tmdb={data.tmdb} />
 </div>
 <QuickView />

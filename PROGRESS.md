@@ -495,16 +495,25 @@ Branch `v2` only. `main` and the production domain are untouched. Nothing merged
 
 Checkpoints (resume at the first one not `done`; commit each to `v2` only; Neon `dev` only):
 
-| T   | Work                                                                                                     | Status |
-| --- | -------------------------------------------------------------------------------------------------------- | ------ |
-| T1  | Migration 0009: `films.tmdb_id`, `film_tmdb`, `tmdb` in `image_provider` (sorts first) and `related_source`, art host check | done   |
-| T2  | `TMDB_ENABLED` flag (`src/lib/server/providers.ts`), art host, image order, lookup, attribution on pages | todo   |
-| T3  | `enrich:tmdb` job: find by IMDb id, details, artwork rows, related edges; resumable, paced               | todo   |
-| T4  | Run it on dev (about 5,577 films, 2 calls each); count and spot check                                    | todo   |
-| T5  | Display: description, credits, keywords, similar on film page and Quick View                             | todo   |
-| T6  | AI: TMDB text, genres and keywords as evidence (exclusions, genre, topic), embeddings, excerpts; simplify | todo   |
-| T7  | Independent AI evaluation, browser check with real artwork, CI, push, protected preview                  | todo   |
+| T   | Work                                                                                                                        | Status                  |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| T1  | Migration 0009: `films.tmdb_id`, `film_tmdb`, `tmdb` in `image_provider` (sorts first) and `related_source`, art host check | done                    |
+| T2  | `TMDB_ENABLED` flag (`src/lib/server/providers.ts`), art host, image order, lookup, attribution on pages                    | done                    |
+| T3  | `enrich:tmdb` job: find by IMDb id, details, artwork rows, related edges; resumable, paced                                  | done                    |
+| T4  | Run it on dev (about 5,577 films, 2 calls each); count and spot check                                                       | in progress             |
+| T5  | Display: description, credits, keywords, similar on film page and Quick View                                                | done                    |
+| T6  | AI: TMDB text, genres and keywords as evidence (exclusions, genre, topic), embeddings, excerpts; simplify                   | code done; eval pending |
+| T7  | Independent AI evaluation, browser check with real artwork, CI, push, protected preview                                     | todo                    |
 
 ## TMDB groundwork (2026-12-26)
 
 Disabled TMDB client (`src/lib/server/enrich/tmdb.ts`, `tests/enrich/tmdb.test.ts`): `byImdb` and `details`, gated by `TMDB_ENABLED=true` plus `TMDB_READ_TOKEN`, imported by nothing (a test enforces it). The owner's existing token is in the gitignored `.env` with `TMDB_ENABLED=false`; it validated live (HTTP 200, one lookup and one details call). Licensing findings, permitted scope and enable requirements are in `docs/PROVIDERS.md`; the draft written question to TMDB is `docs/TMDB-QUESTIONS.md` (not sent). **Blocker:** TMDB treats chatbot and LLM use as commercial, so nothing is enabled, migrated, stored or wired to the AI path. No push, deploy or database change.
+
+### TMDB build notes (2026-12-26)
+
+- **Switch:** `TMDB_ENABLED` (src/env.ts, default false) -> `src/lib/server/providers.ts`. `whenTmdb()` builds SQL lazily so image order, art lookup, `related` edges and the AI evidence all follow the flag at query time. Off = as before TMDB.
+- **Data:** `film_tmdb` (text, genres, keywords, cast, directors, recommendation ids), `films.tmdb_id`, `images.provider='tmdb'` (sorts before trakt, so it wins while on), `related.source='tmdb'`. View `film_about` (migration 0010) unions the Wikipedia lead with TMDB text; `ai/about.ts` picks it while on.
+- **Job:** `pnpm enrich:tmdb [--limit N]` (resumable, 150 ms gap, stops after 5 errors in a row, refreshes after 120 days). `--related` rebuilds the TMDB edges. Records are matched on IMDb id and only attached when TMDB's own `imdb_id` agrees.
+- **Runtime has no token.** Only the ingest job reads `TMDB_READ_TOKEN`; a test fails if request-path code imports the client.
+- **Embeddings:** `scripts/ingest/film-embed.ts` adds TMDB text only when `TMDB_ENABLED=true`; rerun it after turning TMDB off to rebuild without it.
+- **Attribution:** footer, legal page and the About/Quick View source lines (text only: the official TMDB logo file is not in the repo, the owner should add it from TMDB's logo page).

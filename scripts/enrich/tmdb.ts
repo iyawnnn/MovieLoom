@@ -1,0 +1,61 @@
+// Attach TMDB records and artwork references to films that already carry an IMDb id (src/lib/server/enrich/tmdb-run.ts).
+// Needs DATABASE_URL and TMDB_READ_TOKEN in .env. The token is for this job only: the web app never reads it.
+//   pnpm enrich:tmdb [--limit N]   films this run (default 6000, ceiling 8000). Rerun to resume: done films are skipped.
+//   pnpm enrich:tmdb --related     rebuild the TMDB related edges from what is stored (no TMDB calls)
+// Refresh: a record older than REFRESH_DAYS is fetched again, so nothing outlives TMDB's 6-month cache limit.
+import { isNotNull, sql } from 'drizzle-orm';
+import * as s from '../../src/lib/server/db/schema';
+import { buildTmdbRelated, enrichTmdbFilms } from '../../src/lib/server/enrich/tmdb-run';
+import { TMDB_MAX_CACHE_DAYS, createTmdb } from '../../src/lib/server/enrich/tmdb';
+import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
+import { priority, recordRun } from './lib';
+
+const REFRESH_DAYS = TMDB_MAX_CACHE_DAYS - 30;
+const db = connect();
+
+if (process.argv.includes('--related')) {
+	console.log(JSON.stringify({ relatedEdges: await buildTmdbRelated(db) }));
+	process.exit(0);
+}
+
+const token = need('TMDB_READ_TOKEN');
+const l = live();
+const limit = Math.min(Math.max(Number(arg('limit', '6000')) || 6000, 1), 8000);
+
+const rows = await db
+	.select({ id: s.films.id, imdb: s.films.imdbId })
+	.from(s.films)
+	.where(
+		sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
+			and (not exists (select 1 from film_tmdb t where t.film_id = films.id and t.fetched_at > now() - make_interval(days => ${REFRESH_DAYS}))
+			and coalesce((${s.films.src}->'tmdbMiss'->>'at')::timestamptz, 'epoch') < now() - interval '30 days')`
+	);
+const byId = new Map(rows.map((r) => [r.id, { id: r.id, imdb: r.imdb! }]));
+const targets = (
+	await priority(
+		db,
+		rows.map((r) => r.id)
+	)
+)
+	.slice(0, limit)
+	.map((id) => byId.get(id)!);
+console.log(`targets: ${targets.length} of ${rows.length} eligible`);
+
+const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 150 });
+const stats = await enrichTmdbFilms(db, { tmdb, now: () => new Date() }, targets);
+const relatedEdges = stats.stoppedBy ? null : await buildTmdbRelated(db);
+await recordRun(db, 'enrich:tmdb', stats.stoppedBy ? 'failed' : 'succeeded', {
+	...stats,
+	relatedEdges,
+	failures: stats.failures.slice(0, 50)
+});
+console.log(
+	JSON.stringify({
+		...stats,
+		relatedEdges,
+		failures: stats.failures.slice(0, 20),
+		httpByStatus: l.stats.byStatus,
+		requests: l.stats.requests,
+		peakPerMinute: peakPerMinute(l.stats.stamps)
+	})
+);

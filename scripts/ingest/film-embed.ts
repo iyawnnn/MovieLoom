@@ -18,6 +18,9 @@ const net = live();
 const store = createDbUsageStore(db);
 const maxNeurons = Number(arg('max-neurons', '2500'));
 const limit = Number(arg('limit', '6000'));
+// With TMDB off the documents are built from Wikidata and Wikipedia only, so rerunning this after switching it off
+// rebuilds every changed embedding without TMDB (about 2,000 neurons for the whole catalog).
+const useTmdb = process.env.TMDB_ENABLED === 'true';
 const day = new Date().toISOString().slice(0, 10);
 
 interface Row {
@@ -29,15 +32,19 @@ interface Row {
 	countries: string[];
 	director: string | null;
 	lead: string | null;
+	tmdb_overview: string | null;
+	tmdb_genres: string[] | null;
+	tmdb_keywords: string[] | null;
 	doc_hash: string | null;
 }
 const rows = (
 	(await db.execute(sql`
 	select f.id, coalesce(f.title_en, f.title_original) as title, f.title_en, f.year, f.genres, f.countries,
 	  (select p.name from credits c join people p on p.id = c.person_id where c.film_id = f.id and c.role = 'director' limit 1) as director,
-	  t.lead, e.doc_hash
+	  t.lead, m.overview as tmdb_overview, m.genres as tmdb_genres, m.keywords as tmdb_keywords, e.doc_hash
 	from films f
 	left join film_text t on t.film_id = f.id
+	left join film_tmdb m on m.film_id = f.id and not m.adult and ${useTmdb}
 	left join film_embeddings e on e.film_id = f.id
 	where f.tier <> 'C'
 	order by coalesce((f.src #>> '{sitelinks,value}')::int, 0) desc, f.id
@@ -46,7 +53,14 @@ const rows = (
 
 const work = rows
 	.map((r) => {
-		const text = embedText({ ...r, titleEn: r.title_en, lead: r.lead });
+		const text = embedText({
+			...r,
+			titleEn: r.title_en,
+			lead: r.lead,
+			tmdb: r.tmdb_genres
+				? { overview: r.tmdb_overview, genres: r.tmdb_genres, keywords: r.tmdb_keywords ?? [] }
+				: null
+		});
 		return { id: r.id, text, hash: docHash(text), had: r.doc_hash };
 	})
 	.filter((w) => w.hash !== w.had);

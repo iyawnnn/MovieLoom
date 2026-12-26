@@ -13,7 +13,8 @@ import {
 	trailers
 } from '../db/schema';
 import type { Db } from '../db/types';
-import { summaryCols, toSummary, visible, type CatalogOptions } from './common';
+import { tmdbInfo, type TmdbInfo } from './tmdb';
+import { summaryCols, toSummary, visible, relatedUsable, type CatalogOptions } from './common';
 
 export interface FilmDetailOptions extends CatalogOptions {
 	/** Admin only: tier C films are otherwise invisible everywhere. */
@@ -29,6 +30,8 @@ export interface FilmDetail extends FilmSummary {
 	synopsis: string | null;
 	/** The Wikipedia lead (CC BY-SA) with its page link, when we hold one. */
 	lead: { text: string; url: string; license: string | null } | null;
+	/** TMDB's text, keywords and credits; null while TMDB is off or the film has no record. */
+	tmdb: TmdbInfo | null;
 	runtime: number | null;
 	countries: string[];
 	languages: string[];
@@ -82,7 +85,7 @@ export async function getFilm(
 		.where(eq(films.id, String(id)));
 	if (!row || (row.tier === 'C' && !o.allowTierC)) return null;
 
-	const [creditRows, [trailerRow], [membership], relatedRows, [canonRow], [leadRow]] =
+	const [creditRows, [trailerRow], [membership], relatedRows, [canonRow], [leadRow], tmdb] =
 		await Promise.all([
 			db
 				.select({ id: people.id, name: people.name, role: credits.role })
@@ -102,7 +105,7 @@ export async function getFilm(
 				.select(summaryCols)
 				.from(related)
 				.innerJoin(films, eq(films.id, related.relatedId))
-				.where(and(eq(related.filmId, id), visible(o)))
+				.where(and(eq(related.filmId, id), visible(o), relatedUsable()))
 				.groupBy(films.id)
 				.orderBy(desc(sql`max(${related.score})`), asc(films.id))
 				.limit(RELATED_LIMIT),
@@ -113,7 +116,8 @@ export async function getFilm(
 			db
 				.select({ text: filmText.lead, url: filmText.pageUrl, license: filmText.license })
 				.from(filmText)
-				.where(eq(filmText.filmId, id))
+				.where(eq(filmText.filmId, id)),
+			tmdbInfo(db, id)
 		]);
 
 	const members = membership
@@ -143,8 +147,12 @@ export async function getFilm(
 		: [];
 
 	const { synopsis, runtime, countries, languages, src, ...summary } = row;
+	const shown = toSummary(summary);
 	return {
-		...toSummary(summary),
+		...shown,
+		// Wikidata leaves many films without a genre label; TMDB's fill the gap while it is on.
+		genres: shown.genres.length ? shown.genres : (tmdb?.genres ?? []),
+		tmdb,
 		synopsis,
 		lead: leadRow?.text.trim() ? { ...leadRow, text: leadRow.text.trim() } : null,
 		runtime,

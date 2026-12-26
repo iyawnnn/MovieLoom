@@ -10,5 +10,7 @@ export const configureProviders = (o: { tmdb: boolean }) => {
 export const tmdbEnabled = () => tmdb;
 
 /** A SQL fragment decided when the query is built, not when this module loads (module-level constants would freeze the flag). */
+// shouldOmitSQLParens: drizzle would otherwise wrap the result in parentheses, which `from (film_text)` cannot take.
+// Callers therefore pass only simple fragments (a name, a comparison, an exists(...)), never a bare `a or b`.
 export const whenTmdb = (on: () => SQL, off: () => SQL): SQL =>
-	({ getSQL: () => (tmdb ? on() : off()) }) as unknown as SQL;
+	({ getSQL: () => (tmdb ? on() : off()), shouldOmitSQLParens: () => true }) as unknown as SQL;
