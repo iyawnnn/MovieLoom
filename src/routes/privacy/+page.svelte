@@ -4,9 +4,9 @@
 	<meta name="description" content="What MovieLoom stores about you and who processes it." />
 </svelte:head>
 
-<article class="page-x grid max-w-3xl gap-6 py-8">
+<article class="page-narrow grid max-w-3xl gap-6 py-8">
 	<header class="grid gap-2">
-		<h1 class="text-2xl font-extrabold">Privacy policy</h1>
+		<h1 class="text-2xl">Privacy policy</h1>
 		<p class="text-ink-muted">
 			MovieLoom is a personal project. This page says plainly what it keeps and who else touches it.
 		</p>
@@ -65,6 +65,22 @@
 				Google Privacy Policy
 			</a>
 			apply.
+		</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="images">
+		<h2 id="images" class="text-xl">Posters and stills</h2>
+		<p>
+			Most artwork loads directly from TMDB's image servers (image.tmdb.org), so TMDB can see your
+			IP address and browser type, as with any site that hosts images. We do not tell TMDB which
+			page you are on or who you are. See
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://www.themoviedb.org/privacy-policy"
+			>
+				TMDB's privacy policy
+			</a>.
 		</p>
 	</section>
 

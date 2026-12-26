@@ -59,7 +59,7 @@
 	{ld}
 />
 
-<FilmHero film={f} priority showPoster>
+<FilmHero film={f}>
 	{#if facts.length}
 		<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-ink-soft">
 			{#each facts as fact (fact)}<li>{fact}</li>{/each}
@@ -71,11 +71,11 @@
 	</div>
 </FilmHero>
 
-<div class="page-x grid gap-8 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+<div class="page-x grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
 	<div class="grid content-start gap-8">
 		{#if f.tmdb?.overview}
 			<section aria-labelledby="synopsis-h">
-				<h2 id="synopsis-h" class="text-xl font-extrabold">About</h2>
+				<h2 id="synopsis-h" class="text-xl">About</h2>
 				{#if f.tmdb.tagline}
 					<p class="mt-1 text-sm font-semibold text-ink-muted italic">{f.tmdb.tagline}</p>
 				{/if}
@@ -93,14 +93,14 @@
 				{#if f.tmdb.keywords.length}
 					<ul class="mt-2 flex flex-wrap gap-2" aria-label="Keywords">
 						{#each f.tmdb.keywords.slice(0, 12) as k (k)}
-							<li class="rounded-full bg-surface px-3 py-1 text-xs text-ink-soft">{k}</li>
+							<li class="rounded-full bg-ink/8 px-3 py-1 text-xs text-ink-soft">{k}</li>
 						{/each}
 					</ul>
 				{/if}
 			</section>
 		{:else if f.lead}
 			<section aria-labelledby="synopsis-h">
-				<h2 id="synopsis-h" class="text-xl font-extrabold">About</h2>
+				<h2 id="synopsis-h" class="text-xl">About</h2>
 				<p class="mt-2 max-w-prose text-base leading-relaxed text-ink-soft">{f.lead.text}</p>
 				<p class="text-xs text-ink-muted">
 					From
@@ -118,7 +118,7 @@
 
 		{#if f.trailer}
 			<section aria-labelledby="trailer-h">
-				<h2 id="trailer-h" class="mb-2 text-xl font-extrabold">Trailer</h2>
+				<h2 id="trailer-h" class="mb-2 text-xl">Trailer</h2>
 				<TrailerEmbed
 					videoId={f.trailer.videoId}
 					title={f.title}
@@ -129,7 +129,7 @@
 
 		{#if f.series}
 			<section aria-labelledby="series-h">
-				<h2 id="series-h" class="text-xl font-extrabold">
+				<h2 id="series-h" class="text-xl">
 					Part of <a
 						href="/series/{encodeURIComponent(f.series.id)}"
 						class="text-accent-strong underline"
@@ -163,7 +163,7 @@
 		shelf={{
 			id: 'related',
 			title: 'Related films',
-			reason: 'Films linked to this one in Wikidata.',
+			reason: 'Films our sources link to this one.',
 			films: f.related
 		}}
 	/>

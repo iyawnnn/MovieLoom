@@ -61,9 +61,12 @@
 			<Button onclick={more}>Try again</Button>
 		{:else if loading}
 			<span class="sr-only">Loading more shelves</span>
-			<div class="flex gap-3 overflow-hidden" aria-hidden="true">
+			<div class="flex gap-3.5 overflow-hidden" aria-hidden="true">
 				{#each [0, 1, 2, 3] as n (n)}
-					<Skeleton shape="landscape" class="w-64 shrink-0" />
+					<Skeleton
+						shape="landscape"
+						class="w-[70vw] shrink-0 sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"
+					/>
 				{/each}
 			</div>
 		{/if}

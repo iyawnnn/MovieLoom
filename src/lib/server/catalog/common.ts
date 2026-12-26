@@ -38,10 +38,10 @@ export function visible(o: CatalogOptions, { allowB = false, named = false } = {
 }
 
 // Qualified by hand: inside a select list drizzle drops table prefixes, which would make `id` ambiguous here.
-const imageKey = (kind: 'poster' | 'backdrop') =>
+export const imageKey = (kind: 'poster' | 'backdrop' | 'card' | 'logo') =>
 	sql<
-		number | null
-	>`(select i.id from images i where i.film_id = films.id and i.kind = ${kind} and i.source_url is not null and ${whenTmdb(
+		string | null
+	>`(select i.source_url from images i where i.film_id = films.id and i.kind = ${kind} and i.source_url is not null and ${whenTmdb(
 		() => sql`true`,
 		() => sql`i.provider <> 'tmdb'`
 	)} order by i.provider, i.id limit 1)`;
@@ -67,7 +67,8 @@ export const summaryCols = {
 	tier: films.tier,
 	mature: films.mature,
 	poster: posterKey,
-	backdrop: imageKey('backdrop'),
+	backdrop: backdropKey,
+	card: imageKey('card'),
 	ratingScore: ratingScoreCol,
 	ratingVotes: ratingVotesCol,
 	certification: certificationCol
@@ -81,19 +82,21 @@ export function toSummary(r: {
 	genres: string[];
 	tier: 'A' | 'B' | 'C';
 	mature: boolean;
-	poster: number | null;
-	backdrop: number | null;
+	poster: string | null;
+	backdrop: string | null;
+	card?: string | null;
 	ratingScore?: number | null;
 	ratingVotes?: number | null;
 	certification?: string | null;
 }): FilmSummary {
-	const { poster, backdrop, ratingScore, ratingVotes, ...rest } = r;
+	const { poster, backdrop, card, ratingScore, ratingVotes, ...rest } = r;
 	return {
 		...rest,
 		rating: toRating(ratingScore ?? null, ratingVotes ?? null),
 		certification: r.certification ?? null,
 		posterUrl: imageUrl(r.id, 'poster', poster),
-		backdropUrl: imageUrl(r.id, 'backdrop', backdrop)
+		backdropUrl: imageUrl(r.id, 'backdrop', backdrop),
+		cardUrl: card ? imageUrl(r.id, 'backdrop', card) : null
 	};
 }
 

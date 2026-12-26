@@ -14,4 +14,9 @@ export type IconName =
 	| 'film'
 	| 'close'
 	| 'plus'
-	| 'info';
+	| 'info'
+	| 'home'
+	| 'grid'
+	| 'layers'
+	| 'chat'
+	| 'pause';

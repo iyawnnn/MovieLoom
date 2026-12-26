@@ -26,7 +26,7 @@ export * from './auth.schema';
 export const tierEnum = pgEnum('tier', ['A', 'B', 'C']);
 export const matchStatusEnum = pgEnum('match_status', ['verified', 'review', 'unmatched']);
 export const creditRoleEnum = pgEnum('credit_role', ['director', 'cast', 'writer', 'producer']);
-export const imageKindEnum = pgEnum('image_kind', ['poster', 'backdrop']);
+export const imageKindEnum = pgEnum('image_kind', ['poster', 'backdrop', 'card', 'logo']);
 export const imageProviderEnum = pgEnum('image_provider', [
 	'tmdb',
 	'trakt',
@@ -290,10 +290,11 @@ export const images = pgTable(
 		filmId: text('film_id')
 			.notNull()
 			.references(() => films.id, { onDelete: 'cascade' }),
+		/** card: a 16:9 still with the English title on it. logo: the English title artwork, transparent. Both TMDB only. */
 		kind: imageKindEnum('kind').notNull(),
 		/** Legacy: the retired Blob copy. Nothing reads it; new rows leave it null (docs/ARTWORK.md). */
 		blobKey: text('blob_key'),
-		/** The provider's image URL. Never sent to browsers: the /art route fetches it on demand (host allowlist in art/source.ts). */
+		/** The provider's image URL. TMDB's go to the browser as they are (its documented CDN); any other is served through /art (docs/ARTWORK.md). */
 		sourceUrl: text('source_url'),
 		provider: imageProviderEnum('provider').notNull(),
 		attribution: jsonb('attribution'),

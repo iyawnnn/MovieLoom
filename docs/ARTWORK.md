@@ -1,5 +1,15 @@
 # Artwork: on-demand retrieval, CDN-cached (replaces the Blob store)
 
+> **Update 2026-12-27: TMDB images now load straight from TMDB's CDN. The `/art` route below serves Trakt images and is the second source for TMDB ones.**
+>
+> - **Cause of the blank posters:** the per-visitor cap in `/art` (200 provider fetches a day). The usage counters show one visitor at exactly 200 on 12-24, 12-25 and 12-26, after which every uncached image was refused until the next UTC day. The 60-a-minute cap was hit as well. An earlier report that budgets were not the cause was wrong.
+> - **Fix:** `imageUrl()` returns the stored `https://image.tmdb.org/t/p/<size>/...` address, which is how TMDB documents its images being used, so no cap or proxy of ours is involved. The caps are unchanged and still protect Trakt, which forbids hotlinking.
+> - **Kinds:** `poster` (English, then wordless), `backdrop` (wordless), `card` (a still carrying the English title, used on landscape cards) and `logo` (title artwork for the hero). `pnpm enrich:tmdb --images` refreshes the references; it downloads no images.
+> - **Sizes:** `src/lib/art.ts` offers the browser TMDB's widths through `srcset`; `Poster.svelte` loads cards as they near the viewport.
+> - **When an image fails:** TMDB's CDN, then `/art`, then `/art` again after 5 seconds, then the film's poster over a blurred copy of itself (landscape cards), then the title card.
+> - **CSP:** `img-src` is `'self' data: https://image.tmdb.org`.
+> - **Privacy:** visitors' browsers now contact TMDB's CDN, which sees their IP address (no Referer is sent). The privacy page says so.
+
 Status 2026-12-24. Supersedes the Blob design in `ARCHITECTURE.md` (Images row) and CP-04's "download at ingest" step.
 
 ## Why it changed (incident audit)

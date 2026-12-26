@@ -86,8 +86,8 @@ it('attaches the record, links the id and stores artwork references on image.tmd
 	expect(f.id).toBe('Q1');
 	const imgs = await db.select().from(s.images);
 	expect(imgs.map((i) => i.sourceUrl).sort()).toEqual([
-		'https://image.tmdb.org/t/p/w500/p1.jpg',
-		'https://image.tmdb.org/t/p/w780/b1.jpg'
+		'https://image.tmdb.org/t/p/w1280/b1.jpg',
+		'https://image.tmdb.org/t/p/w500/p1.jpg'
 	]);
 	expect(await db.select().from(s.filmTmdb)).toHaveLength(1);
 });

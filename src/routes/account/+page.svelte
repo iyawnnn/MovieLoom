@@ -46,8 +46,8 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-x mx-auto grid max-w-2xl gap-8 py-8">
-	<h1 class="text-2xl font-extrabold">Account</h1>
+<div class="page-narrow grid max-w-2xl gap-8 py-8">
+	<h1 class="text-2xl">Account</h1>
 
 	<section aria-labelledby="sec-signin" class="grid gap-2">
 		<h2 id="sec-signin" class="text-xl">Signed in with</h2>

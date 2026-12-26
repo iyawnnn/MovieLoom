@@ -2,12 +2,18 @@
 // Needs DATABASE_URL and TMDB_READ_TOKEN in .env. The token is for this job only: the web app never reads it.
 //   pnpm enrich:tmdb [--limit N]   films this run (default 6000, ceiling 8000). Rerun to resume: done films are skipped.
 //   pnpm enrich:tmdb --related     rebuild the TMDB related edges from what is stored (no TMDB calls)
+//   pnpm enrich:tmdb --images      artwork only: English/wordless posters, stills and title logos for films already held
 //   pnpm enrich:tmdb --backfill    refetch held films whose record has no rating yet (uses the stored TMDB id, no IMDb lookup)
 // Refresh: a record older than REFRESH_DAYS is fetched again, so nothing outlives TMDB's 6-month cache limit.
 import { isNotNull, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
-import { buildTmdbRelated, enrichTmdbFilms } from '../../src/lib/server/enrich/tmdb-run';
-import { TMDB_MAX_CACHE_DAYS, createTmdb } from '../../src/lib/server/enrich/tmdb';
+import {
+	buildTmdbRelated,
+	enrichTmdbFilms,
+	pickArtwork,
+	saveTmdbImages
+} from '../../src/lib/server/enrich/tmdb-run';
+import { TMDB_MAX_CACHE_DAYS, TmdbAuthError, createTmdb } from '../../src/lib/server/enrich/tmdb';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
 import { priority, recordRun } from './lib';
 
@@ -22,6 +28,58 @@ if (process.argv.includes('--related')) {
 const token = need('TMDB_READ_TOKEN');
 const l = live();
 const limit = Math.min(Math.max(Number(arg('limit', '6000')) || 6000, 1), 8000);
+
+if (process.argv.includes('--images')) {
+	// Films whose artwork references predate this run's 7-day window; rerun to resume. One request per film.
+	const queue = await db
+		.select({ id: s.films.id, tmdbId: s.films.tmdbId })
+		.from(s.films)
+		.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
+		.where(
+			sql`${isNotNull(s.films.tmdbId)} and ${s.films.tier} <> 'C' and not ${s.filmTmdb.adult}
+			and coalesce((${s.films.src}->'tmdbImages'->>'at')::timestamptz, 'epoch') < now() - interval '7 days'`
+		)
+		.orderBy(sql`${s.filmTmdb.popularity} desc nulls last`)
+		.limit(limit);
+	const api = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 80 });
+	const out = {
+		films: queue.length,
+		done: 0,
+		cards: 0,
+		logos: 0,
+		missing: 0,
+		errors: 0,
+		stopped: ''
+	};
+	const work = async () => {
+		for (let f = queue.shift(); f && !out.stopped; f = queue.shift()) {
+			try {
+				const r = await api.images(f.tmdbId!);
+				if (r.kind === 'rate_limited') out.stopped = 'rate_limited';
+				else if (r.kind === 'error') out.errors++;
+				else {
+					const art = pickArtwork(r.kind === 'found' ? r.images : undefined);
+					if (r.kind === 'not_found') out.missing++;
+					await saveTmdbImages(db, new Date(), f.id, art);
+					await db.execute(
+						sql`update films set src = src || ${JSON.stringify({ tmdbImages: { source: 'tmdb', at: new Date().toISOString() } })}::jsonb where id = ${f.id}`
+					);
+					out.done++;
+					if (art.card) out.cards++;
+					if (art.logo) out.logos++;
+				}
+			} catch (e) {
+				if (e instanceof TmdbAuthError) throw e;
+				out.errors++;
+			}
+			if (out.errors > 100) out.stopped = 'errors';
+		}
+	};
+	await Promise.all(Array.from({ length: 6 }, work));
+	await recordRun(db, 'enrich:tmdb-images', out.stopped ? 'failed' : 'succeeded', out);
+	console.log(JSON.stringify({ ...out, peakPerMinute: peakPerMinute(l.stats.stamps) }));
+	process.exit(0);
+}
 
 const backfill = process.argv.includes('--backfill');
 const rows = backfill

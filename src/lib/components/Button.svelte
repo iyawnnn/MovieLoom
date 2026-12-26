@@ -22,11 +22,11 @@
 	}: Props = $props();
 
 	const base =
-		'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md font-bold no-underline transition-colors duration-(--duration-fast) disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50';
-	const sizes = { md: 'px-4 text-sm', lg: 'min-h-12 px-6 text-base' };
+		'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full font-semibold no-underline transition-colors duration-(--duration-fast) disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50';
+	const sizes = { md: 'px-5 text-sm', lg: 'min-h-12 px-7 text-base' };
 	const variants = {
-		primary: 'bg-accent-deep text-accent-ink hover:bg-accent',
-		secondary: 'bg-ink/10 text-ink hover:bg-ink/20',
+		primary: 'bg-ink-soft text-canvas hover:bg-ink',
+		secondary: 'bg-ink/12 text-ink hover:bg-ink/20',
 		ghost: 'text-ink hover:bg-ink/10'
 	};
 	const cls = $derived(`${base} ${sizes[size]} ${variants[variant]} ${extra}`);

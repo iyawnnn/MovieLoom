@@ -117,8 +117,7 @@ export async function getLibrary(db: Db, userId: string) {
 			.groupBy(films.id)
 			.orderBy(desc(max(watchEvents.createdAt)))
 	]);
-	// Same-origin /art path (or null for the placeholder), never the provider URL.
-	const withArt = <T extends { id: string; poster: number | null }>(rows: T[]) =>
+	const withArt = <T extends { id: string; poster: string | null }>(rows: T[]) =>
 		rows.map(({ poster, ...r }) => ({ ...r, posterUrl: imageUrl(r.id, 'poster', poster) }));
 	return {
 		watchlist: withArt(watchlist),

@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import HeroCarousel from '#lib/components/HeroCarousel.svelte';
+	import Rail from '#lib/components/Rail.svelte';
 	import Shelf from '#lib/components/Shelf.svelte';
 	import MoreShelves from '#lib/components/MoreShelves.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -12,17 +13,18 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	// Collections sit after the first two shelves, so the page opens on films and the franchises follow above the fold of a second screen.
-	// The hero already features these films: the "Recently added" row does not repeat them.
-	const heroIds = $derived(data.heroes.map((h) => h.id));
-	const before = $derived(
-		data.shelves
-			.slice(0, 2)
-			.map((s) =>
-				s.id === 'recent' ? { ...s, films: s.films.filter((f) => !heroIds.includes(f.id)) } : s
-			)
+	// The trending list is TMDB's own order: its first ten open the page as a ranked row, the rest follow as Trending Now.
+	const RANKED = 10;
+	const trending = $derived(data.shelves.find((s) => s.id === 'trending'));
+	const top = $derived(trending && trending.films.length >= RANKED ? trending : null);
+	const ranks = $derived(
+		Object.fromEntries((top?.films.slice(0, RANKED) ?? []).map((f, i) => [f.id, i + 1]))
 	);
-	const after = $derived(data.shelves.slice(2));
+	const rows = $derived(
+		data.shelves
+			.map((s) => (s.id === 'trending' && top ? { ...s, films: s.films.slice(RANKED) } : s))
+			.filter((s) => s.id !== 'trending' || s.films.length >= 4)
+	);
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
@@ -55,69 +57,60 @@
 		</EmptyState>
 	</div>
 {:else}
-	<HeroCarousel films={data.heroes} signedIn={!!data.user} />
-	<div id="shelves" class="-mt-2">
+	<HeroCarousel films={data.heroes} signedIn={!!data.user} {ranks} />
+	<div id="shelves">
 		{#if data.forYou?.items.length}
-			<section aria-labelledby="for-you-h" class="py-(--space-shelf)">
-				<header class="page-x mb-2.5">
-					<h2 id="for-you-h" class="text-xl font-extrabold">For You</h2>
-					{#if data.forYou.mode === 'popular'}
-						<p class="text-sm text-ink-muted">
-							Popular picks for now. Save, like or mark a few films watched and this row learns your
-							taste.
-						</p>
-					{/if}
-				</header>
-				<ul
-					aria-label="For you, scroll sideways for more"
-					class="hide-scrollbar flex snap-x snap-proximity scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) py-2"
-				>
-					{#each data.forYou.items as item, i (item.film.id)}
-						<li
-							class="grid w-[32vw] max-w-44 min-w-28 shrink-0 snap-start content-start gap-1.5 sm:w-32 lg:w-36 2xl:w-40"
-						>
-							<FilmCard film={item.film} defer={i >= 5} reason={item.reason} />
-							{#if data.forYou.mode === 'personal'}<p
-									class="line-clamp-3 px-0.5 text-xs text-ink-muted"
-								>
-									{item.reason}
-								</p>{/if}
-						</li>
-					{/each}
-				</ul>
-			</section>
+			<Rail
+				title="For You"
+				note={data.forYou.mode === 'popular'
+					? 'Popular picks for now. Save, like or mark a few films watched and this row learns your taste.'
+					: undefined}
+			>
+				{#each data.forYou.items as item, i (item.film.id)}
+					<li
+						class="w-[70vw] max-w-[27rem] shrink-0 snap-start sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"
+					>
+						<FilmCard film={item.film} variant="landscape" defer={i >= 4} reason={item.reason} />
+						{#if data.forYou.mode === 'personal'}
+							<p class="mt-0.5 truncate px-0.5 text-xs text-ink-muted" title={item.reason}>
+								{item.reason}
+							</p>
+						{/if}
+					</li>
+				{/each}
+			</Rail>
 		{/if}
-		{#each before as shelf, i (shelf.id)}
-			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} priorityFirst={i === 0 && false} />
+		{#if top}
+			<Shelf
+				shelf={{
+					...top,
+					id: 'top-10',
+					title: 'Top 10 this week',
+					films: top.films.slice(0, RANKED)
+				}}
+				variant="ranked"
+				note="From TMDB’s weekly trending list, among the films in MovieLoom."
+			/>
+		{/if}
+		{#each rows.slice(0, 3) as shelf (shelf.id)}
+			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
 		{#if data.franchises.length}
-			<section aria-labelledby="home-franchises-h" class="py-(--space-shelf)">
-				<header class="page-x mb-2.5 flex items-baseline gap-3">
-					<h2 id="home-franchises-h" class="text-xl font-extrabold">Franchises and universes</h2>
-					<a
-						href="/franchises"
-						class="inline-flex min-h-11 items-center text-sm font-semibold text-ink-muted hover:text-ink"
+			<Rail title="Featured Franchises" href="/franchises">
+				{#each data.franchises as f (f.slug)}
+					<li
+						class="w-[70vw] max-w-[27rem] shrink-0 snap-start sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"
 					>
-						See all
-					</a>
-				</header>
-				<ul
-					aria-label="Franchises and universes, scroll sideways for more"
-					class="hide-scrollbar flex snap-x snap-proximity scroll-px-(--page-gutter) gap-3 overflow-x-auto px-(--page-gutter) py-2"
-				>
-					{#each data.franchises as f (f.slug)}
-						<li class="w-[64vw] max-w-72 min-w-44 shrink-0 snap-start sm:w-56 lg:w-64 2xl:w-72">
-							<FranchiseCard franchise={f} compact level="h3" />
-						</li>
-					{/each}
-				</ul>
-			</section>
+						<FranchiseCard franchise={f} level="h3" />
+					</li>
+				{/each}
+			</Rail>
 		{/if}
-		{#each after as shelf (shelf.id)}
+		{#each rows.slice(3) as shelf (shelf.id)}
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
 		<MoreShelves next={data.next} order={data.order} />
-		<div class="page-x pt-2 pb-4">
+		<div class="page-x pt-4 pb-6">
 			<Button href="/browse">Browse the whole catalog</Button>
 		</div>
 	</div>

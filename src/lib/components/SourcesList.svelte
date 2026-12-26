@@ -42,7 +42,7 @@
 
 {#if bySource.length || canon}
 	<details class="page-x py-6">
-		<summary class="flex min-h-11 items-center text-lg font-extrabold">Sources</summary>
+		<summary class="flex min-h-11 items-center text-lg">Sources</summary>
 		<ul class="mt-2 grid gap-2 text-sm text-ink-muted">
 			{#each bySource as [source, e] (source)}
 				<li>

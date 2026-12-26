@@ -38,6 +38,17 @@ const byQuality = [desc(sql`${qualityScore} + ${englishBoost}`)];
 
 export const CATEGORIES: Category[] = [
 	{
+		id: 'trending',
+		title: 'Trending Now',
+		reason: "TMDB's trending films this week, in TMDB's order.",
+		variant: 'landscape',
+		min: 6,
+		core: true,
+		list: 'trending',
+		where: () => sql`true`,
+		order: []
+	},
+	{
 		id: 'new-releases',
 		title: 'New Releases',
 		reason:
@@ -48,17 +59,6 @@ export const CATEGORIES: Category[] = [
 		where: (now) =>
 			sql`${RELEASE.new(now)} and (${ratingVotesCol} >= 30 or ${popularityCol} >= 15)`,
 		order: [desc(sql`coalesce(${popularityCol}, 0)`)]
-	},
-	{
-		id: 'trending',
-		title: 'Trending Now',
-		reason: "TMDB's trending films this week, in TMDB's order.",
-		variant: 'poster',
-		min: 6,
-		core: true,
-		list: 'trending',
-		where: () => sql`true`,
-		order: []
 	},
 	{
 		id: 'top-rated',
@@ -76,7 +76,7 @@ export const CATEGORIES: Category[] = [
 		title: 'Coming Soon',
 		reason:
 			"Not out yet and among TMDB's most anticipated theatrical releases, soonest popular first.",
-		variant: 'poster',
+		variant: 'landscape',
 		min: 6,
 		core: true,
 		list: 'upcoming',
@@ -114,7 +114,7 @@ export const CATEGORIES: Category[] = [
 		title: 'Modern Rom-Coms',
 		reason:
 			'Romantic comedies (comedy and romance are their main genres) from the last ten years with at least 300 TMDB votes; best weighted rating first.',
-		variant: 'poster',
+		variant: 'landscape',
 		min: 6,
 		facets: ['concept:romcom', 'genre:romance', 'genre:comedy'],
 		where: (now) => sql`${CONCEPTS.romcom.has()} and ${RELEASE.since(10, now)} and ${votes(300)}`,
@@ -125,7 +125,7 @@ export const CATEGORIES: Category[] = [
 		title: 'Rom-Com Throwbacks',
 		reason:
 			'Romantic comedies from 1995 to 2009 with at least 800 TMDB votes; the best known and best liked first.',
-		variant: 'poster',
+		variant: 'landscape',
 		min: 6,
 		facets: ['concept:romcom', 'genre:romance', 'genre:comedy', 'decade:2000', 'decade:1990'],
 		where: () =>
@@ -137,7 +137,7 @@ export const CATEGORIES: Category[] = [
 		title: 'Comfort Movies',
 		reason:
 			'Warm genres (comedy, family, animation, romance, music, adventure) rated PG-13 or below, rated 7 or higher by at least 1,500 voters, tagged lighthearted, friendship or similar or made for families, and never a thriller, horror, crime or war film.',
-		variant: 'poster',
+		variant: 'landscape',
 		min: 6,
 		facets: ['concept:comfort', 'genre:comedy', 'genre:family', 'genre:animation', 'genre:romance'],
 		where: () => CONCEPTS.comfort.has(),
@@ -182,7 +182,7 @@ export const CATEGORIES: Category[] = [
 /** Always on the home page, in this order. */
 export const CORE_IDS = CATEGORIES.filter((c) => c.core).map((c) => c.id);
 /** Rotating rows: how many of them a visit shows. */
-export const SECONDARY_SHOWN = 4;
+export const SECONDARY_SHOWN = 6;
 
 /** Films of one category, best first. */
 export async function loadCategory(

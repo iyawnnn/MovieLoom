@@ -9,6 +9,7 @@ import { listFeatured, type FranchiseCard } from '#lib/server/franchise/queries.
 import type { FilmSummary, HeroFilm, Shelf } from '#lib/types.ts';
 
 const FRANCHISES_SHOWN = 12;
+const HEROES = 6;
 
 export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	let shelves: Shelf[] = [];
@@ -54,7 +55,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	const heroes: FilmSummary[] = [];
 	for (const shelf of shelves)
 		for (const film of shelf.films) {
-			if (heroes.length < 8 && film.backdropUrl && !seen.has(film.id)) {
+			if (heroes.length < HEROES && film.backdropUrl && !seen.has(film.id)) {
 				seen.add(film.id);
 				heroes.push(film);
 			}
@@ -77,8 +78,8 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	const heroFilms: HeroFilm[] = heroes.map((h) => ({
 		...h,
 		overview: details[h.id]?.overview ?? null,
-		cast: details[h.id]?.cast ?? [],
-		castTotal: details[h.id]?.castTotal ?? 0
+		logoUrl: details[h.id]?.logoUrl ?? null,
+		hasTrailer: details[h.id]?.hasTrailer ?? false
 	}));
 	return {
 		shelves,

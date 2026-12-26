@@ -1,16 +1,16 @@
 # MovieLoom design
 
-Direction: **cinematic, compact, still MovieLoom**. A black page, near-black surfaces, the white wordmark with its red "Loom", one red accent, warm-white secondary text, Manrope throughout. A hero carousel over many compact shelves of 16:9 landscape cards (small title and a meta line underneath), poster rows where a poster is the better object (verified viewing orders, awards, decades), franchise banners, and a quick view so nobody has to leave a page to understand a film. Qualities are taken from modern streaming catalogues; no asset, code or layout is copied. Source of truth for tokens is `src/app.css` (`@theme`); `/styleguide` renders every component with synthetic data. The identity reference is the `main` branch (`public/LOGO.svg`, the hero composition: "WHAT'S ON THE SCREEN?" rail with counter pills, big title, overview, cast avatars, Details and Browse, previous and next).
+Direction: **a dark room lit by the film on screen**. A charcoal page takes its colour from the current artwork (blurred, fixed behind everything), one framed hero carries the title artwork, and rows of large 16:9 stills follow, with a ranked poster row for the Top 10. White primary buttons, red only for the brand, progress and links, gold only for ratings, Manrope throughout.
 
 ## Principles
 
-1. **Artwork first, chrome quiet.** Posters and backdrops carry the colour. Surfaces are flat, borders are rare (a hairline under the header, none around cards), ambient colour comes only from the artwork.
-2. **Compact.** Body 15px, section titles about 18px, page titles 24 to 28px, hero title up to 52px. Shelves sit 24px apart; there is no oversized heading and no decorative whitespace.
-3. **Original title first.** `FilmSummary.title` is the original title; English is secondary text.
-4. **One accent, red.** Primary buttons (`accent-deep` fill, white text), the current nav item (underline), hero counter. Text in red uses `accent-strong`. Gold is for ratings only.
+1. **Artwork first, chrome quiet.** Posters and stills carry the colour; `Ambient.svelte` spreads it. Few borders and boxes; panels are a translucent white over the ambient light.
+2. **Compact.** Body 15px, card text 13 to 14px, row titles 18 to 22px, hero title up to 60px (or the title artwork).
+3. **English title first.** `FilmSummary.title` is the English title; the original is secondary text.
+4. **White acts, red marks.** Primary buttons are white with black text. Red is the wordmark, franchise progress and red text links. Gold is for ratings only.
 5. **Status by shape and text.** Badges pair an icon with words; toggles use `aria-pressed`; selected links use `aria-current`; an uncertain franchise order has a dashed outline and the words "Order uncertain".
-6. **Radius by role.** sm for badges, md for controls, cards and artwork, lg for panels, xl for the quick view sheet. Pills are not used; segmented controls and chips are rounded rectangles.
-7. **Motion answers an action or is one orchestrated reveal.** 120 to 200 ms for hover and press, a 600 ms backdrop cross-fade in the hero, one entrance for the quick view (rise on desktop, slide up on phones). `prefers-reduced-motion` collapses all of it and stops the carousel.
+6. **Radius by role.** sm for small art, md for artwork, lg for panels, xl for the hero frame and dialogs. Buttons, nav items and filters are pills.
+7. **Motion answers an action.** The exceptions are the hero cross-fade with its countdown bar and the ambient fade. `prefers-reduced-motion` stops all of them.
 8. **Light on JS.** Carousel, shelf scroll buttons, progressive shelf loading, quick view and library actions need JavaScript; every card is also a real link, search filters are plain links, and the first shelves are server-rendered.
 9. **Less copy.** Provenance stays (sources, how orders are built) but sits behind a `<details>`.
 
@@ -18,38 +18,38 @@ Direction: **cinematic, compact, still MovieLoom**. A black page, near-black sur
 
 | Token         | Hex     | Role                                                    |
 | ------------- | ------- | ------------------------------------------------------- |
-| canvas        | #000000 | page background                                         |
-| surface       | #111114 | footer, inputs, panels, quick view                      |
-| raised        | #17171a | hover, skeleton, poster ground, menus                   |
+| canvas        | #09090b | page background                                         |
+| surface       | #131316 | footer, inputs, panels, quick view                      |
+| raised        | #1c1c20 | hover, skeleton, poster ground, menus                   |
 | line          | #26262b | decorative hairlines                                    |
 | line-strong   | #767676 | edges that must be seen (dashed outlines; non-text 3:1) |
 | ink           | #ffffff | primary text                                            |
 | ink-soft      | #f3f0ea | warm secondary text, synopses                           |
-| ink-muted     | #9c9ca3 | meta lines                                              |
+| ink-muted     | #aeaeb6 | meta lines                                              |
 | accent        | #e50914 | brand red (non-text: underline, progress, hover fill)   |
-| accent-deep   | #c9020f | primary button fill, selection                          |
+| accent-deep   | #c9020f | selection, skip link                                    |
 | accent-strong | #ff4d55 | red text and links                                      |
 | accent-ink    | #ffffff | text on accent-deep                                     |
 | gold          | #f5c518 | rating stars only                                       |
 | danger        | #ff8a80 | error text (always with an icon and words)              |
 | ok            | #9bd4a4 | success text (always with an icon and words)            |
 
-Tailwind's default palette is removed (`--color-*: initial`), so only these tokens exist. Other tokens: radius sm .25rem, md .375rem, lg .625rem, xl 1rem; shadows `lift` (cards) and `pop` (menus, quick view); `--space-shelf` 1.5rem, `--space-section` 2.5rem, `--header-h` 3.5rem, `--page-gutter` clamp(1rem to 2.5rem), `--page-max` 100rem; `--duration-fast` 120ms, `--duration-base` 200ms, `--duration-slow` 600ms, `--ease-projector`; `--focus-ring` 2px solid ink with a 4px canvas gap; touch target `--touch` 44px.
+Tailwind's default palette is removed (`--color-*: initial`), so only these tokens exist. Radius, spacing, header height, gutter and durations live in `src/app.css`. Beyond `--page-max` (116rem) the page gutter grows, so headings, rows and the hero share one left edge on any screen.
 
 ### Contrast (WCAG 2.x ratio, enforced by `tests/ui/contrast.test.ts`, which reads the hex values from `app.css`)
 
 | Foreground    | on canvas | on surface | on raised | Need |
 | ------------- | --------- | ---------- | --------- | ---- |
-| ink           | 21.00     | 18.85      | 17.89     | 7    |
-| ink-soft      | 18.46     | 16.57      | 15.73     | 7    |
-| ink-muted     | 7.70      | 6.91       | 6.56      | 4.5  |
-| accent-strong | 6.44      | 5.78       | 5.49      | 4.5  |
-| gold          | 12.88     | 11.56      | 10.97     | 4.5  |
-| danger        | 9.20      | 8.26       | 7.84      | 4.5  |
-| ok            | 12.35     | 11.08      | 10.52     | 4.5  |
-| line-strong   | 4.62      | 4.15       | 3.94      | 3    |
+| ink           | 19.90     | 18.54      | 16.99     | 7    |
+| ink-soft      | 17.49     | 16.30      | 14.93     | 7    |
+| ink-muted     | 9.03      | 8.42       | 7.71      | 4.5  |
+| accent-strong | 6.11      | 5.69       | 5.21      | 4.5  |
+| gold          | 12.20     | 11.38      | 10.42     | 4.5  |
+| danger        | 8.72      | 8.12       | 7.44      | 4.5  |
+| ok            | 11.70     | 10.90      | 9.99      | 4.5  |
+| line-strong   | 4.38      | 4.08       | 3.74      | 3    |
 
-accent-ink on accent-deep 6.00; accent on canvas 4.38 (non-text, needs 3). Text over backdrops sits on the hero and card scrims (`.hero-scrim`, `.film-scrim`, `.card-scrim`, `.scrim-bottom`); tests do not cover those, check them against real artwork in a browser.
+accent-ink on accent-deep 6.00; accent on canvas 4.15 (non-text, needs 3). Text over backdrops sits on the hero and card scrims (`.hero-scrim`, `.film-scrim`, `.card-scrim`, `.scrim-bottom`); tests do not cover those, check them against real artwork in a browser.
 
 ### Type
 
@@ -59,10 +59,11 @@ accent-ink on accent-deep 6.00; accent on canvas 4.38 (non-text, needs 3). Text 
 
 - **Button** (primary, secondary, ghost; md or lg; 44px minimum) and **IconButton** (translucent, `label` required).
 - **Poster:** 2:3 (`kind="poster"`) or 16:9 (`kind="backdrop"`); a missing image becomes the title on a dark panel; `decorative` when a caption already names the film.
-- **FilmCard:** image, then a one-line title and a meta line (year, two genres). `variant` landscape or poster. A plain click opens the quick view; the `<a href="/film/id">` stays for middle-click, modifier-click, crawlers and no-JS.
-- **Shelf:** heading, optional "See all", scroll buttons from 640px, `variant` landscape (default) or poster. **MoreShelves** loads the rest of the home shelves from `/api/shelves` as the visitor scrolls (four at a time).
+- **FilmCard:** image, then a one-line title and a meta line (TMDB score, year, genre). `variant` landscape or poster. A plain click opens the quick view; the link stays for middle-click, modifier-click, crawlers and no-JS.
+- **Rail:** heading and sideways scroller with arrow buttons over its edges. **Shelf** fills one with films: landscape (default), poster or ranked. **MoreShelves** loads the rest of the home rows from `/api/shelves` on scroll.
 - **QuickView:** one native `<dialog>` mounted in the root layout, opened with `openQuickView(filmId, { reason })` from `src/lib/quickview.svelte.ts` (`quickViewClick` is the link helper). Data from `GET /api/film/[id]/quick`, the trailer only from `GET /api/film/[id]/trailer` after "Watch trailer". Desktop: centred panel with a backdrop header. Under 768px: bottom sheet (90dvh, safe-area padding). Focus is trapped, Escape and the close button return focus to the opener, scroll position is kept (the html element is locked with a scrollbar gutter, so nothing shifts). Signed-out visitors get an inline "Sign in" link.
-- **HeroCarousel:** up to eight films that have a backdrop, in shelf order. Rail with counter, title, genres line, catalogue synopsis, Quick view and Watchlist, previous and next, cast initials from 1280px, Details and Browse. Rotates every 7 s unless reduced motion, Pause, hover or focus.
+- **HeroCarousel:** up to six films in one rounded frame: title artwork (or type), rating, year, genres, two lines of overview, Watch trailer (only with a verified trailer), Quick view, watchlist. Thumbnails double as the countdown; pause button, and hover or focus holds it. **Ambient** takes the current still.
+- **Top 10:** the first ten of TMDB's weekly trending list that are in our catalog, and it says so. MovieLoom has no viewing statistics and shows none.
 - **FranchiseCard:** 16:9 banner (universes get a larger one with a poster fan). **FranchiseTimeline:** poster wall with step numbers, watched marks, "Next up" ring, dashed outline and words for an uncertain order, quick view on poster click.
 - **SearchBox:** grouped suggestions (Films, Franchises, People, Series) with poster thumbnails, keyboard navigation, debounce and request cancellation. The results page filters by decade and genre (counts from the whole match set), and sorts by best match, newest or oldest, all in SQL before the page is cut.
 - Others: Badge, Rating (gold stars), WatchActions (pressed state is a filled white button with a filled icon), EmptyState, ErrorState, Skeleton (poster, landscape, line, block), SiteHeader (wordmark, nav with underline for the current page, search, sign-in; fixed bottom nav under 1024px), SiteFooter, AccountMenu.

@@ -130,7 +130,7 @@
 		>
 			<Button
 				variant="ghost"
-				class="aria-pressed:bg-accent-deep aria-pressed:text-accent-ink"
+				class="aria-pressed:bg-ink aria-pressed:text-canvas"
 				aria-pressed={film.reaction === 'like'}
 				disabled={pending}
 				onclick={() => react('like')}
@@ -139,7 +139,7 @@
 			</Button>
 			<Button
 				variant="ghost"
-				class="aria-pressed:bg-accent-deep aria-pressed:text-accent-ink"
+				class="aria-pressed:bg-ink aria-pressed:text-canvas"
 				aria-pressed={film.reaction === 'dislike'}
 				disabled={pending}
 				onclick={() => react('dislike')}

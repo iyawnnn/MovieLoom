@@ -3,15 +3,23 @@
 interface QuickViewState {
 	filmId: string | null;
 	reason: string | null;
+	/** Start the trailer as soon as the film has loaded (the viewer pressed "Watch trailer"). */
+	trailer: boolean;
 	opener: HTMLElement | null;
 }
 
-export const quickView: QuickViewState = $state({ filmId: null, reason: null, opener: null });
+export const quickView: QuickViewState = $state({
+	filmId: null,
+	reason: null,
+	trailer: false,
+	opener: null
+});
 
-export function openQuickView(filmId: string, opts: { reason?: string } = {}) {
+export function openQuickView(filmId: string, opts: { reason?: string; trailer?: boolean } = {}) {
 	const a = document.activeElement;
 	quickView.opener = a instanceof HTMLElement && a !== document.body ? a : null;
 	quickView.reason = opts.reason?.slice(0, 300) || null;
+	quickView.trailer = opts.trailer ?? false;
 	quickView.filmId = filmId;
 }
 

@@ -8,9 +8,15 @@ const { db, close } = await testDb();
 afterAll(close);
 
 describe('imageUrl', () => {
-	it('builds the same-origin art path, or null when the film has no stored source', () => {
-		expect(imageUrl('Q1', 'poster', 7)).toBe('/art/Q1/poster');
-		expect(imageUrl('Q1', 'backdrop', 7)).toBe('/art/Q1/backdrop');
+	it('uses TMDB images directly, serves every other source from /art, and is null without a source', () => {
+		const trakt = 'https://media.trakt.tv/movies/1/medium/poster.webp';
+		const tmdb = 'https://image.tmdb.org/t/p/w500/p.jpg';
+		expect(imageUrl('Q1', 'poster', tmdb)).toBe(tmdb);
+		expect(imageUrl('Q1', 'poster', 'https://image.tmdb.org.evil.test/p.jpg')).toBe(
+			'/art/Q1/poster'
+		);
+		expect(imageUrl('Q1', 'poster', trakt)).toBe('/art/Q1/poster');
+		expect(imageUrl('Q1', 'backdrop', trakt)).toBe('/art/Q1/backdrop');
 		expect(imageUrl('Q1', 'poster', null)).toBeNull();
 		expect(imageUrl('Q1', 'poster', undefined)).toBeNull();
 	});
@@ -87,9 +93,10 @@ describe('getHomeShelves', () => {
 describe('the home plan', () => {
 	const SECONDARY = CATEGORIES.filter((c) => !CORE_IDS.includes(c.id)).map((c) => c.id);
 
-	it('always shows the four core rows first, then a few of the others, never all of them', () => {
+	it('opens with trending, new and top rated, closes with coming soon, and shows only some of the others', () => {
 		const order = homeOrder(null, '2026-12-27');
-		expect(order.slice(0, 4)).toEqual(['new-releases', 'trending', 'top-rated', 'upcoming']);
+		expect(order.slice(0, 3)).toEqual(['trending', 'new-releases', 'top-rated']);
+		expect(order.at(-1)).toBe('upcoming');
 		expect(order).toHaveLength(4 + SECONDARY_SHOWN);
 		expect(SECONDARY.length).toBeGreaterThan(SECONDARY_SHOWN);
 		expect(new Set(order).size).toBe(order.length);

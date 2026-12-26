@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { artSize } from '../art.ts';
 	import { onImageError } from '../ui/attach.ts';
 	import { goto } from '$app/navigation';
 	import Icon from '../ui/Icon.svelte';
 	import { SuggestClient, type SuggestItem } from '../suggest-client.ts';
 
-	let { query = '' }: { query?: string } = $props();
+	// Used twice: in the search overlay (header) and at the top of the results page. `onleave`: a result was chosen.
+	let { query = '', onleave }: { query?: string; onleave?: () => void } = $props();
+	const uid = $props.id();
 
 	// Writable derived: follows the page's query on back and forward, and is the typed text in between.
 	let text = $derived(query);
@@ -15,7 +18,7 @@
 	let active = $state(-1);
 	let broken = $state<Record<string, boolean>>({});
 	const client = new SuggestClient(fetch);
-	const listId = 'site-search-list';
+	const listId = `${uid}-list`;
 	let root: HTMLFormElement | undefined;
 
 	const GROUPS = [
@@ -72,12 +75,15 @@
 		const row = rows[i];
 		if (!row) return;
 		open = false;
+		onleave?.();
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path is configured
 		void goto(row.href);
 	}
 
 	function onKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
+			// First press closes the list, the next one the overlay around it.
+			if (open) e.preventDefault();
 			open = false;
 			active = -1;
 		} else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter') && loading) {
@@ -113,16 +119,17 @@
 	role="search"
 	class="relative flex min-w-0 items-center"
 	onfocusout={onFocusOut}
+	onsubmit={() => onleave?.()}
 >
-	<label for="site-search" class="sr-only">Search films, people and series</label>
+	<label for="{uid}-q" class="sr-only">Search films, people and series</label>
 	<div class="relative w-full">
 		<span
-			class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-ink-muted"
+			class="pointer-events-none absolute inset-y-0 left-4 grid place-items-center text-ink-muted"
 		>
-			<Icon name="search" size={18} />
+			<Icon name="search" size={20} />
 		</span>
 		<input
-			id="site-search"
+			id="{uid}-q"
 			name="q"
 			type="search"
 			role="combobox"
@@ -139,7 +146,7 @@
 			autocapitalize="off"
 			spellcheck="false"
 			enterkeyhint="search"
-			class="h-11 w-full rounded-lg bg-ink/10 pr-3 pl-10 text-base text-ink placeholder:text-ink-muted hover:bg-ink/15 focus:bg-ink/15"
+			class="h-13 w-full rounded-full bg-raised pr-5 pl-12 text-base text-ink shadow-pop placeholder:text-ink-muted"
 		/>
 	</div>
 	<button type="submit" class="sr-only">Search</button>
@@ -149,7 +156,7 @@
 			id={listId}
 			role="listbox"
 			aria-label="Suggestions"
-			class="absolute top-full right-0 left-0 z-50 mt-2 max-h-[min(30rem,70dvh)] overflow-auto rounded-lg bg-raised py-1 shadow-pop lg:left-auto lg:w-[26rem]"
+			class="absolute top-full right-0 left-0 z-30 mt-2 max-h-[min(36rem,70dvh)] overflow-auto overscroll-contain rounded-lg bg-raised p-1.5 shadow-pop"
 		>
 			{#if loading}
 				<li role="presentation" class="px-3 py-2 text-sm text-ink-muted">Searching…</li>
@@ -169,10 +176,10 @@
 					id="{listId}-{i}"
 					role="option"
 					aria-selected={i === active}
-					class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 aria-selected:bg-ink/10 aria-selected:shadow-[inset_3px_0_0_var(--color-accent)] {isAll(
+					class="flex min-h-11 cursor-pointer items-center gap-3.5 rounded-md px-3 py-2 aria-selected:bg-ink/10 {isAll(
 						i
 					)
-						? 'mt-1 border-t border-line text-sm font-semibold text-accent-strong'
+						? 'text-sm font-semibold text-ink'
 						: ''}"
 					onmousedown={(e) => e.preventDefault()}
 					onclick={() => pick(i)}
@@ -185,12 +192,13 @@
 						>
 							{#if row.thumb && !broken[row.id]}
 								<img
-									src={row.thumb}
+									src={artSize(row.thumb, 185)}
 									alt=""
 									width="40"
 									height="60"
 									loading="lazy"
 									decoding="async"
+									referrerpolicy="no-referrer"
 									{@attach onImageError(() => (broken[row.id] = true))}
 									class="size-full object-cover"
 								/>

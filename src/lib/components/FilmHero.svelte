@@ -1,82 +1,65 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { artSrcset } from '../art.ts';
 	import type { FilmSummary } from '../types';
-	import Poster from './Poster.svelte';
+	import { onImageError } from '../ui/attach.ts';
+	import Ambient from './Ambient.svelte';
 	import Badge from './Badge.svelte';
+	import Poster from './Poster.svelte';
 
-	// Backdrop-led opening. The h1 is the original title; English sits beneath it. Text lives on the scrim.
-	let {
-		film,
-		priority = false,
-		showPoster = false,
-		children
-	}: { film: FilmSummary; priority?: boolean; showPoster?: boolean; children?: Snippet } = $props();
+	// A film's opening: its still in the same frame as the home hero, the poster and the facts laid over the lower part.
+	let { film, children }: { film: FilmSummary; children?: Snippet } = $props();
 
-	// A backdrop that fails to load is dropped so the warm canvas shows, not a broken-image icon.
 	let failed = $state(false);
-	let img = $state<HTMLImageElement>();
-	$effect(() => {
-		if (!img) return;
-		if (img.complete && img.naturalWidth === 0) failed = true;
-		const broke = () => (failed = true);
-		img.addEventListener('error', broke);
-		return () => img?.removeEventListener('error', broke);
-	});
+	const still = $derived(failed ? null : film.backdropUrl);
 </script>
 
-<section
-	aria-label="Film"
-	class="projector-light relative isolate flex items-end overflow-hidden {film.backdropUrl &&
-	!failed
-		? 'min-h-[26rem] md:min-h-[32rem]'
-		: ''}"
->
-	{#if film.backdropUrl && !failed}
-		<img
-			bind:this={img}
-			src={film.backdropUrl}
-			alt=""
-			width="1280"
-			height="720"
-			loading={priority ? 'eager' : 'lazy'}
-			fetchpriority={priority ? 'high' : undefined}
-			decoding="async"
-			class="absolute inset-0 -z-10 size-full object-cover"
-		/>
-	{/if}
-	<div class="film-scrim absolute inset-0 -z-10"></div>
+<Ambient src={still ?? film.posterUrl} />
+
+<section aria-label="Film" class="page-x pt-1">
 	<div
-		class="page-x grid w-full gap-8 {film.backdropUrl && !failed
-			? 'pt-24'
-			: 'pt-10'} pb-8 md:grid-cols-[minmax(0,11rem)_1fr] md:items-end"
+		class="hero-frame flex items-end {still
+			? 'min-h-[30rem] sm:min-h-[clamp(30rem,38vw,44rem)]'
+			: 'bg-transparent!'}"
 	>
-		{#if showPoster}
-			<div class="hidden w-44 md:block">
-				<Poster {film} {priority} sizes="176px" />
-			</div>
+		{#if still}
+			<img
+				src={still}
+				srcset={artSrcset(still, 'backdrop')}
+				sizes="(min-width: 640px) 92vw, 180vw"
+				alt=""
+				width="1280"
+				height="720"
+				fetchpriority="high"
+				decoding="async"
+				referrerpolicy="no-referrer"
+				{@attach onImageError(() => (failed = true))}
+				class="absolute inset-0 -z-20 size-full object-cover object-[50%_22%]"
+			/>
+			<div class="hero-scrim absolute inset-0 -z-10"></div>
 		{/if}
-		<div class="grid max-w-3xl gap-3 {showPoster ? '' : 'md:col-span-2'}">
-			{#if film.tier === 'B'}
-				<div class="flex flex-wrap gap-2"><Badge kind="not-rated" /></div>
-			{/if}
-			<h1
-				class="text-display leading-[1.04] font-extrabold tracking-tight [overflow-wrap:anywhere]"
-			>
-				{film.title}
-			</h1>
-			{#if film.titleOriginal}
-				<p class="text-base text-ink-soft/80">{film.titleOriginal}</p>
-			{/if}
-			{@render children?.()}
+		<div
+			class="grid w-full gap-7 px-5 pt-40 pb-6 sm:px-[3.4%] sm:pb-[2.8%] md:grid-cols-[clamp(9rem,14vw,15rem)_minmax(0,1fr)] md:items-end {still
+				? ''
+				: 'pt-8!'}"
+		>
+			<div class="hidden md:block">
+				<Poster {film} priority sizes="15rem" class="shadow-pop" />
+			</div>
+			<div class="grid max-w-3xl gap-3">
+				{#if film.tier === 'B'}
+					<div class="flex flex-wrap gap-2"><Badge kind="not-rated" /></div>
+				{/if}
+				<h1
+					class="text-display leading-[1.02] [overflow-wrap:anywhere] [text-shadow:0_4px_24px_rgb(0_0_0/0.5)]"
+				>
+					{film.title}
+				</h1>
+				{#if film.titleOriginal}
+					<p class="-mt-1 text-base text-ink-soft/85">{film.titleOriginal}</p>
+				{/if}
+				{@render children?.()}
+			</div>
 		</div>
 	</div>
 </section>
-
-<style>
-	/* Dark veil for the text, with the page rising into it at the bottom. */
-	.film-scrim {
-		background:
-			linear-gradient(to top, #000 4%, rgb(0 0 0 / 0.55) 45%, rgb(0 0 0 / 0.25)),
-			linear-gradient(to right, rgb(0 0 0 / 0.6), transparent 70%);
-	}
-</style>

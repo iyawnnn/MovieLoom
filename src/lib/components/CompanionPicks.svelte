@@ -71,22 +71,24 @@
 
 	// One clear action (Quick view) and two icon buttons: three wide pills made each card two rows tall on a phone.
 	const primary =
-		'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-accent-deep px-5 text-sm font-semibold text-accent-ink no-underline transition-colors duration-(--duration-fast) hover:brightness-90';
+		'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-soft px-5 text-sm font-semibold text-canvas no-underline transition-colors duration-(--duration-fast) hover:bg-ink';
 	const icon =
-		'inline-flex size-11 items-center justify-center rounded-full border border-line-strong text-ink transition-colors duration-(--duration-fast) hover:bg-raised data-on:border-accent-deep data-on:bg-accent-deep data-on:text-accent-ink disabled:opacity-60';
+		'inline-flex size-11 items-center justify-center rounded-full bg-ink/12 text-ink transition-colors duration-(--duration-fast) hover:bg-ink/20 data-on:bg-ink data-on:text-canvas disabled:opacity-60';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are plain paths like the rest of the shell -->
-<ul class="mt-4 grid gap-5">
+<ul class="mt-4 grid gap-3">
 	{#each rows as { p, m } (p.film.id)}
-		<li class="grid grid-cols-[4.5rem_1fr] gap-x-4 sm:grid-cols-[6rem_1fr]">
+		<li
+			class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 rounded-lg bg-ink/6 p-3 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-x-5 sm:p-4"
+		>
 			<button
 				type="button"
 				class="block self-start rounded-md text-left"
 				aria-label="Quick view: {p.film.title}"
 				onclick={() => openQuickView(p.film.id, { reason: p.reason })}
 			>
-				<Poster film={p.film} sizes="6rem" />
+				<Poster film={p.film} sizes="8.5rem" />
 			</button>
 			<div class="grid min-w-0 content-start gap-1.5">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">

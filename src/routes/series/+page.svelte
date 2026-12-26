@@ -17,7 +17,7 @@
 />
 
 <div class="page-x py-6 md:py-8">
-	<h1 class="text-2xl font-extrabold">Series and franchises</h1>
+	<h1 class="text-2xl">Series and franchises</h1>
 	<p class="mt-1 max-w-prose text-sm text-ink-muted">
 		A numbered order is shown only when every step is backed by a source. Otherwise the films are
 		listed by year and marked as unverified.

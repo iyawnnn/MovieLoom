@@ -7,9 +7,9 @@
 	/>
 </svelte:head>
 
-<article class="page-x grid max-w-3xl gap-6 py-8">
+<article class="page-narrow grid max-w-3xl gap-6 py-8">
 	<header class="grid gap-2">
-		<h1 class="text-2xl font-extrabold">About MovieLoom</h1>
+		<h1 class="text-2xl">About MovieLoom</h1>
 	</header>
 
 	<section class="grid gap-3" aria-labelledby="what">

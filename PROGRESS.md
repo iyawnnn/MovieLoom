@@ -567,3 +567,15 @@ Branch `v2`. Details: `docs/PERSONALIZATION.md`, `docs/DISCOVERY.md`, `docs/ARTW
 - Blind evaluation (43 fresh prompts, two judges, catalog path): small gain over the last commit (+2 to +3 points GOOD+OK), more
   violations from era phrases (fixed after judging, not re-judged). Live AI turn not measured: the AI breaker has been open since the
   earlier 429. TMDB licensing is still unresolved; nothing is public.
+
+## Cinematic frontend redesign (2026-12-27)
+
+Branch `v2`. Details: `DESIGN.md`, `docs/ARTWORK.md` (update at the top).
+
+- New look on every page: ambient colour from the artwork, framed hero with title artwork and thumbnails, large landscape rows, Top 10
+  from TMDB's weekly list, compact nav with a search overlay, restyled franchises, Ask, search, quick view, film and library pages.
+- **Blank posters, cause and fix:** one visitor used up the `/art` cap of 200 fetches a day on three days running. The previous entry's
+  report that budgets were not the cause was wrong. TMDB images now load from TMDB's CDN; `/art` serves Trakt and is the fallback.
+- Migration `0013_artwork_kinds` applied to the dev branch. `enrich:tmdb --images` ran over 5,445 films: 3,987 title stills, 4,186 logos.
+- Trailers: 37 studio and distributor channels added to `data/channels.csv` with evidence; 47 to about 1,250 official trailers.
+- Checked by types, lint, unit, e2e and axe on pages that need no database. **Not reviewed by eye in a browser** (owner reviews the preview).

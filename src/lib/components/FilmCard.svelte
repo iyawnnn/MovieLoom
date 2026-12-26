@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { FilmSummary } from '../types';
+	import Icon from '../ui/Icon.svelte';
 	import Poster from './Poster.svelte';
-	import ExternalRating from './ExternalRating.svelte';
 	import { genreLabel } from '../genres';
 	import { quickViewClick } from '../quickview.svelte.ts';
 
@@ -11,49 +11,61 @@
 		variant = 'poster',
 		priority = false,
 		defer = false,
-		reason
+		caption = true,
+		reason,
+		sizes
 	}: {
 		film: FilmSummary;
 		href?: string;
-		/** landscape: the 16:9 backdrop (placeholder when there is none). poster: the 2:3 poster. */
+		/** landscape: a 16:9 still. poster: the 2:3 poster. */
 		variant?: 'landscape' | 'poster';
 		priority?: boolean;
 		defer?: boolean;
+		/** Off in ranked rows, where the poster and the number are the card (the name stays for assistive tech). */
+		caption?: boolean;
 		/** Shown in the quick view as "why this is here". */
 		reason?: string;
+		sizes?: string;
 	} = $props();
-
-	const meta = $derived(
-		[film.year, ...film.genres.slice(0, 2).map(genreLabel)]
-			.filter((x) => x != null && x !== '')
-			.join(' · ')
-	);
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- film routes belong to a later checkpoint -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are dynamic -->
 <!-- A real link (middle-click, no-JS, crawlers); a plain click opens the quick view instead of leaving the page. -->
 <a
 	{href}
 	onclick={(e) => quickViewClick(e, film.id, { reason })}
 	class="group block min-w-0 rounded-md no-underline"
 >
-	<span class="relative block">
+	<span
+		class="relative block rounded-md transition-transform duration-(--duration-base) ease-projector motion-safe:group-hover:scale-[1.025]"
+	>
 		<Poster
 			{film}
 			kind={variant === 'landscape' ? 'backdrop' : 'poster'}
 			decorative
 			{priority}
 			{defer}
-			class="transition-[transform,box-shadow] duration-(--duration-base) ease-projector group-hover:shadow-lift motion-safe:group-hover:scale-[1.03] motion-safe:group-focus-visible:scale-[1.03]"
+			{sizes}
+			class="shadow-lift"
 		/>
+		<!-- A light edge keeps dark artwork off the dark page, and answers the pointer. -->
+		<span
+			class="pointer-events-none absolute inset-0 rounded-md ring-1 ring-ink/8 transition-shadow duration-(--duration-base) ring-inset group-hover:ring-ink/35"
+		></span>
 	</span>
-	<span class="mt-2 grid gap-0.5 px-0.5">
-		<span class="line-clamp-2 text-sm leading-tight font-bold [overflow-wrap:anywhere] text-ink">
-			{film.title}
+	<span class={caption ? 'mt-2.5 grid gap-0.5 px-0.5' : 'sr-only'}>
+		<span class="truncate text-sm leading-snug font-semibold text-ink">{film.title}</span>
+		<span class="flex min-w-0 items-center gap-x-2.5 text-sm text-ink-muted">
+			{#if film.rating}
+				<span class="inline-flex shrink-0 items-center gap-1 font-semibold text-ink-soft">
+					<span class="text-gold"><Icon name="star" size={12} filled /></span>
+					<span class="sr-only">Rated</span>
+					{film.rating.score.toFixed(1)}
+					<span class="sr-only">out of 10 on {film.rating.source}.</span>
+				</span>
+			{/if}
+			<span class="shrink-0">{film.year ?? 'Year unknown'}</span>
+			{#if film.genres[0]}<span class="truncate">{genreLabel(film.genres[0])}</span>{/if}
 		</span>
-		<span class="line-clamp-1 text-xs text-ink-muted">
-			{meta || 'Year unknown'}{film.titleOriginal ? ` · ${film.titleOriginal}` : ''}
-		</span>
-		<ExternalRating rating={film.rating} compact />
 	</span>
 </a>

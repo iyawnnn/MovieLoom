@@ -1,38 +1,40 @@
-// Text for the home hero: a one-line synopsis and the top-billed cast of each featured film. Data only, never hand-picked.
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+// What the home hero shows beside each film's still: a short overview, the English title artwork and whether a verified
+// trailer can be played. Data only, never hand-picked.
+import { and, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Db } from '../db/types';
-import { credits, films, people } from '../db/schema';
+import { films, trailers } from '../db/schema';
+import type { HeroFilm } from '../../types';
+import { imageKey } from './common';
+import { imageUrl } from './images';
+import { getPickDetails } from './pick-detail';
+import { freshTrailer } from './film';
 
-export interface HeroDetail {
-	overview: string | null;
-	cast: string[];
-	castTotal: number;
-}
-
-const OVERVIEW_MAX = 240;
-const CAST_SHOWN = 4;
+export type HeroDetail = Pick<HeroFilm, 'overview' | 'logoUrl' | 'hasTrailer'>;
 
 export async function getHeroDetails(db: Db, ids: string[]): Promise<Record<string, HeroDetail>> {
 	if (!ids.length) return {};
-	const [text, cast] = await Promise.all([
-		db.select({ id: films.id, synopsis: films.synopsis }).from(films).where(inArray(films.id, ids)),
+	const [text, logos, playable] = await Promise.all([
+		getPickDetails(db, ids),
 		db
-			.select({ filmId: credits.filmId, name: people.name })
-			.from(credits)
-			.innerJoin(people, eq(people.id, credits.personId))
-			.where(and(inArray(credits.filmId, ids), eq(credits.role, 'cast')))
-			.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name))
+			.select({ id: films.id, logo: imageKey('logo') })
+			.from(films)
+			.where(and(inArray(films.id, ids), isNotNull(sql`${imageKey('logo')}`))),
+		db
+			.selectDistinct({ id: trailers.filmId })
+			.from(trailers)
+			.where(and(inArray(trailers.filmId, ids), freshTrailer()))
 	]);
-	const out: Record<string, HeroDetail> = {};
-	for (const id of ids) out[id] = { overview: null, cast: [], castTotal: 0 };
-	for (const t of text) {
-		const s = t.synopsis?.trim();
-		if (s) out[t.id].overview = s.length > OVERVIEW_MAX ? s.slice(0, OVERVIEW_MAX).trim() + '…' : s;
-	}
-	for (const c of cast) {
-		const d = out[c.filmId];
-		d.castTotal++;
-		if (d.cast.length < CAST_SHOWN) d.cast.push(c.name);
-	}
-	return out;
+	const logo = new Map(logos.map((r) => [r.id, r.logo]));
+	const has = new Set(playable.map((r) => r.id));
+	return Object.fromEntries(
+		ids.map((id) => [
+			id,
+			{
+				overview: text[id]?.overview ?? null,
+				// Logos exist only on TMDB's CDN, so the kind passed here is never used for a path of ours.
+				logoUrl: imageUrl(id, 'poster', logo.get(id)),
+				hasTrailer: has.has(id)
+			}
+		])
+	);
 }

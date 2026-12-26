@@ -3,7 +3,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured and these routes belong to later checkpoints, so typed resolve() has no route ids yet -->
-<footer class="mt-12 bg-surface/60">
+<footer class="mt-12 bg-canvas/40">
 	<div class="page-x grid gap-1 py-6 text-xs text-ink-muted">
 		<nav aria-label="Footer" class="flex flex-wrap gap-x-5">
 			<a

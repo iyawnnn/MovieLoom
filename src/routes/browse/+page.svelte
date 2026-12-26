@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import SeoHead from '#lib/components/SeoHead.svelte';
+	import Ambient from '#lib/components/Ambient.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -23,7 +24,8 @@
 		const s = q.toString();
 		return '/browse' + (s ? `?${s}` : '');
 	}
-	const select = 'bg-surface text-ink min-h-11 w-full rounded-md px-3 text-sm hover:bg-raised';
+	const select =
+		'bg-raised text-ink min-h-11 w-full rounded-full px-4 text-sm hover:brightness-125';
 </script>
 
 <SeoHead
@@ -32,8 +34,10 @@
 	url={page.url.origin + '/browse'}
 />
 
+<Ambient src={data.films[0]?.backdropUrl ?? data.films[0]?.posterUrl} />
+
 <div class="page-x py-6 md:py-8">
-	<h1 class="text-2xl font-extrabold">Browse</h1>
+	<h1 class="text-3xl">Browse</h1>
 	<p class="mt-1 text-sm text-ink-muted">
 		{data.total}
 		{data.total === 1 ? 'film' : 'films'}{active ? ' match your filters' : ' in the catalog'}.
@@ -89,7 +93,7 @@
 		<div class="col-span-2 flex gap-2 md:col-span-1">
 			<button
 				type="submit"
-				class="min-h-11 flex-1 rounded-md bg-accent-deep px-5 text-sm font-bold text-accent-ink hover:bg-accent"
+				class="min-h-11 flex-1 rounded-full bg-ink-soft px-5 text-sm font-semibold text-canvas hover:bg-ink"
 			>
 				Apply
 			</button>
@@ -122,11 +126,9 @@
 					</Button>{/if}{/snippet}
 		</EmptyState>
 	{:else}
-		<ul
-			class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
-		>
+		<ul class="card-grid">
 			{#each data.films as film, i (film.id)}
-				<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
+				<li><FilmCard {film} variant="landscape" priority={i < 4} defer={i >= 8} /></li>
 			{/each}
 		</ul>
 		{#if pages > 1}

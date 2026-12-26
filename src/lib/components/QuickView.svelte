@@ -9,6 +9,8 @@
 	import { closeQuickView, quickView } from '../quickview.svelte.ts';
 	import Icon from '../ui/Icon.svelte';
 	import { onImageError } from '../ui/attach.ts';
+	import { artSrcset } from '../art.ts';
+	import Poster from './Poster.svelte';
 	import ExternalRating from './ExternalRating.svelte';
 	import Button from './Button.svelte';
 	import FilmActions from './FilmActions.svelte';
@@ -47,6 +49,7 @@
 				if (!r.ok) return (status = 'error');
 				payload = (await r.json()) as Payload;
 				status = 'ready';
+				if (quickView.trailer) void loadTrailer();
 			})
 			.catch((e) => {
 				if ((e as Error)?.name !== 'AbortError') status = 'error';
@@ -54,14 +57,10 @@
 		return () => ctrl.abort();
 	});
 
-	// Open the native modal dialog (focus trap, Escape, inert page behind) and lock page scroll without moving the page.
+	// Open the native modal dialog (focus trap, Escape, inert page behind); app.css locks page scroll while a dialog is open.
 	$effect(() => {
 		if (!dlg || dlg.open) return;
 		dlg.showModal();
-		document.documentElement.dataset.quickview = 'open';
-		return () => {
-			delete document.documentElement.dataset.quickview;
-		};
 	});
 
 	async function loadTrailer() {
@@ -113,7 +112,7 @@
 		onclick={(e) => {
 			if (e.target === dlg) dlg?.close();
 		}}
-		class="qv backdrop:bg-black/75 fixed inset-x-0 top-auto bottom-0 m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-surface p-0 text-ink shadow-pop backdrop:backdrop-blur-sm md:inset-0 md:m-auto md:h-fit md:max-h-[min(90dvh,52rem)] md:max-w-[44rem] md:rounded-xl"
+		class="qv fixed inset-x-0 top-auto bottom-0 m-0 max-h-[90dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-surface p-0 text-ink shadow-pop backdrop:bg-canvas/80 backdrop:backdrop-blur-md md:inset-0 md:m-auto md:h-fit md:max-h-[min(92dvh,58rem)] md:max-w-[60rem] md:rounded-xl"
 	>
 		<div class="relative" aria-busy={status === 'loading'}>
 			<div class="absolute top-3 right-3 z-10">
@@ -133,157 +132,177 @@
 				<div
 					class="projector-light relative overflow-hidden bg-raised {film && !film.backdropUrl
 						? 'h-28'
-						: 'aspect-[16/9] md:aspect-[21/9]'}"
+						: 'aspect-[16/9] md:aspect-[2.1/1]'}"
 				>
 					{#if film?.backdropUrl && !backdropBroken}
 						<img
 							src={film.backdropUrl}
+							srcset={artSrcset(film.backdropUrl, 'backdrop')}
+							sizes="(min-width: 60rem) 60rem, 100vw"
 							alt=""
 							width="1280"
 							height="720"
 							decoding="async"
+							referrerpolicy="no-referrer"
 							{@attach onImageError(() => (backdropBroken = true))}
-							class="size-full object-cover"
+							class="size-full object-cover object-[50%_25%]"
 						/>
 					{/if}
 					<div
-						class="absolute inset-0 bg-linear-to-t from-surface via-surface/20 to-transparent"
+						class="absolute inset-0 bg-linear-to-t from-surface via-surface/25 to-transparent"
 					></div>
 				</div>
 			{/if}
 
-			<div class="grid gap-4 px-5 pt-1 pb-6 md:px-7 {trailer ? '' : 'relative -mt-12'}">
-				{#if status === 'loading'}
-					<h2 id="{uid}-h" class="sr-only">Loading film</h2>
-					<div class="grid gap-3" role="status">
-						<span class="sr-only">Loading film details</span>
-						<Skeleton shape="line" class="h-7 w-2/3" />
-						<Skeleton shape="line" class="w-1/3" />
-						<Skeleton shape="line" />
-						<Skeleton shape="line" />
-						<Skeleton shape="line" class="w-4/5" />
+			<div
+				class="grid gap-6 px-5 pb-7 md:px-8 {status === 'ready'
+					? 'md:grid-cols-[11.5rem_minmax(0,1fr)]'
+					: ''} {trailer ? 'pt-6' : 'relative -mt-14 md:-mt-32'}"
+			>
+				{#if status === 'ready' && film}
+					<div class="hidden md:block">
+						<Poster {film} decorative sizes="184px" class="shadow-pop" />
 					</div>
-				{:else if status === 'missing'}
-					<h2 id="{uid}-h" class="text-xl">This film is not available</h2>
-					<p class="text-sm text-ink-muted">It may have been removed from the catalog.</p>
-					<div><Button onclick={() => dlg?.close()}>Close</Button></div>
-				{:else if status === 'error' || !film || !payload}
-					<h2 id="{uid}-h" class="text-xl">Could not load this film</h2>
-					<p class="text-sm text-ink-muted" role="alert">
-						Something went wrong on our side, or you are offline.
-					</p>
-					<div class="flex flex-wrap gap-2">
-						<Button variant="primary" onclick={() => attempt++}>Try again</Button>
-						<Button onclick={() => dlg?.close()}>Close</Button>
-					</div>
-				{:else}
-					<div class="grid gap-1">
-						<h2 id="{uid}-h" class="text-2xl leading-tight font-extrabold [overflow-wrap:anywhere]">
-							{film.title}
-						</h2>
-						{#if film.titleOriginal}
-							<p class="text-sm text-ink-muted">{film.titleOriginal}</p>
-						{/if}
-						{#if facts.length}
-							<p class="mt-1 text-sm font-semibold text-ink-soft">{facts.join(' · ')}</p>
-						{/if}
-						<ExternalRating rating={film.rating} certification={film.certification} />
-					</div>
-
-					{#if quickView.reason}
-						<p class="rounded-md bg-ink/5 px-3 py-2 text-sm text-ink-soft">
-							<span class="font-bold text-ink">Why this was picked:</span>
-							{quickView.reason}
+				{/if}
+				<div
+					class="grid min-w-0 content-start gap-4 {trailer || status !== 'ready' ? '' : 'md:pt-10'}"
+				>
+					{#if status === 'loading'}
+						<h2 id="{uid}-h" class="sr-only">Loading film</h2>
+						<div class="grid gap-3" role="status">
+							<span class="sr-only">Loading film details</span>
+							<Skeleton shape="line" class="h-7 w-2/3" />
+							<Skeleton shape="line" class="w-1/3" />
+							<Skeleton shape="line" />
+							<Skeleton shape="line" />
+							<Skeleton shape="line" class="w-4/5" />
+						</div>
+					{:else if status === 'missing'}
+						<h2 id="{uid}-h" class="text-xl">This film is not available</h2>
+						<p class="text-sm text-ink-muted">It may have been removed from the catalog.</p>
+						<div><Button onclick={() => dlg?.close()}>Close</Button></div>
+					{:else if status === 'error' || !film || !payload}
+						<h2 id="{uid}-h" class="text-xl">Could not load this film</h2>
+						<p class="text-sm text-ink-muted" role="alert">
+							Something went wrong on our side, or you are offline.
 						</p>
-					{/if}
+						<div class="flex flex-wrap gap-2">
+							<Button variant="primary" onclick={() => attempt++}>Try again</Button>
+							<Button onclick={() => dlg?.close()}>Close</Button>
+						</div>
+					{:else}
+						<div class="grid gap-1">
+							<h2 id="{uid}-h" class="text-3xl leading-tight [overflow-wrap:anywhere]">
+								{film.title}
+							</h2>
+							{#if film.titleOriginal}
+								<p class="text-sm text-ink-muted">{film.titleOriginal}</p>
+							{/if}
+							{#if facts.length}
+								<ul
+									class="mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-sm font-semibold text-ink-soft"
+								>
+									{#each facts as fact (fact)}<li>{fact}</li>{/each}
+								</ul>
+							{/if}
+							<ExternalRating rating={film.rating} certification={film.certification} />
+						</div>
 
-					{#if film.synopsis}
-						<div class="grid gap-1.5">
-							<p class="max-w-[62ch] text-base leading-relaxed text-ink-soft">
-								{film.synopsis.text}
+						<div class="flex flex-wrap items-center gap-2 pt-1">
+							{#if !trailer}
+								<Button
+									variant="primary"
+									onclick={loadTrailer}
+									disabled={trailerState === 'loading' || trailerState === 'none'}
+								>
+									<Icon name="play" size={16} filled />
+									{trailerState === 'loading' ? 'Finding trailer…' : 'Watch trailer'}
+								</Button>
+							{/if}
+							<Button href="/film/{film.id}">Full details</Button>
+						</div>
+						<p role="status" class="text-sm text-ink-muted empty:hidden">
+							{#if trailerState === 'none'}No official trailer is on file for this film.{/if}
+							{#if trailerState === 'error'}The trailer could not be loaded. Try again in a moment.{/if}
+						</p>
+
+						{#if quickView.reason}
+							<p class="rounded-md bg-ink/6 px-3.5 py-2.5 text-sm text-ink-soft">
+								<span class="font-bold text-ink">Why this was picked:</span>
+								{quickView.reason}
 							</p>
-							{#if film.synopsis.source === 'tmdb'}
-								<p class="text-xs text-ink-muted">
-									From
-									<a
-										href="https://www.themoviedb.org"
-										rel="noopener noreferrer"
-										class="inline-flex min-h-11 items-center underline hover:text-ink"
-									>
-										TMDB
-									</a>.
+						{/if}
+
+						{#if film.synopsis}
+							<div class="grid gap-1.5">
+								<p class="max-w-[62ch] text-base leading-relaxed text-ink-soft">
+									{film.synopsis.text}
 								</p>
-							{:else if film.synopsis.source === 'wikipedia' && film.synopsis.url}
-								<p class="text-xs text-ink-muted">
-									From
+								{#if film.synopsis.source === 'tmdb'}
+									<p class="text-xs text-ink-muted">
+										From
+										<a
+											href="https://www.themoviedb.org"
+											rel="noopener noreferrer"
+											class="inline-flex min-h-11 items-center underline hover:text-ink"
+										>
+											TMDB
+										</a>.
+									</p>
+								{:else if film.synopsis.source === 'wikipedia' && film.synopsis.url}
+									<p class="text-xs text-ink-muted">
+										From
+										<a
+											href={film.synopsis.url}
+											rel="noopener noreferrer"
+											class="inline-flex min-h-11 items-center underline hover:text-ink"
+										>
+											Wikipedia
+										</a>
+										({film.synopsis.license ?? 'CC BY-SA 4.0'}).
+									</p>
+								{/if}
+							</div>
+						{:else}
+							<p class="text-sm text-ink-muted">No synopsis is on file for this film yet.</p>
+						{/if}
+
+						{#if film.directors.length || film.cast.length}
+							<dl class="grid gap-1.5 text-sm">
+								{#if film.directors.length}
+									<div class="flex gap-2">
+										<dt class="w-24 shrink-0 text-ink-muted">Directed by</dt>
+										<dd>{film.directors.slice(0, 3).join(', ')}</dd>
+									</div>
+								{/if}
+								{#if film.cast.length}
+									<div class="flex gap-2">
+										<dt class="w-24 shrink-0 text-ink-muted">Cast</dt>
+										<dd>{film.cast.join(', ')}</dd>
+									</div>
+								{/if}
+							</dl>
+						{/if}
+
+						<div class="pt-1">
+							{#if payload.signedIn && payload.state}
+								{#key film.id}
+									<FilmActions filmId={film.id} signedIn initial={payload.state} />
+								{/key}
+							{:else}
+								<p class="text-sm text-ink-muted">
 									<a
-										href={film.synopsis.url}
-										rel="noopener noreferrer"
-										class="inline-flex min-h-11 items-center underline hover:text-ink"
+										href={loginHref(page.url.pathname, page.url.search)}
+										class="inline-flex min-h-11 items-center font-semibold text-ink underline"
 									>
-										Wikipedia
+										Sign in
 									</a>
-									({film.synopsis.license ?? 'CC BY-SA 4.0'}).
+									to add this to your watchlist, favorites or watched list.
 								</p>
 							{/if}
 						</div>
-					{:else}
-						<p class="text-sm text-ink-muted">No synopsis is on file for this film yet.</p>
 					{/if}
-
-					{#if film.directors.length || film.cast.length}
-						<dl class="grid gap-1.5 text-sm">
-							{#if film.directors.length}
-								<div class="flex gap-2">
-									<dt class="w-24 shrink-0 text-ink-muted">Directed by</dt>
-									<dd>{film.directors.slice(0, 3).join(', ')}</dd>
-								</div>
-							{/if}
-							{#if film.cast.length}
-								<div class="flex gap-2">
-									<dt class="w-24 shrink-0 text-ink-muted">Cast</dt>
-									<dd>{film.cast.join(', ')}</dd>
-								</div>
-							{/if}
-						</dl>
-					{/if}
-
-					<div class="flex flex-wrap items-center gap-2 pt-1">
-						{#if !trailer}
-							<Button
-								variant="primary"
-								onclick={loadTrailer}
-								disabled={trailerState === 'loading' || trailerState === 'none'}
-							>
-								<Icon name="play" size={16} filled />
-								{trailerState === 'loading' ? 'Finding trailer…' : 'Watch trailer'}
-							</Button>
-						{/if}
-						<Button href="/film/{film.id}">Full details</Button>
-					</div>
-					<p role="status" class="text-sm text-ink-muted empty:hidden">
-						{#if trailerState === 'none'}No official trailer is on file for this film.{/if}
-						{#if trailerState === 'error'}The trailer could not be loaded. Try again in a moment.{/if}
-					</p>
-
-					<div class="border-t border-line pt-4">
-						{#if payload.signedIn && payload.state}
-							{#key film.id}
-								<FilmActions filmId={film.id} signedIn initial={payload.state} />
-							{/key}
-						{:else}
-							<p class="text-sm text-ink-muted">
-								<a
-									href={loginHref(page.url.pathname, page.url.search)}
-									class="inline-flex min-h-11 items-center font-semibold text-ink underline"
-								>
-									Sign in
-								</a>
-								to add this to your watchlist, favorites or watched list.
-							</p>
-						{/if}
-					</div>
-				{/if}
+				</div>
 			</div>
 		</div>
 	</dialog>

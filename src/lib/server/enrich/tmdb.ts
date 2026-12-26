@@ -17,7 +17,18 @@ export type TmdbListItem = {
 };
 
 /** Catalog detail kept in film_tmdb (owner-accepted licensing risk, docs/PROVIDERS.md). */
+/** One entry of a film's image list. `iso_639_1` is null for artwork without words on it. */
+export type TmdbImage = {
+	file_path: string;
+	iso_639_1: string | null;
+	width?: number;
+	vote_average?: number;
+	vote_count?: number;
+};
+export type TmdbImages = { posters?: TmdbImage[]; backdrops?: TmdbImage[]; logos?: TmdbImage[] };
+
 export type TmdbDetails = {
+	images?: TmdbImages;
 	id: number;
 	imdb_id?: string | null;
 	title?: string;
@@ -132,7 +143,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		let res: Response;
 		try {
 			res = await o.fetch(
-				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations,similar,release_dates,external_ids&language=en-US`,
+				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations,similar,release_dates,external_ids,images&include_image_language=en,null&language=en-US`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
 		} catch (e) {
@@ -151,6 +162,34 @@ export function createTmdb(o: Deps & { token: string }) {
 		return body && body.id === tmdbId
 			? { kind: 'found', movie: body }
 			: { kind: 'error', why: 'unexpected response shape' };
+	}
+	/** Every English or wordless image of one film (the artwork-only pass of a film whose record is already held). */
+	async function images(
+		tmdbId: number
+	): Promise<
+		| { kind: 'found'; images: TmdbImages }
+		| { kind: 'not_found' | 'rate_limited' }
+		| { kind: 'error'; why: string }
+	> {
+		if (!Number.isInteger(tmdbId) || tmdbId <= 0) return { kind: 'error', why: 'invalid tmdb id' };
+		await pace();
+		try {
+			const res = await o.fetch(
+				`https://api.themoviedb.org/3/movie/${tmdbId}/images?include_image_language=en,null`,
+				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
+			);
+			if (res.status === 401 || res.status === 403) throw new TmdbAuthError(`HTTP ${res.status}`);
+			if (res.status === 404) return { kind: 'not_found' };
+			if (res.status === 429) return { kind: 'rate_limited' };
+			if (!res.ok) return { kind: 'error', why: `HTTP ${res.status}` };
+			const body = (await res.json()) as (TmdbImages & { id?: number }) | null;
+			return body?.id === tmdbId
+				? { kind: 'found', images: body }
+				: { kind: 'error', why: 'unexpected response shape' };
+		} catch (e) {
+			if (e instanceof TmdbAuthError) throw e;
+			return { kind: 'error', why: `network: ${(e as Error).name}` };
+		}
 	}
 	/**
 	 * One page of a TMDB list or discover query, e.g. list('trending/movie/week') or list('discover/movie', {...}).
@@ -213,7 +252,7 @@ export function createTmdb(o: Deps & { token: string }) {
 			.filter((k) => k.name?.toLowerCase() === name.toLowerCase())
 			.map((k) => k.id);
 	}
-	return { byImdb, details, list, keywordIds };
+	return { byImdb, details, images, list, keywordIds };
 }
 
 /** FR-C2/C3: /find does not echo an IMDb id, so the query id is no evidence; judge on title and year only. */

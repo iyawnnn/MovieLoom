@@ -11,8 +11,8 @@ export function cspDirectives(): Csp {
 		'style-src': ['self'],
 		// Style attributes (Svelte style: directives, app.html) cannot carry a nonce; scripts stay strict.
 		'style-src-attr': ['unsafe-inline'],
-		// Artwork is same-origin (/art); no provider or storage host is allowed to serve images into a page.
-		'img-src': ['self', 'data:'],
+		// Artwork: our own /art route, and TMDB's image CDN, which TMDB documents for direct use. No other host.
+		'img-src': ['self', 'data:', 'https://image.tmdb.org'],
 		'font-src': ['self'],
 		'connect-src': ['self'],
 		'frame-src': ['https://www.youtube-nocookie.com'],

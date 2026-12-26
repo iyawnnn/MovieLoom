@@ -2,6 +2,8 @@
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import SeoHead from '#lib/components/SeoHead.svelte';
+	import Ambient from '#lib/components/Ambient.svelte';
+	import SearchBox from '#lib/components/SearchBox.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
@@ -39,9 +41,9 @@
 	}
 
 	const chip =
-		'inline-flex min-h-11 items-center gap-1.5 rounded-md px-3.5 text-sm font-bold text-ink no-underline transition-colors duration-(--duration-fast) bg-surface hover:bg-raised aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
+		'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink no-underline transition-colors duration-(--duration-fast) bg-ink/8 hover:bg-ink/15 aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
 	const rowLink =
-		'inline-flex min-h-11 items-center gap-2 rounded-md bg-surface px-3.5 py-2 no-underline hover:bg-raised';
+		'inline-flex min-h-11 items-center gap-2 rounded-full bg-ink/8 px-4 py-2 no-underline hover:bg-ink/15';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic so typed resolve() adds nothing -->
@@ -52,8 +54,11 @@
 	url={page.url.origin + '/search'}
 />
 
+<Ambient src={data.films[0]?.backdropUrl ?? data.films[0]?.posterUrl} />
+
 <div class="page-x py-6 md:py-8">
-	<h1 class="text-2xl font-extrabold [overflow-wrap:anywhere]">
+	<div class="relative z-20 mb-7 max-w-2xl"><SearchBox query={data.q} /></div>
+	<h1 class="text-3xl [overflow-wrap:anywhere]">
 		{data.q ? `Results for “${data.q}”` : 'Search'}
 	</h1>
 
@@ -88,7 +93,7 @@
 		{:else}
 			{#if data.franchises.length || data.series.length}
 				<section aria-labelledby="search-collections" class="mb-6">
-					<h2 id="search-collections" class="mb-2 text-xl font-extrabold">Franchises and series</h2>
+					<h2 id="search-collections" class="mb-2 text-xl">Franchises and series</h2>
 					<ul class="flex flex-wrap gap-2">
 						{#each data.franchises as f (f.slug)}
 							<li>
@@ -114,7 +119,7 @@
 			{/if}
 			{#if data.people.length}
 				<section aria-labelledby="search-people" class="mb-6">
-					<h2 id="search-people" class="mb-2 text-xl font-extrabold">People</h2>
+					<h2 id="search-people" class="mb-2 text-xl">People</h2>
 					<ul class="flex flex-wrap gap-2">
 						{#each data.people as person (person.id)}
 							<li>
@@ -132,7 +137,7 @@
 			{/if}
 
 			<section aria-labelledby="search-films" data-sveltekit-reset="false">
-				<h2 id="search-films" class="text-xl font-extrabold">Films</h2>
+				<h2 id="search-films" class="text-xl">Films</h2>
 				{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
 					<div class="mt-3 grid gap-2">
 						{#if data.facets.decades.length > 0}
@@ -166,12 +171,12 @@
 						{/if}
 						<p class="mt-1 text-xs font-bold text-ink-muted" aria-hidden="true">Sort by</p>
 						<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-							<nav aria-label="Sort" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
+							<nav aria-label="Sort" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
 								{#each ['relevance', 'newest', 'oldest'] as const as s (s)}
 									<a
 										href={link({ sort: s === 'relevance' ? null : s })}
 										aria-current={data.sort === s ? 'true' : undefined}
-										class="inline-flex min-h-11 items-center rounded-md px-3.5 text-sm font-bold text-ink-soft no-underline hover:bg-ink/10 aria-[current=true]:bg-ink aria-[current=true]:text-canvas"
+										class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft no-underline hover:bg-ink/10 aria-[current=true]:bg-ink aria-[current=true]:text-canvas"
 									>
 										{SORT_LABEL[s]}
 									</a>
@@ -194,11 +199,9 @@
 						{data.films.length}
 						{data.films.length === 1 ? 'film' : 'films'}{data.page > 1 ? `, page ${data.page}` : ''}
 					</p>
-					<ul
-						class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
-					>
+					<ul class="card-grid">
 						{#each data.films as film, i (film.id)}
-							<li><FilmCard {film} priority={i < 4} defer={i >= 8} /></li>
+							<li><FilmCard {film} variant="landscape" priority={i < 4} defer={i >= 8} /></li>
 						{/each}
 					</ul>
 				{:else}

@@ -60,17 +60,18 @@ const TRAILER_MAX_AGE_DAYS = 30;
 const RELATED_LIMIT = 12;
 
 /** The newest validated official or filmmaker trailer (at most 30 days old), as a one-row query. */
+/** A trailer we may play: from a verified channel and checked recently enough. */
+export const freshTrailer = () =>
+	and(
+		inArray(trailers.status, ['official', 'filmmaker']),
+		sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
+	);
+
 export const trailerQuery = (db: Db, id: string) =>
 	db
 		.select({ videoId: trailers.videoId, status: trailers.status })
 		.from(trailers)
-		.where(
-			and(
-				eq(trailers.filmId, id),
-				inArray(trailers.status, ['official', 'filmmaker']),
-				sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
-			)
-		)
+		.where(and(eq(trailers.filmId, id), freshTrailer()))
 		.orderBy(desc(trailers.validatedAt), asc(trailers.videoId))
 		.limit(1);
 

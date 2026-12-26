@@ -70,9 +70,9 @@
 		'ok'
 	];
 	const scale = [
-		['text-display', 'Hero title, up to 3.25rem', 'text-display font-extrabold'],
-		['text-2xl', 'Page title, 1.5 to 1.75rem', 'text-2xl font-extrabold'],
-		['text-xl', 'Section and shelf title, 1.125rem', 'text-xl font-extrabold'],
+		['text-display', 'Hero title, up to 3.25rem', 'text-display'],
+		['text-2xl', 'Page title, 1.5 to 1.75rem', 'text-2xl'],
+		['text-xl', 'Section and shelf title, 1.125rem', 'text-xl'],
 		['text-base', 'Body, 15px. A fine line reads well at about sixty characters.', 'text-base'],
 		['text-sm', 'Controls and secondary text, 13px', 'text-sm font-bold'],
 		['text-xs', 'Meta lines and captions, 12px', 'text-xs text-ink-muted']
@@ -86,7 +86,7 @@
 
 <div class="page-x grid gap-10 py-8">
 	<header>
-		<h1 class="text-2xl font-extrabold">Style guide</h1>
+		<h1 class="text-2xl">Style guide</h1>
 		<p class="mt-1 max-w-prose text-sm text-ink-muted">
 			Every shared component, rendered with synthetic data. Rules and reasons live in DESIGN.md.
 			Film cards open the quick view (<code>openQuickView(id, {'{ reason }'})</code> from
@@ -95,7 +95,7 @@
 	</header>
 
 	<section aria-labelledby="sg-colour" class="grid gap-3">
-		<h2 id="sg-colour" class="text-xl font-extrabold">Colour</h2>
+		<h2 id="sg-colour" class="text-xl">Colour</h2>
 		<ul class="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-7">
 			{#each swatches as s (s)}
 				<li class="grid gap-1 text-xs">
@@ -113,9 +113,7 @@
 	</section>
 
 	<section aria-labelledby="sg-type" class="grid gap-2">
-		<h2 id="sg-type" class="text-xl font-extrabold">
-			Type: Manrope, weights 400 / 500 / 700 / 800
-		</h2>
+		<h2 id="sg-type" class="text-xl">Type: Manrope, weights 400 / 500 / 700 / 800</h2>
 		{#each scale as [token, sample, cls] (token)}
 			<p class="flex flex-wrap items-baseline gap-x-4">
 				<code class="w-24 shrink-0 text-xs text-ink-muted">{token}</code>
@@ -125,7 +123,7 @@
 	</section>
 
 	<section aria-labelledby="sg-buttons" class="grid gap-3">
-		<h2 id="sg-buttons" class="text-xl font-extrabold">Buttons</h2>
+		<h2 id="sg-buttons" class="text-xl">Buttons</h2>
 		<p class="max-w-prose text-xs text-ink-muted">
 			One primary per view. 44px minimum height. Icon-only buttons need a label.
 		</p>
@@ -143,7 +141,7 @@
 	</section>
 
 	<section aria-labelledby="sg-badges" class="grid gap-3">
-		<h2 id="sg-badges" class="text-xl font-extrabold">Badges</h2>
+		<h2 id="sg-badges" class="text-xl">Badges</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			<Badge kind="tier" tier="A" />
 			<Badge kind="tier" tier="B" />
@@ -153,7 +151,7 @@
 	</section>
 
 	<section aria-labelledby="sg-rating" class="grid gap-3">
-		<h2 id="sg-rating" class="text-xl font-extrabold">Rating and actions</h2>
+		<h2 id="sg-rating" class="text-xl">Rating and actions</h2>
 		<Rating value={rating} onchange={(v: number) => (rating = v)} />
 		<Rating value={null} />
 		<WatchActions
@@ -167,7 +165,7 @@
 	</section>
 
 	<section aria-labelledby="sg-posters" class="grid gap-3">
-		<h2 id="sg-posters" class="text-xl font-extrabold">Poster, landscape card, poster card</h2>
+		<h2 id="sg-posters" class="text-xl">Poster, landscape card, poster card</h2>
 		<p class="max-w-prose text-xs text-ink-muted">
 			Poster is 2:3 (kind poster) or 16:9 (kind backdrop). A missing image becomes the title on a
 			dark panel. FilmCard variant landscape uses the backdrop, poster uses the poster.
@@ -182,7 +180,7 @@
 	</section>
 
 	<section aria-labelledby="sg-states" class="grid gap-3">
-		<h2 id="sg-states" class="text-xl font-extrabold">States</h2>
+		<h2 id="sg-states" class="text-xl">States</h2>
 		<div class="grid max-w-3xl grid-cols-3 gap-3" aria-busy="true">
 			<Skeleton shape="poster" />
 			<Skeleton shape="landscape" />
@@ -199,5 +197,5 @@
 	</section>
 </div>
 
-<Shelf {shelf} priorityFirst />
+<Shelf {shelf} />
 <Shelf shelf={{ ...shelf, id: 'sample-posters', title: 'Poster row' }} variant="poster" />

@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
 	import type { CompanionReply, CompanionWhy, HistoryTurn } from '../../routes/api/companion/types';
+	import Ambient from './Ambient.svelte';
 	import Button from './Button.svelte';
 	import Skeleton from './Skeleton.svelte';
 	import CompanionPicks from './CompanionPicks.svelte';
@@ -56,6 +57,9 @@
 	let input = $state<HTMLTextAreaElement>();
 	let errorBox = $state<HTMLDivElement>();
 	let logBox = $state<HTMLDivElement>();
+
+	// The page takes its light from the first film of the latest answer.
+	const lit = $derived(turns.findLast((t) => t.reply?.picks.length)?.reply?.picks[0].film);
 
 	const JSON_HEADERS = { 'content-type': 'application/json' };
 
@@ -156,7 +160,9 @@
 	}
 </script>
 
-<div class="mx-auto grid w-full max-w-3xl min-w-0 content-start gap-6">
+<Ambient src={lit?.backdropUrl ?? lit?.posterUrl} />
+
+<div class="grid w-full min-w-0 content-start gap-7">
 	{#if !turns.length}
 		<section aria-label="Suggestions" class="grid gap-3">
 			<p class="text-sm text-ink-muted">Try one of these, or write your own below.</p>
@@ -166,7 +172,7 @@
 						<button
 							type="button"
 							onclick={() => send(s)}
-							class="min-h-11 rounded-lg border border-line bg-surface px-4 py-3 text-left text-[0.95rem] text-ink transition-colors duration-(--duration-fast) hover:border-line-strong hover:bg-raised"
+							class="min-h-11 rounded-lg bg-ink/7 px-4 py-3.5 text-left text-base text-ink transition-colors duration-(--duration-fast) hover:bg-ink/13"
 						>
 							{s}
 						</button>
@@ -193,21 +199,18 @@
 			{#if t.role === 'user'}
 				<div class="justify-self-end">
 					<p
-						class="max-w-[34rem] rounded-2xl rounded-br-sm bg-accent-deep px-4 py-2.5 [overflow-wrap:anywhere] text-accent-ink"
+						class="max-w-[34rem] rounded-[1.25rem] bg-ink/14 px-4 py-2.5 [overflow-wrap:anywhere] text-ink"
 					>
 						<span class="sr-only">You: </span>{t.text}
 					</p>
 				</div>
 			{:else if t.reply}
-				<div class="max-w-[44rem] scroll-mt-32 md:scroll-mt-20">
+				<div class="scroll-mt-20">
 					<p class="leading-relaxed [overflow-wrap:anywhere]">
 						<span class="sr-only">MovieLoom: </span>{t.text}
 					</p>
 					{#if t.reply.mode !== 'ai' && t.reply.why && NOTES[t.reply.why]}
-						<p
-							class="mt-2 flex gap-2 border-l-2 border-line-strong pl-3 text-sm text-ink-muted"
-							data-testid="fallback-note"
-						>
+						<p class="mt-2 flex gap-2 text-sm text-ink-muted" data-testid="fallback-note">
 							<span class="mt-0.5 shrink-0"><Icon name="alert" size={16} /></span>
 							{NOTES[t.reply.why]}
 						</p>
@@ -263,7 +266,7 @@
 
 	<!-- Docked: stays in reach while the replies scroll, above the phone nav bar. -->
 	<form
-		class="composer sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-4 grid gap-2 border-t border-line bg-canvas/95 px-4 pt-3 pb-3 backdrop-blur-sm lg:bottom-0"
+		class="composer sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 grid gap-1 pb-2 lg:bottom-0"
 		onsubmit={(e) => {
 			e.preventDefault();
 			void send(text);
@@ -271,7 +274,7 @@
 	>
 		<label for="ask-input" class="sr-only">Ask for a movie</label>
 		<div
-			class="flex items-end gap-2 rounded-xl border border-line-strong bg-surface p-2 focus-within:border-ink"
+			class="flex items-end gap-2 rounded-[1.75rem] bg-raised p-2 pl-3 shadow-pop focus-within:ring-2 focus-within:ring-ink/60"
 		>
 			<textarea
 				id="ask-input"

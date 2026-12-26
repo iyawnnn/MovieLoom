@@ -92,7 +92,7 @@
 					onclick={(ev) => quickViewClick(ev, e.film!.id)}
 					class="block rounded-md no-underline transition-transform duration-(--duration-base) motion-safe:hover:-translate-y-0.5"
 				>
-					<Poster film={e.film} defer={i >= 8} sizes="(min-width: 1280px) 10rem, 30vw" />
+					<Poster film={e.film} defer={i >= 8} sizes="(min-width: 1024px) 15vw, 30vw" />
 				</a>
 			{:else}
 				<div
@@ -113,7 +113,7 @@
 			{/if}
 			{#if e.watched}
 				<span
-					class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-sm bg-accent-deep text-accent-ink"
+					class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-ink text-canvas"
 				>
 					<Icon name="check" size={14} /><span class="sr-only">Watched</span>
 				</span>
@@ -161,7 +161,7 @@
 
 {#snippet list(rs: typeof rows)}
 	<ol
-		class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
+		class="grid grid-cols-2 gap-x-3.5 gap-y-6 min-[26rem]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8"
 	>
 		{#each rs as r (r.e.position)}
 			{@render entry(r)}
@@ -172,13 +172,13 @@
 {#if hasGroups && sections.length > 1}
 	<nav
 		aria-label="Jump to a phase"
-		class="sticky top-(--header-h) z-30 -mx-(--page-gutter) mb-4 flex gap-1 overflow-x-auto bg-canvas/95 px-(--page-gutter) py-1.5 backdrop-blur-md"
+		class="sticky top-(--header-h) z-30 -mx-(--page-gutter) mb-4 flex gap-1 overflow-x-auto bg-canvas/80 px-(--page-gutter) py-1.5 backdrop-blur-xl"
 	>
 		{#each sections as s (s.id)}
 			<a
 				href="#{s.id}"
 				onclick={() => jump(s.id)}
-				class="inline-flex min-h-11 shrink-0 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline hover:bg-ink/10"
+				class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline hover:bg-ink/10"
 			>
 				{s.title}
 			</a>
@@ -190,10 +190,10 @@
 				id={s.id}
 				open={isOpen(s, k)}
 				ontoggle={(ev) => (toggled[s.id] = ev.currentTarget.open)}
-				class="scroll-mt-[calc(var(--header-h)+3.5rem)] rounded-lg bg-surface/60"
+				class="scroll-mt-[calc(var(--header-h)+3.5rem)] rounded-lg bg-ink/5"
 			>
 				<summary
-					class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-lg font-extrabold"
+					class="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-lg px-4 text-lg"
 				>
 					<span>{s.title}</span>
 					<span class="text-sm font-semibold text-ink-muted">{s.rows.length}</span>

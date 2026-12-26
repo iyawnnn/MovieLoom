@@ -19,9 +19,11 @@ export interface FilmSummary {
 	genres: string[];
 	tier: Tier;
 	mature: boolean;
-	/** Same-origin /art path, or null when the film has no stored image (the UI shows a placeholder). */
+	/** A TMDB CDN URL or a same-origin /art path, or null when the film has no stored image. Size it with src/lib/art.ts. */
 	posterUrl: string | null;
 	backdropUrl: string | null;
+	/** A 16:9 still that carries the English title, for shelf cards; the backdrop is used when there is none. */
+	cardUrl?: string | null;
 	/** Audience rating with its source and vote count; null when the provider has none. */
 	rating?: FilmRating | null;
 	/** US age rating (G, PG, PG-13, R ...) when TMDB has one. */
@@ -31,8 +33,10 @@ export interface FilmSummary {
 /** A film featured in the home hero, with the text the hero shows. */
 export interface HeroFilm extends FilmSummary {
 	overview: string | null;
-	cast: string[];
-	castTotal: number;
+	/** English title artwork (transparent PNG); the title is set in type when there is none. */
+	logoUrl: string | null;
+	/** A verified trailer is on file. */
+	hasTrailer: boolean;
 }
 
 export interface Shelf {

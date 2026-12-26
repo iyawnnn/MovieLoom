@@ -27,7 +27,7 @@ const slug = (s: string) =>
 		.replace(/^-|-$/g, '');
 
 /** First page of shelves the home page renders itself; the rest load as the visitor scrolls. */
-export const HOME_FIRST_PAGE = 5;
+export const HOME_FIRST_PAGE = 4;
 /** Shelves per progressive-load request (the endpoint enforces it). */
 export const SHELF_PAGE_MAX = 4;
 
@@ -183,8 +183,8 @@ export async function getHomeShelvesPage(
 }
 
 /**
- * The ids of the home page's discovery rows, in order: the core rows (new, trending, top rated, coming soon) always, then a few
- * of the others. Viewers with a taste profile get the rows closest to it first; everyone else gets a daily rotation, so no visit
+ * The ids of the home page's discovery rows, in order: trending, new and top rated open the page, a few of the other rows follow
+ * and Coming Soon closes it. Viewers with a taste profile get the rows closest to it first; everyone else gets a daily rotation, so no visit
  * shows every row and two days differ.
  */
 export function homeOrder(profile: Profile | null, day: string): string[] {
@@ -196,7 +196,7 @@ export function homeOrder(profile: Profile | null, day: string): string[] {
 		day,
 		SECONDARY_SHOWN
 	);
-	return [...CORE_IDS, ...chosen];
+	return [...CORE_IDS.slice(0, -1), ...chosen, ...CORE_IDS.slice(-1)];
 }
 
 /** Home discovery rows by id, `from` to `to` of `order` (ids that are not categories are ignored). */

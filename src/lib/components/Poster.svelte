@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { FilmSummary } from '../types';
+	import { artFallback, artSrcset } from '../art.ts';
+	import { onImageError } from '../ui/attach.ts';
 	import Icon from '../ui/Icon.svelte';
 
-	// Posters are 2:3, backdrops ("landscape" cards) 16:9. width/height are the intrinsic size of the largest cached thumb, they reserve space (no layout shift).
+	// Posters are 2:3, backdrops ("landscape" cards) 16:9. width/height are intrinsic sizes: they reserve space (no layout shift).
 	let {
 		film,
 		priority = false,
@@ -10,14 +12,13 @@
 		kind = 'poster',
 		decorative = false,
 		sizes = kind === 'backdrop'
-			? '(min-width: 1024px) 18rem, 62vw'
+			? '(min-width: 1024px) 22vw, (min-width: 640px) 38vw, 70vw'
 			: '(min-width: 1024px) 14rem, 40vw',
-		srcset,
-		lqip,
 		class: extra = ''
 	}: {
-		film: Pick<FilmSummary, 'title' | 'year' | 'posterUrl'> & { backdropUrl?: string | null };
-		/** poster (2:3, default) or backdrop (16:9, a landscape card). A missing image becomes the title on a dark panel. */
+		film: Pick<FilmSummary, 'title' | 'year' | 'posterUrl'> &
+			Partial<Pick<FilmSummary, 'id' | 'backdropUrl' | 'cardUrl'>>;
+		/** poster (2:3, default) or backdrop (16:9). A film without a still shows its whole poster on a blurred copy of itself. */
 		kind?: 'poster' | 'backdrop';
 		/** The caption beside it already names the film: empty alt text, placeholder hidden from assistive tech. */
 		decorative?: boolean;
@@ -26,22 +27,33 @@
 		/** Request the image only once the poster is within 300px of the viewport (sideways shelves, where native lazy loading fetches far too many). */
 		defer?: boolean;
 		sizes?: string;
-		srcset?: string;
-		/** Optional tiny data URI shown blurred until the real image arrives (blur-up). */
-		lqip?: string;
 		class?: string;
 	} = $props();
 
-	const src = $derived(kind === 'backdrop' ? film.backdropUrl : film.posterUrl);
-	const dims = $derived(kind === 'backdrop' ? { w: 640, h: 360 } : { w: 342, h: 513 });
+	const main = $derived(kind === 'backdrop' ? film.cardUrl || film.backdropUrl : film.posterUrl);
+	const dims = $derived(kind === 'backdrop' ? { w: 780, h: 439 } : { w: 500, h: 750 });
 	const label = $derived(film.year ? `${film.title} (${film.year})` : film.title);
-	let loaded = $state(false);
-	// A poster that fails (host down, blocked, deleted) falls back to the typographic placeholder, never a broken icon.
+	const alt = $derived(decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`);
+
+	// What to load, in turn, and how long to wait before each: the image itself, then our own copy of it (/art). That route
+	// answers 503 "try again shortly" when many images are cold at once, so it is asked again a few seconds apart.
+	const tries = $derived.by(() => {
+		if (!main) return [];
+		const own = artFallback(main, film.id, kind);
+		return own
+			? [
+					{ url: main, wait: 0 },
+					{ url: own, wait: 0 },
+					{ url: own, wait: 5000 }
+				]
+			: [0, 4000, 12000].map((wait) => ({ url: main, wait }));
+	});
+	let step = $state(0);
+	// Shown while waiting for a retry and after the last one: never a broken-image icon.
 	let failed = $state(false);
-	// The image proxy answers 503 "try again shortly" when many images are cold at once (a first visit to a busy page), and the
-	// answer is not cached; ask again twice, a few seconds apart, while the placeholder shows.
-	let attempt = $state(0);
-	const RETRY_MS = [4000, 12000];
+	const src = $derived(failed ? undefined : tries[step]?.url);
+	let posterFailed = $state(false);
+
 	let img = $state<HTMLImageElement>();
 	let frame = $state<HTMLDivElement>();
 	// Only the initial value matters: a card is deferred or not for its whole life.
@@ -61,30 +73,23 @@
 		io.observe(frame);
 		return () => io.disconnect();
 	});
-	// An inline onload attribute would be blocked by the CSP (no script-src-attr), so listen from script instead.
+	// An inline onerror attribute would be blocked by the CSP (no script-src-attr), so listen from script instead.
 	$effect(() => {
-		if (!img) return;
-		if (img.complete) {
-			// Already settled before hydration: the load/error event has passed.
-			if (img.naturalWidth > 0) loaded = true;
-			else failed = true;
-		}
-		const done = () => (loaded = true);
+		const el = img;
+		if (!el) return;
 		const broke = () => {
-			failed = true; // the placeholder shows at once; a retry may replace it
-			const wait = RETRY_MS[attempt];
-			if (wait !== undefined)
-				setTimeout(() => {
-					attempt += 1; // a new attempt re-creates the <img>
-					failed = false;
-				}, wait);
+			const next = tries[step + 1];
+			failed = true;
+			if (!next) return;
+			setTimeout(() => {
+				step += 1;
+				failed = false;
+			}, next.wait);
 		};
-		img.addEventListener('load', done);
-		img.addEventListener('error', broke);
-		return () => {
-			img?.removeEventListener('load', done);
-			img?.removeEventListener('error', broke);
-		};
+		// Already failed before hydration: the event has passed.
+		if (el.complete && el.naturalWidth === 0) broke();
+		else el.addEventListener('error', broke);
+		return () => el.removeEventListener('error', broke);
 	});
 </script>
 
@@ -93,53 +98,71 @@
 	class="@container relative w-full overflow-hidden rounded-md bg-raised {kind === 'backdrop'
 		? 'aspect-video'
 		: 'aspect-[2/3]'} {extra}"
-	style:background-image={lqip && !loaded ? `url("${lqip}")` : undefined}
-	style:background-size="cover"
 >
-	{#if src && !near}
-		<!-- Waiting to scroll into range: an empty frame the size of the poster, so nothing shifts when it loads. -->
+	{#if main && !near}
+		<!-- Waiting to scroll into range: an empty frame the size of the image, so nothing shifts when it loads. -->
 		<div class="size-full"></div>
 		<!-- Without JavaScript nothing would ever scroll it into range. -->
 		<noscript>
 			<img
-				{src}
-				alt={decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`}
+				src={main}
+				{alt}
 				width={dims.w}
 				height={dims.h}
 				loading="lazy"
+				referrerpolicy="no-referrer"
 				class="absolute inset-0 size-full object-cover"
 			/>
 		</noscript>
-	{:else if src && !failed}
-		{#key attempt}
+	{:else if src}
+		{#key step}
 			<img
 				bind:this={img}
-				{src}
-				{srcset}
+				srcset={artSrcset(src, kind)}
 				{sizes}
-				alt={decorative ? '' : `${label} ${kind === 'backdrop' ? 'still' : 'poster'}`}
+				{src}
+				{alt}
 				width={dims.w}
 				height={dims.h}
 				loading={priority ? undefined : 'lazy'}
 				fetchpriority={priority ? 'high' : undefined}
 				decoding="async"
-				class="size-full object-cover transition-opacity duration-(--duration-base) {loaded || !lqip
-					? 'opacity-100'
-					: 'opacity-0'}"
+				referrerpolicy="no-referrer"
+				class="size-full object-cover"
 			/>
 		{/key}
+	{:else if kind === 'backdrop' && film.posterUrl && !posterFailed}
+		<!-- No still: the whole poster, never stretched, over a blurred copy of itself. -->
+		<img
+			src={film.posterUrl}
+			alt=""
+			width="500"
+			height="750"
+			loading="lazy"
+			decoding="async"
+			referrerpolicy="no-referrer"
+			class="absolute inset-0 size-full scale-125 object-cover opacity-60 blur-xl"
+		/>
+		<img
+			src={film.posterUrl}
+			{alt}
+			width="500"
+			height="750"
+			loading="lazy"
+			decoding="async"
+			referrerpolicy="no-referrer"
+			{@attach onImageError(() => (posterFailed = true))}
+			class="absolute inset-0 size-full object-contain"
+		/>
 	{:else}
-		<!-- Generated placeholder: a dark panel with the film mark, the title is the poster. -->
+		<!-- No artwork at all: a dark panel where the title is the poster. -->
 		<div
 			role={decorative ? undefined : 'img'}
 			aria-hidden={decorative ? 'true' : undefined}
 			aria-label={decorative
 				? undefined
 				: `${label}, no ${kind === 'backdrop' ? 'image' : 'poster'} available`}
-			class="placeholder grid size-full content-between p-3 text-left @max-[8rem]:p-1.5 {kind ===
-			'backdrop'
-				? 'content-center'
-				: ''}"
+			class="placeholder grid size-full content-between p-3 text-left @max-[8rem]:p-1.5"
 		>
 			<span class="text-ink-muted/60 @max-[8rem]:hidden"><Icon name="film" size={22} /></span>
 			<span
@@ -147,7 +170,7 @@
 			>
 				{film.title}
 				{#if film.year}<span
-						class="mt-1 block font-sans text-xs font-normal text-ink-muted @max-[8rem]:hidden"
+						class="mt-1 block text-xs font-normal text-ink-muted @max-[8rem]:hidden"
 					>
 						{film.year}
 					</span>{/if}
@@ -159,7 +182,6 @@
 <style>
 	.placeholder {
 		background:
-			linear-gradient(160deg, rgb(255 255 255 / 0.05), transparent 45%),
-			linear-gradient(to bottom, #17171a, #111114);
+			linear-gradient(160deg, rgb(255 255 255 / 0.06), transparent 45%), var(--color-raised);
 	}
 </style>

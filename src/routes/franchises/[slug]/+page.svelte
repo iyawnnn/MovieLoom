@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import Ambient from '#lib/components/Ambient.svelte';
 	import ArtBackdrop from '#lib/components/ArtBackdrop.svelte';
 	import FranchiseTimeline from '#lib/components/FranchiseTimeline.svelte';
 	import Poster from '#lib/components/Poster.svelte';
@@ -55,7 +56,7 @@
 		return q ? `?${q}` : page.url.pathname;
 	};
 	const seg =
-		'inline-flex min-h-11 items-center rounded-md px-3.5 text-sm font-bold text-ink-soft no-underline hover:bg-ink/10 aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
+		'inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft no-underline hover:bg-ink/10 aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; links are same-page query changes -->
@@ -65,51 +66,52 @@
 	url={page.url.origin + '/franchises/' + encodeURIComponent(f.slug)}
 />
 
-<header class="relative isolate overflow-hidden">
-	<ArtBackdrop src={banner} seed={f.slug} />
-	<div class="banner-scrim absolute inset-0 -z-10"></div>
-	<div class="page-x grid min-h-64 content-end gap-2.5 pt-6 pb-6 md:min-h-80 md:pb-8">
-		<a
-			href="/franchises"
-			class="inline-flex min-h-11 w-fit items-center text-sm text-ink/80 no-underline hover:text-ink"
+<Ambient src={banner} />
+
+<header class="page-x pt-1">
+	<div class="hero-frame">
+		<ArtBackdrop src={banner} seed={f.slug} sizes="(min-width: 640px) 92vw, 180vw" class="-z-20!" />
+		<div class="hero-scrim absolute inset-0 -z-10"></div>
+		<div
+			class="grid min-h-80 content-end gap-2.5 px-5 pt-6 pb-6 sm:px-[3.4%] md:min-h-[clamp(24rem,32vw,36rem)] md:pb-9"
 		>
-			‹ All franchises
-		</a>
-		<p class="text-xs font-bold text-accent-strong">
-			{f.kind === 'universe' ? 'Universe' : 'Franchise'}
-		</p>
-		<h1
-			class="text-[clamp(1.75rem,1.2rem+2.4vw,2.75rem)] leading-tight font-extrabold tracking-tight [overflow-wrap:anywhere]"
-		>
-			{f.name}
-		</h1>
-		<p class="max-w-[62ch] text-base text-ink-soft/90">{f.description}</p>
-		<p class="flex flex-wrap gap-x-5 text-sm font-semibold text-ink">
-			<span>
-				{filmCount}
-				{filmCount === 1 ? 'film' : 'films'}{#if f.entries.length > filmCount}, {f.entries.length -
-						filmCount} more entries{/if}
-			</span>
-			{#if span}<span>{span}</span>{/if}
-		</p>
-		{#if f.related.length}
-			<p class="flex flex-wrap items-center gap-x-4 text-sm text-ink/80">
-				Related:
-				{#each f.related as r (r.slug)}<a
-						href="/franchises/{r.slug}"
-						class="inline-flex min-h-11 items-center text-ink underline"
-					>
-						{r.name}
-					</a>{/each}
+			<a
+				href="/franchises"
+				class="inline-flex min-h-11 w-fit items-center text-sm text-ink/80 no-underline hover:text-ink"
+			>
+				‹ All franchises
+			</a>
+			<h1 class="text-display leading-[1.02] [overflow-wrap:anywhere]">
+				{f.name}
+			</h1>
+			<p class="max-w-[62ch] text-base text-ink-soft/90">{f.description}</p>
+			<p class="flex flex-wrap gap-x-5 text-sm font-semibold text-ink">
+				<span>
+					{filmCount}
+					{filmCount === 1 ? 'film' : 'films'}{#if f.entries.length > filmCount}, {f.entries
+							.length - filmCount} more entries{/if}
+				</span>
+				{#if span}<span>{span}</span>{/if}
 			</p>
-		{/if}
+			{#if f.related.length}
+				<p class="flex flex-wrap items-center gap-x-4 text-sm text-ink/80">
+					Related:
+					{#each f.related as r (r.slug)}<a
+							href="/franchises/{r.slug}"
+							class="inline-flex min-h-11 items-center text-ink underline"
+						>
+							{r.name}
+						</a>{/each}
+				</p>
+			{/if}
+		</div>
 	</div>
 </header>
 
 <div class="page-x grid gap-6 py-6 md:py-8">
 	<section aria-label="Viewing options" class="grid gap-4" data-sveltekit-reset="false">
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-			<nav aria-label="Viewing order" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
+			<nav aria-label="Viewing order" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
 				<a
 					href={link({ order: null })}
 					aria-current={order === 'release' ? 'true' : undefined}
@@ -127,7 +129,7 @@
 					</a>
 				{/if}
 			</nav>
-			<nav aria-label="What to show" class="flex w-fit gap-0.5 rounded-lg bg-surface p-0.5">
+			<nav aria-label="What to show" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
 				<a href={link({ movies: null })} aria-current={moviesOnly ? undefined : 'true'} class={seg}>
 					Complete timeline
 				</a>
@@ -152,7 +154,7 @@
 					{/each}
 				</nav>
 				{#if current}
-					<p class="rounded-md bg-surface px-3 py-2 text-sm text-ink-soft">
+					<p class="rounded-md bg-ink/6 px-3.5 py-2.5 text-sm text-ink-soft">
 						{current.explanation}
 						{#if !current.canon}Not part of the main canon.{/if}
 					</p>
@@ -163,7 +165,7 @@
 
 	{#if f.personal && done}
 		<section
-			class="grid gap-4 rounded-lg bg-surface p-4 sm:grid-cols-[1fr_auto] sm:items-center"
+			class="grid gap-4 rounded-lg bg-ink/6 p-5 sm:grid-cols-[1fr_auto] sm:items-center"
 			data-testid="progress"
 			aria-label="Your progress"
 		>
@@ -175,7 +177,7 @@
 					aria-valuemin="0"
 					aria-valuemax={done.total}
 					aria-valuenow={done.watched}
-					class="h-2 max-w-md overflow-hidden rounded-full bg-raised"
+					class="h-1.5 max-w-md overflow-hidden rounded-full bg-ink/12"
 				>
 					<div
 						class="h-full rounded-full bg-accent"
@@ -227,7 +229,7 @@
 			/>
 		{/if}
 		{#if view.unplaced.length}
-			<h2 class="mt-10 text-xl font-extrabold">No sourced story place</h2>
+			<h2 class="mt-10 text-xl">No sourced story place</h2>
 			<p class="mb-4 text-sm text-ink-muted">
 				Listed after the numbered entries, without a number.
 			</p>
@@ -241,9 +243,7 @@
 	</div>
 
 	<details class="max-w-3xl pt-2">
-		<summary class="flex min-h-11 items-center text-lg font-extrabold">
-			How these orders are built
-		</summary>
+		<summary class="flex min-h-11 items-center text-lg"> How these orders are built </summary>
 		<div class="grid gap-5 pb-4 text-sm text-ink-muted">
 			{#if f.orderNote}<p class="max-w-prose">{f.orderNote}</p>{/if}
 			{#if f.verifiedOn}<p>Last verified {f.verifiedOn}.</p>{/if}
@@ -279,11 +279,3 @@
 		</div>
 	</details>
 </div>
-
-<style>
-	.banner-scrim {
-		background:
-			linear-gradient(to top, #000 4%, rgb(0 0 0 / 0.6) 50%, rgb(0 0 0 / 0.3)),
-			linear-gradient(to right, rgb(0 0 0 / 0.7), transparent 70%);
-	}
-</style>

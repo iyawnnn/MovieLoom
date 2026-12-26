@@ -26,11 +26,11 @@ it('TMDB artwork wins while enabled and disappears (back to Trakt, or none) when
 		(await filmsByIds(db, ['Q1', 'Q2'])).map((f) => [f.id, f.posterUrl]).sort();
 
 	configureProviders({ tmdb: true });
-	expect(await lookup('Q1', 'poster')).toBe(TMDB);
+	expect(await lookup('Q1', 'poster')).toBe(TRAKT); // /art is the second source when TMDB's CDN does not answer
 	expect(await lookup('Q2', 'poster')).toBe(TMDB);
 	expect(await posters()).toEqual([
-		['Q1', '/art/Q1/poster'],
-		['Q2', '/art/Q2/poster']
+		['Q1', TMDB],
+		['Q2', TMDB]
 	]);
 
 	configureProviders({ tmdb: false });

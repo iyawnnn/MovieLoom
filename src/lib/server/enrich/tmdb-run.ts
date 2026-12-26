@@ -1,12 +1,18 @@
 // Attach TMDB records to films that already carry an IMDb id: tmdb_id, the film_tmdb row (text, genres, keywords, credits,
-// recommendation ids) and artwork REFERENCES (image.tmdb.org URLs in Postgres; /art fetches on demand, docs/ARTWORK.md).
+// recommendation ids) and artwork REFERENCES (image.tmdb.org URLs in Postgres, docs/ARTWORK.md).
 // Identity never changes: films.id stays the Wikidata id. TMDB's own `imdb_id` must equal ours or the film goes to review.
 // Terms: stored TMDB data is refreshed or deleted within 150 days (TMDB_MAX_CACHE_DAYS); see docs/PROVIDERS.md.
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { parseArtSource } from '../art/source';
-import { TmdbAuthError, type TmdbDetails, type TmdbLookup } from './tmdb';
+import {
+	TmdbAuthError,
+	type TmdbDetails,
+	type TmdbImage,
+	type TmdbImages,
+	type TmdbLookup
+} from './tmdb';
 
 /** `tmdbId` set means the TMDB id is already known (a refresh): the IMDb lookup is skipped. */
 export type Target = { id: string; imdb: string; tmdbId?: number };
@@ -231,31 +237,80 @@ export async function saveTmdbRecord(
 		await db.update(s.films).set({ tier: 'C', mature: false }).where(eq(s.films.id, t.id));
 		return { adult: true, posters: 0, backdrops: 0 };
 	}
-	const out = { adult: false, posters: 0, backdrops: 0 };
-	for (const [kind, path, size] of [
-		['poster', d.poster_path, 'w500'],
-		['backdrop', d.backdrop_path, 'w780']
-	] as const) {
-		const source = path ? parseArtSource(`${IMG}/${size}${path}`) : null;
-		if (!source) continue;
+	return { adult: false, ...(await saveTmdbImages(db, now, t.id, pickArtwork(d.images, d))) };
+}
+
+const SIZE = { poster: 'w500', backdrop: 'w1280', card: 'w780', logo: 'w500' } as const;
+type Artwork = Record<keyof typeof SIZE, string | null>;
+
+/**
+ * The artwork a film is shown with, English or wordless first: a poster in English, a still without words (text is laid over
+ * it), a still that carries the English title (shelf cards), and the title artwork. TMDB's own primary image is the fallback
+ * for poster and backdrop, so a film with only foreign-language art still has some.
+ */
+export function pickArtwork(
+	images: TmdbImages | undefined,
+	main: { poster_path?: string | null; backdrop_path?: string | null } = {}
+): Artwork {
+	const best = (
+		list: TmdbImage[] | undefined,
+		lang: 'en' | null,
+		ok: (i: TmdbImage) => boolean = () => true
+	) =>
+		(list ?? [])
+			.filter((i) => i.file_path && (i.iso_639_1 ?? null) === lang && ok(i))
+			// A lone 10/10 vote does not beat a well-liked image: votes are damped towards 5.
+			.map((i) => {
+				const n = i.vote_count ?? 0;
+				return { path: i.file_path, score: ((i.vote_average ?? 0) * n + 5 * 3) / (n + 3) };
+			})
+			.sort((x, y) => y.score - x.score)[0]?.path ?? null;
+	const wide = (i: TmdbImage) => (i.width ?? 0) >= 1280;
+	return {
+		poster: best(images?.posters, 'en') ?? best(images?.posters, null) ?? main.poster_path ?? null,
+		backdrop:
+			best(images?.backdrops, null, wide) ??
+			main.backdrop_path ??
+			best(images?.backdrops, null) ??
+			best(images?.backdrops, 'en'),
+		card: best(images?.backdrops, 'en', wide),
+		// TMDB does not resize SVG logos.
+		logo: best(images?.logos, 'en', (i) => i.file_path.endsWith('.png'))
+	};
+}
+
+/** Stores references only (no image is downloaded). A kind with no artwork keeps whatever was stored before. */
+export async function saveTmdbImages(
+	db: Db,
+	now: Date,
+	filmId: string,
+	art: Artwork
+): Promise<{ posters: number; backdrops: number }> {
+	const rows = (Object.keys(SIZE) as (keyof typeof SIZE)[]).flatMap((kind) => {
+		const source = art[kind] ? parseArtSource(`${IMG}/${SIZE[kind]}${art[kind]}`) : null;
+		return source
+			? [
+					{
+						filmId,
+						kind,
+						sourceUrl: source.href,
+						provider: 'tmdb' as const,
+						attribution: { source: 'tmdb' },
+						fetchedAt: now
+					}
+				]
+			: [];
+	});
+	if (rows.length)
 		await db
 			.insert(s.images)
-			.values({
-				filmId: t.id,
-				kind,
-				sourceUrl: source.href,
-				provider: 'tmdb',
-				attribution: { source: 'tmdb' },
-				fetchedAt: now
-			})
+			.values(rows)
 			.onConflictDoUpdate({
 				target: [s.images.filmId, s.images.kind, s.images.provider],
-				set: { sourceUrl: source.href, fetchedAt: now }
+				set: { sourceUrl: sql`excluded.source_url`, fetchedAt: now }
 			});
-		if (kind === 'poster') out.posters++;
-		else out.backdrops++;
-	}
-	return out;
+	const has = (k: string) => (rows.some((r) => r.kind === k) ? 1 : 0);
+	return { posters: has('poster'), backdrops: has('backdrop') };
 }
 
 /**

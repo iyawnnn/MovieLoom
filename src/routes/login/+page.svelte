@@ -30,8 +30,8 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-x mx-auto grid max-w-md gap-6 py-10">
-	<h1 class="text-2xl font-extrabold">Sign in to MovieLoom</h1>
+<div class="page-narrow grid max-w-md gap-6 py-16">
+	<h1 class="text-2xl">Sign in to MovieLoom</h1>
 	<p class="text-ink-muted">
 		Keep a watchlist, mark films as watched, rate and favorite them, and get picks based on your
 		taste. Browsing needs no account.

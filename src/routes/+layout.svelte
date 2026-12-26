@@ -21,7 +21,8 @@
 
 <svelte:head>
 	<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-	<meta name="theme-color" content="#000000" />
+	<meta name="theme-color" content="#09090b" />
+	{#if data.tmdb}<link rel="preconnect" href="https://image.tmdb.org" />{/if}
 </svelte:head>
 
 <a
@@ -34,7 +35,6 @@
 <div class="flex min-h-dvh flex-col pb-14 lg:pb-0">
 	<SiteHeader
 		currentPath={page.url.pathname}
-		query={page.url.searchParams.get('q') ?? ''}
 		signInHref={loginHref(page.url.pathname, page.url.search)}
 		account={data.user ? account : undefined}
 	/>

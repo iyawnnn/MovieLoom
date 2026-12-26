@@ -8,9 +8,9 @@
 	<meta name="description" content="Data sources, licences and attributions for MovieLoom." />
 </svelte:head>
 
-<article class="page-x grid max-w-3xl gap-6 py-8">
+<article class="page-narrow grid max-w-3xl gap-6 py-8">
 	<header class="grid gap-2">
-		<h1 class="text-2xl font-extrabold">Legal and sources</h1>
+		<h1 class="text-2xl">Legal and sources</h1>
 		<p class="text-ink-muted">What MovieLoom uses, who made it and under which terms.</p>
 	</header>
 

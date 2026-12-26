@@ -14,19 +14,20 @@
 }
 
 /* Tokens. tests/ui/contrast.test.ts parses the --color-* lines below, keep one hex per line.
-   Cinematic direction: black page, near-black surfaces, one red accent, warm-white secondary text, gold for ratings only.
+   Cinematic direction: charcoal page lit by the film on screen (Ambient.svelte), white primary buttons, red for state and
+   progress, gold for ratings only.
    Palette starts from the owner's extracted tokens (DeskLink/figma-colors.json). */
 @theme {
 	--color-*: initial;
 	--color-transparent: transparent;
-	--color-canvas: #000000;
-	--color-surface: #111114;
-	--color-raised: #17171a;
+	--color-canvas: #09090b;
+	--color-surface: #131316;
+	--color-raised: #1c1c20;
 	--color-line: #26262b;
 	--color-line-strong: #767676;
 	--color-ink: #ffffff;
 	--color-ink-soft: #f3f0ea;
-	--color-ink-muted: #9c9ca3;
+	--color-ink-muted: #aeaeb6;
 	--color-accent: #e50914;
 	--color-accent-deep: #c9020f;
 	--color-accent-strong: #ff4d55;
@@ -42,22 +43,22 @@
 		'Manrope Variable', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
 		sans-serif;
 
-	/* Type scale: compact. Body 15px. Page titles 1.5 to 1.75rem, section titles 1.0625 to 1.125rem, hero up to 3.25rem. */
+	/* Type scale: compact. Body 15px, card text 14/13px, row titles 1.125 to 1.375rem, hero up to 3.75rem. */
 	--text-2xs: 0.6875rem;
 	--text-xs: 0.75rem;
 	--text-sm: 0.8125rem;
 	--text-base: 0.9375rem;
 	--text-lg: 1.0625rem;
-	--text-xl: 1.125rem;
+	--text-xl: clamp(1.125rem, 1.02rem + 0.4vw, 1.375rem);
 	--text-2xl: clamp(1.5rem, 1.35rem + 0.5vw, 1.75rem);
 	--text-3xl: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
-	--text-display: clamp(2rem, 1.2rem + 3.2vw, 3.25rem);
+	--text-display: clamp(2rem, 1.2rem + 3.2vw, 3.75rem);
 
-	/* Radius by role: controls, cards and artwork, panels and sheets. Pills only for search and chips. */
-	--radius-sm: 0.25rem;
-	--radius-md: 0.375rem;
-	--radius-lg: 0.625rem;
-	--radius-xl: 1rem;
+	/* Radius by role: small art, artwork, panels, the hero frame and dialogs. Buttons and nav items are pills. */
+	--radius-sm: 0.375rem;
+	--radius-md: 0.625rem;
+	--radius-lg: 0.875rem;
+	--radius-xl: clamp(1rem, 0.7rem + 0.8vw, 1.5rem);
 
 	--shadow-lift: 0 14px 32px -16px rgb(0 0 0 / 0.85), 0 2px 6px rgb(0 0 0 / 0.5);
 	--shadow-pop: 0 24px 64px -12px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(255 255 255 / 0.06);
@@ -78,19 +79,14 @@
 		--duration-base: 200ms;
 		--duration-slow: 600ms;
 		/* Spacing: page gutter, vertical rhythm between shelves and sections, header height */
-		--page-gutter: clamp(1rem, 0.4rem + 2.4vw, 2.5rem);
-		--page-max: 100rem;
-		--space-shelf: 1.5rem;
+		--page-max: 116rem;
+		/* Beyond --page-max the gutter grows instead, so headings, rails and the hero share one left edge on any screen. */
+		--page-gutter: max(clamp(1rem, 3.9vw, 4.5rem), calc((100vw - var(--page-max)) / 2));
+		--space-shelf: clamp(1rem, 0.7rem + 0.9vw, 1.5rem);
 		--space-section: 2.5rem;
-		--header-h: 3.5rem;
+		--header-h: 4rem;
 		--touch: 2.75rem; /* 44px minimum target */
 		--focus-ring: 2px solid var(--color-ink);
-	}
-	/* Below md the header wraps the search box onto a second row. */
-	@media (max-width: 47.99rem) {
-		:root {
-			--header-h: 6.8125rem;
-		}
 	}
 	html {
 		background: var(--color-canvas);
@@ -99,11 +95,11 @@
 		-webkit-text-size-adjust: 100%;
 		scroll-padding-top: 5rem;
 	}
-	html[data-quickview='open'] {
+	html:has(dialog[open]) {
 		overflow: hidden;
 	}
 	body {
-		background: var(--color-canvas);
+		/* No background here: it would cover the ambient light, which sits behind the page (z-index -10). */
 		color: var(--color-ink);
 		font-family: var(--font-sans);
 		font-size: var(--text-base);
@@ -116,9 +112,9 @@
 	h2,
 	h3 {
 		font-family: var(--font-display);
-		font-weight: 800;
+		font-weight: 700;
 		line-height: 1.15;
-		letter-spacing: -0.015em;
+		letter-spacing: -0.02em;
 		text-wrap: balance;
 	}
 	p {
@@ -155,13 +151,46 @@
 @layer components {
 	.page-x {
 		padding-inline: var(--page-gutter);
-		max-width: var(--page-max);
-		margin-inline: auto;
 	}
 	.title-display {
 		font-family: var(--font-display);
 		font-weight: 800;
 		letter-spacing: -0.02em;
+	}
+	/* Reading pages: a centred column that ignores the wide page gutter. */
+	.page-narrow {
+		width: 100%;
+		margin-inline: auto;
+		padding-inline: 1rem;
+	}
+	/* The framed picture that opens Home, a film and a collection. */
+	.hero-frame {
+		position: relative;
+		isolation: isolate;
+		overflow: hidden;
+		border-radius: var(--radius-xl);
+		background: var(--color-surface);
+		box-shadow: 0 30px 80px -40px rgb(0 0 0 / 0.9);
+	}
+	.hero-frame::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09);
+		pointer-events: none;
+	}
+	/* Text sits bottom left: dark there, clear at the top right where the picture is. */
+	.hero-scrim {
+		background:
+			linear-gradient(to top, rgb(9 9 11 / 0.92), rgb(9 9 11 / 0.35) 45%, transparent 75%),
+			linear-gradient(to right, rgb(9 9 11 / 0.8), rgb(9 9 11 / 0.3) 45%, transparent 70%);
+	}
+	/* Landscape cards on search, browse and related grids. */
+	.card-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9.5rem, 17vw)), 1fr));
+		gap: 1.5rem 0.875rem;
 	}
 	/* A quiet backdrop for artwork placeholders: no colour, just depth. */
 	.projector-light {

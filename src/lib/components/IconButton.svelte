@@ -16,7 +16,7 @@
 <button
 	type="button"
 	aria-label={label}
-	class="inline-grid size-11 place-items-center rounded-lg bg-ink/10 text-ink backdrop-blur-sm transition-colors duration-(--duration-fast) hover:bg-ink/20 disabled:cursor-not-allowed disabled:opacity-35 {extra}"
+	class="inline-grid size-11 place-items-center rounded-full bg-ink/12 text-ink backdrop-blur-sm transition-[background-color,opacity] duration-(--duration-fast) hover:bg-ink/20 disabled:cursor-not-allowed disabled:opacity-35 {extra}"
 	{...rest}
 >
 	<Icon name={icon} {filled} />

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { postLibrary } from '#lib/library-client.ts';
+	import Ambient from '#lib/components/Ambient.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -78,15 +79,17 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<div class="page-x grid gap-5 py-6 md:py-8">
+<Ambient src={shown[0]?.posterUrl} />
+
+<div class="page-x grid gap-6 py-6 md:py-8">
 	<div class="flex flex-wrap items-end justify-between gap-4">
-		<h1 class="text-2xl font-extrabold">Your library</h1>
+		<h1 class="text-3xl">Your library</h1>
 		<div class="flex items-center gap-2">
 			<label for="sort" class="text-sm text-ink-muted">Sort by</label>
 			<select
 				id="sort"
 				bind:value={sort}
-				class="h-11 rounded-md bg-surface px-3 text-sm text-ink hover:bg-raised"
+				class="h-11 rounded-full bg-raised px-4 text-sm text-ink hover:brightness-125"
 			>
 				<option value="recent">Recently added</option>
 				<option value="title">Title</option>
@@ -98,14 +101,14 @@
 	<div
 		role="group"
 		aria-label="Library sections"
-		class="flex w-fit flex-wrap gap-0.5 rounded-lg bg-surface p-0.5"
+		class="flex w-fit flex-wrap gap-0.5 rounded-[1.6rem] bg-ink/8 p-1"
 	>
 		{#each tabs as t (t.id)}
 			<button
 				type="button"
 				aria-pressed={tab === t.id}
 				onclick={() => (tab = t.id)}
-				class="min-h-11 rounded-md px-3.5 text-sm font-bold {tab === t.id
+				class="min-h-11 rounded-full px-4 text-sm font-semibold {tab === t.id
 					? 'bg-ink text-canvas'
 					: 'text-ink-soft hover:bg-ink/10'}"
 			>
@@ -120,11 +123,11 @@
 
 	{#if shown.length}
 		<ul
-			class="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8"
+			class="grid grid-cols-2 gap-x-3.5 gap-y-6 min-[26rem]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8"
 		>
 			{#each shown as r (r.id)}
-				<li class="grid gap-1">
-					<FilmCard film={toFilm(r)} />
+				<li class="grid content-start gap-2">
+					<FilmCard film={toFilm(r)} sizes="(min-width: 1024px) 15vw, 38vw" />
 					{#if tab === 'rated' && r.rating}
 						<p class="text-sm text-ink-muted">Your rating: {r.rating}/10</p>
 						<Button

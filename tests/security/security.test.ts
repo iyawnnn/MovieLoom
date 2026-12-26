@@ -29,8 +29,8 @@ describe('cspDirectives', () => {
 		expect(d['style-src-attr']).toEqual(['unsafe-inline']);
 	});
 
-	it('allows images from self and data: only: artwork is served by /art, never from a provider host', () => {
-		expect(d['img-src']).toEqual(['self', 'data:']);
+	it('allows images from self, data: and the TMDB image CDN only: Trakt forbids hotlinking and stays behind /art', () => {
+		expect(d['img-src']).toEqual(['self', 'data:', 'https://image.tmdb.org']);
 	});
 });
 
