@@ -49,6 +49,10 @@ export const variables = defineEnvVars({
 	// Artwork is fetched on demand by /art and kept by the CDN (docs/ARTWORK.md). Set false to stop provider calls.
 	ART_ENABLED: { schema: flag(true) },
 
+	// TMDB is the primary metadata and artwork source while true. False hides everything derived from it (docs/PROVIDERS.md).
+	// Only the ingest job needs TMDB_READ_TOKEN, so it is deliberately not declared here and never set on Vercel.
+	TMDB_ENABLED: { schema: flag(false) },
+
 	// Application-level limits. Conservative defaults; see docs/SAFEGUARDS.md section 3.
 	AI_ENABLED: { schema: flag(true) },
 	AI_DAILY_NEURON_BUDGET: { schema: count('AI_DAILY_NEURON_BUDGET', 5000) },

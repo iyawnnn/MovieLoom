@@ -26,11 +26,16 @@ export const tierEnum = pgEnum('tier', ['A', 'B', 'C']);
 export const matchStatusEnum = pgEnum('match_status', ['verified', 'review', 'unmatched']);
 export const creditRoleEnum = pgEnum('credit_role', ['director', 'cast', 'writer', 'producer']);
 export const imageKindEnum = pgEnum('image_kind', ['poster', 'backdrop']);
-export const imageProviderEnum = pgEnum('image_provider', ['trakt', 'commons', 'generated']);
+export const imageProviderEnum = pgEnum('image_provider', [
+	'tmdb',
+	'trakt',
+	'commons',
+	'generated'
+]);
 export const trailerStatusEnum = pgEnum('trailer_status', ['official', 'filmmaker', 'unverified']);
 export const trailerOriginEnum = pgEnum('trailer_origin', ['trakt', 'wikidata', 'search']);
 export const channelClassEnum = pgEnum('channel_class', ['official', 'unverified', 'not_official']);
-export const relatedSourceEnum = pgEnum('related_source', ['trakt', 'wikidata']);
+export const relatedSourceEnum = pgEnum('related_source', ['trakt', 'wikidata', 'tmdb']);
 export const reviewDecisionEnum = pgEnum('review_decision', ['pending', 'accepted', 'rejected']);
 export const jobStatusEnum = pgEnum('job_status', ['running', 'succeeded', 'failed']);
 
@@ -43,6 +48,8 @@ export const films = pgTable(
 		id: text('id').primaryKey(),
 		imdbId: text('imdb_id'),
 		traktId: integer('trakt_id'),
+		/** Set by enrich:tmdb from the film's IMDb id. Identity stays the Wikidata id; this only links the TMDB record. */
+		tmdbId: integer('tmdb_id'),
 		titleOriginal: text('title_original').notNull(),
 		titleEn: text('title_en'),
 		titleTl: text('title_tl'),
@@ -85,6 +92,7 @@ export const films = pgTable(
 	(t) => [
 		uniqueIndex('films_imdb_id_uq').on(t.imdbId),
 		uniqueIndex('films_trakt_id_uq').on(t.traktId),
+		uniqueIndex('films_tmdb_id_uq').on(t.tmdbId),
 		index('films_search_trgm').using('gin', t.searchText.op('gin_trgm_ops')),
 		index('films_title_keys_gin').using('gin', t.titleKeys),
 		index('films_tier_year_idx').on(t.tier, t.year)
@@ -375,6 +383,48 @@ export const filmText = pgTable('film_text', {
 	pageTitle: text('page_title').notNull(),
 	pageUrl: text('page_url').notNull(),
 	license: text('license').notNull().default('CC BY-SA 4.0'),
+	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+/**
+ * TMDB's record for a film, kept as fetched (TMDB terms: refresh or delete within 150 days, see docs/PROVIDERS.md).
+ * Read only while TMDB_ENABLED is true; with it off nothing here is shown, searched or sent to a model.
+ */
+export const filmTmdb = pgTable('film_tmdb', {
+	filmId: text('film_id')
+		.primaryKey()
+		.references(() => films.id, { onDelete: 'cascade' }),
+	tmdbId: integer('tmdb_id').notNull(),
+	overview: text('overview'),
+	tagline: text('tagline'),
+	genres: text('genres')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	keywords: text('keywords')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	/** Top-billed names in billing order. */
+	cast: text('cast')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	directors: text('directors')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	originalLanguage: text('original_language'),
+	adult: boolean('adult').notNull().default(false),
+	/** TMDB ids, in the order TMDB ranks them. Turned into `related` rows for films we also hold. */
+	recommendations: integer('recommendations')
+		.array()
+		.notNull()
+		.default(sql`'{}'::integer[]`),
+	similar: integer('similar')
+		.array()
+		.notNull()
+		.default(sql`'{}'::integer[]`),
 	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 });
 

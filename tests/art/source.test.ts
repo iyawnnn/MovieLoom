@@ -3,6 +3,7 @@ import { artPath, parseArtSource } from '../../src/lib/server/art/source';
 
 describe('parseArtSource', () => {
 	it.each([
+		'https://image.tmdb.org/t/p/w500/abc123_X-y.jpg',
 		'https://media.trakt.tv/movies/55761/medium/poster.webp',
 		'https://walter-r2.trakt.tv/images/movies/000/012/601/posters/thumb/e0d9dd35c5.jpg.webp'
 	])('accepts %s', (u) => expect(parseArtSource(u)?.href).toBe(u));
@@ -10,6 +11,10 @@ describe('parseArtSource', () => {
 		null,
 		'',
 		'not a url',
+		'https://image.tmdb.org.evil.example/t/p/w500/a.jpg',
+		'https://image.tmdb.org/t/p/w500/a.jpg?api_key=x',
+		'http://image.tmdb.org/t/p/w500/a.jpg',
+		'https://www.themoviedb.org/t/p/w500/a.jpg',
 		'http://media.trakt.tv/a.webp',
 		'https://trakt.tv/a.webp',
 		'https://cdn.trakt.tv/a.webp',

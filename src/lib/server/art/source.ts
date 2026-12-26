@@ -1,6 +1,6 @@
 // Strict validation of artwork source URLs: the only hosts the server will ever fetch images from (docs/ARTWORK.md).
 // Mirrors the CHECK constraint images_source_url_host_chk, so a bad value cannot be stored or fetched.
-export const ART_HOSTS = ['media.trakt.tv', 'walter-r2.trakt.tv'] as const;
+export const ART_HOSTS = ['image.tmdb.org', 'media.trakt.tv', 'walter-r2.trakt.tv'] as const;
 export type ArtKind = 'poster' | 'backdrop';
 export const isArtKind = (k: string): k is ArtKind => k === 'poster' || k === 'backdrop';
 

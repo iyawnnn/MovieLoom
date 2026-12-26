@@ -1,8 +1,12 @@
 import { sequence, type Handle, type HandleServerError } from '@sveltejs/kit/hooks';
 import { building } from '$app/env';
+import { TMDB_ENABLED } from '$app/env/private';
+import { configureProviders } from '#lib/server/providers.ts';
 import { auth } from '#lib/server/auth.ts';
 import { errorLabel, setSecurityHeaders } from '#lib/server/security.ts';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
+
+configureProviders({ tmdb: TMDB_ENABLED });
 
 const handleBetterAuth: Handle = async ({ event, resolve }) => {
 	const session = await auth.api.getSession({ headers: event.request.headers });

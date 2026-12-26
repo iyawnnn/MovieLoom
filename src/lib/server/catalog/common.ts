@@ -2,6 +2,7 @@
 import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
 import { films } from '../db/schema';
+import { whenTmdb } from '../providers';
 import { imageUrl } from './images';
 
 export interface CatalogOptions {
@@ -26,7 +27,10 @@ export function visible(o: CatalogOptions, { allowB = false } = {}): SQL {
 const imageKey = (kind: 'poster' | 'backdrop') =>
 	sql<
 		number | null
-	>`(select i.id from images i where i.film_id = films.id and i.kind = ${kind} and i.source_url is not null order by i.provider, i.id limit 1)`;
+	>`(select i.id from images i where i.film_id = films.id and i.kind = ${kind} and i.source_url is not null and ${whenTmdb(
+		() => sql`true`,
+		() => sql`i.provider <> 'tmdb'`
+	)} order by i.provider, i.id limit 1)`;
 
 export const posterKey = imageKey('poster');
 export const backdropKey = imageKey('backdrop');
