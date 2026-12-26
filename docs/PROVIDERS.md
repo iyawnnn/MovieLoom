@@ -32,3 +32,37 @@ The original failure ("horror without ghosts" returned Feng Shui, The Shining, D
 - A plot-level exclusion is only as good as the lead text. When fewer than a few films can be verified, the reply says so instead of padding.
 - Films with no lead and no labels are never offered when an exclusion is active.
 - A film the Mature setting hides is offered as a count ("2 more are hidden by your Mature setting"), never silently replaced by unrelated films.
+
+## TMDB: disabled adapter, licensing findings and scope (2026-12-26)
+
+An identity and detail client exists but is **off and wired to nothing**: `src/lib/server/enrich/tmdb.ts` (`byImdb`, `details` with credits, keywords and recommendations in one call). `loadTmdb` returns `null` unless `TMDB_ENABLED=true` and `TMDB_READ_TOKEN` are both set, and a test fails if any page, route, hook or script imports it. The owner's existing read token is in the gitignored local `.env` with `TMDB_ENABLED=false`. Validated 2026-12-26: `/3/authentication` returned 200 and a live lookup, verify and details round trip worked (59 cast, 18 keywords, 20 recommendations for one film). No v3 key is stored: the adapter does not use it.
+
+**The token is not secret in practice.** It is the v1 key, which v1's shipped bundle exposes. Keep it server-side, never log it, and rotate it 30 days after cutover as already planned; do not make v2 depend on it more than this.
+
+### Terms read (api-terms-of-use, last updated 20 Oct 2023)
+
+Read through a fetch that summarised the page (direct download is blocked with HTTP 403), not as verbatim text. The linked general Terms of Use (themoviedb.org/terms-of-use), which section 1.B incorporates, were **not** read. Owner: read both primary pages before relying on this.
+
+- 1.A reserves the right to use TMDB data to train ML or AI applications. 1.C bars use "in or for training an ML or AI based application".
+- 1.C bars caching any TMDB data for longer than 6 months, and bars derivatives. `TMDB_MAX_CACHE_DAYS` is 150.
+- 2 says the licence permits no commercial use, and lists use on a chatbot or LLM-based system, charging for an app that integrates TMDB, and training or validating AI systems as commercial, needing a separate written agreement. TMDB decides what counts and may monitor.
+- 3 requires the TMDB logo (less prominent than ours) and the notice that the product uses TMDB but is not endorsed, certified or approved by it.
+- 1.D: on termination, delete all TMDB content, cached copies included.
+
+### Permitted scope (what this means for MovieLoom)
+
+- MovieLoom's companion is an LLM chat, which section 2 names. Whether the plain catalog pages of the same product count is TMDB's call, so **nothing is enabled and no TMDB data is stored** until TMDB answers in writing (`docs/TMDB-QUESTIONS.md`, drafted, not sent).
+- **Never, even after an agreement that allows the catalog:** TMDB text, keywords, credits or recommendations in a prompt, an embedding, the companion's retrieval or ranking, or any evaluation set, unless that agreement says so in terms. That keeps the AI path on Wikidata and Wikipedia as now.
+- If the answer allows catalog display only: show metadata, credits, artwork and search from TMDB with the attribution above, refresh or delete within 150 days, and keep it out of everything in the previous bullet.
+
+### Could TMDB simplify the AI recommendations?
+
+On the merits, yes: keywords such as "ghost" would verify exclusions directly, and its recommendations would help similar-film ranking. That is the barred use above, so this stays an option to raise with TMDB, not a build. Nothing in `reco/` or `ai/` changed.
+
+### Before it could be switched on
+
+1. TMDB's written answer (the blocker), and the owner's decision on the attribution UI on the legal and film pages.
+2. **Schema:** `films` has `trakt_id` only. A `tmdb_id` column, a `fetched_at` per TMDB-derived row (to enforce the 150 days), and `tmdb` in `image_provider` need a migration on Neon `dev` first. Not written.
+3. **Artwork:** `ART_HOSTS` (`src/lib/server/art/source.ts`) allows only the Trakt hosts, so TMDB images need `image.tmdb.org` there. The route stays a same-origin proxy and CSP `img-src` stays `self`. Not added.
+4. **Matching:** `/find` returns no IMDb id, so `verifyTmdbMovie` reaches `review` at best on title and year, as for Trakt.
+5. **Budget:** about 250 ms between calls, no retry loop, no bulk run until the agreement exists. Existing identities, libraries, conversations, auth and franchise data are untouched: TMDB would only add rows keyed to the existing film id.

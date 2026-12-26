@@ -488,3 +488,23 @@ Branch `v2` only. `main` and the production domain are untouched. Nothing merged
 - Real Google sign-in: not verified (Chrome extension not connected, `ego-browser` not installed).
 - Real artwork and 7Movies visual fidelity: not verified. The local art proxy answers 429 (per-IP daily cap); not bypassed. Deployed preview is protected.
 - Franchise pages, responsive layouts, Quick View keyboard paths on the deployed preview: not re-checked this round.
+
+## TMDB as primary provider (started 2026-12-26)
+
+**Owner decision (2026-12-26):** the owner accepts the licensing risk of TMDB for this personal, non-commercial project and does not want written permission treated as a development blocker. **TMDB has NOT granted permission.** TMDB's API terms (read second-hand) list chatbot, LLM and AI/ML use as commercial and barred without a written agreement. This is a known, accepted, unresolved risk, recorded in `docs/PROVIDERS.md`; it is not a reason to stop work, and nothing may claim TMDB approved. `TMDB_ENABLED=false` removes every TMDB-derived image and text from pages and AI answers (switch back at any time). The v1 token is in the gitignored `.env`; the runtime needs only `TMDB_ENABLED` (image URLs need no token), the token is for ingest only. Never put the token on Vercel.
+
+Checkpoints (resume at the first one not `done`; commit each to `v2` only; Neon `dev` only):
+
+| T   | Work                                                                                                     | Status |
+| --- | -------------------------------------------------------------------------------------------------------- | ------ |
+| T1  | Migration 0009: `films.tmdb_id`, `film_tmdb`, `tmdb` in `image_provider` (sorts first) and `related_source`, art host check | done   |
+| T2  | `TMDB_ENABLED` flag (`src/lib/server/providers.ts`), art host, image order, lookup, attribution on pages | todo   |
+| T3  | `enrich:tmdb` job: find by IMDb id, details, artwork rows, related edges; resumable, paced               | todo   |
+| T4  | Run it on dev (about 5,577 films, 2 calls each); count and spot check                                    | todo   |
+| T5  | Display: description, credits, keywords, similar on film page and Quick View                             | todo   |
+| T6  | AI: TMDB text, genres and keywords as evidence (exclusions, genre, topic), embeddings, excerpts; simplify | todo   |
+| T7  | Independent AI evaluation, browser check with real artwork, CI, push, protected preview                  | todo   |
+
+## TMDB groundwork (2026-12-26)
+
+Disabled TMDB client (`src/lib/server/enrich/tmdb.ts`, `tests/enrich/tmdb.test.ts`): `byImdb` and `details`, gated by `TMDB_ENABLED=true` plus `TMDB_READ_TOKEN`, imported by nothing (a test enforces it). The owner's existing token is in the gitignored `.env` with `TMDB_ENABLED=false`; it validated live (HTTP 200, one lookup and one details call). Licensing findings, permitted scope and enable requirements are in `docs/PROVIDERS.md`; the draft written question to TMDB is `docs/TMDB-QUESTIONS.md` (not sent). **Blocker:** TMDB treats chatbot and LLM use as commercial, so nothing is enabled, migrated, stored or wired to the AI path. No push, deploy or database change.
