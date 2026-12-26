@@ -230,3 +230,18 @@ describe('Wikidata evidence (film_evidence)', () => {
 		expect(await db.select().from(s.filmEvidence)).toEqual([]);
 	});
 });
+
+it('sends a film TMDB flags as adult to C, even in canon with a clean rating, and keeps it there on a rerun', async () => {
+	await film('Q1', { src: cert('PG-13') });
+	await db.insert(s.canon).values({
+		filmId: 'Q1',
+		reason: 'r',
+		sourceUrl: 'https://en.wikipedia.org/x',
+		mature: false
+	});
+	await db.insert(s.filmTmdb).values({ filmId: 'Q1', tmdbId: 1, adult: true });
+	await assignTiers(db, { now });
+	expect((await get('Q1')).tier).toBe('C');
+	await assignTiers(db, { now });
+	expect((await get('Q1')).tier).toBe('C');
+});

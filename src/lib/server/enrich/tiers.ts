@@ -65,11 +65,13 @@ export async function assignTiers(
 			tier: s.films.tier,
 			mature: s.films.mature,
 			evidence: s.filmEvidence,
-			lead: s.filmText.lead
+			lead: s.filmText.lead,
+			tmdbAdult: s.filmTmdb.adult
 		})
 		.from(s.films)
 		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
 		.leftJoin(s.filmText, eq(s.filmText.filmId, s.films.id))
+		.leftJoin(s.filmTmdb, eq(s.filmTmdb.filmId, s.films.id))
 		.where(o.only ? inArray(s.films.id, o.only) : undefined);
 	const report: TierReport = {
 		distribution: { A: 0, B: 0, C: 0 },
@@ -91,6 +93,8 @@ export async function assignTiers(
 			...(ev?.ratings.map((r) => r.label) ?? [])
 		]);
 		const signals = ev ? adultSignals(ev) : [];
+		// TMDB's own adult flag counts even while TMDB is switched off: it can only make a film more restricted.
+		if (f.tmdbAdult) signals.push('tmdb: flagged adult');
 		const reviewed = o.reviewedAdultRatings?.get(f.id);
 		if (reviewed) signals.push(reviewed);
 		const input: TierInput = {
