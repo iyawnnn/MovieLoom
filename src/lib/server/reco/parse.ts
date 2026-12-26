@@ -147,6 +147,7 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'feel good',
 		'feelgood',
 		'rom com',
+		'rom coms',
 		'romcom',
 		'romcoms',
 		'nakakatuwa*',
@@ -164,6 +165,7 @@ const GENRE_WORDS: Record<string, string[]> = {
 		'romantiko',
 		'hugot',
 		'rom com',
+		'rom coms',
 		'romcom',
 		'romcoms',
 		'nakakakilig*',
@@ -303,7 +305,7 @@ const FUNCTION_WORDS = new Set(
 		' '
 	)
 );
-const MILDER =
+export const MILDER =
 	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
 /** A request that only asks to change the subject ("let's discuss a different movie"): nothing left to search for. */
 export function newTopicOnly(raw: string): boolean {
@@ -503,12 +505,17 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		const n = NUMBER_WORDS.indexOf(hours[1]);
 		q.maxRuntime = Math.round((n >= 0 ? n + 1 : Number(hours[1].replace(' ', '.'))) * 60);
 	} else if (prev.maxRuntime && !genres.length) q.maxRuntime = prev.maxRuntime;
-	const decade = t.match(/ ((?:19|20)\d\d)s /) ?? t.match(DECADE);
+	// "2001-2009" (the hyphen is a space once normalised): both ends are included.
+	const range = t.match(/ ((?:19|20)\d\d) (?:to |through |until |till )?((?:19|20)\d\d) /);
+	const decade = range ? null : (t.match(/ ((?:19|20)\d\d)s /) ?? t.match(DECADE));
 	const bound = t.match(
 		/ (before|prior to|earlier than|after|since|later than) ((?:18|19|20)\d\d) /
 	);
 	const oldEra = !decade && OLD_ERA.test(t);
-	if (decade) {
+	if (range && Number(range[1]) < Number(range[2])) {
+		q.after = Number(range[1]) - 1;
+		q.before = Number(range[2]) + 1;
+	} else if (decade) {
 		// "1990s" is the year; "90s" is 1990 from 30 up and 2000 and later below it.
 		const two = decade[1].length === 2 ? Number(decade[1]) : null;
 		const y = decade[1].length === 4 ? Number(decade[1]) : two! >= 30 ? 1900 + two! : 2000 + two!;
@@ -536,6 +543,12 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		}
 	}
 	const NOW = new Date().getFullYear();
+	// "the last decade", "past 5 years": that many years back from this year, this year included.
+	const span = t.match(
+		/ (?:the )?(?:last|past) (?:(\d{1,2}) years|decade|ten years|couple of years|few years) /
+	);
+	if (span && !decade && !range && !bound)
+		q.after = NOW - (span[1] ? Number(span[1]) : /couple|few/.test(span[0]) ? 3 : 10) - 1;
 	if (
 		q.after === null &&
 		!decade &&

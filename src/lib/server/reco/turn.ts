@@ -41,7 +41,7 @@ const COUNT =
 const NO_REPEAT =
 	/\b(?:(?:do(?:n'?t| not)|never|stop|no need to)\s+(?:repeat|give me the same|show me the same|suggest the same|recommend the same)\w*(?:\s+(?:yourself|any|anything|films?|movies?|ones?|them|those|these|titles?|picks?))*|no\s+(?:repeats?|repeating|duplicates?|dupes?)|without\s+(?:repeating|duplicates?|repeats?)|not\s+the\s+same\s+(?:ones?|films?|movies?)(?:\s+again)?|(?:nothing|none)\s+(?:i(?:'ve| have)|we(?:'ve| have)|you(?:'ve| have))\s+(?:already\s+)?(?:seen|shown|given|said|mentioned))\b/;
 const MORE_WORDS =
-	/\b(?:keep going|more|again|another|others?|additional|further|different\s+ones?|new\s+ones?|something\s+else|anything\s+else|what\s+else)\b/;
+	/\b(?:keep going|more|again|another|others|other\s+ones|additional|further|different\s+ones?|new\s+ones?|something\s+else|anything\s+else|what\s+else)\b/;
 
 const OBSCURE =
 	/\b(?:hidden\s+gems?|obscure|under-?rated|under\s+the\s+radar|lesser[- ]known|little[- ]known|deep\s+cuts?|overlooked|forgotten|off\s+the\s+beaten\s+(?:path|track)|not\s+(?:very\s+)?(?:well[- ]known|popular|famous|mainstream))\b/;

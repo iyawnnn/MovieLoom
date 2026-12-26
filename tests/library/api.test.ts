@@ -14,6 +14,10 @@ describe('parseLibraryAction', () => {
 		expect(
 			parseLibraryAction({ action: 'rating', filmId: 'ml:some-film', rating: null })
 		).toMatchObject({ rating: null });
+		// A film only TMDB lists has a T id and belongs in a library like any other.
+		expect(parseLibraryAction({ action: 'watchlist', filmId: 'T12345', on: true })).toMatchObject({
+			filmId: 'T12345'
+		});
 		expect(
 			parseLibraryAction({ action: 'watched', filmId: 'Q1', watchedOn: '2026-01-02' })
 		).toMatchObject({ watchedOn: '2026-01-02' });

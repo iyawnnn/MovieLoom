@@ -11,6 +11,7 @@ import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { searchAll, searchFilms } from '../catalog';
 import { hybridScore, MIN_SIM, semanticSearch, type QueryEmbedder } from '../catalog/semantic';
 import { posterFirst, relatedUsable, summaryCols, toSummary, visible } from '../catalog/common';
+import { tmdbEnabled } from '../providers';
 import { credits, films, people, related, series, seriesMembers } from '../db/schema';
 import { aboutFrom, aboutTable, tmdbHas } from './about';
 import type { Db } from '../db/types';
@@ -18,9 +19,18 @@ import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise
 import { getForYou } from '../library/for-you';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
-import { genreStems, NEW_TOPIC, parseQuery, type Filter } from '../reco/parse';
+import { genreStems, MILDER, NEW_TOPIC, parseQuery, type Filter } from '../reco/parse';
 import { readTurn } from '../reco/turn';
-import { CONCEPTS, RELEASE, milder, notSupernatural, wellRated } from '../discover/concepts';
+import {
+	CONCEPTS,
+	RELEASE,
+	TMDB_GENRE,
+	milder,
+	notSupernatural,
+	tmdbGenreOr,
+	wellRated
+} from '../discover/concepts';
+import { evidenceReason } from '../reco/reason';
 import { hiddenGemScore, qualityScore } from '../catalog/quality';
 import { CONCEPT_SCAN, CONCEPT_WORDS, EVIDENCE, extractExclusions } from '../reco/exclusions';
 import { describeLink, genreWords, rankSimilar, type Traits } from '../reco/similar';
@@ -43,6 +53,8 @@ export interface RetrieveOptions {
 	seed?: string;
 	/** Do not require evidence for "less violent" (the retry below, which then says it could not verify). Never set by a caller. */
 	looseMilder?: boolean;
+	/** Do not add the evidence concept that horror-without-the-supernatural implies (too few films had the evidence). */
+	looseConcepts?: boolean;
 	/** Offer films already shown again. Set by the retry below, never by a caller. */
 	allowShown?: boolean;
 	/** Do not require the request's unrecognised content words. Set by the retry below, never by a caller. */
@@ -609,6 +621,14 @@ export async function retrieveCandidates(
 	let first = await retrieveOnce(db, text, o);
 	// "Less violent" is held to evidence (age rating, no violence tags). When too few films can prove it, offer the closest
 	// films but say that it could not be verified, rather than claim it.
+	if (
+		first.intent.concepts?.includes('non_supernatural_horror') &&
+		!o.looseConcepts &&
+		first.candidates.length < 3
+	) {
+		const loose = await retrieveOnce(db, text, { ...o, looseConcepts: true });
+		if (loose.candidates.length > first.candidates.length) first = loose;
+	}
 	if (first.intent.milder && !o.looseMilder && first.candidates.length < 3) {
 		const loose = await retrieveOnce(db, text, { ...o, looseMilder: true });
 		if (loose.candidates.length > first.candidates.length) {
@@ -639,7 +659,11 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// Instructions to the assistant ("more", "don't repeat", "five more") and evidence concepts ("plot twist") are read first
 	// and taken out of the words that search the catalog, so they can never become a title, a term to exclude or a topic.
 	const turn = readTurn(rawText);
-	const text = turn.text;
+	// "Psychological thrillers like X": with the concept phrase taken out only "like X" is left, which is still a request for films like X.
+	const text =
+		turn.concepts.length && /^(?:like|similar to)\b/i.test(turn.text)
+			? `movies ${turn.text}`
+			: turn.text;
 	let req = titleRequest(text);
 	// "Something similar but shorter": the film the last answer was built around is the one to be similar to.
 	const lastAnchor = o.intent?.anchor;
@@ -656,6 +680,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	}
 	const shown = o.shown ?? [];
 	const facts = await shownFacts(db, shown);
+	// "Less violent" is applied as a rule, so its words are not left over as something the catalog could not match.
+	const spoken = norm(text).replace(new RegExp(MILDER.source, 'g'), ' ');
 	const lastYears = o.lastYears?.length ? o.lastYears : facts.years;
 	const prev = o.intent ?? (o.previousText && !req.similar ? parseQuery(o.previousText) : {});
 	const f = parseQuery(text, {
@@ -712,6 +738,15 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
+	// Horror that rules out the supernatural is held to TMDB's evidence (genres, keywords, overview) when TMDB is on; with too few
+	// such films the label and lead checks alone decide (see retrieveCandidates).
+	if (
+		f.genres.includes('horror') &&
+		f.excludeGenres?.includes('supernatural') &&
+		tmdbEnabled() &&
+		!o.looseConcepts
+	)
+		f.concepts = [...new Set([...(f.concepts ?? []), 'non_supernatural_horror'])];
 	// "Horror without the supernatural": a film TMDB tags or describes as supernatural is out, on top of the label and lead checks
 	// above. A film TMDB has not described is not removed by this (the lead check still has to clear it).
 	if (f.excludeGenres?.includes('supernatural')) where.push(notSupernatural());
@@ -733,7 +768,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// so a film must carry them in its labels or lead. Dropping them silently returned popular films that fit only the genre.
 	if (!req.similar && !o.relaxed && (f.genres.length || f.themes?.length)) {
 		const known = new Set([...f.genres, ...topicWords(text)]);
-		for (const w of unusedWords(extractExclusions(text).rest, 3, 3).filter((x) => !known.has(x)))
+		for (const w of unusedWords(extractExclusions(spoken).rest, 3, 3).filter((x) => !known.has(x)))
 			strictWhere.push(
 				anyOf([
 					like(w.slice(0, 6)),
@@ -1017,7 +1052,11 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// The first sentence of the lead says what a film is ("a Filipino horror film") for the many that carry no genre label.
 	const leadSays = (g: string) =>
 		sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 220) ~* ${'\\m(?:' + genreStems(g).map(escapeRe).join('|') + ')\\w*\\s+(?:film|movie)'})`;
-	const genrePreds = f.genres.map((g) => anyOf([...stems(g), leadSays(g)]));
+	// A genre TMDB names is decided by TMDB's genres whenever it has described the film; labels and leads answer for the rest.
+	const genrePreds = f.genres.map((g) => {
+		const byLabel = anyOf([...stems(g), leadSays(g)]);
+		return TMDB_GENRE[g] ? tmdbGenreOr(TMDB_GENRE[g], byLabel) : byLabel;
+	});
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(likeTheme));
 	if (!match && !req.similar) {
 		where.push(...strictWhere);
@@ -1039,7 +1078,9 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				.orderBy(
 					...(genrePreds.length ? [desc(rank)] : []),
 					// Co-productions list many countries: a film wholly from the requested one comes first.
-					...(f.countries?.length ? [asc(sql`cardinality(${films.countries})`)] : []),
+					...(f.countries?.length || f.origin === 'PH'
+						? [asc(sql`cardinality(${films.countries})`)]
+						: []),
 					...(f.obscure ? [desc(hiddenGemScore)] : []),
 					// Relevance (how many requested genres) first, then how well established and liked the film is. Purity only
 					// breaks near-ties: it used to come first, which put obscure one-label films above established ones.
@@ -1256,11 +1297,23 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		year: s.year,
 		genres: s.genres,
 		directors: dirs.get(s.id) ?? [],
-		...(about.has(s.id) ? { about: about.get(s.id) } : {})
+		...(about.has(s.id) ? { about: about.get(s.id) } : {}),
+		...(s.rating ? { rating: { score: s.rating.score, votes: s.rating.votes } } : {})
 	}));
+	// The line under each pick: what matched, from evidence, then the provider's score. The model never writes it.
+	for (const s of found.values())
+		reasons.set(
+			s.id,
+			evidenceReason(s, {
+				basis: reasons.get(s.id),
+				concepts: req.similar ? [] : (f.concepts ?? []),
+				milder: !!f.milder && !o.looseMilder,
+				noSupernatural: !!f.excludeGenres?.includes('supernatural') && tmdbEnabled()
+			})
+		);
 	const hit = (t: string) => t.length >= 2 && hasPhrase(req.query, t);
 	if (!match && structured && !req.similar) {
-		const words = unusedWords(extractExclusions(text).rest).filter((w) => !f.genres.includes(w));
+		const words = unusedWords(extractExclusions(spoken).rest).filter((w) => !f.genres.includes(w));
 		if (words.length) notes.push({ kind: 'unmatched', words });
 	}
 	match ??= structured

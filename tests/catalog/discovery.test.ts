@@ -109,6 +109,19 @@ await addFilm(db, 'UP1', {
 await t('UP1', 11, { popularity: 12, genres: ['Adventure'], status: 'In Production' });
 await db.insert(discoverList).values({ list: 'upcoming', filmId: 'UP1', rank: 1 });
 
+// Wikidata labels a war drama "horror film"; TMDB, which has described it, says Drama and War.
+await addFilm(db, 'NOISY', {
+	titleOriginal: 'Noisy Labels',
+	year: 1979,
+	genres: ['war film', 'horror film']
+});
+await t('NOISY', 12, {
+	voteAverage: 8.4,
+	voteCount: 30000,
+	genres: ['Drama', 'War'],
+	keywords: ['vietnam war']
+});
+
 describe('toRating', () => {
 	it('names the provider and refuses a score with almost no votes', () => {
 		expect(toRating(7.24, 1200)).toEqual({ source: 'TMDB', score: 7.2, votes: 1200 });
@@ -188,5 +201,19 @@ describe('the assistant uses the same evidence', () => {
 	it('"new releases" and "upcoming" are date windows over stored dates', async () => {
 		configureProviders({ tmdb: true });
 		expect(ids(await ask('upcoming movies'))).toEqual(['UP1']);
+	});
+});
+
+describe('genres: TMDB decides once it has described a film', () => {
+	it('does not offer a film as horror because a crowd-sourced label says so', async () => {
+		configureProviders({ tmdb: true });
+		const r = await retrieveCandidates(db, 'horror movies', {});
+		const ids = r.candidates.map((c) => c.id);
+		expect(ids).toContain('HR1');
+		expect(ids).not.toContain('NOISY');
+	});
+	it('with TMDB off the labels are all there is, so the film is a horror film again', async () => {
+		const r = await retrieveCandidates(db, 'horror movies', {});
+		expect(r.candidates.map((c) => c.id)).toContain('NOISY');
 	});
 });

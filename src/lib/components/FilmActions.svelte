@@ -93,12 +93,24 @@
 		onwatched={watched}
 		onfavorite={(on: boolean) => toggle('favorite', on)}
 	/>
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-		<Rating value={film.rating} onchange={rate} />
-		{#if film.rating !== null}
-			<Button variant="ghost" disabled={pending} onclick={() => rate(null)}>Clear rating</Button>
-		{/if}
-	</div>
+	<!-- A personal rating is optional and only feeds "For you": it stays out of the way until asked for (and open when one exists). -->
+	{#if signedIn}
+		<details class="text-sm" open={film.rating !== null}>
+			<summary
+				class="inline-flex min-h-11 cursor-pointer items-center text-ink-muted hover:text-ink"
+			>
+				{film.rating !== null ? 'Your rating' : 'Add your own rating (optional)'}
+			</summary>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2">
+				<Rating value={film.rating} onchange={rate} />
+				{#if film.rating !== null}
+					<Button variant="ghost" disabled={pending} onclick={() => rate(null)}>
+						Clear rating
+					</Button>
+				{/if}
+			</div>
+		</details>
+	{/if}
 	{#if !signedIn}
 		<p class="text-sm text-ink-muted">
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path -->
@@ -107,7 +119,7 @@
 				class="inline-flex min-h-11 items-center"
 			>
 				Sign in
-			</a> to keep a watchlist, ratings and history.
+			</a> to keep a watchlist and history.
 		</p>
 	{/if}
 	<!-- Always in the DOM so screen readers announce changes. -->

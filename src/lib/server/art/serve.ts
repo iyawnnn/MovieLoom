@@ -43,7 +43,7 @@ export type ArtRequest = {
 	ip: string;
 };
 
-const FILM_ID = /^(Q\d{1,12}|ml:[a-z0-9-]{1,80})$/;
+const FILM_ID = /^([QT]\d{1,12}|ml:[a-z0-9-]{1,80})$/; // T: a film only TMDB lists
 export const CACHE_OK = 'public, max-age=604800, s-maxage=2592000, stale-while-revalidate=86400';
 const CACHE_MISSING = 'public, max-age=300, s-maxage=3600';
 // Refused or failed: kept just long enough to stop a retry storm, short enough that the image appears once the budget frees.

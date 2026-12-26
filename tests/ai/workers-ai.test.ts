@@ -57,7 +57,7 @@ describe('askCompanion', () => {
 		const { f, calls } = fakeFetch(ok(good));
 		const r = await run(f);
 		expect(r).toMatchObject({ answer: good, usedAi: true, quotaExhausted: false });
-		expect(r.spent).toBeCloseTo((1000 * 26668 + 100 * 204805) / 1e6);
+		expect(r.spent).toBeCloseTo((1000 * 31876 + 100 * 50488) / 1e6);
 		expect(r.unknownAttempts).toBe(0);
 		expect(calls[0].url).toBe(`https://api.cloudflare.com/client/v4/accounts/acc/ai/run/${MODEL}`);
 		expect((calls[0].init.headers as Record<string, string>).Authorization).toBe('Bearer tok');

@@ -179,6 +179,11 @@ function trim(tail: string): string {
 /** Readings of a cue tail: the sentence-cut one first, then the same cut again at the first clause word. */
 function variantsOf(tail: string): string[] {
 	const first = trim(tail);
+	// "Prisoners or Zodiac", "Parasite and Knives Out": each named film is a reading too (the catalog decides which is a title).
+	const names = first
+		.split(/\s+(?:and|or|at|o|saka)\s+|,\s*/i)
+		.map((x) => x.trim())
+		.filter((x) => x.length >= 2);
 	const t = tokenize(first);
 	const out = [first];
 	// A clause word after at least one title word ("Interstellar what do you recommend"): keep what comes before it.
@@ -192,11 +197,20 @@ function variantsOf(tail: string): string[] {
 					.join(' ')
 			)
 		);
-	return [...new Set(out.filter((v) => v.length >= 2))];
+	return [...new Set([...out, ...(names.length > 1 ? names : [])].filter((v) => v.length >= 2))];
 }
+
+/** "I loved X": a taste statement about a named film is a request for films like it. */
+const TASTE =
+	/\b(?:i|we)(?:'ve| have)?\s+(?:really\s+|absolutely\s+|totally\s+)?(?:loved|love|liked|enjoyed|adored)\s+/i;
 
 /** The part of a sentence that names a film: a quoted span, else what follows "similar to" and friends. */
 export function titleRequest(text: string): TitleRequest {
+	const taste = TASTE.exec(text);
+	if (taste && !QUOTED.test(text) && afterCue(tokenize(text)) < 0) {
+		const variants = variantsOf(text.slice(taste.index + taste[0].length));
+		if (variants.length) return { query: variants[0], similar: true, variants };
+	}
 	const tokens = tokenize(text);
 	const cueAt = afterCue(tokens);
 	const similar = cueAt >= 0;

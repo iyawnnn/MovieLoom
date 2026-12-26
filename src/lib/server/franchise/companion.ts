@@ -90,8 +90,17 @@ export async function namedFranchise(db: Db, text: string, query = '') {
 	// Not when the request is already about a genre, country or origin ("Filipino horror"): that word is a description.
 	const f = parseQuery(text);
 	const descriptive = f.origin || f.countries?.length || f.genres.length;
+	// "get into marvel, what order": a lower-case name counts when the request is about watching order or where to start.
+	const orderish =
+		/\b(?:order|where (?:do i|to) (?:start|begin)|get into|marathon|binge|chronolog\w*|timeline)\b/i.test(
+			text
+		);
 	const proper = new Set(
-		descriptive ? [] : (text.match(/\b[A-Z][\p{L}\p{N}]{5,}/gu) ?? []).map((w) => norm(w))
+		descriptive
+			? []
+			: (text.match(orderish ? /\b[\p{L}\p{N}]{6,}/gu : /\b[A-Z][\p{L}\p{N}]{5,}/gu) ?? []).map(
+					(w) => norm(w)
+				)
 	);
 	const { rows, conts } = await loaded(db);
 	const starts = (w: string) => rows.filter((r) => core(r.name)[0] === w).length;

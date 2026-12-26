@@ -25,7 +25,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; slugs are dynamic -->
 <a
-	href="/franchises/{f.slug}"
+	href={f.href ?? `/franchises/${f.slug}`}
 	class="group relative isolate flex overflow-hidden rounded-lg bg-surface no-underline {featured
 		? 'min-h-56 md:min-h-72'
 		: compact

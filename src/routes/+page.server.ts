@@ -5,7 +5,7 @@ import { getHomeShelvesPage, HOME_FIRST_PAGE } from '#lib/server/catalog/index.t
 import { getForYou, type ForYouItem } from '#lib/server/library/for-you.ts';
 import { applyCache } from '#lib/seo.ts';
 import { getHeroDetails } from '#lib/server/catalog/hero.ts';
-import { listFranchises, type FranchiseCard } from '#lib/server/franchise/queries.ts';
+import { listFeatured, type FranchiseCard } from '#lib/server/franchise/queries.ts';
 import type { FilmSummary, HeroFilm, Shelf } from '#lib/types.ts';
 
 const FRANCHISES_SHOWN = 12;
@@ -34,13 +34,11 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	let franchises: FranchiseCard[] = [];
 	if (!failed) {
 		try {
-			const all = await listFranchises(db);
+			const all = await listFeatured(db);
 			franchises = [
 				...all.filter((f) => f.kind === 'universe'),
 				...all.filter((f) => f.kind !== 'universe')
-			]
-				.filter((f) => f.films > 0)
-				.slice(0, FRANCHISES_SHOWN);
+			].slice(0, FRANCHISES_SHOWN);
 		} catch (e) {
 			console.error('home franchises failed', errorLabel(e));
 		}

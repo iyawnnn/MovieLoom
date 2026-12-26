@@ -18,7 +18,7 @@ export type LibraryAction =
 
 export class BadRequest extends Error {}
 
-const FILM_ID = /^(Q\d{1,12}|ml:[a-z0-9-]{1,80})$/;
+const FILM_ID = /^([QT]\d{1,12}|ml:[a-z0-9-]{1,80})$/; // T: a film only TMDB lists
 
 /** Strict: unknown actions, extra shapes and wrong types are rejected, not coerced. */
 export function parseLibraryAction(body: unknown): LibraryAction {

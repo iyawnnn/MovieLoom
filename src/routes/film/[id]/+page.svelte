@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import FilmHero from '#lib/components/FilmHero.svelte';
+	import ExternalRating from '#lib/components/ExternalRating.svelte';
 	import FilmActions from '#lib/components/FilmActions.svelte';
 	import TrailerEmbed from '#lib/components/TrailerEmbed.svelte';
 	import CreditList from '#lib/components/CreditList.svelte';
@@ -64,6 +65,7 @@
 			{#each facts as fact (fact)}<li>{fact}</li>{/each}
 		</ul>
 	{/if}
+	<ExternalRating rating={f.rating} certification={f.certification} />
 	<div class="pt-2">
 		<FilmActions filmId={f.id} signedIn={data.signedIn} initial={data.state} />
 	</div>

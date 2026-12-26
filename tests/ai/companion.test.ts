@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MODEL } from '../../src/lib/server/ai/workers-ai';
 import { DEFAULT_LIMITS } from '../../src/lib/server/ai/budget';
 import {
 	boundCandidates,
@@ -243,7 +244,7 @@ describe('input bounds (security review)', () => {
 		const schema = JSON.stringify(companionSchema(bounded.map((c) => c.id)));
 		const bytes = msgs.reduce((n, m) => n + byteLength(m.content), 0) + byteLength(schema);
 		// Pessimistic: one token per byte, plus the full 350-token reply.
-		const perCall = (bytes * 26668 + 350 * 204805) / 1e6;
+		const perCall = neurons(MODEL, { prompt_tokens: bytes, completion_tokens: 350 })!;
 		expect(perCall).toBeLessThanOrEqual(DEFAULT_LIMITS.reserveNeurons);
 	});
 });

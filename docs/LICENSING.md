@@ -49,3 +49,9 @@ Until L1 to L8 are met the app stays on the `movieloom-v2` Vercel URL with invit
 ## 4. No-go triggers
 
 Trakt refuses Production access or forbids caching artwork; AI pass rate below 95% on the ported eval; any default shelf shows an adult title; a provider term turns out to be violated. Stop and ask.
+
+## Update 2026-12-26: displayed ratings
+
+The app now displays TMDB audience scores and vote counts, with the source named. This widens what is shown from TMDB; it
+does not change the open question: TMDB has not given permission (see TMDB-QUESTIONS.md), the owner accepted the risk for a personal,
+non-commercial project, and the app must not be launched publicly until that is resolved. Switch-off: `TMDB_ENABLED=false`.

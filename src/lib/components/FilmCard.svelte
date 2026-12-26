@@ -2,6 +2,7 @@
 	import type { FilmSummary } from '../types';
 	import Poster from './Poster.svelte';
 	import Badge from './Badge.svelte';
+	import ExternalRating from './ExternalRating.svelte';
 	import { genreLabel } from '../genres';
 	import { quickViewClick } from '../quickview.svelte.ts';
 
@@ -59,5 +60,6 @@
 				? ` · ${film.titleEn}`
 				: ''}
 		</span>
+		<ExternalRating rating={film.rating} compact />
 	</span>
 </a>

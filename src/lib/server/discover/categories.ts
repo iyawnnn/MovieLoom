@@ -153,10 +153,12 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'filipino-cinema',
 		title: 'Filipino cinema',
-		reason: 'Films produced in the Philippines; widely rated and well-liked films first.',
+		reason:
+			'Films made only in the Philippines (a co-production shot there is not Filipino cinema); widely rated and well-liked first.',
 		variant: 'landscape',
 		min: 6,
-		where: () => sql`'Philippines' = any(${films.countries})`,
+		where: () =>
+			sql`('Philippines' = any(${films.countries}) and cardinality(${films.countries}) = 1)`,
 		order: [...byQuality, posterFirst]
 	}
 ];

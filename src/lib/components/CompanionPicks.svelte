@@ -5,6 +5,7 @@
 	import { openQuickView } from '../quickview.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import Badge from './Badge.svelte';
+	import ExternalRating from './ExternalRating.svelte';
 	import Poster from './Poster.svelte';
 
 	let { picks }: { picks: CompanionPick[] } = $props();
@@ -92,6 +93,7 @@
 					{p.film.year ?? 'Year unknown'}{#if p.film.titleEn && p.film.titleEn !== p.film.title}, {p
 							.film.titleEn}{/if}
 				</p>
+				<ExternalRating rating={p.film.rating} certification={p.film.certification} />
 				{#if p.reason}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
 						{p.reason}
 					</p>{/if}

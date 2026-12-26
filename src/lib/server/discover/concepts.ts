@@ -15,13 +15,53 @@ const keyword = (re: string): SQL =>
 		() => sql`false`
 	)}`;
 
-/** The film has this genre by TMDB's name or by the catalog's own Wikidata label stem. */
-export const hasGenre = (tmdbName: string, labelStem: string): SQL =>
-	sql`(${whenTmdb(
+/** At least `n` of the film's TMDB keywords match `re`: one stray tag ("obsession") is not evidence of a theme, several are. */
+const keywords = (re: string, n: number): SQL =>
+	sql`${whenTmdb(
 		() =>
-			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and ${tmdbName} = any(t.genres))`,
+			sql`(select count(*) from film_tmdb t, unnest(t.keywords) k where t.film_id = films.id and k ~* ${re}) >= ${n}`,
 		() => sql`false`
-	)} or exists (select 1 from unnest(films.genres) g where g ilike ${'%' + labelStem + '%'}))`;
+	)}`;
+
+/**
+ * The film has this genre. Wikidata's genre labels are crowd-sourced and over-inclusive (a war drama carries "horror film" and
+ * "psychological thriller film"), TMDB's genres are a short curated list, so once TMDB has described a film its genres decide;
+ * the labels (or `otherwise`) answer only for films TMDB has no genres for.
+ */
+export const tmdbGenreOr = (tmdbName: string, otherwise: SQL): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`(case when exists (select 1 from film_tmdb t where t.film_id = films.id and cardinality(t.genres) > 0) then exists (select 1 from film_tmdb t where t.film_id = films.id and ${tmdbName} = any(t.genres)) else ${otherwise} end)`,
+		() => otherwise
+	)}`;
+
+export const hasGenre = (tmdbName: string, labelStem: string): SQL =>
+	tmdbGenreOr(
+		tmdbName,
+		sql`exists (select 1 from unnest(films.genres) g where g ilike ${'%' + labelStem + '%'})`
+	);
+
+/** The request keys whose meaning is one of TMDB's genre names. */
+export const TMDB_GENRE: Record<string, string> = {
+	action: 'Action',
+	adventure: 'Adventure',
+	animated: 'Animation',
+	comedy: 'Comedy',
+	crime: 'Crime',
+	documentary: 'Documentary',
+	drama: 'Drama',
+	family: 'Family',
+	fantasy: 'Fantasy',
+	historical: 'History',
+	horror: 'Horror',
+	musical: 'Music',
+	mystery: 'Mystery',
+	romance: 'Romance',
+	'science fiction': 'Science Fiction',
+	thriller: 'Thriller',
+	war: 'War',
+	western: 'Western'
+};
 
 const anyGenre = (pairs: [string, string][]): SQL =>
 	sql`(${sql.join(
@@ -78,7 +118,7 @@ export const CONCEPTS: Record<string, Concept> = {
 		id: 'plot_twist',
 		label: 'plot twists',
 		phrases:
-			/\b(?:plot[- ]?twists?|twist(?:s| endings?)?|surprise endings?|shocking endings?|mind[- ]?blowing endings?|unexpected endings?)\b/,
+			/\b(?:plot[- ]?twists?|twist(?:s| endings?)?|surprise endings?|shocking endings?|mind[- ]?blowing endings?|unexpected endings?|story flips|flips? (?:on its head|at the end|in the last)|big reveals?|rug[- ]?pull)\b/,
 		has: () => keyword('\\m(plot twists?|twist ending|twist reveal|surprise ending|twist)\\M'),
 		basis: 'tagged with a plot twist or twist ending on TMDB'
 	},
@@ -89,7 +129,7 @@ export const CONCEPTS: Record<string, Concept> = {
 		// The genre's own tags count outright. Softer signals (paranoia, delusion, mental illness) count only for a
 		// thriller with nothing supernatural or science-fiction about it, or A Quiet Place is a "psychological thriller".
 		has: () =>
-			sql`(${anyGenre([['Thriller', 'thriller']])} and (${keyword('psycholog|mind game|unreliable narrator|mind control')} or exists (select 1 from unnest(films.genres) g where g ilike '%psychological%') or (${keyword('paranoi|delusion|dissociat|multiple personalit|gaslight|mental (illness|breakdown|institution|hospital)|amnesia|obsession')} and not ${keyword(SUPERNATURAL)} and not ${anyGenre(
+			sql`(${anyGenre([['Thriller', 'thriller']])} and (${keyword('\\m(psycholog\\w*|mind games?|unreliable narrator|mind control|gaslight\\w*|dissociat\\w*|multiple personalit\\w*)')} or (${keywords('\\m(paranoi\\w*|delusion\\w*|hallucinat\\w*|insanity|madness|mental (illness|breakdown|institution|hospital)|amnesia|obsession)', 2)} and not ${keyword(SUPERNATURAL)} and not ${anyGenre(
 				[
 					['Science Fiction', 'science fiction'],
 					['Horror', 'horror'],
@@ -97,7 +137,7 @@ export const CONCEPTS: Record<string, Concept> = {
 				]
 			)})))`,
 		basis:
-			'a thriller tagged psychological, or tagged paranoia or mental illness with nothing supernatural'
+			'a thriller tagged psychological, or tagged with several themes of paranoia, delusion or mental illness and nothing supernatural'
 	},
 	time_travel: {
 		id: 'time_travel',

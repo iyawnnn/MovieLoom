@@ -527,3 +527,24 @@ Disabled TMDB client (`src/lib/server/enrich/tmdb.ts`, `tests/enrich/tmdb.test.t
 - **Runtime has no token.** Only the ingest job reads `TMDB_READ_TOKEN`; a test fails if request-path code imports the client.
 - **Embeddings:** `scripts/ingest/film-embed.ts` adds TMDB text only when `TMDB_ENABLED=true`; rerun it after turning TMDB off to rebuild without it.
 - **Attribution:** footer, legal page and the About/Quick View source lines (text only: the official TMDB logo file is not in the repo, the owner should add it from TMDB's logo page).
+
+## Backend intelligence and discovery overhaul (2026-12-26)
+
+Evidence: `docs/DISCOVERY.md` (design), `docs/eval/backend/README.md` (blind evaluation), `docs/eval/MODELS.md` (model comparison).
+
+- **Data:** migration 0011 (TMDB score, votes, popularity, certification, status; `discover_list`). 5,315 films backfilled, 4,522 with a
+  displayable score. `pnpm enrich:discover` imports trending, now playing, upcoming (release window) and popular films, classified
+  before storing. Tiers on dev: A 4,856, B 933, C 39.
+- **Assistant:** `readTurn` takes instructions ("more", "five more", "don't repeat"), concepts, hidden-gem, "highly rated" and
+  release windows out of the search words; ranking is relevance then a vote-aware weighted rating; TMDB genres outrank noisy labels;
+  per-pick reasons are built from evidence (never model prose); a claims validator rejects unverified violence, supernatural, twist
+  and rating claims; English only.
+- **Ratings** shown as "TMDB" with votes on cards, Quick View, film page and picks; personal rating prompt folded away.
+- **Maturity toggle removed**; adult content stays tier C (narrowed to explicit-category tags).
+- **Franchises:** featured identifiers only (`franchise/featured.ts`), Jurassic Park and 12 more from Wikidata series; Filipino groups
+  not promoted.
+- **Model:** default changed to `mistral-small-3.1-24b` after a controlled comparison (run cut short by the daily allowance).
+- **Blind evaluation (40 fresh prompts, 2 judges, catalog path):** GOOD+OK 82.3% / 79.8% (base 51.9% / 47.0%); violations 5.4% / 5.0%
+  (base 9.0% / 9.4%). Target of 80% met by one judge and missed by 0.2 points by the strict one; the no-violation target is NOT met.
+- **Open:** TMDB permission still not granted (docs/TMDB-QUESTIONS.md), so no public launch; model turn not evaluated; gentle-horror and
+  two-film taste requests are weak.

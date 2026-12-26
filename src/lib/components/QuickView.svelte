@@ -10,6 +10,7 @@
 	import Icon from '../ui/Icon.svelte';
 	import { onImageError } from '../ui/attach.ts';
 	import Badge from './Badge.svelte';
+	import ExternalRating from './ExternalRating.svelte';
 	import Button from './Button.svelte';
 	import FilmActions from './FilmActions.svelte';
 	import IconButton from './IconButton.svelte';
@@ -188,6 +189,7 @@
 						{#if facts.length}
 							<p class="mt-1 text-sm font-semibold text-ink-soft">{facts.join(' · ')}</p>
 						{/if}
+						<ExternalRating rating={film.rating} certification={film.certification} />
 					</div>
 
 					{#if quickView.reason}

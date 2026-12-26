@@ -2,6 +2,7 @@
 // nothing generated. Art is withheld for a Mature film unless the viewer opted in (the answer may sit in a shared cache).
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FilmState } from '../../library-client';
+import type { FilmRating } from '../../types';
 import { credits, filmText, films, library, people, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 import { summaryCols, toSummary } from './common';
@@ -19,6 +20,9 @@ export interface QuickView {
 	runtime: number | null;
 	genres: string[];
 	mature: boolean;
+	/** The provider's audience score (named, with its vote count) and the US age rating, when known. */
+	rating: FilmRating | null;
+	certification: string | null;
 	posterUrl: string | null;
 	backdropUrl: string | null;
 	/** TMDB's overview while TMDB is on, else the Wikipedia lead (CC BY-SA, with its page link), otherwise the catalog's own one-line description. */
@@ -73,6 +77,8 @@ export async function getQuickView(db: Db, id: string): Promise<QuickView | null
 		runtime,
 		genres: s.genres.length ? s.genres : (tmdb?.genres ?? []),
 		mature: s.mature,
+		rating: s.rating ?? null,
+		certification: s.certification ?? null,
 		posterUrl: s.posterUrl,
 		backdropUrl: s.backdropUrl,
 		synopsis: tmdb?.overview

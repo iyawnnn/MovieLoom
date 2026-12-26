@@ -1,4 +1,5 @@
 // Thin Cloudflare Workers AI client. accountId, token and fetch are injected so this never imports env.
+import { verifiedLines, type Verified } from './claims';
 import {
 	buildMessages,
 	clip,
@@ -18,7 +19,9 @@ import {
 	type Usage
 } from './companion';
 
-export const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+// Chosen from a controlled comparison over identical candidates and prompts (docs/eval/MODELS.md): it answered with picks where
+// the previous default (llama-3.3-70b) often said "not found", at a similar neuron cost.
+export const MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
 const MAX_TOKENS = 350;
 const TIMEOUT_MS = 12_000;
 
@@ -66,6 +69,8 @@ export async function askCompanion(a: {
 	/** What retrieval matched, so the template fallback claims no more than that. */
 	match?: Match;
 	avoid?: string[];
+	/** What retrieval verified for this request: the only claims about violence, the supernatural or twists a reply may make. */
+	verified?: Verified;
 }): Promise<CompanionResult> {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
 	const userText = clip(a.userText, MAX_USER_BYTES);
@@ -75,7 +80,8 @@ export async function askCompanion(a: {
 		userText,
 		candidates,
 		anchor: a.match?.kind === 'anchor' ? a.match.title : undefined,
-		avoid: a.avoid
+		avoid: a.avoid,
+		verified: a.verified ? verifiedLines(a.verified) : undefined
 	});
 	const response_format = {
 		type: 'json_schema',
@@ -134,7 +140,9 @@ export async function askCompanion(a: {
 			}
 		}
 		const errs =
-			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, candidates, userText);
+			call.status !== 200
+				? [`HTTP ${call.status}`]
+				: validate(raw, candidates, userText, a.verified);
 		if (!errs.length) {
 			const answer = finalize(raw as Answer, candidates, a.match);
 			// A live eval showed the model answering not_found, or listing films only in cut-off prose, for requests whose

@@ -1,6 +1,6 @@
 // Franchise pages and companion lookups. Everything comes from the franchise tables (loaded from data/franchise/*.json),
 // joined to catalog films; the visitor's content setting decides whether a film is shown or only holds its place.
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { Confidence, EntryType, TimelineEntry } from '../../franchise';
 import {
 	films,
@@ -10,6 +10,8 @@ import {
 	franchiseLinks,
 	franchises,
 	franchiseSources,
+	series,
+	seriesMembers,
 	watchEvents
 } from '../db/schema';
 import type { Db } from '../db/types';
@@ -22,6 +24,7 @@ import {
 	type CatalogOptions
 } from '../catalog/common';
 import { imageUrl } from '../catalog/images';
+import { FEATURED_FRANCHISES, FEATURED_SERIES } from './featured';
 
 export interface FranchiseCard {
 	slug: string;
@@ -31,6 +34,8 @@ export interface FranchiseCard {
 	entries: number;
 	films: number;
 	verifiedOn: string | null;
+	/** Where the card links when it is not a franchise page (a Wikidata series). */
+	href?: string;
 	/** Backdrop of the first member film that has one, for the banner. Null: the card draws its own background. */
 	backdropUrl: string | null;
 	/** Posters of the first few member films that have one (release order of the data file). */
@@ -89,6 +94,73 @@ export async function listFranchises(db: Db): Promise<FranchiseCard[]> {
 		posters: [],
 		...art.get(r.slug)
 	}));
+}
+
+/** Wikidata series with no franchise file of their own, as cards: members and order from Wikidata, art from the first members that have any. */
+async function featuredSeries(db: Db): Promise<FranchiseCard[]> {
+	const claimed = await db
+		.select({ w: franchises.wikidata })
+		.from(franchises)
+		.where(isNotNull(franchises.wikidata));
+	const ids = FEATURED_SERIES.filter((id) => !claimed.some((c) => c.w === id));
+	if (!ids.length) return [];
+	const rows = await db
+		.select({
+			sid: series.id,
+			name: series.name,
+			id: films.id,
+			title: films.titleOriginal,
+			year: films.year,
+			poster: posterKey,
+			backdrop: backdropKey
+		})
+		.from(series)
+		.innerJoin(seriesMembers, eq(seriesMembers.seriesId, series.id))
+		.innerJoin(films, eq(films.id, seriesMembers.filmId))
+		.where(and(inArray(series.id, ids), visible({}, { allowB: true })))
+		.orderBy(
+			asc(series.id),
+			sql`${seriesMembers.ordinal} nulls last`,
+			asc(films.year),
+			asc(films.id)
+		);
+	const cards = new Map<string, FranchiseCard>();
+	for (const r of rows) {
+		const c = cards.get(r.sid) ?? {
+			slug: r.sid,
+			name: r.name,
+			kind: 'series',
+			description: 'Films in the series, in release order.',
+			entries: 0,
+			films: 0,
+			verifiedOn: null,
+			href: `/series/${r.sid}`,
+			backdropUrl: null,
+			posters: []
+		};
+		cards.set(r.sid, c);
+		c.films++;
+		c.entries++;
+		c.backdropUrl ??= imageUrl(r.id, 'backdrop', r.backdrop);
+		const posterUrl = imageUrl(r.id, 'poster', r.poster);
+		if (posterUrl && c.posters.length < POSTERS_SHOWN)
+			c.posters.push({ title: r.title, year: r.year, posterUrl });
+	}
+	// A series of one or two films is not a franchise worth promoting.
+	return ids.map((id) => cards.get(id)).filter((c): c is FranchiseCard => !!c && c.films >= 3);
+}
+
+/** The collections worth promoting: the featured franchise files in their order, then featured Wikidata series. Every other loaded franchise stays reachable by its own page. */
+export async function listFeatured(db: Db): Promise<FranchiseCard[]> {
+	const [all, more] = await Promise.all([
+		listFranchises(db),
+		featuredSeries(db).catch(() => [] as FranchiseCard[])
+	]);
+	const bySlug = new Map(all.map((f) => [f.slug, f]));
+	const own = FEATURED_FRANCHISES.map((s) => bySlug.get(s)).filter(
+		(f): f is FranchiseCard => !!f && f.films > 0
+	);
+	return [...own, ...more];
 }
 
 export interface FranchiseHit {

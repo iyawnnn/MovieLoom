@@ -68,3 +68,10 @@ On the merits, yes: keywords such as "ghost" would verify exclusions directly, a
 3. **Artwork:** `ART_HOSTS` (`src/lib/server/art/source.ts`) allows only the Trakt hosts, so TMDB images need `image.tmdb.org` there. The route stays a same-origin proxy and CSP `img-src` stays `self`. Not added.
 4. **Matching:** `/find` returns no IMDb id, so `verifyTmdbMovie` reaches `review` at best on title and year, as for Trakt.
 5. **Budget:** about 250 ms between calls, no retry loop, no bulk run until the agreement exists. Existing identities, libraries, conversations, auth and franchise data are untouched: TMDB would only add rows keyed to the existing film id.
+
+## Ratings and discovery (2026-12-26)
+
+TMDB is the only rating source: `vote_average` and `vote_count` (shown as "TMDB", at least 5 votes), the US certification, popularity
+and release status feed ranking, the age badge and the home categories. No IMDb score is stored or shown. TMDB discover lists
+(`trending`, `now_playing`, `upcoming`, `popular`) are stored in `discover_list` by `pnpm enrich:discover`; turning `TMDB_ENABLED` off
+hides every TMDB-derived rating, category and genre decision, and the labels and Wikipedia reach answer instead.

@@ -66,6 +66,8 @@ describe('art server', () => {
 			['Q1', 'logo', false],
 			['Q1', 'poster', true],
 			['q1', 'poster', false],
+			['T', 'poster', false],
+			['X1', 'poster', false],
 			['Q' + '9'.repeat(40), 'poster', false]
 		] as const) {
 			const res = await r.req(id, kind, { hasQuery: q });
