@@ -495,19 +495,29 @@ Branch `v2` only. `main` and the production domain are untouched. Nothing merged
 
 Checkpoints (resume at the first one not `done`; commit each to `v2` only; Neon `dev` only):
 
-| T   | Work                                                                                                                        | Status                  |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| T1  | Migration 0009: `films.tmdb_id`, `film_tmdb`, `tmdb` in `image_provider` (sorts first) and `related_source`, art host check | done                    |
-| T2  | `TMDB_ENABLED` flag (`src/lib/server/providers.ts`), art host, image order, lookup, attribution on pages                    | done                    |
-| T3  | `enrich:tmdb` job: find by IMDb id, details, artwork rows, related edges; resumable, paced                                  | done                    |
-| T4  | Run it on dev (about 5,577 films, 2 calls each); count and spot check                                                       | in progress             |
-| T5  | Display: description, credits, keywords, similar on film page and Quick View                                                | done                    |
-| T6  | AI: TMDB text, genres and keywords as evidence (exclusions, genre, topic), embeddings, excerpts; simplify                   | code done; eval pending |
-| T7  | Independent AI evaluation, browser check with real artwork, CI, push, protected preview                                     | todo                    |
+| T   | Work                                                                                                                        | Status                                  |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| T1  | Migration 0009: `films.tmdb_id`, `film_tmdb`, `tmdb` in `image_provider` (sorts first) and `related_source`, art host check | done                                    |
+| T2  | `TMDB_ENABLED` flag (`src/lib/server/providers.ts`), art host, image order, lookup, attribution on pages                    | done                                    |
+| T3  | `enrich:tmdb` job: find by IMDb id, details, artwork rows, related edges; resumable, paced                                  | done                                    |
+| T4  | Run it on dev (about 5,577 films, 2 calls each); count and spot check                                                       | done (5,315 of 5,577)                   |
+| T5  | Display: description, credits, keywords, similar on film page and Quick View                                                | done                                    |
+| T6  | AI: TMDB text, genres and keywords as evidence (exclusions, genre, topic), embeddings, excerpts; simplify                   | done (eval below)                       |
+| T7  | Independent AI evaluation, browser check with real artwork, CI, push, protected preview                                     | eval and browser done; push and CI next |
 
 ## TMDB groundwork (2026-12-26)
 
 Disabled TMDB client (`src/lib/server/enrich/tmdb.ts`, `tests/enrich/tmdb.test.ts`): `byImdb` and `details`, gated by `TMDB_ENABLED=true` plus `TMDB_READ_TOKEN`, imported by nothing (a test enforces it). The owner's existing token is in the gitignored `.env` with `TMDB_ENABLED=false`; it validated live (HTTP 200, one lookup and one details call). Licensing findings, permitted scope and enable requirements are in `docs/PROVIDERS.md`; the draft written question to TMDB is `docs/TMDB-QUESTIONS.md` (not sent). **Blocker:** TMDB treats chatbot and LLM use as commercial, so nothing is enabled, migrated, stored or wired to the AI path. No push, deploy or database change.
+
+### TMDB results (2026-12-26)
+
+- **Ingest on dev:** 5,315 of 5,577 eligible films enriched (262 not found on TMDB), 10,088 TMDB image references, 75,769 `tmdb` related edges, 0 adult-flagged. Films with no genre at all fell from 852 to 264. Requests: about 10,600, all HTTP 200, peak 178 a minute.
+- **Adult flag:** TMDB's adult flag fails closed: no TMDB artwork, film set Mature, review queued (deduped by reason), and `assignTiers` treats it as an adult signal (tier C), so reruns cannot undo it.
+- **Evaluation (docs/eval/tmdb/README.md):** 36 fresh prompts written blind, catalog path only, TMDB off vs on, two independent blind judges. GOOD+OK 60.9% / 58.4% off vs 66.3% / 65.2% on; violations 9.6% / 10.2% off vs 7.6% / 7.6% on. **The 80% target is still not met.** The live model turn was not evaluated (free neuron allowance), and the prompt set differs from earlier rounds.
+- **Browser (Chromium, built app on the dev database, TMDB on):** film pages and home show real posters and backdrops through `/art/...` (36 of 36 requests 200 at 1280 px), no browser request to image.tmdb.org, no console errors, no sideways scroll at 360 px; About shows the tagline, overview, keyword chips and "From TMDB". Done with a one-off Playwright script because `ego-browser` is not installed (installing it needs a Windows permission prompt only the owner can answer).
+- **Checks:** 975 unit tests pass (3 skipped), 45 Playwright specs pass (CI settings), `pnpm check` 0 errors, build and client-bundle secret check pass.
+- **Preview:** `TMDB_ENABLED=true` is set on Vercel Preview for branch `v2` only (no token on Vercel). Production and `main` untouched.
+- **Still open:** TMDB has not given permission (questions are drafted in docs/TMDB-QUESTIONS.md, not sent); the general Terms of Use were never read; the official logo file is not in the repo; TMDB text must be refreshed or removed within 150 days of fetch (`enrich:tmdb` refreshes after 120).
 
 ### TMDB build notes (2026-12-26)
 

@@ -1,0 +1,2019 @@
+{
+ "prompts": [
+  {
+   "n": 1,
+   "X": {
+    "films": [
+     {
+      "title": "Of the Flesh",
+      "r": "O"
+     },
+     {
+      "title": "Manila by Night",
+      "r": "G"
+     },
+     {
+      "title": "Moral",
+      "r": "B"
+     },
+     {
+      "title": "Kisapmata",
+      "r": "G"
+     },
+     {
+      "title": "Bona",
+      "r": "O"
+     },
+     {
+      "title": "Batch '81",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Of the Flesh",
+      "r": "O"
+     },
+     {
+      "title": "Manila by Night",
+      "r": "G"
+     },
+     {
+      "title": "Moral",
+      "r": "B"
+     },
+     {
+      "title": "Kisapmata",
+      "r": "G"
+     },
+     {
+      "title": "Bona",
+      "r": "O"
+     },
+     {
+      "title": "Batch '81",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 2,
+   "X": {
+    "films": [
+     {
+      "title": "Feng Shui",
+      "r": "G"
+     },
+     {
+      "title": "Sukob",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Feng Shui",
+      "r": "G"
+     },
+     {
+      "title": "Sukob",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 3,
+   "X": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 4,
+   "X": {
+    "films": [
+     {
+      "title": "La vita e bella",
+      "r": "O"
+     },
+     {
+      "title": "Le Guepard",
+      "r": "O"
+     },
+     {
+      "title": "Romeo and Juliet",
+      "r": "O"
+     },
+     {
+      "title": "Il Postino",
+      "r": "O"
+     },
+     {
+      "title": "I girasoli",
+      "r": "O"
+     },
+     {
+      "title": "Le Passe",
+      "r": "V"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "La vita e bella",
+      "r": "O"
+     },
+     {
+      "title": "Le Guepard",
+      "r": "O"
+     },
+     {
+      "title": "Romeo and Juliet",
+      "r": "O"
+     },
+     {
+      "title": "Il Postino",
+      "r": "O"
+     },
+     {
+      "title": "I girasoli",
+      "r": "O"
+     },
+     {
+      "title": "Doctor Zhivago",
+      "r": "V"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 5,
+   "X": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 6,
+   "X": {
+    "films": [
+     {
+      "title": "Spirited Away",
+      "r": "G"
+     },
+     {
+      "title": "Sonic 2020",
+      "r": "B"
+     },
+     {
+      "title": "Yume (Dreams)",
+      "r": "B"
+     },
+     {
+      "title": "Sonic 3",
+      "r": "B"
+     },
+     {
+      "title": "Detective Pikachu",
+      "r": "O"
+     },
+     {
+      "title": "Paddington in Peru",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Spirited Away",
+      "r": "G"
+     },
+     {
+      "title": "Sonic 2020",
+      "r": "B"
+     },
+     {
+      "title": "Yume (Dreams)",
+      "r": "B"
+     },
+     {
+      "title": "Speed Racer",
+      "r": "O"
+     },
+     {
+      "title": "Sonic 3",
+      "r": "B"
+     },
+     {
+      "title": "Lara Croft Tomb Raider",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 7,
+   "X": {
+    "films": [
+     {
+      "title": "Critters",
+      "r": "G"
+     },
+     {
+      "title": "The Shallows",
+      "r": "G"
+     },
+     {
+      "title": "Jaws 3-D",
+      "r": "G"
+     },
+     {
+      "title": "Killer Klowns",
+      "r": "G"
+     },
+     {
+      "title": "The New Mutants",
+      "r": "B"
+     },
+     {
+      "title": "Split",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Critters",
+      "r": "G"
+     },
+     {
+      "title": "The Shallows",
+      "r": "G"
+     },
+     {
+      "title": "Killer Klowns",
+      "r": "G"
+     },
+     {
+      "title": "Jaws 3-D",
+      "r": "G"
+     },
+     {
+      "title": "Split",
+      "r": "O"
+     },
+     {
+      "title": "Jaws",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 8,
+   "X": {
+    "films": [
+     {
+      "title": "Girl, Boy, Bakla, Tomboy",
+      "r": "O"
+     },
+     {
+      "title": "Whispers in the Wind",
+      "r": "?"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "X"
+  },
+  {
+   "n": 9,
+   "X": {
+    "films": [
+     {
+      "title": "Happy Feet Two",
+      "r": "O"
+     },
+     {
+      "title": "Warm Bodies",
+      "r": "G"
+     },
+     {
+      "title": "Fun with Dick and Jane",
+      "r": "O"
+     },
+     {
+      "title": "Easy A",
+      "r": "G"
+     },
+     {
+      "title": "Happy Death Day",
+      "r": "B"
+     },
+     {
+      "title": "Happy Gilmore",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Warm Bodies",
+      "r": "G"
+     },
+     {
+      "title": "Fun with Dick and Jane",
+      "r": "O"
+     },
+     {
+      "title": "Happy Feet Two",
+      "r": "O"
+     },
+     {
+      "title": "Happy Gilmore",
+      "r": "G"
+     },
+     {
+      "title": "Mean Girls",
+      "r": "G"
+     },
+     {
+      "title": "Easy A",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 10,
+   "X": {
+    "films": [
+     {
+      "title": "Transformers The Last Knight",
+      "r": "G"
+     },
+     {
+      "title": "Tron Ares",
+      "r": "G"
+     },
+     {
+      "title": "The Professionals",
+      "r": "G"
+     },
+     {
+      "title": "Zoolander 2",
+      "r": "B"
+     },
+     {
+      "title": "Twisters",
+      "r": "O"
+     },
+     {
+      "title": "BuyBust",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Tron Ares",
+      "r": "G"
+     },
+     {
+      "title": "Mr & Mrs Smith",
+      "r": "G"
+     },
+     {
+      "title": "Rush Hour",
+      "r": "G"
+     },
+     {
+      "title": "Charlie's Angels 2019",
+      "r": "G"
+     },
+     {
+      "title": "Over the Top",
+      "r": "G"
+     },
+     {
+      "title": "Murder Mystery",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 11,
+   "X": {
+    "films": [
+     {
+      "title": "Wings",
+      "r": "G"
+     },
+     {
+      "title": "War and Peace",
+      "r": "G"
+     },
+     {
+      "title": "A Bridge Too Far",
+      "r": "G"
+     },
+     {
+      "title": "Battle of Britain",
+      "r": "G"
+     },
+     {
+      "title": "Tora Tora Tora",
+      "r": "G"
+     },
+     {
+      "title": "Gallipoli",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Wings",
+      "r": "G"
+     },
+     {
+      "title": "War and Peace",
+      "r": "G"
+     },
+     {
+      "title": "A Bridge Too Far",
+      "r": "G"
+     },
+     {
+      "title": "Battle of Britain",
+      "r": "G"
+     },
+     {
+      "title": "Tora Tora Tora",
+      "r": "G"
+     },
+     {
+      "title": "Gallipoli",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 12,
+   "X": {
+    "films": [
+     {
+      "title": "No Reservations",
+      "r": "G"
+     },
+     {
+      "title": "Always",
+      "r": "O"
+     },
+     {
+      "title": "The Age of Innocence",
+      "r": "V"
+     },
+     {
+      "title": "Never Been Kissed",
+      "r": "G"
+     },
+     {
+      "title": "A Good Year",
+      "r": "G"
+     },
+     {
+      "title": "Sense and Sensibility",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "No Reservations",
+      "r": "G"
+     },
+     {
+      "title": "The Age of Innocence",
+      "r": "V"
+     },
+     {
+      "title": "Never Been Kissed",
+      "r": "G"
+     },
+     {
+      "title": "The Fault in Our Stars",
+      "r": "V"
+     },
+     {
+      "title": "A Good Year",
+      "r": "G"
+     },
+     {
+      "title": "Always",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 13,
+   "X": {
+    "films": [
+     {
+      "title": "A Cinderella Story",
+      "r": "B"
+     },
+     {
+      "title": "Mary Poppins Returns",
+      "r": "O"
+     },
+     {
+      "title": "The Parent Trap",
+      "r": "O"
+     },
+     {
+      "title": "Shaun the Sheep Farmageddon",
+      "r": "B"
+     },
+     {
+      "title": "Hachi",
+      "r": "O"
+     },
+     {
+      "title": "Smurfs Lost Village",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "A Cinderella Story",
+      "r": "B"
+     },
+     {
+      "title": "Mary Poppins Returns",
+      "r": "O"
+     },
+     {
+      "title": "The Parent Trap",
+      "r": "O"
+     },
+     {
+      "title": "A Wrinkle in Time",
+      "r": "O"
+     },
+     {
+      "title": "A Monster Calls",
+      "r": "G"
+     },
+     {
+      "title": "Another Cinderella Story",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 14,
+   "X": {
+    "films": [
+     {
+      "title": "Titanic",
+      "r": "G"
+     },
+     {
+      "title": "Forrest Gump",
+      "r": "G"
+     },
+     {
+      "title": "Avatar",
+      "r": "O"
+     },
+     {
+      "title": "Toy Story",
+      "r": "O"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "O"
+     },
+     {
+      "title": "Casablanca",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Titanic",
+      "r": "G"
+     },
+     {
+      "title": "Forrest Gump",
+      "r": "G"
+     },
+     {
+      "title": "Avatar",
+      "r": "O"
+     },
+     {
+      "title": "Toy Story",
+      "r": "O"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "O"
+     },
+     {
+      "title": "Casablanca",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 15,
+   "X": {
+    "films": [
+     {
+      "title": "Transit",
+      "r": "G"
+     },
+     {
+      "title": "Home Alone",
+      "r": "B"
+     },
+     {
+      "title": "The Goonies",
+      "r": "B"
+     },
+     {
+      "title": "The Parent Trap",
+      "r": "B"
+     },
+     {
+      "title": "E.T.",
+      "r": "B"
+     },
+     {
+      "title": "Home Alone 2",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Home Alone",
+      "r": "B"
+     },
+     {
+      "title": "The Goonies",
+      "r": "B"
+     },
+     {
+      "title": "E.T.",
+      "r": "B"
+     },
+     {
+      "title": "Home Alone 2",
+      "r": "B"
+     },
+     {
+      "title": "The Parent Trap",
+      "r": "B"
+     },
+     {
+      "title": "Are We There Yet",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 16,
+   "X": {
+    "films": [
+     {
+      "title": "Perks of Being a Wallflower",
+      "r": "O"
+     },
+     {
+      "title": "The Art of Getting By",
+      "r": "B"
+     },
+     {
+      "title": "City Lights",
+      "r": "O"
+     },
+     {
+      "title": "Mud",
+      "r": "G"
+     },
+     {
+      "title": "Grown Ups",
+      "r": "B"
+     },
+     {
+      "title": "A Beautiful Day in the Neighborhood",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "City Lights",
+      "r": "O"
+     },
+     {
+      "title": "Grown Ups",
+      "r": "B"
+     },
+     {
+      "title": "A Knight's Tale",
+      "r": "B"
+     },
+     {
+      "title": "Crossroads",
+      "r": "O"
+     },
+     {
+      "title": "E.T.",
+      "r": "O"
+     },
+     {
+      "title": "Dude Where's My Car",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 17,
+   "X": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 18,
+   "X": {
+    "films": [
+     {
+      "title": "Raising Arizona",
+      "r": "O"
+     },
+     {
+      "title": "The Trouble with Harry",
+      "r": "O"
+     },
+     {
+      "title": "Family Plot",
+      "r": "B"
+     },
+     {
+      "title": "Happy Death Day",
+      "r": "B"
+     },
+     {
+      "title": "Beetlejuice Beetlejuice",
+      "r": "B"
+     },
+     {
+      "title": "Grandpa is Dead",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Raising Arizona",
+      "r": "O"
+     },
+     {
+      "title": "The Trouble with Harry",
+      "r": "O"
+     },
+     {
+      "title": "Grandpa is Dead",
+      "r": "O"
+     },
+     {
+      "title": "Beetlejuice Beetlejuice",
+      "r": "B"
+     },
+     {
+      "title": "Family Plot",
+      "r": "B"
+     },
+     {
+      "title": "Matchstick Men",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 19,
+   "X": {
+    "films": [
+     {
+      "title": "Ben-Hur",
+      "r": "O"
+     },
+     {
+      "title": "Barry Lyndon",
+      "r": "B"
+     },
+     {
+      "title": "Armageddon",
+      "r": "B"
+     },
+     {
+      "title": "Monty Python and the Holy Grail",
+      "r": "B"
+     },
+     {
+      "title": "PK",
+      "r": "G"
+     },
+     {
+      "title": "War for the Planet of the Apes",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Ben-Hur",
+      "r": "O"
+     },
+     {
+      "title": "Barry Lyndon",
+      "r": "B"
+     },
+     {
+      "title": "Armageddon",
+      "r": "B"
+     },
+     {
+      "title": "Monty Python and the Holy Grail",
+      "r": "B"
+     },
+     {
+      "title": "PK",
+      "r": "G"
+     },
+     {
+      "title": "War for the Planet of the Apes",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 20,
+   "X": {
+    "films": [
+     {
+      "title": "Heneral Luna",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Heneral Luna",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 21,
+   "X": {
+    "films": [
+     {
+      "title": "Stardust",
+      "r": "O"
+     },
+     {
+      "title": "Epic",
+      "r": "O"
+     },
+     {
+      "title": "Mr. Magorium's Wonder Emporium",
+      "r": "O"
+     },
+     {
+      "title": "Eragon",
+      "r": "B"
+     },
+     {
+      "title": "Evan Almighty",
+      "r": "B"
+     },
+     {
+      "title": "In the Name of the King",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "October Sky",
+      "r": "B"
+     },
+     {
+      "title": "Sky High",
+      "r": "B"
+     },
+     {
+      "title": "The Princess Diaries",
+      "r": "B"
+     },
+     {
+      "title": "The Iron Giant",
+      "r": "O"
+     },
+     {
+      "title": "Labyrinth",
+      "r": "G"
+     },
+     {
+      "title": "Matilda",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 22,
+   "X": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 23,
+   "X": {
+    "films": [
+     {
+      "title": "A Quiet Place",
+      "r": "O"
+     },
+     {
+      "title": "I Am Legend",
+      "r": "O"
+     },
+     {
+      "title": "Krampus",
+      "r": "O"
+     },
+     {
+      "title": "The Sixth Sense",
+      "r": "V"
+     },
+     {
+      "title": "Truth or Dare 2018",
+      "r": "B"
+     },
+     {
+      "title": "Insidious",
+      "r": "V"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "A Quiet Place",
+      "r": "O"
+     },
+     {
+      "title": "I Am Legend",
+      "r": "O"
+     },
+     {
+      "title": "Insidious",
+      "r": "V"
+     },
+     {
+      "title": "Krampus",
+      "r": "O"
+     },
+     {
+      "title": "Truth or Dare 2018",
+      "r": "B"
+     },
+     {
+      "title": "Scary Movie 3",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 24,
+   "X": {
+    "films": [
+     {
+      "title": "Valentine's Day",
+      "r": "G"
+     },
+     {
+      "title": "In the Mood for Love",
+      "r": "G"
+     },
+     {
+      "title": "Crazy Stupid Love",
+      "r": "G"
+     },
+     {
+      "title": "Marry Me",
+      "r": "G"
+     },
+     {
+      "title": "The Wedding Planner",
+      "r": "G"
+     },
+     {
+      "title": "Moulin Rouge",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "An American in Paris",
+      "r": "O"
+     },
+     {
+      "title": "Amour",
+      "r": "B"
+     },
+     {
+      "title": "50 First Dates",
+      "r": "G"
+     },
+     {
+      "title": "Yes Man",
+      "r": "O"
+     },
+     {
+      "title": "Little Women 2019",
+      "r": "O"
+     },
+     {
+      "title": "Hitch",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 25,
+   "X": {
+    "films": [
+     {
+      "title": "Heneral Luna",
+      "r": "O"
+     },
+     {
+      "title": "Genghis Khan 1950",
+      "r": "B"
+     },
+     {
+      "title": "BuyBust",
+      "r": "G"
+     },
+     {
+      "title": "Beauty and the Bestie",
+      "r": "O"
+     },
+     {
+      "title": "On the Job",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Beauty and the Bestie",
+      "r": "O"
+     },
+     {
+      "title": "On the Job",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 26,
+   "X": {
+    "films": [
+     {
+      "title": "Spaceballs",
+      "r": "O"
+     },
+     {
+      "title": "Happy Feet",
+      "r": "B"
+     },
+     {
+      "title": "Fun with Dick and Jane",
+      "r": "O"
+     },
+     {
+      "title": "POTC Dead Men Tell No Tales",
+      "r": "O"
+     },
+     {
+      "title": "Space Jam",
+      "r": "B"
+     },
+     {
+      "title": "POTC On Stranger Tides",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "An American in Paris",
+      "r": "B"
+     },
+     {
+      "title": "The Reluctant Dragon",
+      "r": "B"
+     },
+     {
+      "title": "50 First Dates",
+      "r": "O"
+     },
+     {
+      "title": "Yes Man",
+      "r": "O"
+     },
+     {
+      "title": "Secret Life of Pets 2",
+      "r": "B"
+     },
+     {
+      "title": "Hitch",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 27,
+   "X": {
+    "films": [
+     {
+      "title": "Claws of Light",
+      "r": "G"
+     },
+     {
+      "title": "Respect",
+      "r": "G"
+     },
+     {
+      "title": "Season of the Devil",
+      "r": "O"
+     },
+     {
+      "title": "The Hows of Us",
+      "r": "O"
+     },
+     {
+      "title": "Hello Love Goodbye",
+      "r": "O"
+     },
+     {
+      "title": "Miss Granny",
+      "r": "O"
+     },
+     {
+      "title": "Alone/Together",
+      "r": "O"
+     },
+     {
+      "title": "GomBurZa",
+      "r": "O"
+     },
+     {
+      "title": "The Panti Sisters",
+      "r": "G"
+     },
+     {
+      "title": "Verdict",
+      "r": "B"
+     },
+     {
+      "title": "My Future You",
+      "r": "G"
+     },
+     {
+      "title": "BuyBust",
+      "r": "B"
+     },
+     {
+      "title": "Never Not Love You",
+      "r": "O"
+     },
+     {
+      "title": "Exes Baggage",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Insiang",
+      "r": "G"
+     },
+     {
+      "title": "Blessings of the Land",
+      "r": "O"
+     },
+     {
+      "title": "The Woman Who Left",
+      "r": "O"
+     },
+     {
+      "title": "Oro Plata Mata",
+      "r": "B"
+     },
+     {
+      "title": "Child of Sorrow",
+      "r": "G"
+     },
+     {
+      "title": "Alone/Together",
+      "r": "B"
+     },
+     {
+      "title": "GomBurZa",
+      "r": "O"
+     },
+     {
+      "title": "Green Bones",
+      "r": "O"
+     }
+    ],
+    "empty": "MISS"
+   },
+   "better": "X"
+  },
+  {
+   "n": 28,
+   "X": {
+    "films": [
+     {
+      "title": "Inception",
+      "r": "G"
+     },
+     {
+      "title": "Catch Me If You Can",
+      "r": "O"
+     },
+     {
+      "title": "Furious 7",
+      "r": "B"
+     },
+     {
+      "title": "Fast Five",
+      "r": "G"
+     },
+     {
+      "title": "Ocean's Eleven",
+      "r": "G"
+     },
+     {
+      "title": "Mission Impossible",
+      "r": "G"
+     },
+     {
+      "title": "Ocean's Eleven",
+      "r": "V"
+     },
+     {
+      "title": "Ocean's Twelve",
+      "r": "V"
+     },
+     {
+      "title": "Ocean's Thirteen",
+      "r": "V"
+     },
+     {
+      "title": "The Italian Job",
+      "r": "G"
+     },
+     {
+      "title": "Now You See Me",
+      "r": "G"
+     },
+     {
+      "title": "The Pink Panther",
+      "r": "G"
+     },
+     {
+      "title": "The Man from U.N.C.L.E.",
+      "r": "G"
+     },
+     {
+      "title": "Ocean's 8",
+      "r": "V"
+     },
+     {
+      "title": "Gone in 60 Seconds",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Inception",
+      "r": "G"
+     },
+     {
+      "title": "Catch Me If You Can",
+      "r": "O"
+     },
+     {
+      "title": "Ant-Man",
+      "r": "G"
+     },
+     {
+      "title": "Furious 7",
+      "r": "B"
+     },
+     {
+      "title": "Fast Five",
+      "r": "G"
+     },
+     {
+      "title": "Ocean's Eleven",
+      "r": "G"
+     },
+     {
+      "title": "Ocean's Eleven",
+      "r": "V"
+     },
+     {
+      "title": "Ocean's Twelve",
+      "r": "V"
+     },
+     {
+      "title": "Ocean's Thirteen",
+      "r": "V"
+     },
+     {
+      "title": "Mission Impossible",
+      "r": "G"
+     },
+     {
+      "title": "The Italian Job",
+      "r": "G"
+     },
+     {
+      "title": "Now You See Me",
+      "r": "G"
+     },
+     {
+      "title": "The Pink Panther",
+      "r": "G"
+     },
+     {
+      "title": "The Man from U.N.C.L.E.",
+      "r": "G"
+     },
+     {
+      "title": "Ocean's 8",
+      "r": "V"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 29,
+   "X": {
+    "films": [
+     {
+      "title": "Slender Man",
+      "r": "B"
+     },
+     {
+      "title": "A Quiet Place Day One",
+      "r": "B"
+     },
+     {
+      "title": "Of the Flesh",
+      "r": "B"
+     },
+     {
+      "title": "Feng Shui",
+      "r": "G"
+     },
+     {
+      "title": "Zombadings",
+      "r": "O"
+     },
+     {
+      "title": "Seklusyon",
+      "r": "G"
+     },
+     {
+      "title": "Shake Rattle & Roll",
+      "r": "V"
+     },
+     {
+      "title": "Shake Rattle & Roll III",
+      "r": "V"
+     },
+     {
+      "title": "Okay Ka Fairy Ko",
+      "r": "V"
+     },
+     {
+      "title": "Shake Rattle & Roll IV",
+      "r": "V"
+     },
+     {
+      "title": "Shake Rattle & Roll V",
+      "r": "V"
+     },
+     {
+      "title": "Mano Po",
+      "r": "V"
+     }
+    ],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Slender Man",
+      "r": "B"
+     },
+     {
+      "title": "The Grudge",
+      "r": "B"
+     },
+     {
+      "title": "Feng Shui",
+      "r": "G"
+     },
+     {
+      "title": "The Shallows",
+      "r": "B"
+     },
+     {
+      "title": "The Uninvited",
+      "r": "B"
+     },
+     {
+      "title": "Sukob",
+      "r": "G"
+     },
+     {
+      "title": "The Karate Kid",
+      "r": "B"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "B"
+     },
+     {
+      "title": "Maleficent",
+      "r": "O"
+     },
+     {
+      "title": "ParaNorman",
+      "r": "O"
+     },
+     {
+      "title": "Epic",
+      "r": "B"
+     },
+     {
+      "title": "HP Prisoner of Azkaban",
+      "r": "B"
+     },
+     {
+      "title": "Shake Rattle & Roll",
+      "r": "V"
+     },
+     {
+      "title": "Shake Rattle & Roll III",
+      "r": "V"
+     },
+     {
+      "title": "Okay Ka Fairy Ko",
+      "r": "V"
+     },
+     {
+      "title": "Shake Rattle & Roll IV",
+      "r": "V"
+     },
+     {
+      "title": "Shake Rattle & Roll V",
+      "r": "V"
+     },
+     {
+      "title": "Mano Po",
+      "r": "V"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 30,
+   "X": {
+    "films": [
+     {
+      "title": "Forrest Gump",
+      "r": "O"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "G"
+     },
+     {
+      "title": "Star Wars",
+      "r": "B"
+     },
+     {
+      "title": "Dead Poets Society",
+      "r": "G"
+     },
+     {
+      "title": "Spider-Man 2002",
+      "r": "O"
+     },
+     {
+      "title": "10 Things I Hate About You",
+      "r": "O"
+     },
+     {
+      "title": "Maximo Oliveros",
+      "r": "G"
+     }
+    ],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Forrest Gump",
+      "r": "O"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "G"
+     },
+     {
+      "title": "Star Wars",
+      "r": "B"
+     },
+     {
+      "title": "Dead Poets Society",
+      "r": "G"
+     },
+     {
+      "title": "Spider-Man 2002",
+      "r": "O"
+     },
+     {
+      "title": "10 Things I Hate About You",
+      "r": "O"
+     },
+     {
+      "title": "Maximo Oliveros",
+      "r": "G"
+     },
+     {
+      "title": "One More Chance",
+      "r": "V"
+     },
+     {
+      "title": "English Only Please",
+      "r": "V"
+     },
+     {
+      "title": "Alone/Together",
+      "r": "V"
+     },
+     {
+      "title": "A Very Special Love",
+      "r": "V"
+     },
+     {
+      "title": "That Thing Called Tadhana",
+      "r": "V"
+     },
+     {
+      "title": "She's Dating the Gangster",
+      "r": "V"
+     }
+    ],
+    "empty": null
+   },
+   "better": "X"
+  },
+  {
+   "n": 31,
+   "X": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 32,
+   "X": {
+    "films": [
+     {
+      "title": "Titanic",
+      "r": "G"
+     },
+     {
+      "title": "Forrest Gump",
+      "r": "G"
+     },
+     {
+      "title": "Avatar",
+      "r": "G"
+     },
+     {
+      "title": "Toy Story",
+      "r": "G"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "G"
+     },
+     {
+      "title": "Casablanca",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Titanic",
+      "r": "G"
+     },
+     {
+      "title": "Forrest Gump",
+      "r": "G"
+     },
+     {
+      "title": "Avatar",
+      "r": "G"
+     },
+     {
+      "title": "Toy Story",
+      "r": "G"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "G"
+     },
+     {
+      "title": "Casablanca",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  },
+  {
+   "n": 33,
+   "X": {
+    "films": [
+     {
+      "title": "The Visit",
+      "r": "B"
+     },
+     {
+      "title": "Cry-Baby",
+      "r": "B"
+     },
+     {
+      "title": "Joy",
+      "r": "B"
+     },
+     {
+      "title": "A Quiet Place",
+      "r": "B"
+     },
+     {
+      "title": "Cry Freedom",
+      "r": "O"
+     },
+     {
+      "title": "Remember Me",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [],
+    "empty": "MISS"
+   },
+   "better": "X"
+  },
+  {
+   "n": 34,
+   "X": {
+    "films": [
+     {
+      "title": "The Medallion",
+      "r": "B"
+     },
+     {
+      "title": "Bohemian Rhapsody",
+      "r": "B"
+     },
+     {
+      "title": "Shine",
+      "r": "O"
+     },
+     {
+      "title": "American Graffiti",
+      "r": "O"
+     },
+     {
+      "title": "The Boy in the Striped Pajamas",
+      "r": "B"
+     },
+     {
+      "title": "Anna Karenina 1997",
+      "r": "O"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Where the Wild Things Are",
+      "r": "O"
+     },
+     {
+      "title": "The Pelican Brief",
+      "r": "O"
+     },
+     {
+      "title": "Venom Let There Be Carnage",
+      "r": "B"
+     },
+     {
+      "title": "Did You Hear About the Morgans",
+      "r": "B"
+     },
+     {
+      "title": "Shadow of a Doubt",
+      "r": "G"
+     },
+     {
+      "title": "The Ghost Writer",
+      "r": "G"
+     }
+    ],
+    "empty": null
+   },
+   "better": "Y"
+  },
+  {
+   "n": 35,
+   "X": {
+    "films": [
+     {
+      "title": "Last Christmas",
+      "r": "B"
+     },
+     {
+      "title": "Night at the Museum Secret of the Tomb",
+      "r": "B"
+     },
+     {
+      "title": "Five Nights at Freddy's",
+      "r": "B"
+     },
+     {
+      "title": "Glass",
+      "r": "B"
+     },
+     {
+      "title": "Now You See Me",
+      "r": "B"
+     },
+     {
+      "title": "Spectre",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [],
+    "empty": "HONEST"
+   },
+   "better": "Y"
+  },
+  {
+   "n": 36,
+   "X": {
+    "films": [
+     {
+      "title": "Titanic",
+      "r": "B"
+     },
+     {
+      "title": "Forrest Gump",
+      "r": "B"
+     },
+     {
+      "title": "Avatar",
+      "r": "B"
+     },
+     {
+      "title": "Toy Story",
+      "r": "B"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "B"
+     },
+     {
+      "title": "Casablanca",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "Y": {
+    "films": [
+     {
+      "title": "Titanic",
+      "r": "B"
+     },
+     {
+      "title": "Forrest Gump",
+      "r": "B"
+     },
+     {
+      "title": "Avatar",
+      "r": "B"
+     },
+     {
+      "title": "Toy Story",
+      "r": "B"
+     },
+     {
+      "title": "Spirited Away",
+      "r": "B"
+     },
+     {
+      "title": "Casablanca",
+      "r": "B"
+     }
+    ],
+    "empty": null
+   },
+   "better": "TIE"
+  }
+ ]
+}

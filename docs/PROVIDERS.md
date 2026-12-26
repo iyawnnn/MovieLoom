@@ -33,6 +33,8 @@ The original failure ("horror without ghosts" returned Feng Shui, The Shining, D
 - Films with no lead and no labels are never offered when an exclusion is active.
 - A film the Mature setting hides is offered as a count ("2 more are hidden by your Mature setting"), never silently replaced by unrelated films.
 
+> **Update 2026-12-26:** the owner accepted the licensing risk and TMDB is now switched on for the `v2` preview (`TMDB_ENABLED=true`). TMDB has not given permission; the findings below remain accurate. To switch off: set `TMDB_ENABLED=false` (hides TMDB text, artwork, related edges and AI evidence at once), then rerun `scripts/ingest/film-embed.ts` to rebuild embeddings without TMDB text. To delete the data: `delete from film_tmdb; delete from images where provider='tmdb'; delete from related where source='tmdb';`. TMDB content must not be kept more than 6 months without refresh.
+
 ## TMDB: disabled adapter, licensing findings and scope (2026-12-26)
 
 An identity and detail client exists but is **off and wired to nothing**: `src/lib/server/enrich/tmdb.ts` (`byImdb`, `details` with credits, keywords and recommendations in one call). `loadTmdb` returns `null` unless `TMDB_ENABLED=true` and `TMDB_READ_TOKEN` are both set, and a test fails if any page, route, hook or script imports it. The owner's existing read token is in the gitignored local `.env` with `TMDB_ENABLED=false`. Validated 2026-12-26: `/3/authentication` returned 200 and a live lookup, verify and details round trip worked (59 cast, 18 keywords, 20 recommendations for one film). No v3 key is stored: the adapter does not use it.
