@@ -1,0 +1,199 @@
+// Evidence concepts: "plot twist", "psychological thriller", "time travel", "feel-good", "supernatural", "violent", "recent".
+// One definition is shared by the home categories and the film assistant, so a shelf titled "Movies with great plot twists"
+// and a request for "movies with a great twist" mean the same thing. Every rule is evidence the data carries (TMDB keywords
+// and genres, the US age rating, release dates, audience size). No title or film id appears anywhere in this file.
+// Evidence comes from film_tmdb, so with TMDB switched off a wanted concept matches nothing (honestly: no evidence) and
+// the older lead-text exclusions in ai/retrieve.ts still apply.
+import { sql, type SQL } from 'drizzle-orm';
+import { whenTmdb } from '../providers';
+
+/** `exists` over the film's TMDB keywords. `re` is a Postgres regex (case-insensitive). */
+const keyword = (re: string): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`exists (select 1 from film_tmdb t, unnest(t.keywords) k where t.film_id = films.id and k ~* ${re})`,
+		() => sql`false`
+	)}`;
+
+/** The film has this genre by TMDB's name or by the catalog's own Wikidata label stem. */
+export const hasGenre = (tmdbName: string, labelStem: string): SQL =>
+	sql`(${whenTmdb(
+		() =>
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and ${tmdbName} = any(t.genres))`,
+		() => sql`false`
+	)} or exists (select 1 from unnest(films.genres) g where g ilike ${'%' + labelStem + '%'}))`;
+
+const anyGenre = (pairs: [string, string][]): SQL =>
+	sql`(${sql.join(
+		pairs.map(([n, l]) => hasGenre(n, l)),
+		sql` or `
+	)})`;
+
+/** TMDB has described this film at all: silence is not evidence that something is absent. */
+const described = sql`${whenTmdb(
+	() =>
+		sql`exists (select 1 from film_tmdb t where t.film_id = films.id and cardinality(t.keywords) >= 3)`,
+	() => sql`false`
+)}`;
+
+const SUPERNATURAL =
+	'\\m(supernatural|ghosts?|haunt\\w*|demon\\w*|possess\\w*|paranormal|vampires?|zombies?|witch\\w*|curses?|cursed|occult|exorcis\\w*|spirits?|devil|satan\\w*|werewol\\w*|undead|poltergeist|ghoul\\w*|monsters?|sorcer\\w*|black magic|evil force|reincarnat\\w*)';
+/** TMDB says nothing supernatural about the film: no such keyword, no such word in its overview. True when TMDB has no row. */
+export const notSupernatural = (): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`not exists (select 1 from film_tmdb t where t.film_id = films.id and (t.overview ~* ${SUPERNATURAL_TEXT} or exists (select 1 from unnest(t.keywords) k where k ~* ${SUPERNATURAL})))`,
+		() => sql`true`
+	)}`;
+
+const SUPERNATURAL_TEXT =
+	'\\m(ghosts?|haunt\\w*|demon\\w*|possess\\w*|supernatural|paranormal|vampires?|zombies?|witch\\w*|cursed?|exorcis\\w*|undead|werewol\\w*|devil|satan\\w*)';
+const VIOLENCE =
+	'\\m(gore|violen\\w*|slasher|torture|massacre|brutal\\w*|splatter\\w*|serial killer|bloodbath|shootout|war crimes?|mass murder|mass shooting|genocide|execution|body horror)';
+
+/** Keyword regexes behind the "ruled out" concepts in reco/exclusions.ts, so an exclusion can use TMDB evidence too. */
+export const EXCLUSION_KEYWORDS: Record<string, string> = {
+	supernatural: SUPERNATURAL,
+	gore: '\\m(gore|splatter\\w*|torture|body horror|blood and gore|mutilat\\w*)',
+	violence: VIOLENCE
+};
+
+/** The film carries a TMDB keyword for this ruled-out concept (false with TMDB off or no keywords). */
+export const hasExcludedKeyword = (concept: string): SQL | null =>
+	EXCLUSION_KEYWORDS[concept] ? keyword(EXCLUSION_KEYWORDS[concept]) : null;
+
+export interface Concept {
+	id: string;
+	label: string;
+	/** Words in a request that name it (matched on lower-cased text). */
+	phrases: RegExp;
+	/** The film has evidence for it. */
+	has: () => SQL;
+	/** What the evidence is, in words, for the answer to quote. */
+	basis: string;
+}
+
+export const CONCEPTS: Record<string, Concept> = {
+	plot_twist: {
+		id: 'plot_twist',
+		label: 'plot twists',
+		phrases:
+			/\b(?:plot[- ]?twists?|twist(?:s| endings?)?|surprise endings?|shocking endings?|mind[- ]?blowing endings?|unexpected endings?)\b/,
+		has: () => keyword('\\m(plot twists?|twist ending|twist reveal|surprise ending|twist)\\M'),
+		basis: 'tagged with a plot twist or twist ending on TMDB'
+	},
+	psychological_thriller: {
+		id: 'psychological_thriller',
+		label: 'psychological thrillers',
+		phrases: /\bpsychological(?:\s+(?:thrillers?|suspense|dramas?|horror))?\b|\bmind[- ]?bending\b/,
+		// The genre's own tags count outright. Softer signals (paranoia, delusion, mental illness) count only for a
+		// thriller with nothing supernatural or science-fiction about it, or A Quiet Place is a "psychological thriller".
+		has: () =>
+			sql`(${anyGenre([['Thriller', 'thriller']])} and (${keyword('psycholog|mind game|unreliable narrator|mind control')} or exists (select 1 from unnest(films.genres) g where g ilike '%psychological%') or (${keyword('paranoi|delusion|dissociat|multiple personalit|gaslight|mental (illness|breakdown|institution|hospital)|amnesia|obsession')} and not ${keyword(SUPERNATURAL)} and not ${anyGenre(
+				[
+					['Science Fiction', 'science fiction'],
+					['Horror', 'horror'],
+					['Fantasy', 'fantasy']
+				]
+			)})))`,
+		basis:
+			'a thriller tagged psychological, or tagged paranoia or mental illness with nothing supernatural'
+	},
+	time_travel: {
+		id: 'time_travel',
+		label: 'time travel',
+		phrases: /\btime[- ]?(?:travel\w*|loops?|machines?)\b/,
+		has: () =>
+			sql`(${keyword('time (travel|loop|machine|paradox)|alternate timeline|time warp')} or exists (select 1 from unnest(films.genres) g where g ilike '%time travel%'))`,
+		basis: 'tagged time travel or time loop on TMDB'
+	},
+	feel_good: {
+		id: 'feel_good',
+		label: 'feel-good films',
+		phrases:
+			/\bfeel[- ]?good\b|\bheart[- ]?warming\b|\buplifting\b|\bwholesome\b|\blight[- ]?hearted\b/,
+		has: () =>
+			sql`(${keyword('feel-?good|heartwarming|uplifting|wholesome|lighthearted|cheerful|optimis')} and ${anyGenre(
+				[
+					['Comedy', 'comedy'],
+					['Family', 'family'],
+					['Animation', 'animat'],
+					['Romance', 'romance'],
+					['Music', 'music'],
+					['Drama', 'drama']
+				]
+			)} and not ${anyGenre([
+				['Horror', 'horror'],
+				['Thriller', 'thriller'],
+				['Crime', 'crime'],
+				['War', 'war film']
+			])})`,
+		basis:
+			'tagged feel-good, heartwarming or uplifting, and not a thriller, horror, crime or war film'
+	},
+	non_supernatural_horror: {
+		id: 'non_supernatural_horror',
+		label: 'horror without supernatural elements',
+		phrases: /^$/, // reached through the exclusion "no supernatural" on a horror request, not by its own words
+		has: () =>
+			sql`(${anyGenre([['Horror', 'horror']])} and ${described} and not ${anyGenre([
+				['Fantasy', 'fantasy'],
+				['Animation', 'animat'],
+				['Family', 'family'],
+				['Comedy', 'comedy'],
+				['Science Fiction', 'science fiction']
+			])} and not ${keyword(SUPERNATURAL + '|time (loop|travel)|immortal\\w*|magic\\w*|fantasy')} and not ${keyword(SUPERNATURAL)} and not exists (select 1 from film_tmdb t where t.film_id = films.id and t.overview ~* ${SUPERNATURAL_TEXT}))`,
+		basis: 'horror with TMDB keywords and a plot summary that mention nothing supernatural'
+	}
+};
+
+/** Concepts a request asks for, and the request with those words removed (they are not search words). */
+export function conceptsIn(text: string): { ids: string[]; rest: string } {
+	const low = text.toLowerCase();
+	const ids = Object.values(CONCEPTS)
+		.filter((c) => c.phrases.source !== '^$' && c.phrases.test(low))
+		.map((c) => c.id);
+	return { ids, rest: text };
+}
+
+// ---- release windows and audience bars -------------------------------------------------------------------------------
+
+const DAY = 86_400_000;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** Release windows by the film's release date (films.release_date, text yyyy-mm-dd). `now` is a parameter for tests. */
+export const RELEASE = {
+	/** Out within the last six months. */
+	new: (now = new Date()): SQL =>
+		sql`films.release_date between ${iso(new Date(+now - 183 * DAY))} and ${iso(now)}`,
+	/** Out within the last three years. */
+	recent: (now = new Date()): SQL =>
+		sql`films.release_date between ${iso(new Date(+now - 3 * 365 * DAY))} and ${iso(now)}`,
+	/** Not out yet. */
+	upcoming: (now = new Date()): SQL => sql`films.release_date > ${iso(now)}`
+};
+
+/** A film enough people have rated to trust its score. */
+export const wellRated = (minVotes = 1000, minScore = 7): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.vote_count >= ${minVotes} and t.vote_average >= ${minScore})`,
+		() => sql`false`
+	)}`;
+
+/**
+ * "Less violent", by evidence: a US rating of PG-13 or below, and no violence-related TMDB keyword. An unrated film is
+ * not a pass. Say exactly this, never "gentle" or "safe".
+ */
+export const MILDER_BASIS = 'rated PG-13 or below with no violence-related tags on TMDB';
+export const milder = (): SQL =>
+	sql`${whenTmdb(
+		() =>
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.certification in ('G','PG','PG-13')) and not ${keyword(VIOLENCE)} and not ${anyGenre(
+				[
+					['Horror', 'horror'],
+					['War', 'war film']
+				]
+			)}`,
+		() => sql`false`
+	)}`;

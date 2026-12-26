@@ -64,7 +64,6 @@ describe('finalize with a prose-only answer', () => {
 	it('derives picks when the model listed films but returned none', () => {
 		const out = finalize(
 			{ reply: 'Try Zork Thrill and Plim Chase.', picks: [], not_found: false },
-			'en',
 			cands
 		);
 		expect(out.picks.map((p) => p.id)).toEqual(['Q1', 'Q2']);
@@ -77,16 +76,13 @@ describe('finalize with a prose-only answer', () => {
 			picks: [{ id: 'Q1', reason: 'tense' }],
 			not_found: false
 		};
-		expect(finalize(given, 'en', cands).picks).toEqual(given.picks);
-		expect(
-			finalize({ reply: 'Zork Thrill', picks: [], not_found: true }, 'en', cands).picks
-		).toEqual([]);
+		expect(finalize(given, cands).picks).toEqual(given.picks);
+		expect(finalize({ reply: 'Zork Thrill', picks: [], not_found: true }, cands).picks).toEqual([]);
 	});
 
 	it('turns a dangling "the following:" into a full stop when picks follow', () => {
 		const out = finalize(
 			{ reply: 'Narito ang mga pelikula: ', picks: [{ id: 'Q1', reason: 'x' }], not_found: false },
-			'tl',
 			cands
 		);
 		expect(out.reply).toBe('Narito ang mga pelikula.');
@@ -94,8 +90,7 @@ describe('finalize with a prose-only answer', () => {
 
 	it('stays empty when the prose names no catalog film', () => {
 		expect(
-			finalize({ reply: 'Which genre do you prefer?', picks: [], not_found: false }, 'en', cands)
-				.picks
+			finalize({ reply: 'Which genre do you prefer?', picks: [], not_found: false }, cands).picks
 		).toEqual([]);
 	});
 });
@@ -120,7 +115,6 @@ describe('ungroundedTitles (a film the model made up)', () => {
 	it('makes validate reject the answer, which triggers the retry', () => {
 		const errs = validate(
 			{ reply: 'Try **The Godfather**.', picks: [], not_found: false },
-			'en',
 			cands,
 			'a thriller'
 		);

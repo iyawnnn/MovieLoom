@@ -55,13 +55,11 @@ describe('retrieveCandidates with a "similar to" anchor', () => {
 		expect(r.match).toEqual({ kind: 'anchor', title: 'Zorbak Tale' });
 		expect(r.structured).toBe(true);
 	});
-	it('says why each film is close, from labels both films carry, and counts the mature one it held back', async () => {
+	it('says why each film is close, from labels both films carry, and never offers an unvouched mature film', async () => {
 		const r = await retrieveCandidates(db, 'parang Zorbak Tale');
 		expect(r.reasons.get('G1')).toBe('Like Zorbak Tale: drama');
-		expect(r.notes).toContainEqual({ kind: 'hidden_mature', count: 1 });
-		const open = await retrieveCandidates(db, 'parang Zorbak Tale', { includeMature: true });
-		expect(ids(open)).toContain('M1');
-		expect(open.notes.some((n) => n.kind === 'hidden_mature')).toBe(false);
+		expect(ids(r)).not.toContain('M1');
+		expect(r.notes.some((n) => n.kind === 'unmatched')).toBe(false);
 	});
 	it('prefers the film closer in year when everything else is equal', async () => {
 		expect(ids(await retrieveCandidates(db, 'similar to Zorbak Tale'))[0]).toBe('G1');
@@ -138,9 +136,9 @@ describe('the companion turn for a "similar to" request', () => {
 		expect(r.picks.map((p) => p.film.id)).toEqual(['T1', 'G1', 'G2', 'G3', 'G4', 'G5']);
 		expect(r.picks[1].reason).toBe('Like Zorbak Tale: drama');
 	});
-	it('answers in Tagalog for a "parang" request', async () => {
+	it('answers a request written in Filipino in English, from the same anchor', async () => {
 		const r = await ask(env(), 'gusto ko ng parang Zorbak Tale');
-		expect(r.reply).toMatch(/kaugnay ng Zorbak Tale/);
+		expect(r.reply).toMatch(/related to Zorbak Tale/);
 	});
 	it('uses a newly named anchor instead of filters from an earlier topic', async () => {
 		const r = await handleCompanion(env(), {

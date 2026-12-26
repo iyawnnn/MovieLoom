@@ -1,7 +1,6 @@
-// Pure companion logic: language detection, prompt, schema, validation, deterministic fallback.
+// Pure companion logic: prompt, schema, validation, deterministic fallback. English only: films from any country are
+// searched and recommended in English, whatever language the viewer writes in.
 // Ported from the lab's companion.mjs. No I/O here.
-
-export type Lang = 'en' | 'tl' | 'taglish';
 
 /** Wikidata-sourced fields only. Trakt and YouTube data must never reach a prompt (SPEC FR-AI2). */
 export interface Candidate {
@@ -32,17 +31,6 @@ export interface Usage {
 	completion_tokens: number;
 }
 
-const TL = new Set(
-	'ang ng mga sa na ito ay mo ko po yung kung pelikula pelikulang para din rin naman talaga ba pa may meron sino ano anong gusto ngayon mas luma nakakaiyak lumabas taon direktor magandang eto nga lang kasi pero at'.split(
-		' '
-	)
-);
-const EN = new Set(
-	'the a an some movie movies film films please recommend something funny romantic horror tell me about and of from with is are what who that this in'.split(
-		' '
-	)
-);
-
 const norm = (s: string) =>
 	String(s || '')
 		.normalize('NFD')
@@ -51,41 +39,8 @@ const norm = (s: string) =>
 		.replace(/[^a-z0-9 ]+/g, ' ')
 		.replace(/\s+/g, ' ')
 		.trim();
-const words = (s: string) => norm(s).split(' ').filter(Boolean);
 
-export const tlRatio = (s: string) => {
-	const w = words(s);
-	return w.length ? w.filter((x) => TL.has(x)).length / w.length : 0;
-};
-
-// Quoted spans are dropped first: a quoted Tagalog film title in English text is not a language switch.
-export const unquote = (s: string) =>
-	String(s).replace(
-		/"[^"]*"|\u201c[^\u201d]*\u201d|(?<![A-Za-z])'[^']{3,}'(?![A-Za-z])|\*\*[^*]+\*\*/g,
-		' '
-	);
-
-export function detectLang(text: string): Lang {
-	const w = words(unquote(text));
-	const tl = w.filter((x) => TL.has(x)).length;
-	const en = w.filter((x) => EN.has(x)).length;
-	if (tl === 0) return 'en';
-	if (en === 0 && tl / w.length >= 0.25) return 'tl';
-	return 'taglish';
-}
-
-// Thresholds are the lab's, so eval results stay comparable.
-export const languageOk = (lang: Lang, reply: string) => {
-	const r = tlRatio(unquote(reply));
-	return lang === 'en' ? r < 0.05 : lang === 'tl' ? r >= 0.12 : r >= 0.04;
-};
-
-const LANG_RULE: Record<Lang, string> = {
-	en: 'Write "reply" in English only.',
-	tl: 'Isulat ang "reply" sa Tagalog lamang (huwag Ingles). Write "reply" entirely in Tagalog.',
-	taglish:
-		'Write "reply" in Taglish: casual Filipino mixed with English, like the user (gumamit ng Tagalog na salita gaya ng "yung", "mga", "na", "ito").'
-};
+const REPLY_RULE = 'Write "reply" in English only.';
 /**
  * What the retrieval actually did, so the template claims no more than that.
  * anchor: related edges of a catalog film. filter: genre/origin/era words. title: the text names a catalog title or person.
@@ -104,88 +59,45 @@ export type Match =
 	| { kind: 'loose' }
 	| { kind: 'missing'; title: string };
 
-const TEMPLATE: Record<
-	Lang,
-	{
-		anchor: (t: string) => string;
-		filter: (t: string) => string;
-		franchise: (t: string) => string;
-		title: string;
-		described: string;
-		personal: string;
-		general: string;
-		surprise: string;
-		more: (n: number) => string;
-		fresh: string;
-		person: (t: string) => string;
-		loose: string;
-		none: string;
-		missing: (t: string) => string;
-		decline: string;
-	}
-> = {
-	en: {
-		anchor: (t) => `Here are films from the MovieLoom catalog related to ${t}:`,
-		filter: (t) => `Here are films from the MovieLoom catalog that match ${t}:`,
-		franchise: (t) => `Here are films from the ${t} franchise in the MovieLoom catalog:`,
-		title: 'Here is what the MovieLoom catalog has for that:',
-		described: 'These MovieLoom films come closest to what you described:',
-		personal: 'Based on what you have watched, rated and saved, these look like a good fit:',
-		general: 'Here are some widely documented films from the MovieLoom catalog.',
-		surprise: 'A few wildcards from the MovieLoom catalog.',
-		more: (n) => `${n} more that fit.`,
-		fresh: 'Sure. Which movie, or what kind of movie, would you like to talk about?',
-		person: (t) => `Here are films with ${t} in the MovieLoom catalog:`,
-		loose:
-			"I couldn't find a close match in the MovieLoom catalog, but these are well-regarded films you can browse:",
-		none: "I couldn't find a matching film in the MovieLoom catalog.",
-		missing: (t) => `I couldn't find "${t}" in the MovieLoom catalog.`,
-		decline:
-			"I can't help with that here. I only suggest films from the MovieLoom catalog that suit a general audience."
-	},
-	tl: {
-		anchor: (t) => `Narito ang mga pelikula sa katalogo ng MovieLoom na kaugnay ng ${t}:`,
-		filter: (t) => `Narito ang mga pelikula mula sa katalogo ng MovieLoom na tugma sa ${t}:`,
-		franchise: (t) => `Narito ang mga pelikula ng ${t} sa katalogo ng MovieLoom:`,
-		title: 'Narito ang mayroon sa katalogo ng MovieLoom para diyan:',
-		described: 'Ito ang mga pelikula sa MovieLoom na pinakamalapit sa inilarawan mo:',
-		personal: 'Batay sa mga napanood, na-rate at na-save mo, mukhang bagay sa iyo ang mga ito:',
-		general: 'Narito ang ilang kilalang pelikula mula sa katalogo ng MovieLoom.',
-		surprise: 'Ilang sorpresa mula sa katalogo ng MovieLoom.',
-		more: (n) => `${n} pa na tugma.`,
-		fresh: 'Sige. Anong pelikula, o anong klase ng pelikula, ang gusto mong pag-usapan?',
-		person: (t) => `Narito ang mga pelikula ni ${t} sa katalogo ng MovieLoom:`,
-		loose:
-			'Wala akong nahanap na malapit na tugma sa katalogo ng MovieLoom, pero ito ang ilang kilalang pelikula na maaari mong tingnan:',
-		none: 'Wala akong nahanap na tugmang pelikula sa katalogo ng MovieLoom.',
-		missing: (t) => `Hindi ko makita ang "${t}" sa katalogo ng MovieLoom.`,
-		decline:
-			'Hindi ko iyan matutulungan dito. Mga pelikula lang sa katalogo ng MovieLoom na angkop sa pangkalahatang manonood ang iminumungkahi ko.'
-	},
-	taglish: {
-		anchor: (t) => `Eto yung mga movies sa MovieLoom na related sa ${t}:`,
-		filter: (t) => `Eto yung mga movies sa MovieLoom catalog na match sa ${t}:`,
-		franchise: (t) => `Eto yung mga movies ng ${t} sa MovieLoom catalog:`,
-		title: 'Eto yung meron sa MovieLoom catalog para diyan:',
-		described: 'Eto yung mga movies sa MovieLoom na pinaka-close sa description mo:',
-		personal: 'Base sa mga napanood, na-rate at na-save mo, mukhang bagay sa iyo ito:',
-		general: 'Eto yung ilang kilalang movies sa MovieLoom catalog.',
-		surprise: 'Ilang surprise picks mula sa MovieLoom catalog.',
-		more: (n) => `${n} pa na match.`,
-		fresh: 'Sige. Anong movie, o anong klase ng movie, ang gusto mong pag-usapan?',
-		person: (t) => `Eto yung mga movies ni ${t} sa MovieLoom catalog:`,
-		loose:
-			'Wala akong nahanap na close match sa MovieLoom catalog, pero eto yung ilang well-regarded na movies na pwede mong i-browse:',
-		none: 'Sorry, wala akong nahanap na match sa MovieLoom catalog.',
-		missing: (t) => `Sorry, hindi ko makita ang "${t}" sa MovieLoom catalog.`,
-		decline:
-			'Hindi ko yan matutulungan dito. Mga movies lang sa MovieLoom catalog na okay para sa general audience ang sine-suggest ko.'
-	}
+const TEMPLATE: {
+	anchor: (t: string) => string;
+	filter: (t: string) => string;
+	franchise: (t: string) => string;
+	title: string;
+	described: string;
+	personal: string;
+	general: string;
+	surprise: string;
+	more: (n: number) => string;
+	fresh: string;
+	person: (t: string) => string;
+	loose: string;
+	none: string;
+	missing: (t: string) => string;
+	decline: string;
+} = {
+	anchor: (t) => `Here are films from the MovieLoom catalog related to ${t}:`,
+	filter: (t) => `Here are films from the MovieLoom catalog that match ${t}:`,
+	franchise: (t) => `Here are films from the ${t} franchise in the MovieLoom catalog:`,
+	title: 'Here is what the MovieLoom catalog has for that:',
+	described: 'These MovieLoom films come closest to what you described:',
+	personal: 'Based on what you have watched, rated and saved, these look like a good fit:',
+	general: 'Here are some widely documented films from the MovieLoom catalog.',
+	surprise: 'A few wildcards from the MovieLoom catalog.',
+	more: (n) => `${n} more that fit.`,
+	fresh: 'Sure. Which movie, or what kind of movie, would you like to talk about?',
+	person: (t) => `Here are films with ${t} in the MovieLoom catalog:`,
+	loose:
+		"I couldn't find a close match in the MovieLoom catalog, but these are well-regarded films you can browse:",
+	none: "I couldn't find a matching film in the MovieLoom catalog.",
+	missing: (t) => `I couldn't find "${t}" in the MovieLoom catalog.`,
+	decline:
+		"I can't help with explicit adult content. I recommend mainstream films from the MovieLoom catalog."
 };
 
 /** The answer for a request the companion will not serve (explicit or adult content): no films, no AI call. */
-export const decline = (lang: Lang): Answer => ({
-	reply: TEMPLATE[lang].decline,
+export const decline = (): Answer => ({
+	reply: TEMPLATE.decline,
 	picks: [],
 	not_found: true
 });
@@ -200,8 +112,8 @@ export const PICKS_DEFAULT = 6;
 export const PICKS_MAX = 8;
 
 /** The reply for a request that only changes the subject ("let's discuss a different movie"): no films, no AI call. */
-export const freshStart = (lang: Lang): Answer => ({
-	reply: TEMPLATE[lang].fresh,
+export const freshStart = (): Answer => ({
+	reply: TEMPLATE.fresh,
 	picks: [],
 	not_found: true
 });
@@ -211,12 +123,11 @@ export const freshStart = (lang: Lang): Answer => ({
  * titles, years and directors, and a sentence repeating them is noise.
  */
 export function fallback(
-	lang: Lang,
 	films: Candidate[],
 	match: Match = { kind: 'loose' },
 	o: { more?: boolean; count?: number } = {}
 ): Answer {
-	const t = TEMPLATE[lang];
+	const t = TEMPLATE;
 	if (!films.length)
 		return {
 			reply: match.kind === 'missing' ? t.missing(match.title) : t.none,
@@ -256,7 +167,7 @@ export function fallback(
 export const SYSTEM_PROMPT = `You are MovieLoom's movie companion. Rules:
 1. Recommend or describe ONLY films listed in CATALOG. Never invent titles, years, people or plots. If CATALOG has nothing suitable, set "not_found": true, leave "picks" empty and say so.
 2. Use only facts in CATALOG (title, year, genres, directors, about). No plot details that are not given. "about" is the start of the film's description: read it to judge whether a film really fits the setting, mood, topic or people asked for.
-3. Follow the REPLY LANGUAGE line exactly.
+3. Write the reply in English, whatever language the user writes in.
 4. CATALOG was searched for the user's request but is not perfect. Pick up to 6 films whose genres and "about" fit what was asked, best fit first; skip any that clearly do not fit. Use "not_found" only when nothing in CATALOG fits.
 5. The reply is at most two short sentences and claims only what CATALOG shows: never say a limit (length, who stars, how violent, which studio) is met unless CATALOG shows it. Do not list titles, years, genres or directors in it: the cards beside it show them. Say what the picks have in common, or why they fit what was asked.
 6. When the user message has a RELATED TO line, every CATALOG film is related to that film: recommend them as related to it and never say an exact match is missing.
@@ -351,14 +262,13 @@ export function buildMessages(a: {
 	history: ChatMessage[];
 	userText: string;
 	candidates: Candidate[];
-	lang: Lang;
 	/** Title of the catalog film the CATALOG was built around ("similar to X"). */
 	anchor?: string;
 	/** Things the viewer ruled out. CATALOG already leaves them out; the model is told so it does not talk around them. */
 	avoid?: string[];
 }): ChatMessage[] {
 	const catalog = boundCandidates(a.candidates).map(promptRow);
-	const content = `CATALOG: ${JSON.stringify(catalog)}\n\nREPLY LANGUAGE: ${LANG_RULE[a.lang]}${a.anchor ? `\n\nRELATED TO: ${clip(a.anchor, 200)}` : ''}${a.avoid?.length ? `\n\nAVOID: ${clip(a.avoid.join(', '), 200)}` : ''}\n\nUSER: ${clip(a.userText, MAX_USER_BYTES)}`;
+	const content = `CATALOG: ${JSON.stringify(catalog)}\n\nREPLY LANGUAGE: ${REPLY_RULE}${a.anchor ? `\n\nRELATED TO: ${clip(a.anchor, 200)}` : ''}${a.avoid?.length ? `\n\nAVOID: ${clip(a.avoid.join(', '), 200)}` : ''}\n\nUSER: ${clip(a.userText, MAX_USER_BYTES)}`;
 	// Only user and assistant turns: a caller-supplied "system" message must not reach the model.
 	const history = a.history
 		.filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
@@ -367,11 +277,11 @@ export function buildMessages(a: {
 	return [{ role: 'system', content: SYSTEM_PROMPT }, ...history, { role: 'user', content }];
 }
 
-export const correctionMessage = (errs: string[], lang: Lang) =>
-	`Your last answer was rejected: ${errs.join('; ')}. Answer again, fixing that. ${LANG_RULE[lang]}`;
+export const correctionMessage = (errs: string[]) =>
+	`Your last answer was rejected: ${errs.join('; ')}. Answer again, fixing that. ${REPLY_RULE}`;
 
-export const emptyPicksMessage = (lang: Lang) =>
-	`CATALOG already fits the request. Choose up to 6 films from CATALOG for "picks" and say why in the reply. ${LANG_RULE[lang]}`;
+export const emptyPicksMessage = () =>
+	`CATALOG already fits the request. Choose up to 6 films from CATALOG for "picks" and say why in the reply. ${REPLY_RULE}`;
 
 const SPANS = /\*\*([^*]{2,80})\*\*|"([^"]{2,80})"|\u201c([^\u201d]{2,80})\u201d/g;
 
@@ -399,7 +309,7 @@ export function echoesUser(reply: string, userText: string): boolean {
 	return lo.length > 0 && hi.includes(lo) && lo.length >= 0.7 * hi.length;
 }
 
-export function validate(j: unknown, lang: Lang, cands: Candidate[], userText: string): string[] {
+export function validate(j: unknown, cands: Candidate[], userText: string): string[] {
 	const o = j as Partial<Answer> | null;
 	if (!o || typeof o.reply !== 'string' || !Array.isArray(o.picks)) return ['invalid JSON shape'];
 	const errs: string[] = [];
@@ -415,10 +325,6 @@ export function validate(j: unknown, lang: Lang, cands: Candidate[], userText: s
 	if (badYears.length) errs.push(`years not in CATALOG: ${badYears.join(', ')}`);
 	const invented = ungroundedTitles(o.reply, cands, userText);
 	if (invented.length) errs.push(`titles not in CATALOG: ${invented.join(', ')}`);
-	if (!languageOk(lang, o.reply))
-		errs.push(
-			`reply is not in ${lang === 'en' ? 'English' : lang === 'tl' ? 'Tagalog' : 'Taglish'}`
-		);
 	return errs;
 }
 
@@ -460,11 +366,11 @@ export function derivePicks(reply: string, cands: Candidate[]): Pick[] {
 const LEAK = /not_found|"(?:reply|picks|reason|id)"\s*:|\bpicks\s*:/i;
 
 /** Applied to a validated answer: not_found or a leaked JSON field name means the template speaks, not the model. */
-export function finalize(a: Answer, lang: Lang, cands: Candidate[], match?: Match): Answer {
-	if (a.not_found) return fallback(lang, []);
+export function finalize(a: Answer, cands: Candidate[], match?: Match): Answer {
+	if (a.not_found) return fallback([]);
 	if (LEAK.test(a.reply)) {
 		const picked = a.picks.map((p) => cands.find((c) => c.id === p.id)).filter((c) => !!c);
-		return fallback(lang, picked.length ? picked : cands, match);
+		return fallback(picked.length ? picked : cands, match);
 	}
 	if (!a.picks.length) return { ...a, picks: derivePicks(a.reply, cands) };
 	// A reply that ends on "the following:" leads into a list the picks already show as cards. A last sentence that

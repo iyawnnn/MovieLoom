@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import Button from '#lib/components/Button.svelte';
-	import MatureToggle from '#lib/components/MatureToggle.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -48,11 +47,6 @@
 				<li class="text-sm text-ink-muted">No connected provider found.</li>
 			{/each}
 		</ul>
-	</section>
-
-	<section aria-labelledby="sec-prefs" class="grid gap-3">
-		<h2 id="sec-prefs" class="text-xl">Preferences</h2>
-		<MatureToggle enabled={data.mature} />
 	</section>
 
 	<section aria-labelledby="sec-data" class="grid gap-3">

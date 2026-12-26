@@ -3,6 +3,7 @@ import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
 import { genreLabel } from '../../genres';
 import type { FilmSummary, Shelf } from '../../types';
 import { canon, films, series, seriesMembers } from '../db/schema';
+import { CATEGORIES, loadCategory } from '../discover/categories';
 import type { Db } from '../db/types';
 import {
 	MAX_LIMIT,
@@ -57,25 +58,18 @@ async function planHomeShelves(db: Db, o: ShelfOptions): Promise<PlanItem[]> {
 	const wide = [sql`(${backdropKey}) is null`, posterFirst, sql`${films.year} desc nulls last`];
 	const tall = [posterFirst, sql`${films.year} desc nulls last`];
 
-	plan.push({
-		id: 'recent',
-		title: 'Recently added',
-		reason: 'The most recent additions to the catalog, newest first.',
-		variant: 'landscape',
-		load: () => pick(undefined, [sql`(${backdropKey}) is null`, desc(films.createdAt)])
-	});
-
-	const [ph] = await db
-		.select({ n: sql<number>`count(*)::int` })
-		.from(films)
-		.where(and(vis, sql`'Philippines' = any(${films.countries})`));
-	if (ph?.n)
+	// Discovery categories: each is a rule over evidence (see discover/categories.ts). One short of its minimum and the row is
+	// dropped, so a quiet week shows fewer rows rather than weak ones.
+	for (const c of CATEGORIES)
 		plan.push({
-			id: 'filipino',
-			title: 'Filipino cinema',
-			reason: `${ph.n} films produced in the Philippines, newest first.`,
-			variant: 'landscape',
-			load: () => pick(sql`'Philippines' = any(${films.countries})`, wide)
+			id: c.id,
+			title: c.title,
+			reason: c.reason,
+			variant: c.variant,
+			load: async () => {
+				const rows = await loadCategory(db, o, c);
+				return rows.length >= c.min ? rows : [];
+			}
 		});
 
 	// The series with the most source-verified members, in its verified order.

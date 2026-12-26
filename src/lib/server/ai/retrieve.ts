@@ -18,7 +18,10 @@ import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise
 import { getForYou } from '../library/for-you';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
-import { genreStems, parseQuery, type Filter } from '../reco/parse';
+import { genreStems, NEW_TOPIC, parseQuery, type Filter } from '../reco/parse';
+import { readTurn } from '../reco/turn';
+import { CONCEPTS, RELEASE, milder, notSupernatural, wellRated } from '../discover/concepts';
+import { hiddenGemScore, qualityScore } from '../catalog/quality';
 import { CONCEPT_SCAN, CONCEPT_WORDS, EVIDENCE, extractExclusions } from '../reco/exclusions';
 import { describeLink, genreWords, rankSimilar, type Traits } from '../reco/similar';
 import type { FilmSummary } from '../../types';
@@ -30,7 +33,6 @@ export interface RetrieveOptions {
 	lastYears?: number[];
 	/** Ids already recommended in this conversation: never offered again, and "newer" / "shorter" are judged against them. */
 	shown?: string[];
-	includeMature?: boolean;
 	/** Embeds the request for meaning-based retrieval. Absent (AI off, quota spent, provider down): labels only. */
 	semantic?: QueryEmbedder;
 	/** Imports a film the catalog lacks (quota-aware, see ingest/ondemand.ts). Absent: the catalog alone answers. */
@@ -39,6 +41,8 @@ export interface RetrieveOptions {
 	intent?: Partial<Filter>;
 	/** Varies a "surprise me" pick from one request to the next. */
 	seed?: string;
+	/** Do not require evidence for "less violent" (the retry below, which then says it could not verify). Never set by a caller. */
+	looseMilder?: boolean;
 	/** Offer films already shown again. Set by the retry below, never by a caller. */
 	allowShown?: boolean;
 	/** Do not require the request's unrecognised content words. Set by the retry below, never by a caller. */
@@ -49,7 +53,6 @@ export interface RetrieveOptions {
 
 /** Things the viewer should be told about how the answer was made. Rendered in their language by the handler. */
 export type Note =
-	| { kind: 'hidden_mature'; count: number }
 	| { kind: 'imported'; title: string }
 	| { kind: 'corrected'; from: string; to: string }
 	| { kind: 'lookup_limited' }
@@ -61,7 +64,9 @@ export type Note =
 	/** Fewer films than a full answer passed what the viewer ruled out; the rest lack the labels to prove it. */
 	| { kind: 'few_verified'; count: number; ruledOut: string[] }
 	/** "Leave out what I have watched" from a viewer who is not signed in: there is no log to read. */
-	| { kind: 'watched_signin' };
+	| { kind: 'watched_signin' }
+	/** "Less violent" could not be checked against age ratings and tags for enough films, so the answer must not claim it. */
+	| { kind: 'milder_unverified' };
 
 export interface Retrieved {
 	candidates: Candidate[];
@@ -132,7 +137,7 @@ async function namedPerson(db: Db, text: string): Promise<{ id: string; name: st
 		if (seen.has(key) || key === all) continue;
 		seen.add(key);
 		if (seen.size > 4) break;
-		const r = await searchAll(db, name, { limit: 1, includeMature: true });
+		const r = await searchAll(db, name, { limit: 1 });
 		const hit = r.people.find((p) => likeness(name, p.name) >= 0.9);
 		if (hit) return { id: hit.id, name: hit.name };
 	}
@@ -265,7 +270,7 @@ const NOTABLE = sql<number>`coalesce((${films.src}->'sitelinks'->>'value')::int,
  */
 async function resolveAnchor(db: Db, variants: string[]) {
 	for (const v of variants) {
-		const hits = await searchFilms(db, v, { includeMature: true, limit: 6 });
+		const hits = await searchFilms(db, v, { limit: 6 });
 		let best: { s: FilmSummary; like: number } | null = null;
 		for (const s of hits) {
 			const titles = [s.title, s.titleEn].filter((t): t is string => !!t && norm(t).length >= 2);
@@ -379,7 +384,7 @@ async function loadPool(
 			>`array(select ${seriesMembers.seriesId} from ${seriesMembers} where ${seriesMembers.filmId} = ${films.id})`
 		})
 		.from(films)
-		.where(and(visible({ includeMature: true }), ne(films.id, a.id), anyOf(preds), ...extra))
+		.where(and(visible({}), ne(films.id, a.id), anyOf(preds), ...extra))
 		.orderBy(desc(NOTABLE), asc(films.id))
 		.limit(POOL_LIMIT);
 	return rows.map(({ dirs, cast, ser, ...r }) => ({
@@ -602,6 +607,15 @@ export async function retrieveCandidates(
 ): Promise<Retrieved> {
 	// Strict first (every unrecognised content word must hold), then without them when that leaves too few films.
 	let first = await retrieveOnce(db, text, o);
+	// "Less violent" is held to evidence (age rating, no violence tags). When too few films can prove it, offer the closest
+	// films but say that it could not be verified, rather than claim it.
+	if (first.intent.milder && !o.looseMilder && first.candidates.length < 3) {
+		const loose = await retrieveOnce(db, text, { ...o, looseMilder: true });
+		if (loose.candidates.length > first.candidates.length) {
+			loose.notes.push({ kind: 'milder_unverified' });
+			first = loose;
+		}
+	}
 	if (
 		first.candidates.length < 3 &&
 		!o.relaxed &&
@@ -621,7 +635,11 @@ export async function retrieveCandidates(
 	return again.candidates.length > first.candidates.length ? again : first;
 }
 
-async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<Retrieved> {
+async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promise<Retrieved> {
+	// Instructions to the assistant ("more", "don't repeat", "five more") and evidence concepts ("plot twist") are read first
+	// and taken out of the words that search the catalog, so they can never become a title, a term to exclude or a topic.
+	const turn = readTurn(rawText);
+	const text = turn.text;
 	let req = titleRequest(text);
 	// "Something similar but shorter": the film the last answer was built around is the one to be similar to.
 	const lastAnchor = o.intent?.anchor;
@@ -651,7 +669,18 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			...f.genres,
 			...(await catalogGenreWords(db, extractExclusions(text).rest, f.genres))
 		];
-	const opts = { includeMature: o.includeMature };
+	// The turn's own words win; otherwise what the last answer was about carries over, unless this one names a new genre.
+	const newGenre = f.genres.some((g) => !(o.intent?.genres ?? []).includes(g));
+	const carry = <K extends 'concepts' | 'obscure' | 'acclaimed' | 'release'>(k: K) =>
+		newGenre || NEW_TOPIC.test(rawText) ? undefined : o.intent?.[k];
+	f.concepts = turn.concepts.length ? turn.concepts : (carry('concepts') ?? []);
+	f.obscure = turn.obscure || (!!carry('obscure') && !turn.acclaimed);
+	f.acclaimed = turn.acclaimed || (!!carry('acclaimed') && !turn.obscure);
+	f.release = turn.release ?? carry('release') ?? undefined;
+	// "Horror without the supernatural" is a claim about the film, so it is checked against TMDB keywords and plot text.
+	if (turn.more) f.more = true;
+	if (turn.count) f.count = turn.count;
+	const opts = {};
 	const found = new Map<string, FilmSummary>();
 	const reasons = new Map<string, string>();
 	const notes: Note[] = [];
@@ -683,6 +712,23 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		);
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	where.push(...exclusionWhere(f));
+	// "Horror without the supernatural": a film TMDB tags or describes as supernatural is out, on top of the label and lead checks
+	// above. A film TMDB has not described is not removed by this (the lead check still has to clear it).
+	if (f.excludeGenres?.includes('supernatural')) where.push(notSupernatural());
+	// Evidence the request asks for. Each is a rule over TMDB data, never a word search over leads.
+	// ("Like X" requests use them as a preference among the related films instead: the related pool is small.)
+	if (!req.similar)
+		for (const c of f.concepts ?? []) if (CONCEPTS[c]) where.push(CONCEPTS[c].has());
+	if (f.release) where.push(RELEASE[f.release]());
+	if (f.acclaimed) where.push(wellRated(500, 7));
+	// Hidden gems: people who saw them liked them, but not many saw them.
+	if (f.obscure)
+		where.push(
+			sql`${hiddenGemScore} > 0`,
+			sql`(films.release_date is null or films.release_date <= ${new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10)})`
+		);
+	// "Less violent": evidenced by an age rating and the absence of violence tags, or said to be unverified (see below).
+	if (f.milder && !o.looseMilder) where.push(milder());
 	// Words the vocabulary does not know ("cop", "spy", "courtroom"): in a genre request they are part of what was asked for,
 	// so a film must carry them in its labels or lead. Dropping them silently returned popular films that fit only the genre.
 	if (!req.similar && !o.relaxed && (f.genres.length || f.themes?.length)) {
@@ -708,7 +754,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	if (shown.length && !o.allowShown) where.push(sql`${films.id} not in (${idList(shown)})`);
 	// Recommendations skip what this viewer has watched (their own log only: the subquery is keyed by the session user),
 	// unless they ask to see something again. Title, person and franchise lookups are not recommendations and keep it.
-	const skipWatched = !!o.userId && !REWATCH.test(text);
+	const skipWatched = !!o.userId && !REWATCH.test(rawText);
 	if (skipWatched)
 		where.push(
 			sql`not exists (select 1 from watch_events w where w.user_id = ${o.userId} and w.film_id = ${films.id})`
@@ -720,7 +766,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		!req.similar &&
 		req.query.trim() === text.trim() &&
 		text.trim().split(/\s+/).length <= 12 &&
-		PICK_FOR_ME.test(text) &&
+		(PICK_FOR_ME.test(text) || !text.trim()) &&
 		!/\b(?:ignore|instructions?|prompt|system)\b/i.test(text) &&
 		!describe(f).length &&
 		!(f.countries?.length || f.languages?.length || f.maxRuntime || f.excludeGenres?.length);
@@ -808,9 +854,29 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 					byId.get(r.id)!.genres.some((g) => want.some((st) => g.toLowerCase().includes(st)))
 				)
 			: ranked;
-		const shown = (fits.length >= 4 ? fits : ranked).filter(
-			(r) => opts.includeMature || !byId.get(r.id)!.mature
-		);
+		// "Psychological thrillers like X": films with the evidence come first, without emptying a small related pool.
+		const conceptOk = f.concepts?.length
+			? new Set(
+					(
+						await db
+							.select({ id: films.id })
+							.from(films)
+							.where(
+								and(
+									inArray(
+										films.id,
+										ranked.slice(0, 400).map((r) => r.id)
+									),
+									...f.concepts.flatMap((c) => (CONCEPTS[c] ? [CONCEPTS[c].has()] : []))
+								)
+							)
+					).map((r) => r.id)
+				)
+			: null;
+		if (conceptOk?.size)
+			for (const list of [ranked, fits])
+				list.sort((x, y) => Number(conceptOk.has(y.id)) - Number(conceptOk.has(x.id)));
+		const shown = fits.length >= 4 ? fits : ranked;
 		// The related films rarely include ones that are about the extra thing asked for ("space exploration"): films of the
 		// same genre whose lead says it are added first.
 		if (hints.length) {
@@ -840,8 +906,6 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				reasons.set(r.id, `Like ${anchorTitle}, and about ${hints.slice(0, 2).join(' and ')}`);
 			}
 		}
-		const hidden = ranked.slice(0, NEEDED * 2).filter((r) => !shown.includes(r)).length;
-		if (hidden && !opts.includeMature) notes.push({ kind: 'hidden_mature', count: hidden });
 		for (const r of shown.slice(0, NEEDED)) {
 			found.set(r.id, byId.get(r.id)!);
 			const why = describeLink(r);
@@ -931,24 +995,8 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				.select(summaryCols)
 				.from(films)
 				.where(and(visible(opts), credited, ...genreWhere, ...where))
-				.orderBy(desc(NOTABLE), posterFirst, asc(films.id))
+				.orderBy(desc(qualityScore), desc(NOTABLE), posterFirst, asc(films.id))
 				.limit(MAX_CANDIDATES);
-			// Films the Mature setting is hiding are counted even when nothing else is left, so the answer can offer them.
-			if (!opts.includeMature) {
-				const [h] = await db
-					.select({ n: sql<number>`count(*)::int` })
-					.from(films)
-					.where(
-						and(
-							visible({ includeMature: true }),
-							eq(films.mature, true),
-							credited,
-							...genreWhere,
-							...where
-						)
-					);
-				if (h?.n) notes.push({ kind: 'hidden_mature', count: h.n });
-			}
 			if (rows.length) {
 				for (const r of rows) {
 					found.set(r.id, toSummary(r));
@@ -956,8 +1004,8 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				}
 				match = { kind: 'person', name: who.name };
 				structured = true;
-			} else if (!opts.includeMature && notes.some((n) => n.kind === 'hidden_mature')) {
-				// Their films exist but are all hidden by the Mature setting: offer those, not some other films.
+			} else {
+				// Their films are not offered (none visible): say so rather than answer with unrelated films.
 				match = { kind: 'person', name: who.name };
 				structured = true;
 			}
@@ -989,9 +1037,13 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				.from(films)
 				.where(and(visible(opts), ...where))
 				.orderBy(
-					...(genrePreds.length ? [desc(rank), desc(purity)] : []),
+					...(genrePreds.length ? [desc(rank)] : []),
 					// Co-productions list many countries: a film wholly from the requested one comes first.
 					...(f.countries?.length ? [asc(sql`cardinality(${films.countries})`)] : []),
+					...(f.obscure ? [desc(hiddenGemScore)] : []),
+					// Relevance (how many requested genres) first, then how well established and liked the film is. Purity only
+					// breaks near-ties: it used to come first, which put obscure one-label films above established ones.
+					desc(genrePreds.length ? sql`${qualityScore} + 0.08 * ${purity}` : qualityScore),
 					desc(NOTABLE),
 					posterFirst,
 					asc(films.id)
@@ -1029,21 +1081,13 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				const hit = r.genres.filter((g) => wanted.some((st) => g.toLowerCase().includes(st)));
 				if (hit.length) reasons.set(r.id, `Genres: ${hit.slice(0, 3).join(', ')}`);
 			}
-			// How many closer matches the Mature setting is hiding: counted, never named.
-			if (!opts.includeMature) {
-				const [h] = await db
-					.select({ n: sql<number>`count(*)::int` })
-					.from(films)
-					.where(and(visible({ includeMature: true }), eq(films.mature, true), ...where));
-				if (h?.n) notes.push({ kind: 'hidden_mature', count: h.n });
-			}
 			// A title that holds a genre word ("Scary Movie") may be tier B, which only title search reaches. Such a hit is kept
 			// only if it still has the requested genre and date.
 			const extras: FilmSummary[] = [];
 			if (f.genres.length && !f.origin)
 				for (const s of await searchFilms(db, req.query, {
 					...opts,
-					hideMature: true,
+					forRecommendation: true,
 					limit: MAX_CANDIDATES
 				})) {
 					const genreOk = s.genres.some((g) =>
@@ -1080,7 +1124,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 			// Title or person search reaches tier A and B; a name that is not in the catalog is looked up once.
 			let hits = await searchFilms(db, req.query, {
 				...opts,
-				hideMature: true,
+				forRecommendation: true,
 				limit: MAX_CANDIDATES
 			});
 			const known = (s: FilmSummary) =>
@@ -1096,7 +1140,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				if (r.status === 'imported') {
 					hits = await searchFilms(db, req.query, {
 						...opts,
-						hideMature: true,
+						forRecommendation: true,
 						limit: MAX_CANDIDATES
 					});
 					const top = hits.find((s) => r.ids.includes(s.id));
@@ -1134,12 +1178,9 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 	let personal: Retrieved['personal'];
 	if (bare && !structured) {
 		const mine = o.userId
-			? (
-					await getForYou(db, o.userId, {
-						includeMature: o.includeMature,
-						limit: NEEDED + shown.length
-					})
-				).filter((i) => !shown.includes(i.film.id))
+			? (await getForYou(db, o.userId, { limit: NEEDED + shown.length })).filter(
+					(i) => !shown.includes(i.film.id)
+				)
 			: [];
 		if (mine.length) {
 			found.clear();
@@ -1159,7 +1200,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 				.select(summaryCols)
 				.from(films)
 				.where(and(visible(opts), ...where))
-				.orderBy(desc(NOTABLE), posterFirst, asc(films.id))
+				.orderBy(desc(qualityScore), desc(NOTABLE), posterFirst, asc(films.id))
 				.limit(NEEDED);
 			if (rows.length) {
 				found.clear();
@@ -1233,7 +1274,7 @@ async function retrieveOnce(db: Db, text: string, o: RetrieveOptions): Promise<R
 		for (const [id, s] of found) if (s.tier !== 'A') found.delete(id);
 	}
 	if (req.similar && !anchor) match = { kind: 'missing', title: req.query.slice(0, 80) };
-	if (!o.userId && WATCHED_ASK.test(text)) notes.push({ kind: 'watched_signin' });
+	if (!o.userId && WATCHED_ASK.test(rawText)) notes.push({ kind: 'watched_signin' });
 	const ruledOut = [...(f.excludeGenres ?? []), ...(f.excludeTerms ?? [])];
 	if (ruledOut.length && structured && candidates.length < 4)
 		notes.push({ kind: 'few_verified', count: candidates.length, ruledOut });

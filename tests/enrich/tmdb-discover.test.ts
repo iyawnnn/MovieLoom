@@ -227,3 +227,38 @@ it('attaches to a held Wikidata id instead of creating a T row, and queues a con
 	expect((await db.select().from(s.films).where(eq(s.films.id, 'Q500')))[0].tmdbId).toBe(12);
 	expect(await db.select().from(s.matchReview)).toHaveLength(1);
 });
+
+it('reclassifies a held film when TMDB evidence says adult, by IMDb id or by Wikidata id', async () => {
+	await db.insert(s.films).values([
+		{ id: 'Q700', titleOriginal: 'A', imdbId: 'tt900014', tier: 'A' },
+		{ id: 'Q701', titleOriginal: 'B', tier: 'A' },
+		{ id: 'Q702', titleOriginal: 'C', tier: 'A' }
+	]);
+	await discoverTmdb(
+		db,
+		rig(
+			{ 'movie/popular': [item(14), item(15), item(16)] },
+			{
+				// held by IMDb id, explicit keyword
+				14: det(14, {
+					keywords: { keywords: [{ id: 5, name: 'erotica' }] },
+					external_ids: { imdb_id: 'tt900014', wikidata_id: null }
+				}),
+				// held by Wikidata id, TMDB adult flag
+				15: det(15, { adult: true, external_ids: { imdb_id: 'tt900015', wikidata_id: 'Q701' } }),
+				// held by Wikidata id, NC-17
+				16: det(16, {
+					external_ids: { imdb_id: 'tt900016', wikidata_id: 'Q702' },
+					release_dates: {
+						results: [{ iso_3166_1: 'US', release_dates: [{ certification: 'NC-17', type: 3 }] }]
+					}
+				})
+			}
+		),
+		[{ list: 'popular', path: 'movie/popular', pages: 1, min: { votes: 100 } }]
+	);
+	const tiers = (await db.select({ id: s.films.id, tier: s.films.tier }).from(s.films)).sort(
+		(a, b) => a.id.localeCompare(b.id)
+	);
+	expect(tiers.map((t) => t.tier)).toEqual(['C', 'C', 'C']);
+});

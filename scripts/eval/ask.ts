@@ -62,8 +62,7 @@ for (const [i, q] of queries.entries()) {
 					...(shown.length ? { shown } : {}),
 					...(intent ? { intent } : {})
 				},
-				ip: '127.0.0.1',
-				includeMature: false
+				ip: '127.0.0.1'
 			}
 		);
 		history.push({ role: 'user', content: message }, { role: 'assistant', content: r.reply });

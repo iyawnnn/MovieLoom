@@ -4,10 +4,9 @@ import type { FilmSummary } from '../../types';
 import { films, related } from '../db/schema';
 import { whenTmdb } from '../providers';
 import { imageUrl } from './images';
+import { certificationCol, ratingScoreCol, ratingVotesCol, toRating } from './quality';
 
 export interface CatalogOptions {
-	/** Show films flagged `mature` (canon films with a Mature badge). Default off. */
-	includeMature?: boolean;
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
 	includeUnrated?: boolean;
 }
@@ -17,10 +16,25 @@ export const clampLimit = (n: number | undefined, fallback = MAX_LIMIT) =>
 	Math.min(Math.max(Math.trunc(n ?? fallback) || fallback, 1), 100);
 export const clampOffset = (n: number | undefined) => Math.max(Math.trunc(n ?? 0) || 0, 0);
 
-/** Tier C never passes. Shelves/browse: tier A (plus B on opt-in). Search: A and B. Mature hidden unless opted in. */
-export function visible(o: CatalogOptions, { allowB = false } = {}): SQL {
+/**
+ * A mature-rated film is shown by default only with evidence that it is mainstream cinema: on a curated canon list, widely
+ * documented (Wikipedia language editions), or rated by a real audience on TMDB. R-rated mainstream films are legitimate
+ * and discoverable; a mature film nothing vouches for stays hidden (unknown is not a pass). Explicit adult content is
+ * tier C and never reaches this point.
+ */
+export const MAINSTREAM = sql`(coalesce((films.src->'sitelinks'->>'value')::int, 0) >= 25
+	or exists (select 1 from canon c where c.film_id = films.id)
+	or ${whenTmdb(
+		() =>
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and (t.vote_count >= 300 or t.popularity >= 15))`,
+		() => sql`false`
+	)})`;
+
+/** Tier C never passes. Shelves/browse: tier A (plus B on opt-in). Search: A and B. */
+export function visible(o: CatalogOptions, { allowB = false, named = false } = {}): SQL {
 	const tier = allowB || o.includeUnrated ? ne(films.tier, 'C') : eq(films.tier, 'A');
-	return and(tier, o.includeMature ? undefined : eq(films.mature, false))!;
+	// `named`: the viewer opened this collection (a franchise or series page), so its films are listed by name; only tier C stays out.
+	return named ? tier : and(tier, sql`(${films.mature} = false or ${MAINSTREAM})`)!;
 }
 
 // Qualified by hand: inside a select list drizzle drops table prefixes, which would make `id` ambiguous here.
@@ -46,7 +60,10 @@ export const summaryCols = {
 	tier: films.tier,
 	mature: films.mature,
 	poster: posterKey,
-	backdrop: imageKey('backdrop')
+	backdrop: imageKey('backdrop'),
+	ratingScore: ratingScoreCol,
+	ratingVotes: ratingVotesCol,
+	certification: certificationCol
 };
 
 export function toSummary(r: {
@@ -59,10 +76,15 @@ export function toSummary(r: {
 	mature: boolean;
 	poster: number | null;
 	backdrop: number | null;
+	ratingScore?: number | null;
+	ratingVotes?: number | null;
+	certification?: string | null;
 }): FilmSummary {
-	const { poster, backdrop, ...rest } = r;
+	const { poster, backdrop, ratingScore, ratingVotes, ...rest } = r;
 	return {
 		...rest,
+		rating: toRating(ratingScore ?? null, ratingVotes ?? null),
+		certification: r.certification ?? null,
 		posterUrl: imageUrl(r.id, 'poster', poster),
 		backdropUrl: imageUrl(r.id, 'backdrop', backdrop)
 	};

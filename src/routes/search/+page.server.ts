@@ -9,11 +9,10 @@ import {
 	type SearchResult
 } from '#lib/server/catalog/index.ts';
 import { findFranchises, type FranchiseHit } from '#lib/server/franchise/queries.ts';
-import { applyCache, catalogOptions } from '#lib/seo.ts';
+import { applyCache } from '#lib/seo.ts';
 import { PAGE, parseSearch } from './params.ts';
 
-export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies);
+export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	const { page, ...filters } = parseSearch(url.searchParams);
 	const opts: SearchOptions = { ...filters };
@@ -37,19 +36,14 @@ export const load: PageServerLoad = async ({ url, cookies, locals, setHeaders })
 		}
 	}
 	const hasMore = result.films.length > PAGE;
-	applyCache(setHeaders, locals, o, failed);
+	applyCache(setHeaders, locals, failed);
 	return {
 		q,
 		page,
 		...filters,
 		hasMore,
 		facets,
-		// Titles the viewer asked for are listed, but Mature artwork stays out of the shared cache unless they opted in.
-		films: result.films
-			.slice(0, PAGE)
-			.map((f) =>
-				f.mature && !o.includeMature ? { ...f, posterUrl: null, backdropUrl: null } : f
-			),
+		films: result.films.slice(0, PAGE),
 		people: result.people,
 		// A series that is the same franchise (same Wikidata id) is already listed as the franchise.
 		series: result.series.filter((s) => !franchises.some((f) => f.wikidata === s.id)),

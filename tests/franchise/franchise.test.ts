@@ -210,11 +210,11 @@ describe('loaded franchise data', () => {
 		expect(await findFranchises(db, 'a')).toEqual([]);
 	});
 
-	it('lists a Mature film by name without its artwork unless the viewer opted in', async () => {
-		const art = async (o: { includeMature?: boolean }) =>
-			(await getFranchise(db, 'alpha', o))!.entries.find((x) => x.title === 'Alpha Two')!.film!;
-		expect(await art({})).toMatchObject({ mature: true, posterUrl: null, backdropUrl: null });
-		expect((await art({ includeMature: true })).posterUrl).toBe('/art/Q2/poster');
+	it('lists a Mature film with its artwork and its Mature flag', async () => {
+		const film = (await getFranchise(db, 'alpha', {}))!.entries.find(
+			(x) => x.title === 'Alpha Two'
+		)!.film!;
+		expect(film).toMatchObject({ mature: true, posterUrl: '/art/Q2/poster' });
 	});
 
 	it('lists Mature films by name, never tier C, and marks watched only for the signed-in viewer', async () => {

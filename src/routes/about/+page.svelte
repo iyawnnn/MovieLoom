@@ -16,8 +16,8 @@
 		<h2 id="what" class="text-xl">What it is</h2>
 		<p>
 			MovieLoom is a film guide. You can browse films, find similar ones, keep a watchlist, mark
-			what you have watched, rate films and ask for recommendations in English or Taglish. Original
-			titles come first, because that is how a film is known at home.
+			what you have watched, rate films and ask for recommendations. Original titles come first,
+			because that is how a film is known at home.
 		</p>
 		<p>
 			It is a personal, non-commercial project. It has no ads, no donations and no paid features,

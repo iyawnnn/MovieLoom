@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/neon-http';
 import { sql } from 'drizzle-orm';
 import * as schema from '../../src/lib/server/db/schema.ts';
 import { askCompanion } from '../../src/lib/server/ai/workers-ai.ts';
-import { detectLang, languageOk, type Candidate } from '../../src/lib/server/ai/companion.ts';
+import { type Candidate } from '../../src/lib/server/ai/companion.ts';
 import { createBudget, DEFAULT_LIMITS } from '../../src/lib/server/ai/budget.ts';
 import { createDbUsageStore } from '../../src/lib/server/ai/store.ts';
 
@@ -61,7 +61,6 @@ let valid = 0,
 	ai = 0,
 	picksTotal = 0,
 	picksGrounded = 0,
-	langOk = 0,
 	langTotal = 0;
 const latencies: number[] = [];
 for (const [text, stem] of PROMPTS) {
@@ -95,10 +94,8 @@ for (const [text, stem] of PROMPTS) {
 		picksGrounded += res.answer.picks.filter((p) => cands.some((c) => c.id === p.id)).length;
 	}
 	langTotal++;
-	if (languageOk(detectLang(text), res.answer.reply)) langOk++;
 	out.push({
 		text,
-		lang: detectLang(text),
 		usedAi: res.usedAi,
 		ms,
 		neurons: Number(res.spent.toFixed(2)),
@@ -121,7 +118,6 @@ console.log(
 			promptsRun: langTotal,
 			picks: picksTotal,
 			picksGrounded,
-			replyLanguageOk: langOk,
 			latencyMs: latencies,
 			neuronsRecordedInUsage: Number((after - before).toFixed(2)),
 			dayTotalNeurons: Number(after.toFixed(2))

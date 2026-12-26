@@ -9,7 +9,11 @@ afterAll(close);
 
 await addFilm(db, 'Q1', { titleOriginal: 'Plain Film', runtime: 100, synopsis: 'One line.' });
 await addFilm(db, 'Q2', { titleOriginal: 'Adult Film', tier: 'C' });
-await addFilm(db, 'Q3', { titleOriginal: 'Mature Film', mature: true });
+await addFilm(db, 'Q3', {
+	titleOriginal: 'Mature Film',
+	mature: true,
+	src: { sitelinks: { value: 40 } }
+});
 for (const id of ['Q1', 'Q2', 'Q3']) await addTrailer(db, id, 'official', daysAgo(1));
 await addImage(db, 'Q3', 'backdrop');
 await addImage(db, 'Q1', 'backdrop');
@@ -28,12 +32,10 @@ describe('getTrailer', () => {
 	});
 	it('serves nothing for a tier C film, even with a valid trailer, or an unknown film', async () => {
 		expect(await getTrailer(db, 'Q2')).toBeNull();
-		expect(await getTrailer(db, 'Q2', { includeMature: true })).toBeNull();
 		expect(await getTrailer(db, 'Q404')).toBeNull();
 	});
-	it('serves a Mature film trailer only to a viewer who opted in', async () => {
-		expect(await getTrailer(db, 'Q3')).toBeNull();
-		expect(await getTrailer(db, 'Q3', { includeMature: true })).not.toBeNull();
+	it('serves a Mature-rated film its trailer: mature is age information, not a gate', async () => {
+		expect(await getTrailer(db, 'Q3')).not.toBeNull();
 	});
 });
 
@@ -56,10 +58,9 @@ describe('getQuickView', () => {
 			source: 'catalog'
 		});
 	});
-	it('withholds Mature artwork unless the viewer opted in', async () => {
-		expect((await getQuickView(db, 'Q3'))?.backdropUrl).toBeNull();
-		expect((await getQuickView(db, 'Q3', { includeMature: true }))?.backdropUrl).toBe(
-			'/art/Q3/backdrop'
-		);
+	it('shows a Mature-rated film its artwork and the Mature badge data', async () => {
+		const q = await getQuickView(db, 'Q3');
+		expect(q?.mature).toBe(true);
+		expect(q?.backdropUrl).toBe('/art/Q3/backdrop');
 	});
 });

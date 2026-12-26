@@ -4,7 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FilmState } from '../../library-client';
 import { credits, filmText, films, library, people, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
-import { summaryCols, toSummary, type CatalogOptions } from './common';
+import { summaryCols, toSummary } from './common';
 import { trailerQuery } from './film';
 import { tmdbInfo } from './tmdb';
 
@@ -40,11 +40,7 @@ const clipLead = (text: string) => {
 	return stop > LEAD_MAX / 2 ? cut.slice(0, stop + 1) : cut.slice(0, cut.lastIndexOf(' ')) + '…';
 };
 
-export async function getQuickView(
-	db: Db,
-	id: string,
-	o: CatalogOptions = {}
-): Promise<QuickView | null> {
+export async function getQuickView(db: Db, id: string): Promise<QuickView | null> {
 	const [row] = await db
 		.select({
 			...summaryCols,
@@ -68,7 +64,6 @@ export async function getQuickView(
 	const tmdb = await tmdbInfo(db, id);
 	const { synopsis, runtime, ...rest } = row;
 	const s = toSummary(rest);
-	const hideArt = s.mature && !o.includeMature;
 	const text = lead?.lead.trim();
 	return {
 		id: s.id,
@@ -78,8 +73,8 @@ export async function getQuickView(
 		runtime,
 		genres: s.genres.length ? s.genres : (tmdb?.genres ?? []),
 		mature: s.mature,
-		posterUrl: hideArt ? null : s.posterUrl,
-		backdropUrl: hideArt ? null : s.backdropUrl,
+		posterUrl: s.posterUrl,
+		backdropUrl: s.backdropUrl,
 		synopsis: tmdb?.overview
 			? { text: clipLead(tmdb.overview), source: 'tmdb' }
 			: text
@@ -120,13 +115,13 @@ export async function filmLibraryState(db: Db, userId: string, filmId: string): 
 	};
 }
 
-/** The trailer, only when asked for. Tier C and unknown films have none; a Mature film's only for a viewer who opted in. */
-export async function getTrailer(db: Db, id: string, o: CatalogOptions = {}) {
+/** The trailer, only when asked for. Tier C and unknown films have none. */
+export async function getTrailer(db: Db, id: string) {
 	const [film] = await db
 		.select({ tier: films.tier, mature: films.mature })
 		.from(films)
 		.where(eq(films.id, id));
-	if (!film || film.tier === 'C' || (film.mature && !o.includeMature)) return null;
+	if (!film || film.tier === 'C') return null;
 	const [t] = await trailerQuery(db, id);
 	return t ? { videoId: t.videoId, status: t.status as 'official' | 'filmmaker' } : null;
 }

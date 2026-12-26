@@ -42,7 +42,7 @@ await addFilm(db, 'SPAIN_EN', {
 	countries: ['Spain'],
 	languages: ['English']
 });
-// A director whose films are all hidden by the Mature setting.
+// A director whose only film is mature and has nothing that vouches for it as mainstream, so it is not offered.
 await addPerson(db, 'P1', 'Quentin Examplino');
 await addFilm(db, 'M1', {
 	titleOriginal: 'Blood Money',
@@ -83,16 +83,11 @@ describe('language, not country', () => {
 	});
 });
 
-describe('hidden films are offered, not replaced', () => {
-	it('a named director whose films are all Mature gets the hidden count and no unrelated films', async () => {
+describe('a named person with nothing to offer', () => {
+	it('a named director whose only film is unvouched Mature gets no unrelated films', async () => {
 		const r = await ask('war movies directed by Quentin Examplino');
 		expect(r.candidates.map((c) => c.id)).not.toContain('WAR1');
-		expect(r.notes).toContainEqual({ kind: 'hidden_mature', count: 1 });
-	});
-	it('and shows them once the setting allows it', async () => {
-		expect(ids(await ask('movies directed by Quentin Examplino', { includeMature: true }))).toEqual(
-			['M1']
-		);
+		expect(r.candidates.map((c) => c.id)).not.toContain('M1');
 	});
 });
 

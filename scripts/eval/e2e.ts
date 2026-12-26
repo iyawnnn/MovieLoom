@@ -107,8 +107,7 @@ for (const c of cases) {
 					intent,
 					...(lastYears?.length ? { lastYears } : {})
 				},
-				ip: '203.0.113.9',
-				includeMature: mature
+				ip: '203.0.113.9'
 			});
 		} catch (e) {
 			turns.push({ message, error: String(e) });

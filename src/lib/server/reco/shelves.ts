@@ -19,7 +19,6 @@ export interface ShelfItem {
 }
 
 export interface ShelfOptions {
-	includeMature?: boolean;
 	limit?: number;
 	/** Fewer signals than this is a cold start (FR-L4). */
 	minSignals?: number;
@@ -39,12 +38,12 @@ export function forYou(
 	related: RelatedEdge[],
 	opts: ShelfOptions = {}
 ): ShelfItem[] {
-	const { includeMature = false, limit = 20, minSignals = 3 } = opts;
+	const { limit = 20, minSignals = 3 } = opts;
 	const byId = new Map(catalog.map((f) => [f.id, f]));
 	// Anything already in the user's library (watched, rated, favorited, watchlisted) is not a recommendation.
 	const known = new Set(user.events.map((e) => e.filmId));
 	const candidates = catalog
-		.filter((f) => f.tier === 'A' && (includeMature || !f.mature) && !known.has(f.id))
+		.filter((f) => f.tier === 'A' && !known.has(f.id))
 		.sort((a, b) => cmp(a.id, b.id));
 
 	const aff = buildAffinity(user.events, byId);

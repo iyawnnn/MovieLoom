@@ -4,7 +4,6 @@ import { askCompanion } from '#lib/server/ai/workers-ai.ts';
 import {
 	byteLength,
 	decline,
-	detectLang,
 	fallback,
 	freshStart,
 	isAdultRequest,
@@ -114,7 +113,7 @@ const ipHash = visitorKey;
 
 export async function handleCompanion(
 	env: CompanionEnv,
-	req: { body: unknown; ip: string; userId?: string; includeMature?: boolean }
+	req: { body: unknown; ip: string; userId?: string }
 ): Promise<CompanionReply> {
 	const { message, history, lastYears, shown, intent: carried } = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
@@ -122,18 +121,17 @@ export async function handleCompanion(
 	// Explicit or adult requests are not served: no retrieval, no AI call, no films.
 	if (isAdultRequest(message))
 		return {
-			reply: decline(detectLang(message)).reply,
+			reply: decline().reply,
 			picks: [],
 			notFound: true,
 			mode: 'fallback',
 			why: 'declined'
 		};
 	const who = { userId: req.userId, ipHash: ipHash(req.ip, env.ipSecret) };
-	const lang = detectLang(message);
 	// "Let's discuss a different movie": clear what the conversation was about and ask what comes next. No search, no AI.
 	if (newTopicOnly(message))
 		return {
-			reply: freshStart(lang).reply,
+			reply: freshStart().reply,
 			picks: [],
 			notFound: false,
 			mode: 'catalog',
@@ -158,7 +156,6 @@ export async function handleCompanion(
 					whoScope: who.userId ? `user:${who.userId}` : `ip:${who.ipHash}`,
 					now: env.now
 				}),
-			includeMature: req.includeMature,
 			lookup: env.lookup ? (title) => env.lookup!(title, who) : undefined,
 			userId: who.userId
 		});
@@ -207,14 +204,12 @@ export async function handleCompanion(
 				}
 			}
 		picks.splice(want);
-		const notes = retrieved ? renderNotes(lang, retrieved.notes) : '';
-		const hiddenMature = retrieved?.notes.find((n) => n.kind === 'hidden_mature')?.count;
+		const notes = retrieved ? renderNotes(retrieved.notes) : '';
 		return {
 			reply: notes ? `${answer.reply} ${notes}` : answer.reply,
 			picks,
 			notFound: answer.not_found || !picks.length,
 			mode,
-			...(hiddenMature ? { hiddenMature } : {}),
 			...(retrieved?.personal ? { personal: retrieved.personal } : {}),
 			// The resolved request travels back to the client so the next turn starts from it, not from re-reading the chat.
 			...(intent ? { intent: sanitizeFilter(intent) } : {}),
@@ -223,13 +218,13 @@ export async function handleCompanion(
 			...(remaining === undefined ? {} : { remaining })
 		};
 	};
-	const templated = () => fallback(lang, candidates, match, { count: want });
+	const templated = () => fallback(candidates, match, { count: want });
 
 	if (!retrieved) return finish(templated(), 'fallback', 'failed');
 	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
 	// "More", "five more": the same request again, minus what was shown. The catalog answers; no AI turn is spent.
 	if (intent?.more && structured)
-		return finish(fallback(lang, candidates, match, { count: want, more: true }), 'catalog');
+		return finish(fallback(candidates, match, { count: want, more: true }), 'catalog');
 	if (!env.accountId || !env.token || !env.limits.enabled)
 		return finish(templated(), 'off', 'disabled');
 

@@ -3,14 +3,7 @@
 /** Single switch for crawler access. The site is private for now; flip this to 'index,follow' at launch. */
 export const ROBOTS: 'noindex' | 'index,follow' = 'noindex';
 
-export const MATURE_COOKIE = 'ml_mature';
-
-/** Catalog visibility from the (read-only here) mature cookie. */
-export function catalogOptions(cookies: { get(name: string): string | undefined }) {
-	return { includeMature: cookies.get(MATURE_COOKIE) === '1' };
-}
-
-/** Shared caches may keep anonymous, non-mature pages only. */
+/** Shared caches may keep anonymous pages only. */
 export function cacheControl({
 	private: isPrivate,
 	long = false
@@ -33,14 +26,11 @@ export function clip(text: string, max: number) {
 	return cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : cut.length) + '…';
 }
 
-/** Apply the cache policy: anything personal (signed in, mature cookie) stays out of shared caches. */
+/** Apply the cache policy: anything personal (signed in) stays out of shared caches. */
 export function applyCache(
 	setHeaders: (h: Record<string, string>) => void,
 	locals: { user?: unknown },
-	o: { includeMature?: boolean },
 	failed = false
 ) {
-	setHeaders({
-		'cache-control': cacheControl({ private: failed || !!locals.user || !!o.includeMature })
-	});
+	setHeaders({ 'cache-control': cacheControl({ private: failed || !!locals.user }) });
 }

@@ -67,7 +67,23 @@ const plans: Plan[] = [
 		keep: true,
 		min: { votes: 50, popularity: 20 }
 	},
-	{ list: 'upcoming', path: 'movie/upcoming', pages: 4, keep: true, min: { popularity: 15 } },
+	// TMDB's own "upcoming" list is only about a month long; a release-date window ranks the wider slate by popularity.
+	{
+		list: 'upcoming',
+		path: 'discover/movie',
+		params: {
+			sort_by: 'popularity.desc',
+			include_adult: 'false',
+			with_release_type: '2|3',
+			'primary_release_date.gte': iso(today),
+			'primary_release_date.lte': iso(
+				new Date(today.getFullYear(), today.getMonth() + 9, today.getDate())
+			)
+		},
+		pages: 4,
+		keep: true,
+		min: { popularity: 5 }
+	},
 	{ list: 'popular', path: 'movie/popular', pages: 3, keep: true, min: { votes: 300 } },
 	// Recognisable films for the evidence categories (what the shelves and the assistant filter on later).
 	discover('top_rated', { sort_by: 'vote_average.desc' }, 8000, 5),

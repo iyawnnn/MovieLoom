@@ -34,12 +34,12 @@
 	const TEMP_TURNS = 20;
 
 	const STARTERS = [
-		'Recommend a scary Filipino movie',
-		'Gusto ko ng nakakaiyak na pelikula',
-		'Something funny from the 1990s',
-		'A short movie for tonight',
-		'Feel-good films the whole family can watch',
-		'Slow, thoughtful sci-fi'
+		'Movies with a great plot twist',
+		'Thrillers that keep you guessing',
+		'Highly rated romantic comedies from the 2000s',
+		'Horror without supernatural elements',
+		'Good Filipino movies',
+		'Feel-good films the whole family can watch'
 	];
 	const NOTES: Partial<Record<CompanionWhy, string>> = {
 		disabled: 'The AI companion is switched off right now. These come straight from the catalog.',
@@ -53,13 +53,6 @@
 			"You've used today's free AI turns. Sign in for more, or come back after 8:00 am Philippine time. These come straight from the catalog.",
 		failed: "The AI companion couldn't answer just now. These come straight from the catalog."
 	};
-
-	// The Mature setting is a display preference kept in a cookie (same one the account toggle writes), so it can be
-	// switched on here without signing in; the server reads it on the next request.
-	async function showMature(message: string) {
-		document.cookie = 'ml_mature=1; Path=/; Max-Age=31536000; SameSite=Lax';
-		await send(message);
-	}
 
 	const signedIn = $derived(!!page.data.user);
 
@@ -140,7 +133,6 @@
 			mode?: CompanionReply['mode'];
 			why?: CompanionWhy;
 			hasMore?: boolean;
-			hiddenMature?: number;
 			notFound?: boolean;
 		};
 		picks: CompanionReply['picks'];
@@ -158,8 +150,7 @@
 						notFound: !!m.meta.notFound,
 						mode: m.meta.mode ?? 'catalog',
 						why: m.meta.why,
-						hasMore: m.meta.hasMore,
-						hiddenMature: m.meta.hiddenMature
+						hasMore: m.meta.hasMore
 					}
 				};
 
@@ -515,17 +506,6 @@
 								</Button>
 							</div>
 						{/if}
-						{#if t.reply.hiddenMature && i === turns.length - 1 && turns[i - 1]?.role === 'user'}
-							<div class="mt-4">
-								<Button variant="secondary" onclick={() => showMature(turns[i - 1].text)}>
-									Show mature films ({t.reply.hiddenMature} more)
-								</Button>
-								<p class="mt-1 text-sm text-ink-muted">
-									Mature means no all-ages rating is on record. You can change this any time on your
-									Account page.
-								</p>
-							</div>
-						{/if}
 					</div>
 				{/if}
 			{/each}
@@ -587,7 +567,7 @@
 					maxlength="500"
 					enterkeyhint="send"
 					autocomplete="off"
-					placeholder="English or Taglish, for example: gusto ko ng kilig na movie"
+					placeholder="Describe what you feel like watching, or name a film you liked"
 					aria-describedby="ask-help"
 					class="max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted"
 					onkeydown={(e) => {

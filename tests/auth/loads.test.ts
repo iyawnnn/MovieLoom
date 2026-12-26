@@ -18,19 +18,17 @@ const redirectOf = async (fn: () => unknown) => {
 };
 
 describe('root layout load', () => {
-	it('exposes only name and image of the user, providers, the mature preference and whether TMDB is on', async () => {
+	it('exposes only name and image of the user, providers and whether TMDB is on', async () => {
 		const { load } = await import('../../src/routes/+layout.server');
-		const cookies = { get: (n: string) => (n === 'ml_mature' ? '1' : undefined) };
 		const user = { id: 'u', name: 'Ann', email: 'a@x.invalid', image: null, emailVerified: true };
-		const data = await (load as unknown as Load)({ locals: { user }, cookies });
+		const data = await (load as unknown as Load)({ locals: { user } });
 		expect(data).toEqual({
 			user: { name: 'Ann', image: null },
 			providers: ['google'],
-			mature: true,
 			tmdb: false
 		});
-		const anon = await (load as unknown as Load)({ locals: {}, cookies: { get: () => undefined } });
-		expect(anon).toMatchObject({ user: null, mature: false });
+		const anon = await (load as unknown as Load)({ locals: {} });
+		expect(anon).toMatchObject({ user: null });
 	});
 });
 

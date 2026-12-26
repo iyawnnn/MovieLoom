@@ -120,31 +120,22 @@ describe('assertSameOriginJson', () => {
 	});
 });
 
-describe('handleCompanion: mature opt-in and on-demand lookup', () => {
+describe('handleCompanion: mature films and on-demand lookup', () => {
 	// These tests add films; the other tests share this catalog, so take them out again.
 	afterEach(async () => {
 		await db.delete(films).where(inArray(films.id, ['M9', 'N1']));
 	});
-	it('tells the viewer how many close matches the mature setting hides, and honours the opt-in', async () => {
+	it('offers a mature-rated film that has mainstream evidence, with no toggle and no "hidden" footnote', async () => {
 		await addFilm(db, 'M9', {
 			titleOriginal: 'Scary Mature',
 			genres: ['horror film'],
 			mature: true,
-			year: 1999
+			year: 1999,
+			src: { sitelinks: { value: 60 } }
 		});
-		const e = env({}, { enabled: false });
-		const hidden = await ask(e, 'a scary movie');
-		expect(hidden.reply).toMatch(/1 more close match is marked Mature/);
-		expect(hidden.hiddenMature).toBe(1);
-		expect(hidden.picks.map((p) => p.film.id)).not.toContain('M9');
-		const open = await handleCompanion(e, {
-			body: { message: 'a scary movie' },
-			ip: '203.0.113.9',
-			includeMature: true
-		});
-		expect(open.picks.map((p) => p.film.id)).toContain('M9');
-		expect(open.reply).not.toMatch(/Mature and hidden/);
-		expect(open.hiddenMature).toBeUndefined();
+		const r = await ask(env({}, { enabled: false }), 'a scary movie');
+		expect(r.picks.map((p) => p.film.id)).toContain('M9');
+		expect(r.reply).not.toMatch(/Mature and hidden|Show mature/i);
 	});
 	it('looks up a film the catalog lacks, with the visitor identity, and says it was added', async () => {
 		const lookup = vi.fn((title: string) => {
@@ -212,11 +203,11 @@ describe('handleCompanion', () => {
 		expect(e.fetch).not.toHaveBeenCalled();
 	});
 
-	it('honours the AI_ENABLED kill switch and answers in Taglish', async () => {
+	it('honours the AI_ENABLED kill switch and answers in English even when asked in Taglish', async () => {
 		const e = env({}, { enabled: false });
 		const r = await ask(e, 'gusto ko ng nakakatakot na movie please');
 		expect(r.mode).toBe('off');
-		expect(r.reply).toContain('Eto yung mga movies');
+		expect(r.reply).toContain('Here are films from the MovieLoom catalog');
 		expect(e.fetch).not.toHaveBeenCalled();
 	});
 

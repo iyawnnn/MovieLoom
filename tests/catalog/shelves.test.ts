@@ -48,12 +48,14 @@ describe('getHomeShelves', () => {
 			expect(s.films.length).toBeGreaterThan(0);
 			expect(s.films.length).toBeLessThanOrEqual(20);
 			for (const f of s.films) {
-				expect(['Q100', 'Q101', 'Q102']).not.toContain(f.id);
+				// Q101 is mature but on a canon list, so it is vouched for; tier B and C never show here.
+				expect(['Q100', 'Q102']).not.toContain(f.id);
 				expect(f.tier).toBe('A');
 			}
 		}
 		const canonShelf = a.find((s) => s.id === 'canon');
-		expect(canonShelf?.films.map((f) => f.id)).toEqual(['Q5']);
+		// Q101 is canon-listed and mature: vouched for, so it shows by default with its Mature badge.
+		expect(canonShelf?.films.map((f) => f.id).sort()).toEqual(['Q101', 'Q5']);
 		// image-led shelf puts the film with a poster first
 		expect(a.find((s) => s.id.startsWith('genre-drama'))?.films[0].posterUrl).toBeNull(); // Q2 is Comedy
 		expect(a.find((s) => s.id.startsWith('genre-comedy'))?.films[0].posterUrl).toBe(
@@ -61,8 +63,8 @@ describe('getHomeShelves', () => {
 		);
 	});
 
-	it('shows mature and unrated films only on opt-in', async () => {
-		const all = await getHomeShelves(db, { includeMature: true, includeUnrated: true });
+	it('shows a vouched-for mature film by default and unrated films only on opt-in', async () => {
+		const all = await getHomeShelves(db, { includeUnrated: true });
 		const flat = all.flatMap((s) => s.films.map((f) => f.id));
 		expect(flat).toContain('Q101');
 		expect(flat).toContain('Q102');

@@ -68,10 +68,9 @@ describe('forYou', () => {
 		expect(ids(forYou({ events: [] }, cat, []))).toEqual(['w1', 'w2', 'w3']);
 	});
 
-	it('hides mature films unless includeMature', () => {
+	it('treats a mature film like any other tier A film (catalog visibility is decided before this)', () => {
 		const cat = [...base, c('n1', { genres: ['g1'], mature: true })];
-		expect(forYou(user, cat, [])).toEqual([]);
-		expect(ids(forYou(user, cat, [], { includeMature: true }))).toEqual(['n1']);
+		expect(ids(forYou(user, cat, []))).toEqual(['n1']);
 	});
 
 	it('never returns watched films', () => {
@@ -86,7 +85,7 @@ describe('forYou', () => {
 		expect(ids(forYou(user, cat, []))).toContain('n5');
 	});
 
-	it('cold start gives a tier-A fallback by popularity then id, excluding watched and mature', () => {
+	it('cold start gives a tier-A fallback by popularity then id, excluding watched', () => {
 		const cold = { events: [row('w1', { rating: 9, watched: true })] };
 		const cat = [
 			c('w1', { popularity: 99 }),
@@ -98,7 +97,7 @@ describe('forYou', () => {
 			c('y', { popularity: 50, tier: 'B' })
 		];
 		const out = forYou(cold, cat, []);
-		expect(ids(out)).toEqual(['p', 'a', 'b']);
+		expect(ids(out)).toEqual(['m', 'p', 'a', 'b']);
 		expect(out.every((r) => r.reason.length > 0)).toBe(true);
 	});
 

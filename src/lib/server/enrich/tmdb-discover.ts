@@ -9,6 +9,7 @@ import { norm } from '../ingest/match';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { adultKeywords, classifyFilm, worstCert, type TierInput } from '../policy/tier';
 import { saveTmdbRecord, usCertification } from './tmdb-run';
+import { assignTiers } from './tiers';
 
 /** TMDB genre -> the Wikidata-style label the rest of the catalog filters on. */
 const GENRE_LABEL: Record<string, string> = {
@@ -287,11 +288,10 @@ async function importOne(
 			.limit(1);
 		if (owner.length) {
 			// The same film is already held: attach TMDB's record to it (an adult flag then hides it), never duplicate.
-			if (owner[0].tmdb == null) await saveTmdbRecord(db, deps.now(), owner[0], d);
+			if (owner[0].tmdb == null) await attach(db, () => deps.now(), owner[0], d);
 			return { kind: 'ok', filmId: owner[0].id, created: false };
 		}
 	}
-	if (d.adult || !d.title?.trim()) return { kind: 'adult' };
 	const wd = d.external_ids?.wikidata_id;
 	let id = `T${d.id}`;
 	if (wd && /^Q\d+$/.test(wd)) {
@@ -303,7 +303,7 @@ async function importOne(
 		if (held) {
 			// The Wikidata id is already a film we hold: it is the same film, or an identity conflict for the owner.
 			if (held.tmdb == null && (held.imdb == null || held.imdb === imdb)) {
-				await saveTmdbRecord(db, deps.now(), held, d);
+				await attach(db, () => deps.now(), held, d);
 				return { kind: 'ok', filmId: held.id, created: false };
 			}
 			await db.insert(s.matchReview).values({
@@ -315,6 +315,8 @@ async function importOne(
 		}
 		id = wd;
 	}
+	// A film we do not hold and TMDB flags adult is never imported.
+	if (d.adult || !d.title?.trim()) return { kind: 'adult' };
 	// Classified before it is stored, from the TMDB record itself: adult signals first, then rating, then audience size.
 	const row = filmRow(id, d);
 	const input: TierInput = {
@@ -324,7 +326,11 @@ async function importOne(
 		awards: 0,
 		distributors: [],
 		adultSignals: adultKeywords((d.keywords?.keywords ?? []).map((k) => k.name)),
-		tmdb: { votes: d.vote_count ?? 0, popularity: d.popularity ?? 0 }
+		tmdb: {
+			votes: d.vote_count ?? 0,
+			popularity: d.popularity ?? 0,
+			unreleased: !!d.release_date && d.release_date > deps.now().toISOString().slice(0, 10)
+		}
 	};
 	const { tier, mature } = classifyFilm(input, { canon: new Map(), distributors: new Set() });
 	await db
@@ -362,4 +368,13 @@ async function importOne(
 	}
 	await saveTmdbRecord(db, deps.now(), { id }, d);
 	return { kind: 'ok', filmId: id, created: true };
+}
+
+/**
+ * TMDB's record for a film we already hold. An adult flag hides it (saveTmdbRecord), and the tier is recomputed from all the
+ * stored evidence right away (NC-17, explicit keywords, audience size), so an interrupted run cannot leave it misclassified.
+ */
+async function attach(db: Db, now: () => Date, film: { id: string }, d: TmdbDetails) {
+	await saveTmdbRecord(db, now(), film, d);
+	await assignTiers(db, { now, only: [film.id] });
 }

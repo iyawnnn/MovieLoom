@@ -3,21 +3,20 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { getHomeShelvesPage, HOME_FIRST_PAGE } from '#lib/server/catalog/index.ts';
 import { getForYou, type ForYouItem } from '#lib/server/library/for-you.ts';
-import { applyCache, catalogOptions } from '#lib/seo.ts';
+import { applyCache } from '#lib/seo.ts';
 import { getHeroDetails } from '#lib/server/catalog/hero.ts';
 import { listFranchises, type FranchiseCard } from '#lib/server/franchise/queries.ts';
 import type { FilmSummary, HeroFilm, Shelf } from '#lib/types.ts';
 
 const FRANCHISES_SHOWN = 12;
 
-export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
-	const o = catalogOptions(cookies);
+export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	let shelves: Shelf[] = [];
 	let next: number | null = null;
 	let failed = false;
 	try {
 		// Only the first few shelves are built here; the rest arrive from /api/shelves as the visitor scrolls.
-		({ shelves, next } = await getHomeShelvesPage(db, o, 0, HOME_FIRST_PAGE));
+		({ shelves, next } = await getHomeShelvesPage(db, {}, 0, HOME_FIRST_PAGE));
 	} catch (e) {
 		failed = true;
 		console.error('home shelves failed', errorLabel(e));
@@ -26,7 +25,7 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 	let forYou: ForYouItem[] = [];
 	if (locals.user) {
 		try {
-			forYou = await getForYou(db, locals.user.id, o);
+			forYou = await getForYou(db, locals.user.id);
 		} catch (e) {
 			console.error('for-you failed', errorLabel(e));
 		}
@@ -46,7 +45,7 @@ export const load: PageServerLoad = async ({ cookies, locals, setHeaders }) => {
 			console.error('home franchises failed', errorLabel(e));
 		}
 	}
-	applyCache(setHeaders, locals, o, failed);
+	applyCache(setHeaders, locals, failed);
 
 	// The carousel shows the first few films that have a backdrop, in shelf order (so the choice stays data-derived).
 	const seen = new Set<string>();

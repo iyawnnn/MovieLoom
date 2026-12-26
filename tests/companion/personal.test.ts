@@ -77,8 +77,8 @@ describe('personalised retrieval', () => {
 			userId: 'new'
 		});
 		expect(fresh.notes).toContainEqual({ kind: 'not_personal', signedIn: true });
-		expect(renderNotes('en', fresh.notes)).toMatch(/general picks, not personal/);
-		expect(renderNotes('en', anon.notes)).toMatch(/Sign in/);
+		expect(renderNotes(fresh.notes)).toMatch(/general picks, not personal/);
+		expect(renderNotes(anon.notes)).toMatch(/Sign in/);
 	});
 
 	it("never mixes users: b's answer is the same with or without a's library", async () => {

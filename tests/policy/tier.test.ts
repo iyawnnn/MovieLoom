@@ -218,19 +218,37 @@ describe('classifyFilm: notability', () => {
 });
 
 describe('adultKeywords', () => {
-	it('flags explicit-content keywords and their spellings, not music scenes or mere mature themes', () => {
+	it('flags tags that name an explicit film category and their spellings', () => {
 		for (const k of [
-			'Erotic Thriller',
 			'soft-core',
 			'softcore',
 			'hardcore porn',
-			'pornography',
+			'erotica',
+			'erotic movie',
 			'Sexploitation',
 			'pinku eiga',
-			'hentai'
+			'hentai',
+			'adult film',
+			'pornographic film'
 		])
 			expect(adultKeywords([k]), k).toHaveLength(1);
-		for (const k of ['hardcore punk', 'nudity', 'murder', 'sex education', 'love triangle'])
+	});
+	it('leaves music scenes and the themes of mainstream mature cinema alone', () => {
+		for (const k of [
+			'hardcore punk',
+			'nudity',
+			'murder',
+			'sex education',
+			'love triangle',
+			'eroticism',
+			'pornography',
+			'porn industry',
+			'porn actor',
+			'torture porn',
+			'sexual obsession',
+			'psychosexual',
+			'child pornography'
+		])
 			expect(adultKeywords([k]), k).toHaveLength(0);
 	});
 });

@@ -19,6 +19,7 @@ afterAll(close);
 for (const n of [1, 2, 3, 4, 5, 6, 7, 8]) await addFilm(db, `Q${n}`, { src: { year: 'wikidata' } });
 await addFilm(db, 'Q9', { tier: 'C' });
 await addFilm(db, 'Q10', { mature: true });
+await addFilm(db, 'Q11', { mature: true, src: { sitelinks: { value: 40 } } });
 await addPerson(db, 'P1', 'Director One');
 await addPerson(db, 'P2', 'Actor Two');
 await addCredit(db, 'Q1', 'P2', 'cast', 1);
@@ -39,6 +40,7 @@ await addRelated(db, 'Q1', 'Q2', 5);
 await addRelated(db, 'Q1', 'Q9', 9);
 await addRelated(db, 'Q1', 'Q10', 8);
 await addRelated(db, 'Q1', 'Q3', 1);
+await addRelated(db, 'Q1', 'Q11', 7);
 
 const opts = {};
 
@@ -86,10 +88,8 @@ describe('getFilm', () => {
 	it('has no series info for a standalone film', async () => {
 		expect((await getFilm(db, 'Q8', opts))?.series).toBeNull();
 	});
-	it('lists related films by score, excluding tier C and (by default) mature', async () => {
-		expect((await getFilm(db, 'Q1', opts))?.related.map((r) => r.id)).toEqual(['Q2', 'Q3']);
-		const withMature = await getFilm(db, 'Q1', { ...opts, includeMature: true });
-		expect(withMature?.related.map((r) => r.id)).toEqual(['Q10', 'Q2', 'Q3']);
+	it('lists related films by score: tier C and unvouched mature films are left out, a widely documented mature film is not', async () => {
+		expect((await getFilm(db, 'Q1', opts))?.related.map((r) => r.id)).toEqual(['Q11', 'Q2', 'Q3']);
 	});
 	it('exposes canon status as a reason when the film is canon', async () => {
 		await addCanon(db, 'Q8', 'Source-listed');

@@ -11,16 +11,23 @@ import { norm } from '../ingest/match';
 import { films as sqlFilms } from '../db/schema';
 import type { Db } from '../db/types';
 import { findFranchises, type FranchiseHit } from '../franchise/queries';
-import { clampLimit, clampOffset, summaryCols, toSummary, type CatalogOptions } from './common';
+import {
+	clampLimit,
+	clampOffset,
+	MAINSTREAM,
+	summaryCols,
+	toSummary,
+	type CatalogOptions
+} from './common';
 
 export interface SearchOptions extends CatalogOptions {
 	limit?: number;
 	offset?: number;
 	/**
-	 * Apply the viewer's Mature setting (hide Mature films unless `includeMature`). Search itself leaves this off, because a
-	 * title the viewer typed should be found; recommendation code, which chooses films for them, turns it on.
+	 * Hold the results to what a recommendation may choose: a mature-rated film needs mainstream evidence. Search itself leaves
+	 * this off, because a title the viewer typed should be found; recommendation code, which chooses films for them, turns it on.
 	 */
-	hideMature?: boolean;
+	forRecommendation?: boolean;
 	/** Keep films from this decade (1980 means 1980 to 1989). Applied in SQL before the page is cut. */
 	decade?: number;
 	/** Keep films tagged with this raw genre label. Applied in SQL before the page is cut. */
@@ -178,7 +185,7 @@ async function findSeries(db: Db, q: ParsedQuery): Promise<SeriesHit[]> {
 }
 
 const baseWhere = (where: SQL, o: SearchOptions) =>
-	sql`${col('tier')} <> 'C' and ${where}${o.hideMature && !o.includeMature ? sql` and ${col('mature')} = false` : sql``}`;
+	sql`${col('tier')} <> 'C' and ${where}${o.forRecommendation ? sql` and (${col('mature')} = false or ${MAINSTREAM})` : sql``}`;
 
 /** Decade and genre narrow the whole match set, so they run before the page is cut (never on one page of results). */
 function filterWhere(o: SearchOptions, skip?: 'decade' | 'genre'): SQL {
@@ -303,7 +310,7 @@ export async function suggest(db: Db, query: string): Promise<Suggestion[]> {
 					: f.title,
 			detail: [f.year, f.director].filter(Boolean).join(' · '),
 			href: `/film/${f.id}`,
-			thumb: f.mature ? null : f.posterUrl
+			thumb: f.posterUrl
 		})),
 		...hits.map((h): Suggestion => ({
 			kind: 'franchise',

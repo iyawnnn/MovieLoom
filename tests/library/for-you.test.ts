@@ -65,10 +65,9 @@ describe('getForYou', () => {
 		expect(out.find((x) => x.film.id === 'Q11')?.reason).toBe('Because you rated Film 2 highly');
 	});
 
-	it('shows mature films only on opt-in', async () => {
+	it('leaves out a mature film nothing vouches for', async () => {
 		await likeThree();
 		expect(ids(await getForYou(db, 'u'))).not.toContain('Q15');
-		expect(ids(await getForYou(db, 'u', { includeMature: true }))).toContain('Q15');
 	});
 
 	it('is per user: another account is unaffected and a watched film leaves the shelf', async () => {

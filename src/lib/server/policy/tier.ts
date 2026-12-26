@@ -26,7 +26,7 @@ export interface TierInput {
 	 * TMDB audience size, when known. Like sitelinks and awards it says "widely seen, not adult", never "for everyone":
 	 * adult signals are still checked first.
 	 */
-	tmdb?: { votes: number; popularity: number };
+	tmdb?: { votes: number; popularity: number; unreleased?: boolean };
 	/** The film's Wikipedia lead, only when the caller opts in (enrich:tiers --lead). Never the sole reason for a film to be A by default. */
 	lead?: string | null;
 }
@@ -36,11 +36,17 @@ export const NOTABLE_SITELINKS = 40;
 /** A film this many TMDB users rated, or this popular right now (new releases), is a recognisable mainstream film. */
 export const NOTABLE_VOTES = 1000;
 export const NOTABLE_POPULARITY = 25;
+/** TMDB's popularity runs low before release (the whole upcoming slate peaks near 30), so an unreleased film needs less. */
+export const NOTABLE_UNRELEASED_POPULARITY = 8;
 
+// What the film IS, not what it is about. TMDB tags mainstream R-rated cinema with themes ("eroticism", "pornography", "porn
+// industry", "torture porn": Taxi Driver, Boogie Nights, Hostel, Cruel Intentions), and those films are legitimate; a
+// theme tag never makes a film adult. Only a tag that names the film's own explicit category does ("softcore", "adult
+// film", "erotic movie", "sexploitation"). TMDB's own adult flag and the Wikidata adult classes are checked separately.
 // "hardcore punk" is a music scene, so hardcore counts only next to porn or sex.
 const ADULT_KEYWORD =
-	/\b(erotic\w*|soft-?\s?core|hard-?\s?core\s+(?:porn\w*|sex)|sexploitation|porn\w*|adult film|hentai|pink film|pinku\w*|bomba)\b/i;
-/** TMDB keywords that mean explicit adult content (not merely a mature theme or an R rating). */
+	/\b(soft-?\s?core|hard-?\s?core\s+(?:porn\w*|sex)|sexploitation|hentai|pink film|pinku\w*|bomba|erotica|erotic\s+(?:movie|film)s?|adult\s+(?:film|movie)s?|porn(?:ographic)?\s+(?:film|movie)s?|x-rated|xxx)\b/i;
+/** TMDB keywords that name an explicit adult film category (not a mature theme and not an R rating). */
 export const adultKeywords = (keywords: readonly string[]): string[] =>
 	keywords.filter((k) => ADULT_KEYWORD.test(k)).map((k) => `tmdb keyword: ${k}`);
 
@@ -114,7 +120,8 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 		film.awards > 0 ||
 		(film.sitelinks ?? 0) >= NOTABLE_SITELINKS ||
 		(film.tmdb?.votes ?? 0) >= NOTABLE_VOTES ||
-		(film.tmdb?.popularity ?? 0) >= NOTABLE_POPULARITY ||
+		(film.tmdb?.popularity ?? 0) >=
+			(film.tmdb?.unreleased ? NOTABLE_UNRELEASED_POPULARITY : NOTABLE_POPULARITY) ||
 		(cert !== null && ALLOWED_CERT.has(cert)) ||
 		// A company alone never promotes a film the rating calls mature (bare R/NR).
 		(!(cert !== null && BARE_CERT.has(cert)) &&

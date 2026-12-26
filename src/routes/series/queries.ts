@@ -3,14 +3,9 @@ import { and, asc, count, eq, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../lib/types';
 import { films, series, seriesMembers } from '../../lib/server/db/schema';
 import type { Db } from '../../lib/server/db/types';
-import {
-	summaryCols,
-	toSummary,
-	visible,
-	type CatalogOptions
-} from '../../lib/server/catalog/common';
+import { summaryCols, toSummary, visible } from '../../lib/server/catalog/common';
 
-export async function listSeries(db: Db, o: CatalogOptions) {
+export async function listSeries(db: Db) {
 	return db
 		.select({
 			id: series.id,
@@ -21,7 +16,7 @@ export async function listSeries(db: Db, o: CatalogOptions) {
 		.from(series)
 		.innerJoin(seriesMembers, eq(seriesMembers.seriesId, series.id))
 		.innerJoin(films, eq(films.id, seriesMembers.filmId))
-		.where(visible(o, { allowB: true }))
+		.where(visible({}, { allowB: true }))
 		.groupBy(series.id, series.name)
 		.orderBy(asc(series.name), asc(series.id));
 }
@@ -38,8 +33,7 @@ export interface SeriesMember {
 
 export async function getSeries(
 	db: Db,
-	id: string,
-	o: CatalogOptions
+	id: string
 ): Promise<{ id: string; name: string; complete: boolean; members: SeriesMember[] } | null> {
 	const [s] = await db
 		.select({
@@ -61,7 +55,7 @@ export async function getSeries(
 		})
 		.from(seriesMembers)
 		.innerJoin(films, eq(films.id, seriesMembers.filmId))
-		.where(and(eq(seriesMembers.seriesId, id), visible(o, { allowB: true })))
+		.where(and(eq(seriesMembers.seriesId, id), visible({}, { allowB: true, named: true })))
 		.orderBy(
 			sql`case when ${seriesMembers.verified} then 0 else 1 end`,
 			asc(seriesMembers.ordinal),

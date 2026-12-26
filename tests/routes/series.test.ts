@@ -17,20 +17,20 @@ await addSeries(db, 'S2', 'Series Two', [{ filmId: 'Q4' }, { filmId: 'Q3' }, { f
 
 describe('series queries', () => {
 	it('lists series with member and verified counts, hiding tier C', async () => {
-		const list = await listSeries(db, {});
+		const list = await listSeries(db);
 		expect(list.map((s) => [s.id, s.count, s.verified])).toEqual([
 			['S1', 2, 2],
 			['S2', 2, 0]
 		]);
 	});
 	it('orders verified steps by ordinal with a source, then unverified by year', async () => {
-		const s = await getSeries(db, 'S1', {});
+		const s = await getSeries(db, 'S1');
 		expect(s?.complete).toBe(true);
 		expect(s?.members.map((m) => [m.film.id, m.ordinal, m.sourceUrl])).toEqual([
 			['Q1', 1, 'https://example.test/order'],
 			['Q2', 2, 'https://example.test/order']
 		]);
-		const u = await getSeries(db, 'S2', {});
+		const u = await getSeries(db, 'S2');
 		expect(u?.complete).toBe(false);
 		expect(u?.members[0].storyOrdinal).toBeNull();
 		expect(u?.members.map((m) => [m.film.id, m.ordinal])).toEqual([
@@ -39,7 +39,7 @@ describe('series queries', () => {
 		]);
 	});
 	it('returns null for an unknown series', async () => {
-		expect(await getSeries(db, 'nope', {})).toBeNull();
+		expect(await getSeries(db, 'nope')).toBeNull();
 		expect(seriesMembers).toBeDefined();
 	});
 });

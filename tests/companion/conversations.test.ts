@@ -117,12 +117,10 @@ describe('saved chats', () => {
 		await expect(loadTurnContext(db, 'A', id)).rejects.toBeInstanceOf(Full);
 	});
 
-	it('applies the Mature setting and the catalog when a chat is read, not when it was written', async () => {
+	it('reads films from the catalog when a chat is read, not when it was written', async () => {
 		const { id } = await createConversation(db, 'A');
 		await appendTurn(db, 'A', id, turn('q', ['F1', 'F2', 'GONE']));
-		const hidden = await getConversation(db, 'A', id);
-		expect(hidden.messages[1].picks.map((p) => p.film.id)).toEqual(['F1']);
-		const shown = await getConversation(db, 'A', id, { includeMature: true });
+		const shown = await getConversation(db, 'A', id);
 		expect(shown.messages[1].picks.map((p) => p.film.id)).toEqual(['F1', 'F2']);
 	});
 

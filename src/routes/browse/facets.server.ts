@@ -6,16 +6,14 @@ import { visible, type CatalogOptions } from '../../lib/server/catalog/common';
 type Facets = { genres: string[]; countries: string[]; languages: string[]; decades: number[] };
 // Four full scans per request would let a script spend database time through /browse; the options change only when the
 // catalog does, so one copy per server instance is kept for ten minutes. shortcut: per instance, not shared.
-const cache = new Map<boolean, { at: number; value: Facets }>();
+let cache: { at: number; value: Facets } | null = null;
 const FRESH_MS = 10 * 60_000;
 
 /** Filter choices that exist in the visible catalog, so no option leads to an empty page. */
 export async function facets(db: Db, o: CatalogOptions): Promise<Facets> {
-	const key = !!o.includeMature;
-	const hit = cache.get(key);
-	if (hit && Date.now() - hit.at < FRESH_MS) return hit.value;
+	if (cache && Date.now() - cache.at < FRESH_MS) return cache.value;
 	const value = await load(db, o);
-	cache.set(key, { at: Date.now(), value });
+	cache = { at: Date.now(), value };
 	return value;
 }
 

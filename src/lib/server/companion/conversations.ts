@@ -40,7 +40,6 @@ export interface MessageMeta {
 	mode?: string;
 	why?: string;
 	hasMore?: boolean;
-	hiddenMature?: number;
 	notFound?: boolean;
 }
 
@@ -127,7 +126,7 @@ export async function getConversation(
 	db: Db,
 	userId: string,
 	id: string,
-	o: { includeMature?: boolean; before?: number } = {}
+	o: { before?: number } = {}
 ) {
 	const row = await owned(db, userId, id);
 	const rows = await db
@@ -146,16 +145,14 @@ export async function getConversation(
 		(Array.isArray(r.picks) ? (r.picks as StoredPick[]) : []).filter(
 			(p) => typeof p?.id === 'string'
 		);
-	// Films come from the catalog now, so artwork and the Mature setting follow the viewer's current choice.
+	// Films come from the catalog now, so artwork follows the catalog as it is today.
 	const films = new Map<string, FilmSummary>(
 		(
 			await filmsByIds(
 				db,
 				[...new Set(page.flatMap((r) => stored(r).map((p) => p.id)))].slice(0, 50)
 			)
-		)
-			.filter((f) => !f.mature || o.includeMature)
-			.map((f) => [f.id, f])
+		).map((f) => [f.id, f])
 	);
 	return {
 		id: row.id,

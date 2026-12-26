@@ -33,10 +33,7 @@ type Row = {
 	ms: number;
 	mature?: boolean;
 };
-const modes = [
-	['default', {}],
-	['mature-on', { includeMature: true }]
-] as const;
+const modes = [['default', {}]] as const;
 const results: Record<string, Row[]> = {};
 for (const [mode, opts] of modes) {
 	results[mode] = [];

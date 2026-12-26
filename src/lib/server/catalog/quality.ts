@@ -1,0 +1,45 @@
+// Audience evidence as SQL: rating, votes, popularity and age rating from film_tmdb, and one quality score for ranking.
+// Written as literal `films.id` correlated subqueries (like imageKey in common.ts) so they work in select lists and where
+// clauses alike. With TMDB switched off every column is null and the score falls back to Wikipedia reach, as before.
+import { sql } from 'drizzle-orm';
+import { whenTmdb } from '../providers';
+
+const tmdb = <T>(col: string) =>
+	sql<T | null>`${whenTmdb(
+		() => sql.raw(`(select t.${col} from film_tmdb t where t.film_id = films.id)`),
+		() => sql`null`
+	)}`;
+
+export const ratingScoreCol = tmdb<number>('vote_average');
+export const ratingVotesCol = tmdb<number>('vote_count');
+export const popularityCol = tmdb<number>('popularity');
+export const certificationCol = tmdb<string>('certification');
+export const statusCol = tmdb<string>('status');
+
+/** Wikipedia language editions, the older popularity proxy (0 when unknown). */
+const sitelinks = sql`coalesce((films.src->'sitelinks'->>'value')::int, 0)`;
+
+/**
+ * 0..1. A Bayesian weighted rating (a film with few votes is pulled toward the average, so 9.0 from 40 people cannot outrank
+ * an established film) blended with how many people rated it. Relevance is sorted first; this decides among relevant films.
+ */
+export const qualityScore = sql<number>`coalesce(
+	case when ${ratingVotesCol} is not null then
+		0.6 * ((${ratingVotesCol}::float / (${ratingVotesCol} + 1000)) * coalesce(${ratingScoreCol}, 6.4)
+			+ (1000.0 / (${ratingVotesCol} + 1000)) * 6.4) / 10
+		+ 0.4 * least(ln(1 + ${ratingVotesCol}) / ln(30001), 1)
+	end,
+	0.25 * least(ln(1 + ${sitelinks}) / ln(121), 1)
+)`;
+
+/** For "hidden gems": well rated but not widely seen. Higher is better; films nobody has rated enough score 0. */
+export const hiddenGemScore = sql<number>`case
+	when ${ratingVotesCol} between 100 and 6000 and ${ratingScoreCol} >= 7 and ${sitelinks} < 60 then ${ratingScoreCol}
+	else 0 end`;
+
+/** What a card shows next to a title. Null unless TMDB has a score backed by at least a few votes. */
+export function toRating(score: number | null, votes: number | null) {
+	return score != null && votes != null && votes >= 5 && score > 0
+		? { source: 'TMDB' as const, score: Math.round(score * 10) / 10, votes }
+		: null;
+}

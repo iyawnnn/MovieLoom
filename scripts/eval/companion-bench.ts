@@ -134,8 +134,7 @@ for (const c of bench.cases) {
 					...(lastYears ? { lastYears } : {}),
 					...(shown.length ? { shown: shown.slice(-30) } : {})
 				},
-				ip: '127.0.0.1',
-				includeMature: !!c.mature
+				ip: '127.0.0.1'
 			}
 		);
 		turns.push({

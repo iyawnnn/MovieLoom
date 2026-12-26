@@ -26,15 +26,9 @@ describe('browseFilms', () => {
 		expect(r.total).toBe(2);
 		expect(r.films.map((f) => f.id)).toEqual(['Q3']);
 	});
-	it('never shows tier C; hides mature and unrated unless opted in', async () => {
+	it('never shows tier C; hides unrated unless opted in and mature films nothing vouches for', async () => {
 		expect(await ids()).toEqual(['Q1', 'Q2', 'Q3']);
-		expect(await ids({ includeMature: true, includeUnrated: true })).toEqual([
-			'Q1',
-			'Q5',
-			'Q6',
-			'Q2',
-			'Q3'
-		]);
+		expect(await ids({ includeUnrated: true })).toEqual(['Q1', 'Q6', 'Q2', 'Q3']);
 	});
 	it('sorts by year descending on request', async () => {
 		expect(await ids({ sort: 'year-desc' })).toEqual(['Q3', 'Q2', 'Q1']);

@@ -2,7 +2,7 @@
 // Two dependent rounds, four bounded reads, no per-film queries.
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
-import { relatedUsable, summaryCols, toSummary } from '../catalog/common';
+import { relatedUsable, summaryCols, toSummary, visible } from '../catalog/common';
 import { films, library, related, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 import { eventWeight, type LibraryRow } from '../reco/affinity';
@@ -27,7 +27,7 @@ const directorsOf = sql<
 export async function getForYou(
 	db: Db,
 	userId: string,
-	o: { includeMature?: boolean; limit?: number } = {}
+	o: { limit?: number } = {}
 ): Promise<ForYouItem[]> {
 	const [libRows, events] = await Promise.all([
 		db
@@ -63,12 +63,7 @@ export async function getForYou(
 		db
 			.select({ ...summaryCols, directors: directorsOf })
 			.from(films)
-			.where(
-				or(
-					and(eq(films.tier, 'A'), o.includeMature ? undefined : eq(films.mature, false)),
-					inArray(films.id, libIds)
-				)
-			)
+			.where(or(visible({}), inArray(films.id, libIds)))
 			.orderBy(films.id)
 			.limit(MAX_CANDIDATES + libIds.length),
 		db
@@ -97,7 +92,6 @@ export async function getForYou(
 	});
 	const edges: RelatedEdge[] = edgeRows;
 	return forYou({ events: events_ }, catalog, edges, {
-		includeMature: o.includeMature,
 		limit: o.limit ?? 12,
 		minSignals: MIN_SIGNALS
 	}).map((s) => ({ film: summaries.get(s.id)!, reason: s.reason }));

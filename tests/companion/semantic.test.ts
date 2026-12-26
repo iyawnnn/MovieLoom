@@ -30,7 +30,8 @@ const hit = (id: string, title: string, sim: number) => ({
 		backdropUrl: null
 	},
 	sim,
-	notable: 0
+	notable: 0,
+	quality: 0
 });
 const search = vi.mocked(semanticSearch);
 beforeEach(() => search.mockReset());

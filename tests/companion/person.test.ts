@@ -29,12 +29,14 @@ describe('a person named inside a request', () => {
 		'Maria Santos movies',
 		'films by maria santos',
 		'pelikula ni Maria Santos'
-	])('finds their films for "%s", leaving out Mature and other people', async (q) => {
-		const r = await retrieveCandidates(db, q, {});
-		expect(ids(r)).toEqual(['Q1', 'Q2']);
-		expect(r.match).toEqual({ kind: 'person', name: 'Maria Santos' });
-		expect(r.notes).toContainEqual({ kind: 'hidden_mature', count: 1 });
-	});
+	])(
+		'finds their films for "%s", leaving out unvouched Mature films and other people',
+		async (q) => {
+			const r = await retrieveCandidates(db, q, {});
+			expect(ids(r)).toEqual(['Q1', 'Q2']);
+			expect(r.match).toEqual({ kind: 'person', name: 'Maria Santos' });
+		}
+	);
 
 	it('narrows by a genre asked for in the same sentence', async () => {
 		const r = await retrieveCandidates(db, 'a comedy with Maria Santos', {});

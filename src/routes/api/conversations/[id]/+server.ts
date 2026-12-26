@@ -7,7 +7,6 @@ import {
 	NotFound,
 	renameConversation
 } from '#lib/server/companion/conversations.ts';
-import { catalogOptions } from '#lib/seo.ts';
 import { assertSameOriginJson } from '../../companion/handle';
 
 /** Not found and not yours answer the same way, so an id says nothing about other accounts. */
@@ -16,12 +15,11 @@ function fail(e: unknown): never {
 	error(503, 'Saved chats are not available right now.');
 }
 
-export const GET: RequestHandler = async ({ locals, params, url, cookies }) => {
+export const GET: RequestHandler = async ({ locals, params, url }) => {
 	if (!locals.user) error(401, 'Sign in first.');
 	const before = Number(url.searchParams.get('before'));
 	try {
 		const c = await getConversation(db, locals.user.id, params.id, {
-			...catalogOptions(cookies),
 			before: Number.isInteger(before) && before > 0 ? before : undefined
 		});
 		return json(c, { headers: { 'cache-control': 'private, no-store' } });

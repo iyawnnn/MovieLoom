@@ -4,7 +4,6 @@ import {
 	clip,
 	companionSchema,
 	correctionMessage,
-	detectLang,
 	emptyPicksMessage,
 	fallback,
 	boundCandidates,
@@ -71,12 +70,10 @@ export async function askCompanion(a: {
 	// Clamp once, here, so the prompt, the schema and the validation all see the same bounded input.
 	const userText = clip(a.userText, MAX_USER_BYTES);
 	const candidates = boundCandidates(a.candidates);
-	const lang = detectLang(userText);
 	const messages = buildMessages({
 		history: a.history,
 		userText,
 		candidates,
-		lang,
 		anchor: a.match?.kind === 'anchor' ? a.match.title : undefined,
 		avoid: a.avoid
 	});
@@ -116,11 +113,11 @@ export async function askCompanion(a: {
 			// Timeout or network failure: a retry would only burn more of the 12 s budget, and the request
 			// may still have been processed and billed, so the cost is unknown.
 			unknownAttempts++;
-			return out(fallback(lang, candidates, a.match), false);
+			return out(fallback(candidates, a.match), false);
 		} finally {
 			clearTimeout(timer);
 		}
-		if (isQuotaError(call)) return out(fallback(lang, candidates, a.match), false, true);
+		if (isQuotaError(call)) return out(fallback(candidates, a.match), false, true);
 
 		const result = call.json?.result;
 		const usage: Usage | undefined = result?.usage;
@@ -137,9 +134,9 @@ export async function askCompanion(a: {
 			}
 		}
 		const errs =
-			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, lang, candidates, userText);
+			call.status !== 200 ? [`HTTP ${call.status}`] : validate(raw, candidates, userText);
 		if (!errs.length) {
-			const answer = finalize(raw as Answer, lang, candidates, a.match);
+			const answer = finalize(raw as Answer, candidates, a.match);
 			// A live eval showed the model answering not_found, or listing films only in cut-off prose, for requests whose
 			// candidates already matched by genre. Those candidates are the better answer: serve them, labelled as no AI.
 			if (a.structured && !answer.picks.length) {
@@ -147,19 +144,19 @@ export async function askCompanion(a: {
 					// One retry: the model sometimes gives up on a CATALOG that fits (seen live for Tagalog requests).
 					messages.push(
 						{ role: 'assistant', content: JSON.stringify(raw) },
-						{ role: 'user', content: emptyPicksMessage(lang) }
+						{ role: 'user', content: emptyPicksMessage() }
 					);
 					continue;
 				}
-				return out(fallback(lang, candidates, a.match), false);
+				return out(fallback(candidates, a.match), false);
 			}
 			return out(answer, true);
 		}
 
 		messages.push(
 			{ role: 'assistant', content: JSON.stringify(raw ?? {}) },
-			{ role: 'user', content: correctionMessage(errs, lang) }
+			{ role: 'user', content: correctionMessage(errs) }
 		);
 	}
-	return out(fallback(lang, candidates, a.match), false);
+	return out(fallback(candidates, a.match), false);
 }

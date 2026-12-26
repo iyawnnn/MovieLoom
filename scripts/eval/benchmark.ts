@@ -449,8 +449,7 @@ async function runCase(c: Case) {
 			shown,
 			lastYears,
 			intent,
-			seed: `bench-${turns.length}`,
-			includeMature: c.mature
+			seed: `bench-${turns.length}`
 		});
 		const out = r as unknown as {
 			intent?: { count?: number; more?: boolean } & Record<string, unknown>;

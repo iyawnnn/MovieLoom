@@ -60,7 +60,7 @@ for (const message of CASES) {
 			fetch: globalThis.fetch,
 			lookup
 		},
-		{ body: { message }, ip: '127.0.0.1', includeMature: flag('mature') }
+		{ body: { message }, ip: '127.0.0.1' }
 	);
 	console.log(`\n> ${message}`);
 	console.log(

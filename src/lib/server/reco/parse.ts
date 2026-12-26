@@ -1,6 +1,7 @@
 // Text -> structured filter for English, Tagalog and Taglish. Vocabulary only; no film data lives here.
 import { typoOf } from './cues';
 import { CONCEPT_LABELS, extractExclusions } from './exclusions';
+import { CONCEPTS } from '../discover/concepts';
 
 export interface Filter {
 	genres: string[];
@@ -35,6 +36,14 @@ export interface Filter {
 	count?: number;
 	/** "Surprise me": open the genre, keep every constraint. */
 	surprise?: boolean;
+	/** Evidence concepts asked for ("plot twist", "time travel"); each is a rule over TMDB keywords and genres (discover/concepts.ts). */
+	concepts?: string[];
+	/** "Hidden gems", "underrated": aim away from the famous. Otherwise recognisable, well-regarded films come first. */
+	obscure?: boolean;
+	/** "Highly rated", "critically acclaimed": a floor on score and number of votes. */
+	acclaimed?: boolean;
+	/** "New releases" (six months), "recent" (three years) or "upcoming" (not yet out). */
+	release?: 'new' | 'recent' | 'upcoming';
 	/** Title of the film the last answer was built around ("like X"), so "similar but shorter" has something to be like. */
 	anchor?: string;
 }
@@ -270,7 +279,7 @@ function vocabKey(w: string): string | null {
 			return k;
 	return null;
 }
-const NEW_TOPIC =
+export const NEW_TOPIC =
 	/\b(?:new topic|different (?:movie|film|topic|one)|something (?:completely |totally )?different|start (?:over|again|fresh)|forget (?:that|it|all|everything)|never ?mind|let'?s (?:talk|discuss|switch|move)|new (?:chat|search|conversation))\b/i;
 // Words that say "change what we had" rather than "ask about something else".
 const MODIFIES =
@@ -346,6 +355,12 @@ export function sanitizeFilter(v: unknown): Partial<Filter> {
 	if (after !== null) out.after = after;
 	const maxRuntime = int(o.maxRuntime, 1, 600);
 	if (maxRuntime !== null) out.maxRuntime = maxRuntime;
+	const concepts = list(o.concepts, (s) => s in CONCEPTS);
+	if (concepts.length) out.concepts = concepts;
+	if (o.obscure === true) out.obscure = true;
+	if (o.acclaimed === true) out.acclaimed = true;
+	if (o.release === 'new' || o.release === 'recent' || o.release === 'upcoming')
+		out.release = o.release;
 	if (typeof o.query === 'string' && /^[^\n\r<>]{4,240}$/u.test(o.query)) out.query = o.query;
 	if (typeof o.anchor === 'string' && /^[^\n\r<>]{1,100}$/u.test(o.anchor)) out.anchor = o.anchor;
 	return out;

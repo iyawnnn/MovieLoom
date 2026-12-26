@@ -67,6 +67,7 @@ export async function assignTiers(
 			mature: s.films.mature,
 			evidence: s.filmEvidence,
 			lead: s.filmText.lead,
+			releaseDate: s.films.releaseDate,
 			tmdbAdult: s.filmTmdb.adult,
 			tmdbVotes: s.filmTmdb.voteCount,
 			tmdbPopularity: s.filmTmdb.popularity,
@@ -116,7 +117,13 @@ export async function assignTiers(
 			distributors: [],
 			adultSignals: signals,
 			...(f.tmdbVotes != null || f.tmdbPopularity != null
-				? { tmdb: { votes: f.tmdbVotes ?? 0, popularity: f.tmdbPopularity ?? 0 } }
+				? {
+						tmdb: {
+							votes: f.tmdbVotes ?? 0,
+							popularity: f.tmdbPopularity ?? 0,
+							unreleased: !!f.releaseDate && f.releaseDate > o.now().toISOString().slice(0, 10)
+						}
+					}
 				: {}),
 			...(o.useLead ? { lead: f.lead } : {})
 		};

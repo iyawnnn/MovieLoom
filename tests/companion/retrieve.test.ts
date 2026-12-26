@@ -46,10 +46,9 @@ describe('retrieveCandidates', () => {
 	it('applies a decade', async () => {
 		expect(ids(await retrieveCandidates(db, 'horror from the 2000s'))).toEqual(['Q2']);
 	});
-	it('never returns mature (unless opted in) or tier C', async () => {
-		expect(ids(await retrieveCandidates(db, 'scary'))).not.toContain('Q3');
-		const r = await retrieveCandidates(db, 'scary', { includeMature: true });
-		expect(ids(r)).toContain('Q3');
+	it('never returns tier C or a mature film nothing vouches for', async () => {
+		const r = await retrieveCandidates(db, 'scary');
+		expect(ids(r)).not.toContain('Q3');
 		expect(ids(r)).not.toContain('Q4');
 	});
 	it('reaches tier B only through title search', async () => {

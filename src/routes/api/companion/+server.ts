@@ -5,7 +5,6 @@ import { createDbUsageStore } from '#lib/server/ai/store.ts';
 import { DEFAULT_LIMITS } from '#lib/server/ai/budget.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
 import { createResolver } from '#lib/server/ingest/ondemand.ts';
-import { catalogOptions } from '#lib/seo.ts';
 import { visitorKey } from '#lib/server/ratelimit.ts';
 import { UA_CONTACT } from '$app/env/private';
 import {
@@ -33,14 +32,7 @@ import type { CompanionReply } from './types';
 /** Generous for a person, far below a script. Counts every ask, AI or not. */
 const ASKS_PER_DAY = 300;
 
-export const POST: RequestHandler = async ({
-	request,
-	locals,
-	url,
-	getClientAddress,
-	fetch,
-	cookies
-}) => {
+export const POST: RequestHandler = async ({ request, locals, url, getClientAddress, fetch }) => {
 	assertSameOriginJson(request.headers, url.origin);
 	let body: unknown;
 	try {
@@ -132,8 +124,7 @@ export const POST: RequestHandler = async ({
 			{
 				body,
 				ip: getClientAddress(),
-				userId: locals.user?.id,
-				...catalogOptions(cookies)
+				userId: locals.user?.id
 			}
 		);
 		const question = (body as { message?: string }).message ?? '';
@@ -149,7 +140,6 @@ export const POST: RequestHandler = async ({
 						mode: reply.mode,
 						why: reply.why,
 						hasMore: reply.hasMore,
-						hiddenMature: reply.hiddenMature,
 						notFound: reply.notFound
 					},
 					intent: sanitizeFilter(reply.intent),
