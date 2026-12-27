@@ -36,9 +36,9 @@ const MINI = /\b(?:mini[- ]?series|limited series)\b/gi;
 const FILM = /\b(?:movies?|films?|flicks?|pelikula(?:ng)?|tv movies?)\b/i;
 const SHOW =
 	/\b(?:tv|television|shows|serye(?:ng)?|episodes?|seasons)\b(?! (?:movies?|films?)\b)|(?<!\b(?:film|movie|films|movies) )\bseries\b/i;
-/** "a good show" is a noun; "show me", "can you show" is the verb. */
+/** "a good show" and "show about …" are nouns; "show me", "can you show" is the verb. */
 const SHOW_NOUN =
-	/(?<!^\W*)(?<!\b(?:please|pls|can|could|would|will|you|to|just|then|now|also|and|dont|don't|not) )\bshow\b(?! (?:me|us)\b)/i;
+	/(?<!^\W*)(?<!\b(?:please|pls|can|could|would|will|you|to|just|then|now|also|and|dont|don't|not) )\bshow\b(?! (?:me|us)\b)|^\W*show (?=(?:about|where|set in)\b)/i;
 const LIKE = /\b(?:like|similar to|parang|(?:ka)?tulad ng|gaya ng|such as|in the style of)\b/i;
 
 const said = (s: string): MediaScope | undefined => {

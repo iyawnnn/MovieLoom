@@ -161,7 +161,7 @@ test('back to top appears halfway down, returns to the top and hands focus to th
 	await expect(button).toBeHidden();
 	await to(1);
 	await expect(button).toBeVisible();
-	// Clear of the phone navigation and, at every width, of the footer's links.
+	// Clear of the phone navigation and, where there is a footer, of its links.
 	const nav = page.getByRole('navigation', { name: 'Primary, mobile' });
 	for (const width of [320, 390, 820, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 700 });
@@ -172,7 +172,7 @@ test('back to top appears halfway down, returns to the top and hands focus to th
 			const box = (await button.boundingBox())!;
 			if (width < 1024)
 				expect(box.y + box.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
-			for (const a of await page.locator('footer a').all()) {
+			for (const a of await page.locator('footer a').filter({ visible: true }).all()) {
 				const b = (await a.boundingBox())!;
 				const apart =
 					b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height;

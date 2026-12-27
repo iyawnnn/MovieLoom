@@ -1,10 +1,17 @@
 <script lang="ts">
+	import { personHref } from '../media.ts';
 	import { onImageError } from '../ui/attach.ts';
 	import Rail from './Rail.svelte';
 
 	// Portrait cards in billing order. A name without a photo shows its initials in the same frame.
-	let { cast }: { cast: { name: string; character: string | null; photoUrl: string | null }[] } =
-		$props();
+	let {
+		cast,
+		ids
+	}: {
+		cast: { name: string; character: string | null; photoUrl: string | null }[];
+		/** Name to person id, where it is known. */
+		ids: Record<string, string>;
+	} = $props();
 	let broken = $state<Record<string, boolean>>({});
 	const initials = (name: string) => {
 		const w = name.split(/\s+/).filter(Boolean);
@@ -16,7 +23,7 @@
 <Rail title="Cast">
 	{#each cast as p, i (i)}
 		<li class="w-[clamp(6.5rem,9.4vw,10rem)] shrink-0 snap-start">
-			<a href="/search?q={encodeURIComponent(p.name)}" class="group block rounded-md no-underline">
+			<a href={personHref(p.name, ids[p.name])} class="group block rounded-md no-underline">
 				<span
 					class="grid aspect-[4/5] place-items-center overflow-hidden rounded-md bg-ink/8 text-2xl font-semibold text-ink-muted ring-1 ring-ink/8 transition-shadow duration-(--duration-base) ring-inset group-hover:ring-ink/35"
 				>

@@ -2,21 +2,19 @@ import { error } from '@sveltejs/kit';
 import { errorLabel } from '#lib/server/security.ts';
 import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
-import { browseFilms } from '#lib/server/catalog/index.ts';
-import { findCategory, scopeOfCategory } from '#lib/server/discover/categories.ts';
+import { browseFilms, getHeroDetails } from '#lib/server/catalog/index.ts';
+import { findCategory } from '#lib/server/discover/categories.ts';
 import { applyCache } from '#lib/seo.ts';
-import { DEFAULT_SORT, PAGE_SIZE, parseBrowse } from './params.ts';
-import { facets } from './facets.server.ts';
+import { DEFAULT_SORT, filtersOf, PAGE_SIZE, parseBrowse } from './params.ts';
+import { facets, type Facets } from './facets.server.ts';
 
-const NO_FACETS = { genres: [], countries: [], languages: [], decades: [] } as Awaited<
-	ReturnType<typeof facets>
->;
+const NO_FACETS: Facets = { genres: [], years: [], languages: [], rated: false };
 
 export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
-	const params = parseBrowse(url.searchParams);
-	const found = findCategory(params.category);
-	if (params.category && !found) error(404, 'There is no such category');
-	const scope = found ? scopeOfCategory(found, params.scope) : params.scope;
+	const id = url.searchParams.get('category') ?? undefined;
+	const found = findCategory(id);
+	if (id && !found) error(404, 'There is no such category');
+	const params = parseBrowse(url.searchParams, found?.kind);
 	const category = found && {
 		id: found.id,
 		title: found.title,
@@ -28,27 +26,27 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 	try {
 		const [result, options] = await Promise.all([
 			browseFilms(db, {
-				kind: scope,
+				...filtersOf(params),
 				category: found,
 				hideWatchedBy: locals.user?.id,
-				genre: params.genre,
-				decade: params.decade,
-				country: params.country,
-				language: params.language,
 				sort: params.sort ?? (found ? undefined : DEFAULT_SORT),
 				limit: PAGE_SIZE,
 				offset: (params.page - 1) * PAGE_SIZE
 			}),
-			facets(db, { kind: scope })
+			facets(db, params.scope)
 		]);
+		// The first title of the page is the large card. Without its text and trailer it is still a card.
+		const top = result.films.at(0);
+		const lead = top && (await getHeroDetails(db, [top.id]).catch(() => null))?.[top.id];
 		applyCache(setHeaders, locals);
 		return {
 			...result,
-			scope,
+			lead: lead ?? null,
 			category,
 			facets: options,
 			params,
 			pageSize: PAGE_SIZE,
+			signedIn: !!locals.user,
 			failed: false
 		};
 	} catch (e) {
@@ -57,11 +55,12 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 		return {
 			films: [],
 			total: 0,
-			scope,
+			lead: null,
 			category,
 			facets: NO_FACETS,
 			params,
 			pageSize: PAGE_SIZE,
+			signedIn: !!locals.user,
 			failed: true
 		};
 	}

@@ -3,6 +3,8 @@
 	import { goto } from '$app/navigation';
 	import Icon from '../ui/Icon.svelte';
 	import type { IconName } from '../ui/icons.ts';
+	import Sheet from './Sheet.svelte';
+	import { siteLinks } from '../site-links';
 
 	let {
 		currentPath = '/',
@@ -10,7 +12,7 @@
 		signInHref = '/login'
 	}: { currentPath?: string; account?: Snippet; signInHref?: string } = $props();
 
-	// The phone's bottom bar has room for four: there, Movies and TV Shows are the switch at the top of Home.
+	// The phone's bottom bar has room for five, More included: there, Movies and TV Shows are the switch at the top of Home.
 	const links: { href: string; label: string; icon?: IconName }[] = [
 		{ href: '/', label: 'Home', icon: 'home' },
 		{ href: '/movies', label: 'Movies' },
@@ -24,6 +26,9 @@
 	/** On a phone, Movies and TV Shows are part of Home. */
 	const onHome = $derived(['/', '/movies', '/tv'].includes(currentPath));
 	const currentBelow = (href: string) => (href === '/' ? onHome : current(href));
+
+	const onMore = $derived(siteLinks.some((l) => l.href === currentPath));
+	let more = $state<HTMLDialogElement>();
 
 	// Clear over the hero, a dark glass bar once content scrolls beneath it.
 	let y = $state(0);
@@ -61,9 +66,14 @@
 				<a
 					href={l.href}
 					aria-current={current(l.href) ? 'page' : undefined}
-					class="inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-ink-soft/80 no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=page]:bg-ink/14 aria-[current=page]:text-ink"
+					class="group inline-flex min-h-11 items-center rounded-full text-sm font-semibold whitespace-nowrap text-ink-soft/80 no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=page]:text-ink"
 				>
-					{l.label}
+					<!-- The link stays 44px tall to click; only the pill drawn in it is slimmer. -->
+					<span
+						class="inline-flex h-9 items-center rounded-full px-3.5 group-aria-[current=page]:bg-ink/14"
+					>
+						{l.label}
+					</span>
 				</a>
 			{/each}
 		</nav>
@@ -118,4 +128,37 @@
 			</a>
 		{/if}
 	{/each}
+	<button
+		type="button"
+		aria-haspopup="dialog"
+		onclick={() => more?.showModal()}
+		class="grid min-h-14 place-items-center content-center gap-1 text-2xs font-semibold {onMore
+			? 'text-ink'
+			: 'text-ink-muted'}"
+	>
+		<Icon name="menu" size={21} />
+		More
+	</button>
 </nav>
+
+<!-- The footer's links, which small screens do without. -->
+<Sheet bind:dlg={more} title="More">
+	<nav aria-label="About MovieLoom" class="-mx-3">
+		<ul class="grid gap-1">
+			{#each siteLinks as l (l.href)}
+				<li>
+					<a
+						href={l.href}
+						aria-current={current(l.href) ? 'page' : undefined}
+						onclick={() => more?.close()}
+						class="flex min-h-12 items-center justify-between rounded-md px-3 font-semibold no-underline hover:bg-ink/8 aria-[current=page]:bg-ink/12"
+					>
+						{l.label}
+						<span class="text-ink-muted"><Icon name="chevron-right" size={16} /></span>
+					</a>
+				</li>
+			{/each}
+		</ul>
+	</nav>
+	<p class="mt-4 text-xs text-ink-muted">© {new Date().getFullYear()} MovieLoom</p>
+</Sheet>

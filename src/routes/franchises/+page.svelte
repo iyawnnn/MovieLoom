@@ -14,8 +14,8 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const lead = $derived(data.universes.at(0));
-	const others = $derived(data.universes.slice(1));
+	const lead = $derived(data.prominent.at(0));
+	const others = $derived(data.prominent.slice(1));
 
 	// The address holds the search, so Back returns to it and it works without JavaScript.
 	let text = $state(untrack(() => data.q));
@@ -108,7 +108,7 @@
 						</p>
 						<div class="mt-1">
 							<Button variant="primary" size="lg" href="/franchises/{lead.slug}">
-								Explore the universe
+								Explore the franchise
 							</Button>
 						</div>
 					</div>
@@ -127,9 +127,9 @@
 		{/if}
 
 		{#if others.length}
-			<section aria-labelledby="universes-h">
-				<h2 id="universes-h" class="mb-4 text-xl">Featured Franchises</h2>
-				<ul class="universes grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
+			<section aria-labelledby="featured-h">
+				<h2 id="featured-h" class="mb-4 text-xl">Featured Franchises</h2>
+				<ul class="featured grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
 					{#each others as f (f.slug)}
 						<li class="grid">
 							<FranchiseCard franchise={f} level="h3" sizes="(min-width: 640px) 46vw, 100vw" />
@@ -143,7 +143,7 @@
 			<h2 id="collections-h" class="mb-4 text-xl">
 				{data.q
 					? `${data.total} ${data.total === 1 ? 'collection' : 'collections'} for “${data.q}”`
-					: 'Movie collections'}
+					: 'More franchises and collections'}
 			</h2>
 			{#if data.collections.length}
 				<ul
@@ -201,12 +201,12 @@
 	.fan li:nth-child(4) {
 		rotate: 7deg;
 	}
-	/* Five beside each other leave a hole: two wide, then three. */
+	/* Two wide, then rows of three: full rows for the eight cards after the banner. */
 	@media (min-width: 64rem) {
-		.universes li {
+		.featured li {
 			grid-column: span 2;
 		}
-		.universes li:nth-child(-n + 2):nth-last-child(n + 4) {
+		.featured li:nth-child(-n + 2):nth-last-child(n + 4) {
 			grid-column: span 3;
 		}
 	}

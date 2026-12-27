@@ -17,6 +17,7 @@ import {
 } from '../db/schema';
 import type { Episode } from '../db/schema';
 import type { Db } from '../db/types';
+import { norm } from '../ingest/match';
 import { tmdbEnabled } from '../providers';
 import { imageUrl } from './images';
 import { tmdbInfo, type TmdbInfo } from './tmdb';
@@ -67,6 +68,8 @@ export interface FilmDetail extends FilmSummary {
 	countries: string[];
 	languages: string[];
 	credits: { directors: Person[]; cast: Person[] };
+	/** The person behind a name on this page, where a credit of this title says so. */
+	personIds: Record<string, string>;
 	/** Verified trailers, newest check first, with the channel that published each. */
 	trailers: { videoId: string; status: 'official' | 'filmmaker'; channel: string | null }[];
 	/** English title artwork; null when there is none (the title is set in type). */
@@ -145,7 +148,7 @@ export async function getFilm(
 				.select({ id: people.id, name: people.name, role: credits.role })
 				.from(credits)
 				.innerJoin(people, eq(people.id, credits.personId))
-				.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
+				.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast', 'writer'])))
 				.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id)),
 			db
 				.select({
@@ -211,6 +214,25 @@ export async function getFilm(
 				)
 		: [];
 
+	// TMDB's cast list carries names, the credits carry ids: they are joined inside this one title. Namesakes in it stay open.
+	const byName = new Map<string, string | null>();
+	for (const c of creditRows) {
+		const key = norm(c.name);
+		byName.set(key, (byName.get(key) ?? c.id) === c.id ? c.id : null);
+	}
+	const named = [
+		...(tmdb?.billed ?? []).map((p) => p.name),
+		...(tmdb?.directors ?? []),
+		...(show?.creators ?? []),
+		...creditRows.map((c) => c.name)
+	];
+	const personIds = Object.fromEntries(
+		named.flatMap((n) => {
+			const id = byName.get(norm(n));
+			return id ? [[n, id]] : [];
+		})
+	);
+
 	const { synopsis, runtime, countries, languages, src, logo, ...summary } = row;
 	const shown = toSummary(summary);
 	return {
@@ -229,6 +251,7 @@ export async function getFilm(
 				.map(({ id, name }) => ({ id, name })),
 			cast: creditRows.filter((c) => c.role === 'cast').map(({ id, name }) => ({ id, name }))
 		},
+		personIds,
 		trailers: trailerRows.map((t) => ({ ...t, status: t.status as 'official' | 'filmmaker' })),
 		// Logos exist only on TMDB's CDN, so the kind passed here is never used for a path of ours.
 		logoUrl: imageUrl(shown.id, 'poster', logo),

@@ -4,6 +4,10 @@ import type { FilmSummary, MediaKind, MediaScope } from './types';
 export const titleHref = (t: { id: string; kind: MediaKind }) =>
 	`/${t.kind === 'show' ? 'tv' : 'film'}/${t.id}`;
 
+/** Search for one person's films and shows. Without an id, the exact full name is looked up. */
+export const personHref = (name: string, id?: string) =>
+	`/search?q=${encodeURIComponent(name)}&person=${id ?? 'name'}`;
+
 /** The `type` in an address (Discover, Search, Library). Left out for "all". */
 export const TYPE_PARAM: Record<MediaScope, string | null> = {
 	all: null,

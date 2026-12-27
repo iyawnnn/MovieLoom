@@ -3,7 +3,24 @@
 // Other loaded franchises (for example the Filipino groups) stay in the database and on their own pages and in the assistant,
 // they are just not promoted.
 
-/** Slugs of `data/franchise/*.json`, in the order shown. */
+/**
+ * The large cards of /franchises and the start of the home row: the best known, in order; the first is the opening banner. Chosen
+ * by how many people have rated the films (docs/FRANCHISE-DATA.md has the figures), leaving out what mostly sits inside another
+ * one (Spider-Man, Avengers). A number is a TMDB collection. Nine: the banner, two wide cards and two rows of three.
+ */
+export const PROMINENT: (string | number)[] = [
+	'mcu',
+	'star-wars',
+	'harry-potter',
+	'dc-films',
+	'lord-of-the-rings',
+	'x-men',
+	'fast-and-furious',
+	'james-bond',
+	328 // Jurassic Park
+];
+
+/** Slugs of `data/franchise/*.json` that are listed at all. */
 export const FEATURED_FRANCHISES = [
 	'mcu',
 	'star-wars',

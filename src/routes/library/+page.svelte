@@ -166,7 +166,6 @@
 				/>
 				<Dropdown
 					label="Sort"
-					all="recent"
 					value={sort}
 					options={[
 						{ value: 'recent', label: 'Recently added' },

@@ -4,7 +4,7 @@ A free movie and TV discovery site and watch companion with first-class Filipino
 
 SvelteKit 3 and Svelte 5 on Vercel, Neon Postgres with Drizzle, Better Auth, Cloudflare Workers AI. Everything runs on free tiers.
 
-**Status:** production is <https://movieloom.iansebastian.dev>, behind Vercel Authentication. It must stay closed to the public until the provider permissions in [docs/LICENSING.md](docs/LICENSING.md) are settled.
+**Status:** production is <https://movieloom.iansebastian.dev>, open by the owner's decision; previews need a Vercel login. The TMDB and Trakt permissions in [docs/LICENSING.md](docs/LICENSING.md) are not settled.
 
 ## Develop
 

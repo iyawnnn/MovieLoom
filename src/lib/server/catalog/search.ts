@@ -8,6 +8,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
 import { norm } from '../ingest/match';
+import { whenTmdb } from '../providers';
 import { films as sqlFilms } from '../db/schema';
 import type { Db } from '../db/types';
 import { popularityCol, ratingVotesCol, weightedRating } from './quality';
@@ -33,6 +34,8 @@ export interface SearchOptions extends CatalogOptions {
 	decade?: number;
 	/** Keep films tagged with this raw genre label. Applied in SQL before the page is cut. */
 	genre?: string;
+	/** One credited person: their id, or `name` when the page that links here knows only the full name. */
+	person?: string;
 	/** Order of the matches. Relevance is the default; the others keep relevance as the tie-break. */
 	sort?: 'relevance' | 'newest' | 'oldest' | 'rating';
 }
@@ -46,6 +49,14 @@ export interface PersonHit {
 	id: string;
 	name: string;
 	films: number;
+}
+/** One person: every id they are held under, and the spellings of their name. */
+interface Person {
+	id: string;
+	name: string;
+	ids: string[];
+	/** Names no other person we hold has: safe to look for in a cast list that carries names only. */
+	names: string[];
 }
 export interface SeriesHit {
 	id: string;
@@ -75,8 +86,8 @@ export interface SearchResult {
 	films: SearchHit[];
 	people: PersonHit[];
 	series: SeriesHit[];
-	/** A title match (exact, prefix or all words) exists: no lookup offer needed. */
-	strong: boolean;
+	/** Set when the answer is one person's titles. */
+	person: { id: string; name: string } | null;
 }
 
 const MAX_QUERY = 100;
@@ -105,6 +116,9 @@ export function parseQuery(raw: string): ParsedQuery | null {
 
 const col = (name: string) => sql.raw(`films.${name}`);
 const editLimit = (key: string) => (key.length <= 4 ? 1 : key.length <= 9 ? 2 : 3);
+
+/** How well known a title is, on a log scale; it breaks ties between equal matches. */
+const audience = sql`least(greatest(ln(1 + coalesce((${col('src')} #>> '{sitelinks,value}')::int, 0)), ln(1 + ${ratingVotesCol}) / 1.5, ln(1 + ${popularityCol})), 7) + (case when ${col('tier')} = 'A' then 1 else 0 end)`;
 
 /** SQL predicates and scores for one parsed query (shared by search and its facets). */
 function predicates(q: ParsedQuery, personIds: string[]) {
@@ -142,7 +156,7 @@ function predicates(q: ParsedQuery, personIds: string[]) {
 	const year = q.year
 		? sql`case when ${col('year')} = ${q.year} then 30 when abs(${col('year')} - ${q.year}) <= 1 then 10 else -15 end`
 		: sql`0`;
-	const popularity = sql`least(greatest(ln(1 + coalesce((${col('src')} #>> '{sitelinks,value}')::int, 0)), ln(1 + ${ratingVotesCol}) / 1.5, ln(1 + ${popularityCol})), 7) + (case when ${col('tier')} = 'A' then 1 else 0 end)`;
+	const popularity = audience;
 	return {
 		where: sql`(${exact} or ${prefix} or ${words} or ${contains} or ${inSentence} or ${fuzzy} or ${person})`,
 		kind,
@@ -150,8 +164,76 @@ function predicates(q: ParsedQuery, personIds: string[]) {
 	};
 }
 
+/** A person held under a Wikidata id and a TMDB id is one person (ingest/people.ts). */
+const personKey = sql.raw(`coalesce(p.src #>> '{sameAs,value}', p.id)`);
+
+/** The person a link names. Null when nobody has that id, or when two people share the name: then the names are searched. */
+async function findPerson(db: Db, person: string, query: string): Promise<Person | null> {
+	const key = norm(query);
+	const byName = person === 'name';
+	const { rows } = (await db.execute(
+		byName
+			? sql`select p.id, p.name, p.search_text as text, ${personKey} as key, true as mine from people p where p.search_text = ${key}`
+			: sql`with me as (select ${personKey} as key from people p where p.id = ${person}),
+				mine as (select p.search_text from people p, me where ${personKey} = me.key)
+				select p.id, p.name, p.search_text as text, ${personKey} as key, ${personKey} = me.key as mine from people p, me
+				where ${personKey} = me.key or p.search_text in (select search_text from mine)`
+	)) as { rows: { id: string; name: string; text: string; key: string; mine: boolean }[] };
+	if (byName) {
+		if (!key || new Set(rows.map((r) => r.key)).size > 1) return null;
+		const name = query.trim();
+		return {
+			id: rows[0]?.id ?? 'name',
+			name: rows[0]?.name ?? name,
+			ids: rows.map((r) => r.id),
+			names: [...new Set([name, ...rows.map((r) => r.name)])]
+		};
+	}
+	const mine = rows.filter((r) => r.mine);
+	if (!mine.length) return null;
+	const shared = new Set(rows.filter((r) => !r.mine).map((r) => r.text));
+	return {
+		id: person,
+		name: mine.find((r) => r.id === person)!.name,
+		ids: mine.map((r) => r.id),
+		names: [...new Set(mine.filter((r) => !shared.has(r.text)).map((r) => r.name))]
+	};
+}
+
+const textArray = (xs: string[]) =>
+	sql`array[${sql.join(
+		xs.map((x) => sql`${x}`),
+		sql`, `
+	)}]::text[]`;
+
+/** The titles a person directed, wrote, created or acted in. */
+function creditedTo(p: Person): SQL {
+	const parts = [
+		...(p.ids.length
+			? [
+					sql`exists (select 1 from credits pc where pc.film_id = films.id and pc.role in ('director', 'cast', 'writer') and pc.person_id = any(${textArray(p.ids)}))`
+				]
+			: []),
+		...(p.names.length
+			? [
+					whenTmdb(
+						() => sql`exists (select 1 from film_tmdb pt where pt.film_id = films.id and not pt.adult and (pt.directors && ${textArray(p.names)}
+							or ${sql.join(
+								p.names.map(
+									(n) => sql`pt.extras @> ${JSON.stringify({ cast: [{ name: n }] })}::jsonb`
+								),
+								sql` or `
+							)}))`,
+						() => sql`false`
+					)
+				]
+			: [])
+	];
+	return parts.length ? sql`(${sql.join(parts, sql` or `)})` : sql`false`;
+}
+
 /** People whose name matches: full name, all words, or a surname/word of at least 4 letters; typos by edit distance. */
-async function findPeople(db: Db, q: ParsedQuery): Promise<PersonHit[]> {
+async function findPeople(db: Db, q: ParsedQuery): Promise<(PersonHit & { ids: string[] })[]> {
 	const allWords = sql.join(
 		q.tokens.map((t) => sql`p.search_text ~ ${'(^| )' + t}`),
 		sql` and `
@@ -166,12 +248,12 @@ async function findPeople(db: Db, q: ParsedQuery): Promise<PersonHit[]> {
 			? sql`(p.search_text % ${q.key} and levenshtein_less_equal(p.search_text, ${q.key}, ${lim}) <= ${lim})`
 			: sql`false`;
 	const rows = (await db.execute(sql`
-		select p.id, p.name, count(c.film_id)::int as films
+		select min(p.id) as id, min(p.name) as name, array_agg(distinct p.id) as ids, count(distinct c.film_id)::int as films
 		from people p join credits c on c.person_id = p.id and c.role in ('director', 'cast', 'writer')
 		where p.search_text = ${q.key} or (${q.tokens.length >= 2 ? allWords : sql`false`}) or ${wholeWord} or ${typo}
-		group by p.id, p.name
-		order by (p.search_text = ${q.key}) desc, films desc
-		limit 3`)) as { rows: PersonHit[] };
+		group by ${personKey}
+		order by bool_or(p.search_text = ${q.key}) desc, films desc
+		limit 3`)) as { rows: (PersonHit & { ids: string[] })[] };
 	return rows.rows;
 }
 
@@ -220,13 +302,15 @@ export async function searchFacets(
 	query: string,
 	o: SearchOptions = {}
 ): Promise<SearchFacets> {
+	const person = o.person ? await findPerson(db, o.person, query) : null;
 	const q = parseQuery(query);
-	if (!q) return { decades: [], genres: [] };
-	const people = await findPeople(db, q);
-	const { where } = predicates(
-		q,
-		people.map((p) => p.id)
-	);
+	if (!q && !person) return { decades: [], genres: [] };
+	const where = person
+		? creditedTo(person)
+		: predicates(
+				q!,
+				(await findPeople(db, q!)).flatMap((p) => p.ids)
+			).where;
 	const base = baseWhere(where, o);
 	const [d, g] = await Promise.all([
 		db.execute(sql`select (films.year / 10) * 10 as v, count(*)::int as n from films
@@ -247,12 +331,17 @@ export async function searchAll(
 	o: SearchOptions = {}
 ): Promise<SearchResult> {
 	const q = parseQuery(query);
-	if (!q) return { query: null, films: [], people: [], series: [], strong: false };
-	const [people, series] = await Promise.all([findPeople(db, q), findSeries(db, q)]);
-	const { where, kind, score } = predicates(
-		q,
-		people.map((p) => p.id)
-	);
+	const person = o.person ? await findPerson(db, o.person, query) : null;
+	if (!q && !person) return { query: null, films: [], people: [], series: [], person: null };
+	const [people, series] = person
+		? [[], []]
+		: await Promise.all([findPeople(db, q!), findSeries(db, q!)]);
+	const { where, kind, score } = person
+		? { where: creditedTo(person), kind: sql<MatchKind>`'person'`, score: sql<number>`${audience}` }
+		: predicates(
+				q!,
+				people.flatMap((p) => p.ids)
+			);
 	const director: SQL<string | null> =
 		sql`(select pp.name from credits dc join people pp on pp.id = dc.person_id
 		where dc.film_id = films.id and dc.role = 'director' order by dc.billing nulls last limit 1)`;
@@ -271,9 +360,9 @@ export async function searchAll(
 	return {
 		query: q,
 		films,
-		people,
+		people: people.map(({ id, name, films }) => ({ id, name, films })),
 		series,
-		strong: films.some((f) => f.match === 'exact' || f.match === 'prefix' || f.match === 'words')
+		person: person && { id: person.id, name: person.name }
 	};
 }
 

@@ -1,0 +1,270 @@
+{
+	"note": "Live check with the model on: films, television, both, ambiguous titles, English, Filipino and Taglish. Written apart from companion.json and tv.json. Titles are bench inputs only.",
+	"cases": [
+		{
+			"id": "en-heist",
+			"cat": "film",
+			"t": ["a clever heist movie with a team of thieves"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "en-father",
+			"cat": "film",
+			"t": ["a moving film about a father and his son"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "en-korea",
+			"cat": "film",
+			"t": ["korean thriller movies from the 2010s"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3,
+				"years": [2010, 2019],
+				"country": "South Korea",
+				"genres": ["thriller"]
+			}
+		},
+		{
+			"id": "en-court",
+			"cat": "film",
+			"t": ["tense courtroom movies"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "tv-office",
+			"cat": "tv",
+			"t": ["a workplace comedy show with awkward humour"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3,
+				"genres": ["comedy"]
+			}
+		},
+		{
+			"id": "tv-scheme",
+			"cat": "tv",
+			"t": ["political drama series full of scheming and betrayal"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3,
+				"genres": ["drama"]
+			}
+		},
+		{
+			"id": "tv-weekend",
+			"cat": "tv",
+			"t": ["a sci-fi miniseries I can finish in a weekend"],
+			"k": {
+				"medium": "show",
+				"minPicks": 1,
+				"mini": true
+			}
+		},
+		{
+			"id": "tv-zombie",
+			"cat": "tv",
+			"t": ["tv shows about surviving a zombie outbreak"],
+			"k": {
+				"medium": "show",
+				"minPicks": 2
+			}
+		},
+		{
+			"id": "tv-sport",
+			"cat": "tv",
+			"t": ["a tv show about a struggling sports team"],
+			"k": {
+				"medium": "show",
+				"minPicks": 2
+			}
+		},
+		{
+			"id": "tv-comfort",
+			"cat": "tv",
+			"t": ["warm feel-good tv series for a bad day"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "mix-time",
+			"cat": "mixed",
+			"t": ["movies or tv shows about time travel"],
+			"k": {
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "mix-anim",
+			"cat": "mixed",
+			"t": ["animated movies and tv shows for adults"],
+			"k": {
+				"medium": "both",
+				"minPicks": 4,
+				"genres": ["animation"]
+			}
+		},
+		{
+			"id": "mix-crime",
+			"cat": "mixed",
+			"t": ["a crime film or a crime series, I am fine with either"],
+			"k": {
+				"minPicks": 3,
+				"genres": ["crime"]
+			}
+		},
+		{
+			"id": "mix-switch",
+			"cat": "mixed",
+			"t": ["fantasy movies", "now give me tv shows instead"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3,
+				"genres": ["fantasy"]
+			}
+		},
+		{
+			"id": "amb-dune",
+			"cat": "ambiguous",
+			"t": ["Dune"],
+			"k": {
+				"first": "Dune",
+				"minPicks": 1
+			}
+		},
+		{
+			"id": "amb-avatar",
+			"cat": "ambiguous",
+			"t": ["tv shows like Avatar"],
+			"k": {
+				"medium": "show",
+				"minPicks": 2
+			}
+		},
+		{
+			"id": "amb-dark",
+			"cat": "ambiguous",
+			"t": ["shows like Dark"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "amb-friends",
+			"cat": "ambiguous",
+			"t": ["a movie about friends"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "tl-horror",
+			"cat": "filipino",
+			"t": ["magrekomenda ka ng nakakatakot na pelikula"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3,
+				"genres": ["horror"]
+			}
+		},
+		{
+			"id": "tl-comedy",
+			"cat": "filipino",
+			"t": ["mga nakakatawang palabas sa tv"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3,
+				"genres": ["comedy"]
+			}
+		},
+		{
+			"id": "tl-pinoy",
+			"cat": "filipino",
+			"t": ["magandang pelikulang Pilipino tungkol sa pamilya"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3,
+				"country": "Philippines"
+			}
+		},
+		{
+			"id": "tl-serye",
+			"cat": "filipino",
+			"t": ["anong teleserye ang maganda panoorin"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3,
+				"country": "Philippines"
+			}
+		},
+		{
+			"id": "tg-twist",
+			"cat": "taglish",
+			"t": ["may alam ka bang series na puro plot twist?"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "tg-action",
+			"cat": "taglish",
+			"t": ["gusto ko ng action movie na pwede sa bata"],
+			"k": {
+				"medium": "film",
+				"minPicks": 3,
+				"genres": ["action"]
+			}
+		},
+		{
+			"id": "tg-kdrama",
+			"cat": "taglish",
+			"t": ["kdrama na nakakakilig please"],
+			"k": {
+				"medium": "show",
+				"minPicks": 3,
+				"country": "South Korea"
+			}
+		},
+		{
+			"id": "tg-family",
+			"cat": "taglish",
+			"t": ["movie or series na pang family bonding"],
+			"k": {
+				"minPicks": 3
+			}
+		},
+		{
+			"id": "tg-more",
+			"cat": "taglish",
+			"t": ["romcom na pinoy", "yung mas bago naman"],
+			"k": {
+				"medium": "film",
+				"minPicks": 2,
+				"country": "Philippines",
+				"noRepeat": true
+			}
+		},
+		{
+			"id": "no-title",
+			"cat": "honest",
+			"t": ["have you seen the film Glass Harbor of Tuesdays?"],
+			"k": {
+				"unknown": true
+			}
+		}
+	]
+}

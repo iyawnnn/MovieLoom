@@ -274,12 +274,12 @@ export async function loadFranchise(db: Db, f: FranchiseFile): Promise<LoadRepor
 	);
 	const filmId = new Map<number, string>();
 	for (const [i, e] of f.entries.entries()) {
-		if (e.type !== 'film' && e.type !== 'tv') continue;
+		if (e.type === 'short') continue;
 		if (e.qid && byQid.get(e.qid) === (e.type === 'tv' ? 'show' : 'film')) {
 			filmId.set(i, e.qid);
 			continue;
 		}
-		if (e.type === 'tv' || e.qid || e.year === null) continue;
+		if (e.type !== 'film' || e.qid || e.year === null) continue;
 		const hit = (await db.execute(
 			sql`select id from films where title_keys && array[${norm(e.title)}]::text[] and kind = 'film' and year = ${e.year} and tier <> 'C' limit 2`
 		)) as { rows: { id: string }[] };

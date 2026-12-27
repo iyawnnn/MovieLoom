@@ -487,7 +487,7 @@
 	.empty {
 		align-content: center;
 		gap: 1.25rem;
-		min-height: calc(100svh - var(--header-h) - 3.5rem);
+		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 		padding-block: 1rem 4rem;
 	}
 	/* Empty but present, so assistive tech announces the first reply; it takes no gap. */
@@ -498,13 +498,13 @@
 	.ask:not(.empty) {
 		display: flex;
 		flex-direction: column;
-		min-height: calc(100svh - var(--header-h) - 3.5rem);
+		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 	}
 	.ask:not(.empty) .composer {
 		position: sticky;
 		z-index: 10;
 		margin-top: auto;
-		bottom: calc(3.5rem + env(safe-area-inset-bottom));
+		bottom: var(--nav-h);
 		padding-top: 2.5rem;
 		background: linear-gradient(to top, var(--color-canvas) calc(100% - 3.25rem), transparent);
 		pointer-events: none;
@@ -519,14 +519,6 @@
 	}
 	.ask:not(.empty) .composer > div {
 		pointer-events: auto;
-	}
-	@media (min-width: 64rem) {
-		.ask:not(.empty) {
-			min-height: calc(100svh - var(--header-h));
-		}
-		.ask:not(.empty) .composer {
-			bottom: 0;
-		}
 	}
 	/* Tabbing to a card never leaves it behind the composer or the header. */
 	:global(html:has(.composer)) {

@@ -18,6 +18,7 @@ describe('films, shows or both', () => {
 		['a good tv movie', 'film'],
 		['movies and tv shows about space', 'all'],
 		['shows like Fargo', 'show'],
+		['show about friends sharing a flat', 'show'],
 		['movies like The Morning Show', 'film'],
 		['something like Titanic but a series', 'show']
 	])('%s: %s', (text, medium) => expect(readMedium(text).medium).toBe(medium));

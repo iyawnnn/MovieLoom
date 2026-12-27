@@ -110,6 +110,10 @@ describe('parseQuery constraints', () => {
 			parseQuery('suggest something shorter', { lastRuntimes: [140, 110, 96] }).maxRuntime
 		).toBe(95);
 		expect(parseQuery('newer please', { lastYears: [1999, 2004] }).after).toBe(2004);
+		// Taglish filler is not a description of its own to search for.
+		const tl = parseQuery('yung mas bago naman', { lastYears: [1999, 2004], genres: ['comedy'] });
+		expect(tl).toMatchObject({ after: 2004, genres: ['comedy'] });
+		expect(tl.query).toBeUndefined();
 	});
 	it('does not read "no" in other contexts as an exclusion', () => {
 		expect(parseQuery('I have no idea what to watch').excludeGenres).toBeUndefined();

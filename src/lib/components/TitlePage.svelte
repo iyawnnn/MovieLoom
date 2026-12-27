@@ -19,7 +19,7 @@
 	import { clip } from '#lib/seo.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import SeasonList from './SeasonList.svelte';
-	import { titleHref } from '#lib/media.ts';
+	import { personHref, titleHref } from '#lib/media.ts';
 	import type { loadTitle } from '#lib/server/title-page.ts';
 
 	let { data }: { data: Awaited<ReturnType<typeof loadTitle>> } = $props();
@@ -175,7 +175,7 @@
 			<p class="text-sm text-ink-soft/85">
 				{show ? 'Created' : 'Directed'} by
 				{#each makers.slice(0, 3) as name, i (name)}{i ? ', ' : ''}<a
-						href="/search?q={encodeURIComponent(name)}"
+						href={personHref(name, f.personIds[name])}
 						class="font-semibold text-ink no-underline hover:underline"
 					>
 						{name}
@@ -236,7 +236,7 @@
 
 	{#if show?.seasons.length}<SeasonList seasons={show.seasons} />{/if}
 
-	{#if cast.length}<CastRail {cast} />{/if}
+	{#if cast.length}<CastRail {cast} ids={f.personIds} />{/if}
 
 	{#if f.trailers.length}
 		<section aria-labelledby="trailers-h" class="page-x py-(--space-shelf)">

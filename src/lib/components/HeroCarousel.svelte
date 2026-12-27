@@ -139,7 +139,9 @@
 				{/if}
 			</div>
 
-			<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+			<div
+				class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 max-sm:[&>:first-child]:w-full max-sm:[&>:first-child>.rounded-full:not(.size-12)]:grow"
+			>
 				<div class="flex flex-wrap items-center gap-2.5">
 					{#if film.hasTrailer}
 						<Button variant="primary" size="lg" href="{titleHref(film)}#trailer">

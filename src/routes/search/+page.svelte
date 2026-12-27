@@ -9,16 +9,23 @@
 	import ErrorState from '#lib/components/ErrorState.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
-	import LookupOffer from '#lib/components/LookupOffer.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import ScopeTabs from '#lib/components/ScopeTabs.svelte';
+	import Dropdown from '#lib/components/Dropdown.svelte';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { genreLabel } from '#lib/genres.ts';
-	import { countOf, holdings, runLabel, SCOPES, titleHref, TYPE_PARAM } from '#lib/media.ts';
+	import {
+		countOf,
+		holdings,
+		personHref,
+		runLabel,
+		SCOPES,
+		titleHref,
+		TYPE_PARAM
+	} from '#lib/media.ts';
 	import { addRecent, loadRecent, removeRecent } from '#lib/recent-searches.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { centerCurrent } from '#lib/center-current.ts';
 	import type { MediaScope } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -123,6 +130,8 @@
 	function link(patch: Record<string, string | number | null>, q = data.q) {
 		const next: Record<string, string | number | null | undefined> = {
 			q,
+			// Other words are another search, not this person's.
+			person: q === data.q ? data.personId : null,
 			type: TYPE_PARAM[data.kind],
 			decade: data.decade,
 			genre: data.genre,
@@ -250,70 +259,63 @@
 	</div>
 
 	{#if !start && !loading && (data.films.length || filtering || data.kind !== 'all')}
-		<div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+		<div class="mt-6 flex flex-wrap items-center gap-2">
 			<ScopeTabs scope={data.kind} href={(s: MediaScope) => link({ type: TYPE_PARAM[s] })} stay />
-			<nav aria-label="Sort" class="flex w-fit rounded-full bg-ink/8 sm:p-1">
+			<!-- Every order in view where there is room; the shared dropdown on smaller screens. -->
+			<nav
+				aria-label="Sort"
+				class="flex w-fit rounded-full bg-ink/8 ring-1 ring-ink/8 ring-inset max-lg:hidden"
+			>
 				{#each SORTS as [id, label] (id)}
 					<a
 						href={link({ sort: id === 'relevance' ? null : id })}
 						data-sveltekit-reset="false"
 						data-sveltekit-replacestate
 						aria-current={data.sort === id ? 'true' : undefined}
-						class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas sm:px-5"
+						class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas"
 					>
 						{label}
 					</a>
 				{/each}
 			</nav>
+			<div class="lg:hidden">
+				<Dropdown
+					label="Sort"
+					value={data.sort}
+					options={SORTS.map(([value, label]) => ({ value, label }))}
+					href={(v: string) => link({ sort: v === 'relevance' ? null : v })}
+				/>
+			</div>
+			{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
+				<Dropdown
+					label="Genre"
+					all=""
+					value={data.genre ?? ''}
+					options={[
+						{ value: '', label: 'All genres' },
+						...data.facets.genres.map((g) => ({ value: g.value, label: genreLabel(g.value) }))
+					]}
+					href={(v: string) => link({ genre: v || null })}
+				/>
+				<Dropdown
+					label="Decade"
+					all=""
+					value={String(data.decade ?? '')}
+					options={[
+						{ value: '', label: 'Any decade' },
+						...data.facets.decades.map((d) => ({ value: String(d.value), label: `${d.value}s` }))
+					]}
+					href={(v: string) => link({ decade: v || null })}
+				/>
+			{/if}
 			{#if filtering}
 				<a
 					href={link({ decade: null, genre: null })}
-					class="inline-flex min-h-11 items-center text-sm font-semibold underline"
+					data-sveltekit-reset="false"
+					class="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-ink-soft underline decoration-ink/40 hover:text-ink hover:decoration-ink"
 				>
-					Clear filters
+					Reset filters
 				</a>
-			{/if}
-			{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
-				<details class="open:w-full" open={filtering}>
-					<summary
-						class="inline-flex min-h-11 items-center text-sm font-semibold text-ink-soft hover:text-ink"
-					>
-						Filter by genre or decade
-					</summary>
-					<nav
-						aria-label="Genre"
-						class="chip-row mt-1 sm:gap-1.5"
-						{@attach centerCurrent(data.genre)}
-					>
-						{#each data.facets.genres as g (g.value)}
-							<a
-								href={link({ genre: data.genre === g.value ? null : g.value })}
-								data-sveltekit-reset="false"
-								aria-current={data.genre === g.value ? 'true' : undefined}
-								class={chip}
-							>
-								{genreLabel(g.value)}
-								<span class="font-medium tabular-nums opacity-70">{g.count}</span>
-							</a>
-						{/each}
-					</nav>
-					<nav
-						aria-label="Decade"
-						class="chip-row sm:mt-1.5 sm:gap-1.5"
-						{@attach centerCurrent(data.decade)}
-					>
-						{#each data.facets.decades as d (d.value)}
-							<a
-								href={link({ decade: data.decade === Number(d.value) ? null : d.value })}
-								data-sveltekit-reset="false"
-								aria-current={data.decade === Number(d.value) ? 'true' : undefined}
-								class={chip}
-							>
-								{d.value}s <span class="font-medium tabular-nums opacity-70">{d.count}</span>
-							</a>
-						{/each}
-					</nav>
-				</details>
 			{/if}
 		</div>
 	{/if}
@@ -375,8 +377,10 @@
 					<Button href="/discover">Discover titles</Button>
 				{/snippet}
 			</EmptyState>
-			<LookupOffer title={data.q} />
 		{:else}
+			{#if data.person}
+				<h2 class="mb-5 text-2xl">Movies and TV shows with {data.person.name}</h2>
+			{/if}
 			{#if data.franchises.length || data.series.length || data.people.length}
 				<div class="mb-6 flex flex-wrap gap-x-10 gap-y-3" {@attach rememberOnUse}>
 					{#if data.franchises.length || data.series.length}
@@ -418,7 +422,7 @@
 							<ul class="chip-row">
 								{#each data.people as person (person.id)}
 									<li class="shrink-0">
-										<a href="/search?q={encodeURIComponent(person.name)}" class={chip}>
+										<a href={personHref(person.name, person.id)} class={chip}>
 											<Icon name="user" size={16} />
 											{person.name}
 											<span class="font-medium text-ink-muted">
@@ -533,9 +537,6 @@
 					{/if}
 				</nav>
 			{/if}
-			{#if !data.strong && data.films.length && data.page === 1 && !filtering && data.kind !== 'show'}<LookupOffer
-					title={data.q}
-				/>{/if}
 		{/if}
 	</div>
 </div>

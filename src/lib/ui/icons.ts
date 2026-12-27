@@ -18,6 +18,8 @@ export type IconName =
 	| 'layers'
 	| 'ask'
 	| 'sliders'
+	| 'shuffle'
+	| 'menu'
 	| 'pause'
 	| 'thumb-up'
 	| 'thumb-down'

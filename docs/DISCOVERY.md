@@ -21,6 +21,8 @@ least 7, modest sitelinks. "Highly rated" sets a floor (500 votes, 7.0).
 Wikidata genre labels are crowd-sourced and over-inclusive (a war drama carries "horror film"); once TMDB has described a film its
 TMDB genres decide, labels answer only for films TMDB has no genres for.
 
+**The Discover filter** offers 18 (`MAIN_GENRES` in `src/lib/genres.ts`), which are TMDB's film genres without TV Movie. Narrower labels (slice of life, wuxia) stay in the catalog, search and Ask, and an older link to one still works. TMDB's combined TV genres are split when a show is read: Action & Adventure is both; Sci-Fi & Fantasy and War & Politics are settled by the show's keywords.
+
 ## Evidence concepts (`src/lib/server/discover/concepts.ts`), shared by home rows and the assistant
 
 plot twist (TMDB keyword), psychological thriller (TMDB Thriller plus psychological keywords, or several paranoia/delusion tags with
@@ -69,6 +71,16 @@ For a signed-in viewer For You and the genre and theme rows, with their category
 ## Discover sorts (`src/lib/server/catalog/browse.ts`)
 
 Popular (default): 60% the quality score above, 40% TMDB popularity on a log scale. New Releases: release date, latest first, unreleased films last. Top Rated: the weighted rating, with films under 100 votes after all others. Upcoming: only films not out yet, soonest first. Oldest first and Title A to Z remain. All but Upcoming reach the whole catalog. For shows alone there is also Most seasons. `type=movies` or `type=tv` limits the list, 25 titles a page; genres are offered most used first. `/browse` redirects here with its query.
+
+## Discover filters
+
+All live in the address: `type=tv`, `genre`, `year`, `rating`, `language`, `length`, `sort`, `page`. An option is offered only when a visible title has it.
+
+- **Year:** `year=2014`, `year=2010s` or `year=before-1970` (every earlier year). Years come from the catalog, at most ten minutes old. `decade=1990` from older links still works.
+- **Language** is TMDB's original language, except that a Philippine film TMDB files under English while our own record says Filipino or Tagalog counts as Filipino.
+- **Length** is running time for films and seasons for shows.
+- **Country** is no longer offered. An older link still filters and shows that it does.
+- **Pick one for me** (`/api/pick`) draws a random released title from the same filters, never one the signed-in viewer has watched or one of this tab's last 20 picks unless nothing else is left. One database query: no AI, no provider.
 
 ## English-first display
 

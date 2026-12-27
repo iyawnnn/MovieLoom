@@ -33,6 +33,7 @@
 		"ingest:evidence": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/evidence.ts",
 		"ingest:canon": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/canon.ts",
 		"ingest:text": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-text.ts",
+		"ingest:people": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/people.ts",
 		"ingest:embeddings": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-embed.ts",
 		"ingest:franchises": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/franchise/import.ts",
 		"ingest:series-orders": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/series-orders.ts",

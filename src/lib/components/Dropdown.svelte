@@ -1,4 +1,6 @@
 <script lang="ts" generics="V extends string">
+	import { flushSync } from 'svelte';
+	import type { Option } from '../types';
 	import Icon from '../ui/Icon.svelte';
 
 	// A compact pill that opens a dark panel of choices: a floating list beside the pill, a sheet from the bottom on a phone.
@@ -10,16 +12,19 @@
 		options,
 		href,
 		onselect,
-		all
+		all,
+		look = 'pill'
 	}: {
 		/** What is being chosen: "Genre". */
 		label: string;
 		value: V;
-		options: { value: V; label: string }[];
+		options: Option<V>[];
 		href?: (value: V) => string;
 		onselect?: (value: V) => void;
 		/** The choice that means "no filter": the pill then reads as the label alone. */
 		all?: V;
+		/** pill: reads as its choice. label: keeps its label, for a page that lists the choices itself. row: a line of a sheet. */
+		look?: 'pill' | 'label' | 'row';
 	} = $props();
 
 	const id = $props.id();
@@ -28,50 +33,83 @@
 	let open = $state(false);
 	let find = $state('');
 
-	const chosen = $derived(options.find((o) => o.value === value));
+	const has = (o: Option<V>, v: V) => o.value === v || !!o.sub?.some((s) => s.value === v);
+	const chosen = $derived(
+		options.find((o) => o.value === value) ??
+			options.flatMap((o) => o.sub ?? []).find((o) => o.value === value)
+	);
+	/** The group that is open: beside the list, or under its row on a phone. */
+	let group = $state<V>();
+	const grouped = $derived(options.some((o) => o.sub));
 	const plain = $derived(all !== undefined && value === all);
 	/** Past this many, a list is searched rather than read. */
 	const LONG = 24;
+	const long = $derived(options.length > LONG);
 	const shown = $derived(
 		find.trim()
 			? options.filter((o) => o.label.toLowerCase().includes(find.trim().toLowerCase()))
 			: options
 	);
-	const columns = $derived(options.length > LONG ? 3 : options.length > 10 ? 2 : 1);
+	const columns = $derived(options.length > 16 ? 3 : options.length > 8 ? 2 : 1);
 
+	const wide = () => matchMedia('(min-width: 40rem)').matches;
 	const EDGE = 12;
 	const GAP = 8;
-	/** From sm up the panel hangs off the pill, kept inside the window. On a phone the stylesheet makes it a sheet. */
+	/**
+	 * From sm up the panel hangs off the pill: from its left edge, or from its right where the window ends first, and above it
+	 * where there is no room below. On a phone the stylesheet makes it a sheet.
+	 */
 	function place() {
 		if (!trigger || !panel) return;
 		panel.style.cssText = '';
-		if (!matchMedia('(min-width: 40rem)').matches) return;
+		if (!wide()) return;
 		const t = trigger.getBoundingClientRect();
 		const below = innerHeight - t.bottom - GAP - EDGE;
 		const above = t.top - GAP - EDGE;
 		const up = below < Math.min(panel.offsetHeight, 280) && above > below;
 		panel.style.maxHeight = `${Math.min(up ? above : below, 480)}px`;
-		panel.style.left = `${Math.max(EDGE, Math.min(t.left, innerWidth - panel.offsetWidth - EDGE))}px`;
+		// Kept inside the page's own margin, so the panel lines up with what is around it.
+		const page = trigger.closest('.page-x');
+		const side = (page && parseFloat(getComputedStyle(page).paddingRight)) || EDGE;
+		const room = document.documentElement.clientWidth - side - panel.offsetWidth;
+		panel.style.left = `${Math.max(EDGE, Math.min(t.left <= room ? t.left : t.right - panel.offsetWidth, room))}px`;
 		panel.style.top = up ? `${t.top - GAP - panel.offsetHeight}px` : `${t.bottom + GAP}px`;
 	}
 	const items = () => [...(panel?.querySelectorAll<HTMLElement>('[data-option]') ?? [])];
 
 	function toggled(e: ToggleEvent) {
-		open = e.newState === 'open';
-		if (!open) {
-			find = '';
-			return;
-		}
+		if (e.newState === 'open') return enter();
+		open = false;
+		find = '';
+	}
+	/** The toggle event comes a moment after the panel; opened by key, this runs at once so the next key is not lost. */
+	function enter() {
+		if (open) return;
+		open = true;
+		group = (
+			options.find((o) => o.sub && has(o, value)) ??
+			(wide() ? options.find((o) => o.sub) : undefined)
+		)?.value;
+		flushSync();
 		place();
 		(panel?.querySelector<HTMLElement>('[aria-current]') ?? items()[0])?.focus();
 	}
 	function keys(e: KeyboardEvent) {
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
 		const typing = (e.target as HTMLElement).tagName === 'INPUT';
-		const list = items();
-		const at = list.indexOf(document.activeElement as HTMLElement);
-		const list_ = panel?.querySelector('ul');
-		const row = list_ ? getComputedStyle(list_).gridTemplateColumns.split(' ').length : 1;
+		const now = document.activeElement as HTMLElement;
+		const ul = now.closest('ul') ?? panel?.querySelector('ul');
+		const list = items().filter((el) => el.closest('ul') === ul);
+		const at = list.indexOf(now);
+		const row = ul ? getComputedStyle(ul).gridTemplateColumns.split(' ').length : 1;
+		// Right goes into a group, Left comes back out of it.
+		const inner = now.closest('li')?.querySelector<HTMLElement>(':scope ul [data-option]');
+		const outer = ul?.parentElement?.closest('li')?.querySelector<HTMLElement>('[data-option]');
+		if ((e.key === 'ArrowRight' && inner) || (e.key === 'ArrowLeft' && outer && at % row === 0)) {
+			e.preventDefault();
+			(e.key === 'ArrowRight' ? inner : outer)?.focus();
+			return;
+		}
 		const to: Record<string, number> = {
 			ArrowDown: at < 0 ? 0 : at + row,
 			ArrowUp: at - row
@@ -90,6 +128,22 @@
 		e.preventDefault();
 		list[Math.max(0, Math.min(next, list.length - 1))]?.focus();
 	}
+	/** On a phone a second tap folds the group again; beside the list one is always open. */
+	function show(v: V) {
+		group = group === v && !wide() ? undefined : v;
+	}
+	// The browser closes the sheet on a press outside it, then lets the same press land on whatever is beneath.
+	let outside = false;
+	function pressed(e: PointerEvent) {
+		const t = e.target as Node;
+		outside = open && !wide() && !panel?.contains(t) && !trigger?.contains(t);
+	}
+	function swallow(e: MouseEvent) {
+		if (!outside) return;
+		outside = false;
+		e.preventDefault();
+		e.stopPropagation();
+	}
 	function choose(v: V) {
 		panel?.hidePopover();
 		onselect?.(v);
@@ -99,6 +153,8 @@
 <svelte:window
 	onresize={() => open && place()}
 	onscrollcapture={(e: Event) => open && e.target !== panel && place()}
+	onpointerdowncapture={pressed}
+	onclickcapture={swallow}
 />
 
 <button
@@ -110,19 +166,35 @@
 		if (e.key === 'ArrowDown' && !open) {
 			e.preventDefault();
 			panel?.showPopover();
+			enter();
 		}
 	}}
-	class="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full pr-3 pl-4 text-sm font-semibold whitespace-nowrap ring-1 transition-colors duration-(--duration-fast) ring-inset {open
-		? 'bg-ink/20 ring-ink/30'
-		: plain
-			? 'bg-ink/8 ring-ink/12 hover:bg-ink/14'
-			: 'bg-ink/16 ring-ink/25 hover:bg-ink/22'}"
+	class="min-h-11 max-w-full min-w-0 items-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration-fast) {look ===
+	'row'
+		? 'flex w-full rounded-md px-3 hover:bg-ink/8'
+		: 'inline-flex rounded-full pr-3 pl-4 ring-1 ring-inset'} {look === 'row'
+		? ''
+		: open
+			? 'bg-ink/20 ring-ink/30'
+			: plain
+				? 'bg-ink/8 ring-ink/12 hover:bg-ink/14'
+				: all === undefined
+					? 'bg-ink/8 ring-ink/12 hover:bg-ink/14'
+					: 'bg-ink/20 ring-ink/45 hover:bg-ink/26'}"
 >
-	{#if plain}
+	{#if look === 'row'}
 		{label}
+		<span class="ml-auto min-w-0 truncate {plain ? 'font-medium text-ink-muted' : 'text-ink'}">
+			{chosen?.label ?? value}
+		</span>
+	{:else if plain || look === 'label'}
+		{label}
+		{#if !plain}<span class="sr-only">{chosen?.label ?? value}</span>{/if}
 	{:else}
-		<!-- "Season 1" already says what it is. -->
-		{#if !chosen?.label.startsWith(label)}<span class="font-medium text-ink-muted">
+		<!-- A filter in use reads as its choice alone; "Season 1" already says what it is. -->
+		{#if !chosen?.label.startsWith(label)}<span
+				class={all === undefined ? 'font-medium text-ink-muted max-[23rem]:sr-only' : 'sr-only'}
+			>
 				{label}
 			</span>{/if}
 		<span class="truncate">{chosen?.label ?? value}</span>
@@ -148,11 +220,13 @@
 	onkeydown={keys}
 	class="panel quiet-scroll"
 	data-columns={columns}
+	data-long={long || undefined}
+	data-grouped={grouped || undefined}
 	tabindex="-1"
 >
 	<div class="head">
 		<p class="text-sm font-semibold sm:hidden">{label}</p>
-		{#if options.length > LONG}
+		{#if long}
 			<input
 				type="search"
 				bind:value={find}
@@ -165,35 +239,27 @@
 	<ul>
 		{#each shown as o (o.value)}
 			<li>
-				{#snippet face()}
-					<span class="w-4 shrink-0">
-						{#if o.value === value}<Icon name="check" size={16} />{/if}
-					</span>
-					<span class="min-w-0 truncate" title={o.label}>{o.label}</span>
-				{/snippet}
-				{#if href}
-					<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
-					<a
-						data-option
-						href={href(o.value)}
-						aria-current={o.value === value ? 'true' : undefined}
-						data-sveltekit-reset="false"
-						data-sveltekit-keepfocus
-						onclick={() => choose(o.value)}
-						class="option"
-					>
-						{@render face()}
-					</a>
-				{:else}
+				{#if o.sub}
 					<button
 						type="button"
 						data-option
-						aria-current={o.value === value ? 'true' : undefined}
-						onclick={() => choose(o.value)}
+						aria-expanded={group === o.value}
+						onclick={() => show(o.value)}
+						onfocus={() => wide() && show(o.value)}
 						class="option"
 					>
-						{@render face()}
+						{@render face(o, has(o, value))}
+						<span class="turn ml-auto text-ink-muted"><Icon name="chevron-right" size={14} /></span>
 					</button>
+					{#if group === o.value}
+						<ul class="sub" aria-label={o.label}>
+							{#each o.sub as s, i (s.value)}
+								<li class={i ? '' : 'col-span-full'}>{@render choice(s)}</li>
+							{/each}
+						</ul>
+					{/if}
+				{:else}
+					{@render choice(o)}
 				{/if}
 			</li>
 		{:else}
@@ -201,6 +267,40 @@
 		{/each}
 	</ul>
 </div>
+
+{#snippet face(o: Option, on: boolean)}
+	<span class="w-4 shrink-0">
+		{#if on}<Icon name="check" size={16} />{/if}
+	</span>
+	<span class="min-w-0 truncate" title={o.label}>{o.label}</span>
+{/snippet}
+
+{#snippet choice(o: Option<V>)}
+	{#if href}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
+		<a
+			data-option
+			href={href(o.value)}
+			aria-current={o.value === value ? 'true' : undefined}
+			data-sveltekit-reset="false"
+			data-sveltekit-keepfocus
+			onclick={() => choose(o.value)}
+			class="option"
+		>
+			{@render face(o, o.value === value)}
+		</a>
+	{:else}
+		<button
+			type="button"
+			data-option
+			aria-current={o.value === value ? 'true' : undefined}
+			onclick={() => choose(o.value)}
+			class="option"
+		>
+			{@render face(o, o.value === value)}
+		</button>
+	{/if}
+{/snippet}
 
 <style>
 	.panel {
@@ -217,7 +317,9 @@
 		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 		background: var(--color-raised);
 		color: var(--color-ink);
-		box-shadow: var(--shadow-pop);
+		box-shadow:
+			inset 0 0 0 1px rgb(255 255 255 / 0.1),
+			var(--shadow-pop);
 	}
 	.panel::backdrop {
 		background: rgb(0 0 0 / 0.55);
@@ -266,7 +368,43 @@
 		color: var(--color-ink);
 		font-weight: 700;
 	}
+	/* A group opens under its row on a phone, and beside the list where there is room for two columns. */
+	.option[aria-expanded='true'] {
+		color: var(--color-ink);
+	}
+	.option[aria-expanded='true'] .turn {
+		rotate: 90deg;
+	}
+	.panel .sub {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		padding: 0.125rem 0 0.5rem 1.625rem;
+	}
 	@media (width >= 40rem) {
+		.panel[data-grouped] {
+			width: 27rem;
+		}
+		.panel[data-grouped] > ul {
+			position: relative;
+			width: 10rem;
+		}
+		.panel .sub {
+			position: absolute;
+			top: 0;
+			bottom: 0;
+			align-content: start;
+			left: 100%;
+			width: 15.5rem;
+			margin-left: 0.5rem;
+			padding: 0 0 0 0.5rem;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			border-left: 1px solid var(--color-line);
+		}
+		.option[aria-expanded='true'] {
+			background: rgb(255 255 255 / 0.08);
+		}
+		.option[aria-expanded='true'] .turn {
+			rotate: none;
+		}
 		.panel {
 			inset: auto;
 			min-width: 13rem;
@@ -277,13 +415,12 @@
 			width: 25rem;
 		}
 		.panel[data-columns='3'] {
-			width: min(40rem, calc(100vw - 1.5rem));
+			width: min(38rem, calc(100vw - 2.5rem));
 		}
 		.panel::backdrop {
 			background: transparent;
 		}
-		.panel[data-columns='1'] .head,
-		.panel[data-columns='2'] .head {
+		.panel:not([data-long]) .head {
 			display: none;
 		}
 		.head {

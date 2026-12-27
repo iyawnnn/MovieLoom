@@ -40,7 +40,7 @@
 		position: fixed;
 		z-index: 30;
 		right: max(1rem, env(safe-area-inset-right));
-		bottom: calc(4.5rem + env(safe-area-inset-bottom));
+		bottom: calc(var(--nav-h) + 1rem);
 		background: rgb(28 28 32 / 0.86);
 		box-shadow:
 			inset 0 0 0 1px rgb(255 255 255 / 0.18),
@@ -66,7 +66,6 @@
 	@media (min-width: 64rem) {
 		.top {
 			right: 1.5rem;
-			bottom: 1rem;
 		}
 	}
 </style>

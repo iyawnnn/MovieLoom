@@ -26,7 +26,14 @@ import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise
 import { getForYou } from '../personal/recommend';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
-import { genreStems, MILDER, NEW_TOPIC, parseQuery, type Filter } from '../reco/parse';
+import {
+	genreStems,
+	MILDER,
+	NEW_TOPIC,
+	parseQuery,
+	TAGALOG_FUNCTION_WORDS,
+	type Filter
+} from '../reco/parse';
 import { readMedium } from '../reco/medium';
 import { readTurn } from '../reco/turn';
 import {
@@ -198,11 +205,12 @@ function topicWords(text: string): string[] {
 	return out.slice(0, 3);
 }
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const UNUSED_STOP = new Set(
-	`minute minutes language instead ones prefer actually show shows series tv television season seasons episode episodes title titles binge recs pls plz about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
+const UNUSED_STOP = new Set([
+	...TAGALOG_FUNCTION_WORDS,
+	...`minute minutes language instead ones prefer actually show shows series tv television season seasons episode episodes title titles binge recs pls plz about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
 		/\s+/
 	)
-);
+]);
 /**
  * Content words of the request that the filter did not use, for the footnote on a plain genre listing. A word counts as
  * used when parsing it alone gives a genre, place, era or runtime. Conservative: short, common and unrecognised-but-
@@ -1130,7 +1138,12 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// A genre TMDB names is decided by TMDB's genres whenever it has described the film; labels and leads answer for the rest.
 	const genrePreds = f.genres.map((g) => {
 		const byLabel = anyOf([...stems(g), leadSays(g)]);
-		return TMDB_GENRE[g] ? tmdbGenreOr(TMDB_GENRE[g], byLabel) : byLabel;
+		if (TMDB_GENRE[g]) return tmdbGenreOr(TMDB_GENRE[g], byLabel);
+		// "Sports", "monster": Wikidata labels films so, but most shows come from TMDB, which has these as keywords only.
+		return anyOf([
+			byLabel,
+			sql`(${films.kind} = 'show' and ${anyOf(genreStems(g).map((st) => tmdbHas('keywords', st)))})`
+		]);
 	});
 	const themePreds = (f.themes ?? []).flatMap((t) => genreStems(t).map(likeTheme));
 	if (!match && !req.similar) {

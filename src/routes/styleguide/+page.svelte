@@ -5,12 +5,24 @@
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import Shelf from '#lib/components/Shelf.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import Dropdown from '#lib/components/Dropdown.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
 	import Rating from '#lib/components/Rating.svelte';
 	import WatchActions from '#lib/components/WatchActions.svelte';
+
+	const decades = [2020, 2010].map((d) => ({
+		value: `${d}s`,
+		label: `${d}s`,
+		sub: [
+			{ value: `${d}s`, label: `All of the ${d}s` },
+			...[2, 1, 0].map((n) => ({ value: String(d + n), label: String(d + n) }))
+		]
+	}));
+	let when = $state('');
+	let order = $state('new');
 
 	// A data-URI poster so the guide needs no network. Real posters come from the Blob store.
 	const svgPoster = (hue: number) =>
@@ -134,6 +146,32 @@
 			<IconButton icon="search" label="Search" />
 			<IconButton icon="heart" label="Favorite" filled />
 			<IconButton icon="close" label="Close" />
+		</div>
+	</section>
+
+	<section aria-labelledby="sg-dropdown" class="grid gap-3">
+		<h2 id="sg-dropdown" class="text-xl">Dropdown</h2>
+		<p class="max-w-prose text-xs text-ink-muted">
+			A floating panel from 640px up, a sheet from the bottom below that. A group opens beside the
+			list, or under its row in the sheet.
+		</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<Dropdown
+				label="Year"
+				all=""
+				value={when}
+				options={[{ value: '', label: 'Any year' }, ...decades]}
+				onselect={(v: string) => (when = v)}
+			/>
+			<Dropdown
+				label="Sort"
+				value={order}
+				options={[
+					{ value: 'new', label: 'Newest' },
+					{ value: 'old', label: 'Oldest' }
+				]}
+				onselect={(v: string) => (order = v)}
+			/>
 		</div>
 	</section>
 

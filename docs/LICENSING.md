@@ -29,7 +29,7 @@ Development use is allowed: our own app and up to 16 invited people. **Productio
 
 ## Launch gate
 
-All must be true before Vercel Authentication is relaxed.
+The owner opened the production domain on 2026-12-27 while the first two conditions were, and still are, unresolved. That is not a permission from any provider. The rest of the launch (search engines, publishing Google sign-in) waits for all of these.
 
 | Condition                                                              | State                                                             |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
@@ -40,7 +40,7 @@ All must be true before Vercel Authentication is relaxed.
 | Privacy policy, terms and credits read by the owner                    | Published 2026-12-27; owner to read                               |
 | Cloudflare agreement of 2027-01-15 read                                | **Open**                                                          |
 | No adult titles in default discovery                                   | Met 2026-12-27: none in the 100 most popular, none in the catalog |
-| The owner approves the public release                                  | **Not given**                                                     |
+| The owner approves the public release                                  | Domain opened 2026-12-27; indexing and Google sign-in not given   |
 
 Stop and ask if a provider refuses, a term turns out to be broken, or an adult title appears on a shelf.
 

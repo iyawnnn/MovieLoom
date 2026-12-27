@@ -58,3 +58,11 @@ export interface Shelf {
 	/** Where "See all" goes, when the category holds more than the row. */
 	more?: string;
 }
+
+/** One line of a Dropdown. */
+export interface Option<V extends string = string> {
+	value: V;
+	label: string;
+	/** Choices inside this one. Its row then opens them instead of choosing; put the whole group first among them. */
+	sub?: { value: V; label: string }[];
+}

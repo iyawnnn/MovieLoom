@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
 		return {
 			q,
 			steps,
-			universes: q ? [] : hub.universes,
+			prominent: q ? [] : hub.prominent,
 			collections: list.slice(0, steps * STEP),
 			total: list.length,
 			failed: false
@@ -25,6 +25,6 @@ export const load: PageServerLoad = async ({ locals, setHeaders, url }) => {
 	} catch (e) {
 		console.error('franchises failed', errorLabel(e));
 		applyCache(setHeaders, locals, true);
-		return { q, steps, universes: [], collections: [], total: 0, failed: true };
+		return { q, steps, prominent: [], collections: [], total: 0, failed: true };
 	}
 };

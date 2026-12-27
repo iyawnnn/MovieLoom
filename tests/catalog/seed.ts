@@ -39,7 +39,7 @@ export const addCredit = (
 	db: Db,
 	filmId: string,
 	personId: string,
-	role: 'director' | 'cast',
+	role: 'director' | 'cast' | 'writer',
 	billing?: number
 ) => db.insert(credits).values({ filmId, personId, role, billing });
 

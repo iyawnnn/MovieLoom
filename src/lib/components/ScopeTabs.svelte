@@ -7,19 +7,22 @@
 		scope,
 		href,
 		label = 'Show',
-		stay = false
+		stay = false,
+		all = true
 	}: {
 		scope: MediaScope;
 		href: (scope: MediaScope) => string;
 		label?: string;
 		/** A filter of the page the viewer is on: keep the scroll position and focus. */
 		stay?: boolean;
+		/** Off where a page shows one kind at a time. */
+		all?: boolean;
 	} = $props();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 <nav aria-label={label} class="flex w-fit rounded-full bg-ink/8 ring-1 ring-ink/8 ring-inset">
-	{#each SCOPES as s (s.scope)}
+	{#each SCOPES.filter((s) => all || s.scope !== 'all') as s (s.scope)}
 		<a
 			href={href(s.scope)}
 			aria-current={s.scope === scope ? (stay ? 'true' : 'page') : undefined}

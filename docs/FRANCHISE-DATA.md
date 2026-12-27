@@ -100,3 +100,18 @@ The files above cover what needs sources: universes, continuities, story order. 
 - **Ranking** (`loadHub`): mostly the votes of the member films, a little current popularity. Files of kind `universe` come first in the order of `featured.ts`. A collection needs two films we may show. Filipino franchises are found by search and are not promoted.
 - **Order.** Release order only, from TMDB's dates. An undated future part is left out. No story order: TMDB gives none.
 - **Safeguards.** Adult parts are dropped and tier C films never count or show. With `TMDB_ENABLED` off, all of it disappears and the Wikidata series stand in.
+
+## The featured grid
+
+`PROMINENT` in `src/lib/server/franchise/featured.ts` names the nine large cards. They were chosen on 2026-12-28 by two signals: the TMDB votes of every member film we hold, and worldwide box office.
+
+| Franchise         | Votes | Box office |     | Franchise           | Votes | Box office |
+| ----------------- | ----- | ---------- | --- | ------------------- | ----- | ---------- |
+| Marvel (MCU)      | 782k  | $32.0B     |     | James Bond          | 120k  | $7.9B      |
+| DC                | 381k  |            |     | Fast & Furious      | 103k  | $7.3B      |
+| Harry Potter      | 228k  | $7.1B      |     | Jurassic Park       | 84k   | $6.4B      |
+| Star Wars         | 216k  | $10.4B     |     | Mission: Impossible | 67k   |            |
+| X-Men             | 203k  |            |     | Star Trek           | 59k   |            |
+| Lord of the Rings | 139k  |            |     | Arrowverse          | 28k   |            |
+
+James Bond takes the ninth place over Mission: Impossible on both. Nothing is removed: the rest stay in the collections below, search and Ask. Entries of type `special` and `upcoming` link to a title only by exact Wikidata id.

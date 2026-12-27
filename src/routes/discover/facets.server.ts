@@ -1,45 +1,74 @@
 import { sql } from 'drizzle-orm';
+import { MAIN_GENRES } from '../../lib/genres';
+import { inGenre, originalLanguage } from '../../lib/server/catalog/browse';
+import { ratingVotesCol } from '../../lib/server/catalog/quality';
+import { visible } from '../../lib/server/catalog/common';
 import { films } from '../../lib/server/db/schema';
-import type { MediaScope } from '../../lib/types';
 import type { Db } from '../../lib/server/db/types';
-import { visible, type CatalogOptions } from '../../lib/server/catalog/common';
+import type { MediaKind } from '../../lib/types';
 
-type Facets = { genres: string[]; countries: string[]; languages: string[]; decades: number[] };
-// Four full scans per request would let a script spend database time through /discover; the options change only when the
-// catalog does, so one copy of each scope per server instance is kept for ten minutes. shortcut: per instance, not shared.
-const cache = new Map<MediaScope, { at: number; value: Facets }>();
+export interface Facets {
+	genres: string[];
+	/** Every year that has titles, newest first. */
+	years: number[];
+	languages: { value: string; label: string }[];
+	/** Audience scores are known (TMDB is on). */
+	rated: boolean;
+}
+// Full scans on every request would let a script spend database time through /discover; the options change only when the
+// catalog does, so one copy per server instance is kept for ten minutes. shortcut: per instance, not shared.
+const cache = new Map<MediaKind, { at: number; value: Facets }>();
 const FRESH_MS = 10 * 60_000;
 
-/** Filter choices that exist in the visible catalog, so no option leads to an empty page. */
-export async function facets(db: Db, o: CatalogOptions): Promise<Facets> {
-	const kind = o.kind ?? 'film';
+/** Filter choices that exist in the visible catalog, so no single option leads to an empty page. */
+export async function facets(db: Db, kind: MediaKind): Promise<Facets> {
 	const held = cache.get(kind);
 	if (held && Date.now() - held.at < FRESH_MS) return held.value;
-	const value = await load(db, o);
+	const value = await load(db, kind);
 	cache.set(kind, { at: Date.now(), value });
 	return value;
 }
 
-async function load(db: Db, o: CatalogOptions): Promise<Facets> {
-	const list = async (col: unknown, order = sql`v`) => {
-		const r = (await db.execute(
-			sql`select v from ${films}, unnest(${col}) as v where ${visible(o)} group by v order by ${order}`
-		)) as { rows: { v: string }[] };
-		return r.rows.map((x) => x.v);
-	};
-	const [genres, countries, languages, years] = await Promise.all([
-		// Common genres first: by name, the list of nearly 300 opens on labels few titles carry.
-		list(films.genres, sql`count(*) desc, v`),
-		list(films.countries),
-		list(films.languages),
+// TMDB's codes that Intl reads differently, or not at all.
+const NAMES: Record<string, string> = {
+	tl: 'Filipino / Tagalog',
+	cn: 'Cantonese',
+	zh: 'Mandarin',
+	sh: 'Serbo-Croatian'
+};
+const names = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'none' });
+export function languageName(code: string): string | undefined {
+	try {
+		return NAMES[code] ?? names.of(code);
+	} catch {
+		return undefined;
+	}
+}
+
+async function load(db: Db, kind: MediaKind): Promise<Facets> {
+	const where = visible({ kind });
+	const [genres, years, languages] = await Promise.all([
 		db.execute(
-			sql`select distinct (year / 10) * 10 as d from ${films} where year is not null and ${visible(o)} order by d`
-		) as Promise<{ rows: { d: number }[] }>
+			sql`select ${sql.join(
+				MAIN_GENRES.map((g, i) => sql`bool_or(${inGenre(g)}) as ${sql.identifier(`g${i}`)}`),
+				sql`, `
+			)}, bool_or(${ratingVotesCol} >= 5) as rated from ${films} where ${where}`
+		) as unknown as Promise<{ rows: Record<string, boolean>[] }>,
+		db.execute(
+			sql`select distinct year as y from ${films} where year <= extract(year from current_date) and ${where} order by 1 desc`
+		) as unknown as Promise<{ rows: { y: number }[] }>,
+		db.execute(
+			sql`select ${originalLanguage} as l from ${films} where ${where} group by 1 order by count(*) desc, 1`
+		) as unknown as Promise<{ rows: { l: string | null }[] }>
 	]);
+	const has = genres.rows[0] ?? {};
 	return {
-		genres,
-		countries,
-		languages,
-		decades: years.rows.map((r) => Number(r.d))
+		genres: MAIN_GENRES.filter((_, i) => has[`g${i}`]),
+		years: years.rows.map((r) => Number(r.y)),
+		languages: languages.rows.flatMap(({ l }) => {
+			const label = l && languageName(l);
+			return label ? [{ value: l, label }] : [];
+		}),
+		rated: !!has.rated
 	};
 }

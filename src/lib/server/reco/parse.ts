@@ -299,11 +299,17 @@ const NUMBERS: Record<string, number> = {
 	nine: 9,
 	ten: 10
 };
-const FUNCTION_WORDS = new Set(
-	'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films show shows tv television series season seasons episode episodes flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too'.split(
+/** The same for Filipino and Taglish: grammar, politeness and "newer" or "older", none of it a description. */
+export const TAGALOG_FUNCTION_WORDS =
+	'ang mga yung ung para may meron mayroon wala alam bang kang akong ako ikaw natin tayo puro naman lang din rin kasi mas iba ibang ulit pang pwede puwede gusto kong panoorin manood maganda magandang anong ano tungkol bago bagong luma lumang pelikula pelikulang palabas magrekomenda irekomenda rekomenda mairerekomenda sana talaga nang kung pero'.split(
+		' '
+	);
+const FUNCTION_WORDS = new Set([
+	...TAGALOG_FUNCTION_WORDS,
+	...'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films show shows tv television series season seasons episode episodes flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too'.split(
 		' '
 	)
-);
+]);
 export const MILDER =
 	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
 /** A request that only asks to change the subject ("let's discuss a different movie"): nothing left to search for. */

@@ -18,7 +18,13 @@ import {
 import type { Db } from '../db/types';
 import { norm } from '../ingest/match';
 import { tmdbEnabled } from '../providers';
-import { ALIASES, FEATURED_FRANCHISES, franchiseAbout, franchiseTitle } from './featured';
+import {
+	ALIASES,
+	FEATURED_FRANCHISES,
+	franchiseAbout,
+	franchiseTitle,
+	PROMINENT
+} from './featured';
 import {
 	featuredSeries,
 	listFranchises,
@@ -59,8 +65,8 @@ interface HubEntry {
 	text: string;
 }
 export interface Hub {
-	/** Sourced files of the kind "universe", in their featured order. */
-	universes: FranchiseCard[];
+	/** The large cards, in their featured order. */
+	prominent: FranchiseCard[];
 	/** Everything else worth showing first to last, most widely seen first. */
 	ranked: FranchiseCard[];
 	/** Every collection by slug, the ones inside a universe included. */
@@ -178,12 +184,17 @@ export async function loadHub(db: Db, userId?: string): Promise<Hub> {
 	const featured = FEATURED_FRANCHISES.flatMap((s) => all.get(s) ?? []).filter(
 		(e) => e.card.films + e.card.shows > 0
 	);
+	const collection = (id: number) =>
+		[...all.values()].find((e) => e.card.kind === 'collection' && collectionId(e.card.slug) === id);
+	const prominent = PROMINENT.flatMap(
+		(k) => (typeof k === 'number' ? collection(k) : featured.find((e) => e.card.slug === k)) ?? []
+	);
 	const rest = [
-		...featured.filter((e) => e.card.kind !== 'universe'),
+		...featured,
 		...[...all.values()].filter((e) => e.card.kind === 'collection' && !e.inside)
-	];
+	].filter((e) => !prominent.includes(e));
 	return {
-		universes: featured.filter((e) => e.card.kind === 'universe').map((e) => e.card),
+		prominent: prominent.map((e) => e.card),
 		ranked: [
 			...rest.sort((a, b) => b.score - a.score).map((e) => e.card),
 			// Without TMDB the well-known Wikidata series stand in for its collections.
@@ -204,14 +215,14 @@ export function searchHub(hub: Hub, query: string): FranchiseCard[] {
 		.map((e) => e.card);
 }
 
-/** The home row: universes first, then the best-known collections; on a page of one kind, those that have any of it. */
+/** The home row: the large cards first, then the best-known collections; on a page of one kind, those that have any of it. */
 export async function listFeatured(
 	db: Db,
 	limit = 24,
 	scope: MediaScope = 'all'
 ): Promise<FranchiseCard[]> {
 	const hub = await loadHub(db);
-	return [...hub.universes, ...hub.ranked]
+	return [...hub.prominent, ...hub.ranked]
 		.filter((c) => scope === 'all' || (scope === 'show' ? c.shows : c.films) > 0)
 		.slice(0, limit);
 }
