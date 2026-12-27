@@ -39,10 +39,11 @@ export const FEATURED_SERIES = [
 
 /** Headings for files whose full name is written to be exact (the assistant matches on it) rather than to be read on a card. */
 const TITLES: Record<string, string> = {
-	'harry-potter': 'Wizarding World',
-	'lord-of-the-rings': 'Middle-earth',
+	mcu: 'Marvel Cinematic Universe (MCU)',
+	'harry-potter': 'Harry Potter',
+	'lord-of-the-rings': 'The Lord of the Rings',
 	'x-men': 'X-Men',
-	'dc-films': 'DC films',
+	'dc-films': 'DC Movies',
 	'spider-man': 'Spider-Man',
 	'fantastic-four': 'Fantastic Four',
 	'james-bond': 'James Bond',
@@ -51,3 +52,28 @@ const TITLES: Record<string, string> = {
 	deadpool: 'Deadpool'
 };
 export const franchiseTitle = (f: { slug: string; name: string }) => TITLES[f.slug] ?? f.name;
+
+/** Descriptions for headings that name only part of what the page holds. */
+const ABOUT: Record<string, string> = {
+	'harry-potter':
+		'Every film of the Wizarding World: the eight Harry Potter films and the three Fantastic Beasts films, which are set decades earlier in the same world.',
+	'lord-of-the-rings':
+		'Every Middle-earth film, not only the trilogy: The Lord of the Rings, The Hobbit trilogy set before it, the later animated prequel, an announced new film, and a separate animated film from 1978.'
+};
+export const franchiseAbout = (f: { slug: string; description: string }) =>
+	ABOUT[f.slug] ?? f.description;
+
+/** The film whose still stands for a franchise on its card and page, where the most widely seen one is a poor picture of the whole (a dark, empty frame). */
+export const LEAD_FILM: Record<string, string> = { 'dc-films': 'Q20501835' }; // Justice League
+
+/** Other names for the whole franchise, for search and the assistant. The full stored name is always searched too. */
+export const ALIASES: Record<string, string[]> = {
+	'harry-potter': ['Wizarding World'],
+	'lord-of-the-rings': ['Middle-earth', 'LOTR'],
+	'dc-films': ['DC movies', 'DC films']
+};
+
+/** A name for one group of a franchise: the assistant answers with that group only. */
+export const PARTS = [
+	{ name: 'Fantastic Beasts', slug: 'harry-potter', group: 'fantastic-beasts-films' }
+];

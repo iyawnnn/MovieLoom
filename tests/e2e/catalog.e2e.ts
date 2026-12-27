@@ -12,10 +12,13 @@ test('home degrades to an error state with a heading, noindex and no stack trace
 	expect(await page.content()).not.toMatch(/ECONNREFUSED|at async|node_modules/);
 });
 
-test('search without a query invites a search and does not need the database', async ({ page }) => {
+test('search without a query works without the database, with no empty trending row', async ({
+	page
+}) => {
 	await page.goto('/search');
-	await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
-	await expect(page.getByText('Search by title, director or cast')).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Find your next movie' })).toBeVisible();
+	await expect(page.getByRole('searchbox')).toBeVisible();
+	await expect(page.getByText('Trending Now')).toHaveCount(0);
 });
 
 test('a film id with the database down gives a plain error page, not a stack', async ({ page }) => {

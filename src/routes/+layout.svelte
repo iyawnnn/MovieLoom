@@ -8,6 +8,7 @@
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import { loginHref } from '#lib/library-client.ts';
 	import { syncChatSession } from '#lib/chat-session.ts';
+	import { loadRecent } from '#lib/recent-searches.ts';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
@@ -16,7 +17,10 @@
 	const bare = $derived(page.route.id?.startsWith('/(auth)') ?? false);
 
 	// A chat kept for one account (or for nobody) is dropped as soon as the tab belongs to another.
-	$effect(() => syncChatSession(data.chatOwner));
+	$effect(() => {
+		syncChatSession(data.chatOwner);
+		loadRecent(data.chatOwner); // drops a list that is not theirs
+	});
 </script>
 
 {#snippet account()}

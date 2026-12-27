@@ -43,7 +43,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 <SeoHead
 	title="Franchises and collections"
-	description="Cinematic universes and film collections, in viewing order, with what you have watched."
+	description="Featured franchises and movie collections, in viewing order, with what you have watched."
 	url={page.url.origin + '/franchises'}
 />
 
@@ -130,7 +130,7 @@
 
 		{#if others.length}
 			<section aria-labelledby="universes-h">
-				<h2 id="universes-h" class="mb-4 text-xl">Cinematic universes</h2>
+				<h2 id="universes-h" class="mb-4 text-xl">Featured Franchises</h2>
 				<ul class="universes grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
 					{#each others as f (f.slug)}
 						<li class="grid">

@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 beforeEach(() => configureProviders({ tmdb: true }));
 
-const UNIVERSE = FEATURED_FRANCHISES[0];
+const UNIVERSE = FEATURED_FRANCHISES[1]; // one shown under its stored name
 const film = async (n: number, votes: number, over = {}) => {
 	await addFilm(db, `F${n}`, { titleOriginal: `Film ${n}`, tmdbId: n, year: 2000 + n, ...over });
 	await db.insert(s.filmTmdb).values({ filmId: `F${n}`, tmdbId: n, voteCount: votes });

@@ -75,10 +75,11 @@ a porn-industry setting no longer count, which had wrongly hidden mainstream R-r
 
 ## Franchises
 
-`src/lib/server/franchise/featured.ts` lists featured identifiers only: 13 franchise-file slugs (MCU, Star Wars, Harry Potter, Middle-earth,
+`src/lib/server/franchise/featured.ts` lists featured identifiers only: 13 franchise-file slugs (MCU, Star Wars, Harry Potter, The Lord of the Rings,
 Spider-Man, X-Men, Fantastic Four, Avengers, Bond, DC, Guardians, Deadpool, Fast & Furious) and 13 Wikidata series ids (Jurassic Park,
 Mission: Impossible, Pirates, Matrix, Indiana Jones, Back to the Future, Terminator, Hunger Games, Planet of the Apes, Alien, John Wick,
-Star Trek, Transformers); members and order come from the data files or Wikidata. Filipino franchise groups stay in the database,
+Star Trek, Transformers); members and order come from the data files or Wikidata. The same file holds the display names, aliases (Wizarding World, Middle-earth, LOTR) and two
+descriptions; the stored names, slugs and records are not changed. Filipino franchise groups stay in the database,
 their pages and the assistant, and are not promoted. Verified release, story and timeline orders and watched progress are untouched.
 
 ## Answer language

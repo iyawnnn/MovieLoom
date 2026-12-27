@@ -1,5 +1,15 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { arrange, nextUnwatched, progress, type TimelineEntry } from '../../src/lib/franchise';
+import {
+	arrange,
+	nextUnwatched,
+	plainNote,
+	progress,
+	sectionsOf,
+	sourceLabel,
+	storyContinuities,
+	type TimelineEntry
+} from '../../src/lib/franchise';
 import {
 	resetFranchiseCache,
 	franchisePicks,
@@ -149,6 +159,72 @@ describe('arrange', () => {
 		expect(nextUnwatched(items)?.position).toBe(1);
 		expect(progress(items)).toEqual({ watched: 1, total: 3 });
 		expect(progress([e(0, {})])).toBeNull();
+	});
+	it('never counts or suggests a film that is not out, though it is a movie', () => {
+		const film = { id: 'x' } as TimelineEntry['film'];
+		const items = [
+			e(0, { film, watched: false, releaseDate: '2999-01-01' }),
+			e(1, { film, watched: false, type: 'upcoming' }),
+			e(2, { film, watched: false, year: 2999 }),
+			e(3, { film, watched: false })
+		];
+		expect(nextUnwatched(items)?.position).toBe(3);
+		expect(progress(items)).toEqual({ watched: 0, total: 1 });
+		expect(arrange(items, { order: 'release', moviesOnly: true }).items).toHaveLength(4);
+	});
+	it('offers story order only where it differs from release order', () => {
+		expect(storyContinuities(entries)).toEqual([]);
+		expect(
+			storyContinuities([...entries, e(4, { releaseDate: '2009-01-01', storyOrder: 0 })])
+		).toEqual(['main']);
+	});
+});
+
+describe('what the sources panel says', () => {
+	it('turns every stored source title and note into plain words', () => {
+		const dir = 'data/franchise';
+		for (const name of readdirSync(dir).filter((n) => n.endsWith('.json'))) {
+			const d = JSON.parse(readFileSync(`${dir}/${name}`, 'utf8')) as {
+				orderNote?: string;
+				sources?: { id: string; title: string }[];
+				entries?: { note?: string | null }[];
+			};
+			const text = [
+				...(d.sources ?? []).map((s) => sourceLabel(s.title)),
+				...(d.entries ?? []).flatMap((x) => (x.note ? [plainNote(x.note)] : [])),
+				...(d.orderNote ? [plainNote(d.orderNote, d.sources)] : [])
+			];
+			for (const s of text) {
+				expect(s.trim()).not.toBe('');
+				expect(s).not.toMatch(/QID|\bQ\d+|wbgetentities|\.json|[a-z]Order\b|\bs\d\b/);
+			}
+		}
+	});
+});
+
+describe('sectionsOf', () => {
+	const named = (...keys: string[]) => keys.map((key) => ({ key, name: key.toUpperCase() }));
+	const run = (groups: (string | null)[]) => groups.map((group, i) => e(i, { group }));
+	it('lists each part once, and knows phases in a row from parts that overlap', () => {
+		const f = { groups: named('b', 'a', 'unused'), continuities: named('main') };
+		const row = sectionsOf(f, run(['a', 'a', 'a', 'b', 'b', 'b', 'b']))!;
+		expect(row).toMatchObject({ by: 'group', inSequence: true });
+		expect(row.list.map((s) => [s.key, s.items.length])).toEqual([
+			['a', 3],
+			['b', 4]
+		]);
+		const mixed = sectionsOf(f, run(['a', 'b', 'a', 'b', null, 'b', 'b']))!;
+		expect(mixed.inSequence).toBe(false);
+		expect(mixed.list.map((s) => s.key)).toEqual(['a', 'b', 'other']);
+		expect(sectionsOf(f, run(['a', 'b']))).toBeNull(); // too short to divide
+	});
+	it('keeps three or more continuities apart rather than using the groups', () => {
+		const items = ['x', 'y', 'z', 'x', 'y', 'z', 'x'].map((continuity, i) =>
+			e(i, { continuity, group: 'a' })
+		);
+		const s = sectionsOf({ groups: named('a'), continuities: named('x', 'y', 'z') }, items)!;
+		expect(s.by).toBe('continuity');
+		expect(s.list.map((p) => p.items.length)).toEqual([3, 2, 2]);
 	});
 });
 

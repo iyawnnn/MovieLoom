@@ -12,6 +12,7 @@
 		priority = false,
 		defer = false,
 		caption = true,
+		wrap = false,
 		reason,
 		sizes
 	}: {
@@ -23,6 +24,8 @@
 		defer?: boolean;
 		/** Off in ranked rows, where the poster and the number are the card (the name stays for assistive tech). */
 		caption?: boolean;
+		/** Two lines for the title, where films share a long beginning (a franchise). */
+		wrap?: boolean;
 		/** Shown in the quick view as "why this is here". */
 		reason?: string;
 		sizes?: string;
@@ -54,7 +57,9 @@
 		></span>
 	</span>
 	<span class={caption ? 'mt-2.5 grid gap-0.5 px-0.5' : 'sr-only'}>
-		<span class="truncate text-sm leading-snug font-semibold text-ink">{film.title}</span>
+		<span class="{wrap ? 'line-clamp-2' : 'truncate'} text-sm leading-snug font-semibold text-ink">
+			{film.title}
+		</span>
 		<span class="flex min-w-0 items-center gap-x-2.5 text-sm text-ink-muted">
 			{#if film.rating}
 				<span class="inline-flex shrink-0 items-center gap-1 font-semibold text-ink-soft">

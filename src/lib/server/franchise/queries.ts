@@ -26,7 +26,7 @@ import {
 } from '../catalog/common';
 import { imageUrl } from '../catalog/images';
 import { ratingVotesCol } from '../catalog/quality';
-import { FEATURED_SERIES, franchiseTitle } from './featured';
+import { ALIASES, FEATURED_SERIES, franchiseTitle, LEAD_FILM } from './featured';
 
 export interface FranchiseCard {
 	slug: string;
@@ -77,7 +77,9 @@ async function franchiseArt(db: Db) {
 	for (const r of rows) {
 		const a = art.get(r.slug) ?? { backdropUrl: null, posters: [] };
 		art.set(r.slug, a);
-		a.backdropUrl ??= imageUrl(r.id, 'backdrop', r.backdrop);
+		const backdropUrl = imageUrl(r.id, 'backdrop', r.backdrop);
+		if (r.id === LEAD_FILM[r.slug]) a.backdropUrl = backdropUrl ?? a.backdropUrl;
+		else a.backdropUrl ??= backdropUrl;
 		const posterUrl = imageUrl(r.id, 'poster', r.poster);
 		if (posterUrl && a.posters.length < POSTERS_SHOWN)
 			a.posters.push({ title: r.title, year: r.year, posterUrl });
@@ -180,7 +182,7 @@ export interface FranchiseHit {
 	wikidata: string | null;
 }
 
-/** Collections whose name contains the typed text (every word of it, any order). Names only: no artwork, cheap enough for suggestions. */
+/** Collections whose stored name, heading or aliases contain the typed text (every word of it, any order). Names only: no artwork, cheap enough for suggestions. */
 export async function findFranchises(db: Db, query: string, limit = 3): Promise<FranchiseHit[]> {
 	const words = query
 		.toLowerCase()
@@ -188,8 +190,14 @@ export async function findFranchises(db: Db, query: string, limit = 3): Promise<
 		.filter((w) => w.length >= 2)
 		.slice(0, 4);
 	if (!words.length) return [];
-	const like = (w: string) =>
-		sql`lower(${franchises.name}) like ${'%' + w.replace(/[\\%_]/g, '\\$&') + '%'}`;
+	const known = await db.select({ slug: franchises.slug, name: franchises.name }).from(franchises);
+	const hits = known
+		.filter((f) => {
+			const text = [f.name, franchiseTitle(f), ...(ALIASES[f.slug] ?? [])].join(' ').toLowerCase();
+			return words.every((w) => text.includes(w));
+		})
+		.map((f) => f.slug);
+	if (!hits.length) return [];
 	return db
 		.select({
 			slug: franchises.slug,
@@ -199,7 +207,7 @@ export async function findFranchises(db: Db, query: string, limit = 3): Promise<
 			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`
 		})
 		.from(franchises)
-		.where(and(...words.map(like)))
+		.where(inArray(franchises.slug, hits))
 		.orderBy(asc(franchises.name))
 		.limit(limit);
 }

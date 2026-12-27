@@ -49,6 +49,10 @@
 				the free daily allowance is shared fairly. These counters do not hold the IP address itself.
 			</li>
 		</ul>
+		<p>
+			Your recent searches are kept in your own browser, not on our server. You can remove them on
+			the search page, and signing out clears them.
+		</p>
 		<p>We do not store your chat messages. There is no analytics or advertising tracking.</p>
 	</section>
 

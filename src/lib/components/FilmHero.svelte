@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { afterNavigate } from '$app/navigation';
 	import { artSrcset } from '../art.ts';
 	import type { FilmSummary } from '../types';
 	import { onImageError } from '../ui/attach.ts';
+	import Icon from '../ui/Icon.svelte';
 	import Ambient from './Ambient.svelte';
 	import Poster from './Poster.svelte';
 	import TitleArt from './TitleArt.svelte';
@@ -23,13 +25,26 @@
 
 	let failed = $state(false);
 	const still = $derived(failed ? null : film.backdropUrl);
+
+	// Back returns to where the visitor was, with its scroll and filters. Someone who landed here from outside has nowhere on
+	// this site to go back to: for them it is a plain link to the catalog.
+	let inApp = $state(false);
+	afterNavigate(({ from }) => (inApp = from !== null));
+	function back(e: MouseEvent) {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		// The browser knows whether the entry before this one is ours; older ones do not say.
+		const nav = (window as { navigation?: { canGoBack: boolean } }).navigation;
+		if (!(nav ? nav.canGoBack : inApp)) return;
+		e.preventDefault();
+		history.back();
+	}
 </script>
 
 <Ambient src={still ?? film.posterUrl} />
 
 <section aria-label="Film" class="relative">
 	{#if still}
-		<div class="still absolute inset-x-0 top-[calc(var(--header-h)*-1)] -z-10" aria-hidden="true">
+		<div class="hero-still" aria-hidden="true">
 			<img
 				src={still}
 				srcset={artSrcset(still, 'backdrop')}
@@ -43,13 +58,23 @@
 				{@attach onImageError(() => (failed = true))}
 				class="size-full object-cover object-[50%_20%]"
 			/>
-			<div class="shade absolute inset-0"></div>
 		</div>
 	{/if}
+	<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
+	<div class="page-x absolute inset-x-0 top-2 z-10">
+		<a
+			href="/browse"
+			onclick={back}
+			class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-canvas/50 pr-4 pl-2.5 text-sm font-semibold no-underline ring-1 ring-ink/12 backdrop-blur-md transition-colors duration-(--duration-fast) ring-inset hover:bg-ink/18"
+		>
+			<Icon name="chevron-left" size={18} />
+			Back
+		</a>
+	</div>
 	<div
 		class="page-x grid gap-x-12 gap-y-8 pb-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end {still
 			? 'pt-[clamp(11rem,22vw,24rem)]'
-			: 'pt-8'}"
+			: 'pt-20'}"
 	>
 		<div class="flex items-end gap-8">
 			{#if !still}
@@ -65,17 +90,3 @@
 		{@render aside?.()}
 	</div>
 </section>
-
-<style>
-	.still {
-		height: clamp(30rem, 58vw, 58rem);
-		mask-image: linear-gradient(to bottom, #000 45%, transparent);
-	}
-	/* Dark at the header, on the left where the text is, and towards the bottom; clear in the middle of the picture. */
-	.shade {
-		background:
-			linear-gradient(to bottom, rgb(9 9 11 / 0.6), transparent 9rem),
-			linear-gradient(to right, rgb(9 9 11 / 0.82), rgb(9 9 11 / 0.35) 45%, transparent 75%),
-			linear-gradient(to top, rgb(9 9 11 / 0.85) 25%, transparent 75%);
-	}
-</style>

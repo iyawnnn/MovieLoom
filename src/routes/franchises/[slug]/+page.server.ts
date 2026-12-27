@@ -4,7 +4,7 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { applyCache } from '#lib/seo.ts';
 import { getCollection, partsOf } from '#lib/server/franchise/collections.ts';
-import { franchiseTitle } from '#lib/server/franchise/featured.ts';
+import { franchiseAbout, franchiseTitle, LEAD_FILM } from '#lib/server/franchise/featured.ts';
 import { getFranchise, type FranchiseCard } from '#lib/server/franchise/queries.ts';
 
 export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
@@ -28,6 +28,12 @@ export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
 		franchise: {
 			...franchise,
 			name: franchiseTitle(franchise),
+			description: franchiseAbout(franchise),
+			backdropUrl:
+				franchise.backdropUrl ??
+				franchise.entries.find((e) => e.film && e.film.id === LEAD_FILM[franchise.slug])?.film
+					?.backdropUrl ??
+				null,
 			related: franchise.related.map((r) => ({ ...r, name: franchiseTitle(r) }))
 		},
 		parts

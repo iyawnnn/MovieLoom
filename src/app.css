@@ -190,6 +190,25 @@
 			linear-gradient(to top, rgb(9 9 11 / 0.92), rgb(9 9 11 / 0.35) 45%, transparent 75%),
 			linear-gradient(to right, rgb(9 9 11 / 0.8), rgb(9 9 11 / 0.3) 45%, transparent 70%);
 	}
+	/* The still behind a film's or a collection's opening: edge to edge, up under the header, dissolving into the page. */
+	.hero-still {
+		position: absolute;
+		inset-inline: 0;
+		top: calc(var(--header-h) * -1);
+		z-index: -10;
+		height: clamp(30rem, 58vw, 58rem);
+		mask-image: linear-gradient(to bottom, #000 45%, transparent);
+	}
+	/* Dark at the header, on the left where the text is, and towards the bottom; clear in the middle of the picture. */
+	.hero-still::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background:
+			linear-gradient(to bottom, rgb(9 9 11 / 0.6), transparent 9rem),
+			linear-gradient(to right, rgb(9 9 11 / 0.82), rgb(9 9 11 / 0.35) 45%, transparent 75%),
+			linear-gradient(to top, rgb(9 9 11 / 0.85) 25%, transparent 75%);
+	}
 	/* Landscape cards on search, browse and related grids. */
 	.card-grid {
 		display: grid;

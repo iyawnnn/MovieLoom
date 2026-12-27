@@ -17,7 +17,7 @@ import {
 import type { Db } from '../db/types';
 import { norm } from '../ingest/match';
 import { tmdbEnabled } from '../providers';
-import { FEATURED_FRANCHISES, franchiseTitle } from './featured';
+import { ALIASES, FEATURED_FRANCHISES, franchiseAbout, franchiseTitle } from './featured';
 import {
 	featuredSeries,
 	listFranchises,
@@ -54,7 +54,7 @@ interface HubEntry {
 	card: FranchiseCard;
 	score: number;
 	inside: ReturnType<typeof coveredBy>;
-	/** What a search matches: the full name and the slug. */
+	/** What a search matches: the heading, the full name, the slug and any aliases. */
 	text: string;
 }
 export interface Hub {
@@ -116,10 +116,15 @@ export async function loadHub(db: Db, userId?: string): Promise<Hub> {
 	for (const f of files) {
 		const r = byKey.get(`file:${f.slug}`);
 		all.set(f.slug, {
-			card: { ...f, name: franchiseTitle(f), progress: progress(r) },
+			card: {
+				...f,
+				name: franchiseTitle(f),
+				description: franchiseAbout(f),
+				progress: progress(r)
+			},
 			score: score(r),
 			inside: null,
-			text: ` ${norm(`${franchiseTitle(f)} ${f.name} ${f.slug.replace(/-/g, ' ')}`)}`
+			text: ` ${norm([franchiseTitle(f), f.name, f.slug.replace(/-/g, ' '), ...(ALIASES[f.slug] ?? [])].join(' '))}`
 		});
 	}
 	for (const c of held) {

@@ -28,6 +28,9 @@ test('results follow the typing, a late answer never replaces a newer one, and t
 	page
 }) => {
 	const asked: string[] = [];
+	await page.route('**/api/shelves?*', (route) =>
+		route.fulfill({ json: { shelves: [{ films: [film('A trending film')] }], next: null } })
+	);
 	await page.route('**/api/search?*', async (route) => {
 		const q = new URL(route.request().url()).searchParams.get('q') ?? '';
 		asked.push(q);
@@ -57,5 +60,51 @@ test('results follow the typing, a late answer never replaces a newer one, and t
 
 	await page.getByRole('button', { name: 'Clear search' }).click();
 	await expect(box).toHaveValue('');
-	await expect(page.getByText('Search by title, director or cast')).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Trending Now' })).toBeVisible();
+	await expect(page.getByText('Result for dune')).toHaveCount(0);
+});
+
+test('only used searches are remembered; each can be run again or removed', async ({ page }) => {
+	await page.route('**/api/search?*', (route) =>
+		route.fulfill({ json: answer(new URL(route.request().url()).searchParams.get('q') ?? '') })
+	);
+	await page.goto('/search');
+	const box = page.getByRole('searchbox');
+	const recent = page.getByRole('region', { name: 'Recent searches' });
+	for (const q of ['heat', 'alien', 'dune']) {
+		await box.fill(q);
+		await expect(page.getByText(`Result for ${q}`).first()).toBeVisible();
+		if (q !== 'alien') await box.press('Enter'); // alien was typed, never used
+		await box.fill('');
+	}
+	await expect(recent.getByRole('link')).toHaveText(['dune', 'heat']);
+
+	await recent.getByRole('link', { name: 'heat' }).click();
+	await expect(box).toHaveValue('heat');
+	await expect(page.getByText('Result for heat').first()).toBeVisible();
+	await page.reload();
+	await page.getByRole('button', { name: 'Clear search' }).click();
+	await expect(recent.getByRole('link')).toHaveText(['heat', 'dune']);
+
+	await page.getByRole('button', { name: 'Remove heat from recent searches' }).click();
+	await expect(
+		page.getByRole('button', { name: 'Remove dune from recent searches' })
+	).toBeFocused();
+	await page.getByRole('button', { name: 'Remove dune from recent searches' }).click();
+	await expect(recent).toHaveCount(0);
+	await expect(box).toBeFocused();
+});
+
+test('a failed search says so and Retry runs it again', async ({ page }) => {
+	let up = false;
+	await page.route('**/api/search?*', (route) =>
+		up ? route.fulfill({ json: answer('dune') }) : route.fulfill({ status: 503, body: '' })
+	);
+	await page.goto('/search');
+	await page.getByRole('searchbox').fill('dune');
+	await expect(page.getByRole('alert')).toContainText('Search is not answering');
+	up = true;
+	await page.getByRole('link', { name: 'Retry' }).click();
+	await expect(page.getByText('Result for dune').first()).toBeVisible();
+	await expect(page.getByRole('searchbox')).toHaveValue('dune');
 });

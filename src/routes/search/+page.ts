@@ -8,6 +8,7 @@ import type {
 	SeriesHit
 } from '#lib/server/catalog/index.ts';
 import type { FranchiseHit } from '#lib/server/franchise/queries.ts';
+import type { FilmSummary, Shelf } from '#lib/types.ts';
 import type { PageLoad } from './$types';
 import { parseSearch } from './params.ts';
 
@@ -37,8 +38,23 @@ const NONE: Results = {
 const seen = new Map<string, Results>();
 const KEEP = 60;
 let inflight: AbortController | undefined;
+let trending: FilmSummary[] | undefined;
 
-export const load: PageLoad = async ({ url, fetch, parent, setHeaders }) => {
+/** The home page's Trending Now row. A bonus here: without it the page is just the search field. */
+async function loadTrending(fetch: typeof globalThis.fetch) {
+	if (trending) return trending;
+	try {
+		const r = await fetch('/api/shelves?from=0&order=trending');
+		const films = r.ok ? ((await r.json()) as { shelves: Shelf[] }).shelves[0]?.films : undefined;
+		if (browser && films) trending = films;
+		return films;
+	} catch {
+		return undefined;
+	}
+}
+
+export const load: PageLoad = async ({ url, fetch, parent, setHeaders, depends }) => {
+	depends('app:search'); // Retry
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	const view = { q, ...parseSearch(url.searchParams) };
 	const params = new URLSearchParams({ q: q.toLowerCase() });
@@ -49,8 +65,9 @@ export const load: PageLoad = async ({ url, fetch, parent, setHeaders }) => {
 	const key = params.toString();
 
 	// A newer keystroke makes the previous request pointless: drop it. SvelteKit also ignores the older navigation's data.
-	if (browser) inflight?.abort();
-	let found: Results | undefined = q.length < 2 ? NONE : seen.get(key);
+	const idle = q.length < 2;
+	if (browser && !idle) inflight?.abort();
+	let found: Results | undefined = idle ? NONE : seen.get(key);
 	if (!found) {
 		const ctl = new AbortController();
 		if (browser) inflight = ctl;
@@ -65,7 +82,10 @@ export const load: PageLoad = async ({ url, fetch, parent, setHeaders }) => {
 			if (seen.size > KEEP) seen.delete(seen.keys().next().value!);
 		}
 	}
+	const popular = idle ? await loadTrending(fetch) : trending;
 	const { user } = await parent();
-	setHeaders({ 'cache-control': cacheControl({ private: !found || !!user }) });
-	return { ...view, ...(found ?? NONE), failed: !found };
+	setHeaders({
+		'cache-control': cacheControl({ private: !found || (idle && !popular) || !!user })
+	});
+	return { ...view, ...(found ?? NONE), trending: popular ?? [], failed: !found };
 };

@@ -82,7 +82,9 @@ const TEMPLATE: {
 } = {
 	anchor: (t) => `Here are films from the MovieLoom catalog related to ${t}:`,
 	filter: (t) => `Here are films from the MovieLoom catalog that match ${t}:`,
-	franchise: (t) => `Here are films from the ${t} franchise in the MovieLoom catalog:`,
+	// "the The Lord of the Rings franchise", "the Fantastic Beasts films franchise": the sentence already says both words.
+	franchise: (t) =>
+		`Here are films from the ${t.replace(/^the | films$/gi, '')} franchise in the MovieLoom catalog:`,
 	title: 'Here is what the MovieLoom catalog has for that:',
 	described: 'These MovieLoom films come closest to what you described:',
 	personal: 'Based on what you have watched, rated and saved, these look like a good fit:',

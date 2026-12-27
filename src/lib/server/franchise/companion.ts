@@ -8,6 +8,7 @@ import type { CatalogOptions } from '../catalog/common';
 import { franchiseContinuities, franchises } from '../db/schema';
 import type { Db } from '../db/types';
 import { parseQuery } from '../reco/parse';
+import { ALIASES, franchiseTitle, PARTS } from './featured';
 import { getFranchise } from './queries';
 
 const norm = (s: string) =>
@@ -79,7 +80,7 @@ export const resetFranchiseCache = () => (cache = null);
 /**
  * The stored franchise a request names: its words appear in the text, or it is the name's initials. A file that holds
  * several separate franchises ("A Very Special Love" inside the Filipino franchises) is found by a continuity's name,
- * and `continuity` then limits the answer to it. Longest match wins.
+ * and `continuity` then limits the answer to it (or to a group, for a name in PARTS). Longest match wins.
  */
 export async function namedFranchise(db: Db, text: string, query = '') {
 	const t = ` ${core(text).join(' ')} `;
@@ -125,6 +126,21 @@ export async function namedFranchise(db: Db, text: string, query = '') {
 						: 0
 		);
 	}
+	for (const f of rows)
+		for (const alias of ALIASES[f.slug] ?? []) {
+			const phrase = core(alias).join(' ');
+			// A short one counts only as written ("DC movies"): "set in Washington DC" is a place.
+			const said =
+				phrase.length >= 4
+					? t.includes(` ${phrase} `)
+					: ` ${norm(text)} `.includes(` ${norm(alias)} `);
+			if (said) take(f.slug, f.name, null, phrase.length);
+		}
+	for (const p of PARTS) {
+		const f = rows.find((r) => r.slug === p.slug);
+		const phrase = core(p.name).join(' ');
+		if (f && t.includes(` ${phrase} `)) take(p.slug, f.name, p.group, phrase.length);
+	}
 	for (const c of conts) {
 		const phrase = core(c.name).join(' ');
 		const f = rows.find((r) => r.slug === c.slug);
@@ -165,8 +181,9 @@ export async function franchisePicks(
 ): Promise<FranchisePicks | null> {
 	const f = await getFranchise(db, slug, o, who.userId);
 	if (!f) return null;
-	if (only) f.entries = f.entries.filter((e) => e.continuity === only);
-	const name = only ? (f.continuities.find((c) => c.key === only)?.name ?? f.name) : f.name;
+	if (only) f.entries = f.entries.filter((e) => e.continuity === only || e.group === only);
+	const name =
+		[...f.continuities, ...f.groups].find((c) => c.key === only)?.name ?? franchiseTitle(f);
 	const notes: FranchiseNote[] = [];
 	const hasStory = f.entries.some((e) => e.storyOrder !== null);
 	let order: ViewOrder = 'release';

@@ -40,6 +40,15 @@ export interface Arranged {
 	unplaced: TimelineEntry[];
 }
 
+/** An announced film is a movie too; series, specials and shorts are not. */
+export const isMovie = (e: TimelineEntry) => e.type === 'film' || e.type === 'upcoming';
+
+/** Released by `today` (YYYY-MM-DD), so it can be watched. Nothing unreleased is counted or suggested. */
+export const isOut = (e: TimelineEntry, today = new Date().toISOString().slice(0, 10)) =>
+	e.releaseDate
+		? e.releaseDate <= today
+		: e.type !== 'upcoming' && (e.year === null || e.year <= Number(today.slice(0, 4)));
+
 const byDate = (a: TimelineEntry, b: TimelineEntry) =>
 	(a.releaseDate ?? (a.year !== null ? `${a.year}-12-31` : '9999')).localeCompare(
 		b.releaseDate ?? (b.year !== null ? `${b.year}-12-31` : '9999')
@@ -48,7 +57,7 @@ const byDate = (a: TimelineEntry, b: TimelineEntry) =>
 	a.position - b.position;
 
 export function arrange(entries: TimelineEntry[], o: ArrangeOptions): Arranged {
-	const pool = entries.filter((e) => !o.moviesOnly || e.type === 'film');
+	const pool = entries.filter((e) => !o.moviesOnly || isMovie(e));
 	if (o.order === 'release') return { items: [...pool].sort(byDate), unplaced: [] };
 	const inScope = pool.filter((e) => !o.continuity || e.continuity === o.continuity);
 	const placed = inScope.filter((e) => e.storyOrder !== null);
@@ -58,17 +67,118 @@ export function arrange(entries: TimelineEntry[], o: ArrangeOptions): Arranged {
 	};
 }
 
-/** The first catalog film in the viewing order the viewer has not watched; null when none is left or nothing is known. */
+/** The first released catalog film in the viewing order the viewer has not watched; null when none is left or nothing is known. */
 export function nextUnwatched(items: TimelineEntry[]): TimelineEntry | null {
-	return items.find((e) => e.film !== null && e.watched === false) ?? null;
+	return items.find((e) => e.film !== null && e.watched === false && isOut(e)) ?? null;
 }
 
 export function progress(items: TimelineEntry[]): { watched: number; total: number } | null {
-	const films = items.filter((e) => e.film !== null && e.watched !== null);
+	const films = items.filter((e) => e.film !== null && e.watched !== null && isOut(e));
 	return films.length
 		? { watched: films.filter((e) => e.watched).length, total: films.length }
 		: null;
 }
+
+/** The continuities whose sourced story order differs from their release order: only there is it a choice worth offering. */
+export function storyContinuities(items: TimelineEntry[]): string[] {
+	const keys = new Set(
+		items.flatMap((e) => (e.continuity && e.storyOrder !== null ? [e.continuity] : []))
+	);
+	return [...keys].filter((continuity) => {
+		const story = arrange(items, { order: 'story', moviesOnly: false, continuity }).items;
+		return [...story].sort(byDate).some((e, i) => e !== story[i]);
+	});
+}
+
+export interface Section {
+	key: string;
+	name: string;
+	items: TimelineEntry[];
+}
+export interface Sections {
+	by: 'group' | 'continuity';
+	/** The parts follow one another (phases), so opening one at a time keeps the order. False: they overlap in time. */
+	inSequence: boolean;
+	list: Section[];
+}
+
+/**
+ * The parts a long collection can be browsed by, each listed once, in order of its first title. Three or more continuities
+ * are several separate stories, so they are the parts; otherwise the groups the source gives (phases, eras, trilogies) are.
+ * Null when there is nothing to divide.
+ */
+export function sectionsOf(
+	f: { groups: { key: string; name: string }[]; continuities: { key: string; name: string }[] },
+	items: TimelineEntry[]
+): Sections | null {
+	if (items.length <= 6) return null;
+	const by = f.continuities.length > 2 || !f.groups.length ? 'continuity' : 'group';
+	const names = new Map((by === 'group' ? f.groups : f.continuities).map((x) => [x.key, x.name]));
+	const parts = new Map<string, Section>();
+	const rest: TimelineEntry[] = [];
+	const visits: string[] = [];
+	for (const e of items) {
+		const key = e[by];
+		const name = key === null ? undefined : names.get(key);
+		if (key === null || !name) {
+			rest.push(e);
+			continue;
+		}
+		if (isMovie(e) && visits.at(-1) !== key) visits.push(key);
+		const part = parts.get(key) ?? { key, name, items: [] };
+		parts.set(key, part);
+		part.items.push(e);
+	}
+	if (parts.size < 2) return null;
+	return {
+		by,
+		inSequence: new Set(visits).size === visits.length,
+		list: [
+			...parts.values(),
+			...(rest.length ? [{ key: 'other', name: 'Other titles', items: rest }] : [])
+		]
+	};
+}
+
+/** "1978–1987", for a list of entries; empty when no year is known. */
+export function yearSpan(items: TimelineEntry[]): string {
+	const years = items.flatMap((e) => (e.year === null ? [] : [e.year]));
+	if (!years.length) return '';
+	const [a, b] = [Math.min(...years), Math.max(...years)];
+	return a === b ? String(a) : `${a}–${b}`;
+}
+
+/** A source's title as a link label: without the lookup details the research files keep in it. */
+export const sourceLabel = (title: string) =>
+	title
+		.replace(/\s*\([^)]*(?:wbgetentities|QID)[^)]*\)/g, '')
+		.replace(/\s*\(Q\d+\)/g, '')
+		.replace(/Q\d+ \(([^)]+)\)/g, '$1')
+		.replace(/\s*(?:listed )?by QIDs?/g, '');
+
+/** A research note in a reader's words: the files write field names, file names and source ids. Nothing is added or left out. */
+export const plainNote = (note: string, sources: { id: string; title: string }[] = []) =>
+	note
+		.replace(/\breleaseOrder\b/g, 'release order')
+		.replace(/\bstoryOrder\b/g, 'story order')
+		.replace(/\breleaseDate\b/g, 'release date')
+		.replace(/\breleaseSource\b/g, 'the release source')
+		.replace(/\b([a-z-]+)\.json\b/g, 'the “$1” collection')
+		.replace(/\b(this|whole) file\b/g, '$1 collection')
+		.replace(
+			/\b(this|the) Wikidata item with this title \(Q\d+\)/g,
+			'$1 Wikidata item with this title'
+		)
+		.replace(/\s*\(Q\d+\)/g, '')
+		.replace(/\bQID(s?)\b/g, 'Wikidata id$1')
+		.replace(/\bnull\b/g, 'empty')
+		.replace(/\bs\d+\b/g, (id) => {
+			const s = sources.find((x) => x.id === id);
+			return s ? `“${sourceLabel(s.title)}”` : id;
+		})
+		.replace(/(?:^|[.:] )(?:release|story) (?:order|date)/g, (s) =>
+			s.replace(/[rs]/, (c) => c.toUpperCase())
+		);
 
 /** Entry types in the order a viewer expects them, for labels. */
 export const TYPE_LABEL: Record<EntryType, string> = {
