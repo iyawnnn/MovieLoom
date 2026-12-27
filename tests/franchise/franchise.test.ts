@@ -361,6 +361,29 @@ describe('loaded franchise data', () => {
 		expect(done!.films).toHaveLength(2);
 	});
 
+	it('"more" reads a franchise longer than one list to its end, then stops', async () => {
+		const ids = Array.from({ length: 15 }, (_, i) => `Q9${String(i).padStart(2, '0')}`);
+		for (const [i, id] of ids.entries())
+			await addFilm(db, id, { titleOriginal: `Gamma Ray ${i}`, year: 1990 + i });
+		const { file: g } = validateFranchise(
+			file(
+				'gamma',
+				'Gamma Ray',
+				ids.map((qid, i) => entry({ title: `Gamma Ray ${i}`, year: 1990 + i, qid }))
+			)
+		);
+		await loadFranchise(db, g!);
+		resetFranchiseCache();
+		const next = async (shown: string[]) =>
+			(await retrieveCandidates(db, 'Gamma Ray movies, more', { shown })).candidates.map(
+				(c) => c.id
+			);
+		expect(await next(ids.slice(0, 6))).toEqual(ids.slice(6));
+		expect(await next(ids.slice(0, 12))).toEqual(ids.slice(12));
+		// Never films from outside it.
+		expect(await next(ids)).toEqual([]);
+	});
+
 	it('feeds the companion: franchise answer first, with the viewer id only used to read their own log', async () => {
 		const r = await retrieveCandidates(db, 'Alpha Saga movies in order', {});
 		expect(r.match).toEqual({ kind: 'franchise', name: 'Alpha Saga' });

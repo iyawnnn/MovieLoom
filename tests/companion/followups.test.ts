@@ -4,6 +4,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import { DEFAULT_LIMITS } from '../../src/lib/server/ai/budget';
 import { handleCompanion, type CompanionEnv } from '../../src/routes/api/companion/handle';
+import { usage } from '../../src/lib/server/db/schema';
 import { testDb } from '../helpers/db';
 import { addFilm } from '../catalog/seed';
 
@@ -67,6 +68,52 @@ describe('"more" and "show more"', () => {
 		}
 		expect(seen.size).toBeGreaterThan(6);
 		expect([...seen].every((id) => id.startsWith('H'))).toBe(true);
+	});
+	it('reads the same request to its end, never loosens it, says when it is done and spends no AI turn', async () => {
+		for (let i = 1; i <= 7; i++)
+			await addFilm(db, `W${i}`, {
+				titleOriginal: `Dusty Trail ${i}`,
+				genres: ['western film', 'war film'],
+				year: 1950 + i
+			});
+		for (let i = 1; i <= 5; i++)
+			await addFilm(db, `V${i}`, {
+				titleOriginal: `Lone Rider ${i}`,
+				genres: ['western film'],
+				year: 1960 + i
+			});
+		const e = env();
+		const go = (message: string, shown: string[], intent?: unknown) =>
+			handleCompanion(e, { body: { message, shown, intent }, ip: '203.0.113.77' });
+		const first = await go('western war movies', []);
+		const turns = async () =>
+			(await db.select().from(usage)).filter((u) => !u.scope.startsWith('embed'));
+		const before = await turns();
+		aiCalls.mockClear();
+		const seen = first.picks.map((p) => p.film.id);
+		let r = first;
+		for (let i = 0; i < 5 && r.hasMore; i++) {
+			r = await go('western war movies, more', seen, r.intent);
+			for (const p of r.picks) expect(seen).not.toContain(p.film.id);
+			seen.push(...r.picks.map((p) => p.film.id));
+		}
+		// All seven that are both; none of the five that are only westerns.
+		expect([...seen].sort()).toEqual(['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7']);
+		const done = await go('western war movies, more', seen, r.intent);
+		expect(done).toMatchObject({
+			picks: [],
+			mode: 'catalog',
+			reply: 'That is every match in the MovieLoom catalog.'
+		});
+		expect(done.hasMore).toBeUndefined();
+		expect(aiCalls).not.toHaveBeenCalled();
+		expect(await turns()).toEqual(before);
+	});
+	it('a request that matched nothing in particular has no "more", and still costs no AI turn', async () => {
+		aiCalls.mockClear();
+		const r = await ask({ message: 'Night Shft zzqx, more', shown: ['H1'] });
+		expect(r.mode).toBe('catalog');
+		expect(aiCalls).not.toHaveBeenCalled();
 	});
 	it('returns a bounded intent only: whitelisted keys, nothing transient', async () => {
 		const r = await ask({ message: 'give me five more horror movies' });

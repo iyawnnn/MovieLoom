@@ -90,6 +90,8 @@ export type Note =
 
 export interface Retrieved {
 	candidates: Candidate[];
+	/** How many films the search found, those already shown included. */
+	matched: number;
 	/** Display summaries of the same films, for the response. */
 	films: Map<string, FilmSummary>;
 	/** True when the candidates were chosen by genre, origin, era, franchise or a "similar to" anchor, so each already fits. */
@@ -621,7 +623,8 @@ const PRONOUN = /^(that|this|it|them|those|these|the same|same)\b/i;
 
 /**
  * Candidates for one message. A refinement ("only Filipino movies") may leave too few once what was shown is removed;
- * then the earlier films that still fit are allowed back. "More" never repeats.
+ * then the earlier films that still fit are allowed back. "More" never repeats, and is loosened only if the request itself
+ * was: `matched` counts the films already shown too.
  */
 export async function retrieveCandidates(
 	db: Db,
@@ -635,25 +638,25 @@ export async function retrieveCandidates(
 	if (
 		first.intent.concepts?.includes('non_supernatural_horror') &&
 		!o.looseConcepts &&
-		first.candidates.length < 3
+		first.matched < 3
 	) {
 		const loose = await retrieveOnce(db, text, { ...o, looseConcepts: true });
-		if (loose.candidates.length > first.candidates.length) first = loose;
+		if (loose.matched > first.matched) first = loose;
 	}
-	if (first.intent.milder && !o.looseMilder && first.candidates.length < 3) {
+	if (first.intent.milder && !o.looseMilder && first.matched < 3) {
 		const loose = await retrieveOnce(db, text, { ...o, looseMilder: true });
-		if (loose.candidates.length > first.candidates.length) {
+		if (loose.matched > first.matched) {
 			loose.notes.push({ kind: 'milder_unverified' });
 			first = loose;
 		}
 	}
 	if (
-		first.candidates.length < 3 &&
+		first.matched < 3 &&
 		!o.relaxed &&
 		(first.strict || (o.semantic && topicWords(text).length))
 	) {
 		const loose = await retrieveOnce(db, text, { ...o, relaxed: true });
-		if (loose.candidates.length > first.candidates.length) first = loose;
+		if (loose.matched > first.matched) first = loose;
 	}
 	if (
 		first.candidates.length >= 3 ||
@@ -717,6 +720,9 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// "Horror without the supernatural" is a claim about the film, so it is checked against TMDB keywords and plot text.
 	if (turn.more) f.more = true;
 	if (turn.count) f.count = turn.count;
+	// "More" is the same search read further, so what was shown is taken out at the end, not made a condition: as a condition
+	// it changed the search itself (a list cut off before the removal, a rule dropped because few films were left).
+	const further = f.more ? shown.length : 0;
 	const opts = {};
 	const found = new Map<string, FilmSummary>();
 	const reasons = new Map<string, string>();
@@ -797,7 +803,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id} and left(lead, 400) ~* ${'\\m' + escapeRe(w.slice(0, 7))})`
 				])
 			);
-	if (shown.length && !o.allowShown) where.push(sql`${films.id} not in (${idList(shown)})`);
+	if (shown.length && !o.allowShown && !f.more)
+		where.push(sql`${films.id} not in (${idList(shown)})`);
 	// Recommendations skip what this viewer has watched (their own log only: the subquery is keyed by the session user),
 	// unless they ask to see something again. Title, person and franchise lookups are not recommendations and keep it.
 	const skipWatched = !!o.userId && !REWATCH.test(rawText);
@@ -868,7 +875,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			pool.map((p) => p.t),
 			{
 				// Looking for words in leads needs a wider pool than the answer itself.
-				limit: hints.length ? 400 : NEEDED * 3,
+				limit: hints.length ? 400 : NEEDED * 3 + further,
 				boost
 			}
 		);
@@ -921,7 +928,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		if (conceptOk?.size)
 			for (const list of [ranked, fits])
 				list.sort((x, y) => Number(conceptOk.has(y.id)) - Number(conceptOk.has(x.id)));
-		const shown = fits.length >= 4 ? fits : ranked;
+		const list = fits.length >= 4 ? fits : ranked;
 		// The related films rarely include ones that are about the extra thing asked for ("space exploration"): films of the
 		// same genre whose lead says it are added first.
 		if (hints.length) {
@@ -945,13 +952,13 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					)
 				)
 				.orderBy(desc(hitCount), desc(NOTABLE), asc(films.id))
-				.limit(NEEDED);
+				.limit(NEEDED + further);
 			for (const r of extra) {
 				found.set(r.id, toSummary(r));
 				reasons.set(r.id, `Like ${anchorTitle}, and about ${hints.slice(0, 2).join(' and ')}`);
 			}
 		}
-		for (const r of shown.slice(0, NEEDED)) {
+		for (const r of list.slice(0, NEEDED + further)) {
 			found.set(r.id, byId.get(r.id)!);
 			const why = describeLink(r);
 			reasons.set(r.id, why ? `Like ${anchorTitle}: ${why}` : `Related to ${anchorTitle}`);
@@ -968,7 +975,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			.from(films)
 			.where(and(visible(opts), eq(films.tier, 'A'), ...where))
 			.orderBy(sql`md5(${films.id} || ${o.seed ?? ''})`)
-			.limit(NEEDED * 2);
+			.limit(NEEDED * 2 + further);
 		for (const r of rows) {
 			found.set(r.id, toSummary(r));
 			reasons.set(r.id, 'A wildcard from the catalog');
@@ -983,7 +990,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	if (!match && !req.similar) {
 		const nf = await namedFranchise(db, text, req.query);
 		const fp = nf
-			? await franchisePicks(db, nf.slug, text, opts, { userId: o.userId }, nf.continuity)
+			? await franchisePicks(db, nf.slug, text, opts, { userId: o.userId }, nf.continuity, further)
 			: null;
 		if (fp?.films.length) {
 			for (const x of fp.films) {
@@ -1009,7 +1016,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					)
 				)
 				.orderBy(asc(films.year), asc(films.id))
-				.limit(MAX_CANDIDATES);
+				.limit(MAX_CANDIDATES + further);
 			if (rows.length) {
 				// The base series ("X Universe") is the shortest name; its phases and sub-series extend it.
 				const base = [...named].sort((x, y) => x.name.length - y.name.length)[0];
@@ -1041,7 +1048,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				.from(films)
 				.where(and(visible(opts), credited, ...genreWhere, ...where))
 				.orderBy(desc(qualityScore), desc(NOTABLE), posterFirst, asc(films.id))
-				.limit(MAX_CANDIDATES);
+				.limit(MAX_CANDIDATES + further);
 			if (rows.length) {
 				for (const r of rows) {
 					found.set(r.id, toSummary(r));
@@ -1105,14 +1112,14 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					posterFirst,
 					asc(films.id)
 				)
-				.limit(MAX_CANDIDATES);
+				.limit(MAX_CANDIDATES + further);
 			let rows: FilmSummary[] = base.map(toSummary);
 			// What the viewer described ("cozy small town") ranks the films that already satisfy every constraint, by meaning.
 			// (A relaxed retry means a word of the request matched nothing: the words themselves are then the best signal left.)
 			const meaning = f.query ?? (o.relaxed ? extractExclusions(text).rest : undefined);
 			if (o.semantic && meaning) {
 				const v = await o.semantic(meaning).catch(() => null);
-				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 60 }) : [];
+				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 60 + further }) : [];
 				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
 				// A topic that no lead mentions is only a fair answer when something in the catalog is close to it in meaning.
 				if (top < MIN_SIM - 0.05 && o.relaxed && topicWords(text).length) rows = [];
@@ -1122,7 +1129,10 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 						.sort((a, b) => hybridScore(b) - hybridScore(a))
 						.map((h) => h.film);
 					const seen = new Set(close.map((c) => c.id));
-					rows = [...close, ...rows.filter((r) => !seen.has(r.id))].slice(0, MAX_CANDIDATES);
+					rows = [...close, ...rows.filter((r) => !seen.has(r.id))].slice(
+						0,
+						MAX_CANDIDATES + further
+					);
 				}
 			}
 			// The reason shown is the catalog's own labels that matched, never model prose (which can invent plot).
@@ -1145,7 +1155,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				for (const s of await searchFilms(db, req.query, {
 					...opts,
 					forRecommendation: true,
-					limit: MAX_CANDIDATES
+					limit: MAX_CANDIDATES + further
 				})) {
 					const genreOk = s.genres.some((g) =>
 						f.genres.some((w) => genreStems(w).some((st) => g.toLowerCase().includes(st)))
@@ -1153,7 +1163,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					const yearOk =
 						(f.after === null || (s.year !== null && s.year > f.after)) &&
 						(f.before === null || (s.year !== null && s.year < f.before));
-					if (found.size < MAX_CANDIDATES && genreOk && yearOk && !found.has(s.id)) extras.push(s);
+					if (found.size < MAX_CANDIDATES + further && genreOk && yearOk && !found.has(s.id))
+						extras.push(s);
 				}
 			// Titles are matched on words only: the request's exclusions are checked for them like for every other film.
 			if (extras.length) {
@@ -1174,7 +1185,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					).map((r) => r.id)
 				);
 				for (const s of extras)
-					if (okIds.has(s.id) && found.size < MAX_CANDIDATES) found.set(s.id, s);
+					if (okIds.has(s.id) && found.size < MAX_CANDIDATES + further) found.set(s.id, s);
 			}
 			structured = true;
 		} else {
@@ -1182,7 +1193,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			let hits = await searchFilms(db, req.query, {
 				...opts,
 				forRecommendation: true,
-				limit: MAX_CANDIDATES
+				limit: MAX_CANDIDATES + further
 			});
 			const known = (s: FilmSummary) =>
 				[s.title, s.titleOriginal].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
@@ -1198,7 +1209,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					hits = await searchFilms(db, req.query, {
 						...opts,
 						forRecommendation: true,
-						limit: MAX_CANDIDATES
+						limit: MAX_CANDIDATES + further
 					});
 					const top = hits.find((s) => r.ids.includes(s.id));
 					if (top) notes.push({ kind: 'imported', title: top.title });
@@ -1208,13 +1219,13 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			// A description rather than a title ("slow burn, atmospheric"): rank by meaning, inside the stated constraints.
 			if (o.semantic && !bare && !hits.some(known) && !namesSomething(text)) {
 				const v = await o.semantic(text).catch(() => null);
-				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 40 }) : [];
+				const sem = v ? await semanticSearch(db, v, { ...opts, where, limit: 40 + further }) : [];
 				const top = sem.length ? Math.max(...sem.map((h) => h.sim)) : 0;
 				if (top >= MIN_SIM) {
 					const best = sem
 						.filter((h) => h.sim >= Math.max(MIN_SIM - 0.02, top - 0.08))
 						.sort((a, b) => hybridScore(b) - hybridScore(a))
-						.slice(0, NEEDED);
+						.slice(0, NEEDED + further);
 					hits = best.map((h) => h.film);
 					for (const h of best)
 						reasons.set(
@@ -1236,13 +1247,13 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	if (bare && !structured) {
 		const mine = o.userId
 			? (await getForYou(db, o.userId, { limit: NEEDED + shown.length })).filter(
-					(i) => !shown.includes(i.film.id)
+					(i) => f.more || !shown.includes(i.film.id)
 				)
 			: [];
 		if (mine.length) {
 			found.clear();
 			reasons.clear();
-			for (const i of mine.slice(0, NEEDED)) {
+			for (const i of mine.slice(0, NEEDED + further)) {
 				found.set(i.film.id, i.film);
 				reasons.set(i.film.id, i.reason);
 			}
@@ -1263,7 +1274,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					posterFirst,
 					asc(films.id)
 				)
-				.limit(NEEDED);
+				.limit(NEEDED + further);
 			if (rows.length) {
 				found.clear();
 				reasons.clear();
@@ -1278,6 +1289,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		}
 	} else if (skipWatched && structured && (await hasWatched(db, o.userId!))) personal = 'watched';
 
+	const matched = found.size;
 	if (!o.allowShown) for (const id of shown) found.delete(id); // title and anchor paths do not carry the SQL filter
 	const ids = [...found.keys()];
 	const dirs = new Map<string, string[]>();
@@ -1388,6 +1400,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	return {
 		intent: f,
 		candidates,
+		matched,
 		films: found,
 		structured,
 		match,

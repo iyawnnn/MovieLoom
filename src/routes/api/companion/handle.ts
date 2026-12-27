@@ -25,7 +25,7 @@ import { visitorKey } from '#lib/server/ratelimit.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
 import { getPickDetails, type PickDetail } from '#lib/server/catalog/pick-detail.ts';
 import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
-import { MAX_COMPANION_PICKS } from './types';
+import { MAX_COMPANION_PICKS, MAX_SHOWN } from './types';
 
 export interface CompanionEnv {
 	db: Db;
@@ -45,7 +45,6 @@ export interface CompanionEnv {
 }
 
 /** Ids a conversation may carry as "already shown"; about six turns of five picks. */
-const MAX_SHOWN = 80;
 
 /** SvelteKit's CSRF check only covers form content types, so a JSON endpoint checks Origin and type itself. */
 export function assertSameOriginJson(headers: Headers, origin: string): void {
@@ -223,7 +222,8 @@ async function answerTurn(
 				}
 			}
 		picks.splice(want);
-		const notes = retrieved ? renderNotes(retrieved.notes) : '';
+		// "These picks may not reflect it" has nothing to be about once there are no more films.
+		const notes = retrieved && (picks.length || !intent?.more) ? renderNotes(retrieved.notes) : '';
 		return {
 			reply: notes ? `${answer.reply} ${notes}` : answer.reply,
 			picks,
@@ -232,7 +232,9 @@ async function answerTurn(
 			...(retrieved?.personal ? { personal: retrieved.personal } : {}),
 			// The resolved request travels back to the client so the next turn starts from it, not from re-reading the chat.
 			...(intent ? { intent: sanitizeFilter(intent) } : {}),
-			...(candidates.length > picks.length ? { hasMore: true } : {}),
+			...(candidates.length > picks.length && picks.length && match?.kind !== 'loose'
+				? { hasMore: true }
+				: {}),
 			...(why ? { why } : {}),
 			...(remaining === undefined ? {} : { remaining })
 		};
@@ -240,10 +242,14 @@ async function answerTurn(
 	const templated = () => fallback(candidates, match, { count: want });
 
 	if (!retrieved) return finish(templated(), 'fallback', 'failed');
+	// "More", "five more": the same request again, minus what was shown. The catalog answers; no AI turn is spent. A request
+	// that matched nothing in particular has no more of the same to give.
+	if (intent?.more && (structured || shown?.length))
+		return finish(
+			fallback(match?.kind === 'loose' ? [] : candidates, match, { count: want, more: true }),
+			'catalog'
+		);
 	if (!candidates.length) return finish(templated(), 'fallback', 'no_match');
-	// "More", "five more": the same request again, minus what was shown. The catalog answers; no AI turn is spent.
-	if (intent?.more && structured)
-		return finish(fallback(candidates, match, { count: want, more: true }), 'catalog');
 	if (!env.accountId || !env.token || !env.limits.enabled)
 		return finish(templated(), 'off', 'disabled');
 

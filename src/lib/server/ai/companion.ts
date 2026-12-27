@@ -77,6 +77,7 @@ const TEMPLATE: {
 	person: (t: string) => string;
 	loose: string;
 	none: string;
+	done: string;
 	missing: (t: string) => string;
 	decline: string;
 } = {
@@ -96,6 +97,7 @@ const TEMPLATE: {
 	loose:
 		"I couldn't find a close match in the MovieLoom catalog, but these are well-regarded films you can browse:",
 	none: "I couldn't find a matching film in the MovieLoom catalog.",
+	done: 'That is every match in the MovieLoom catalog.',
 	missing: (t) => `I couldn't find "${t}" in the MovieLoom catalog.`,
 	decline:
 		"I can't help with explicit adult content. I recommend mainstream films from the MovieLoom catalog."
@@ -136,7 +138,7 @@ export function fallback(
 	const t = TEMPLATE;
 	if (!films.length)
 		return {
-			reply: match.kind === 'missing' ? t.missing(match.title) : t.none,
+			reply: o.more ? t.done : match.kind === 'missing' ? t.missing(match.title) : t.none,
 			picks: [],
 			not_found: true
 		};

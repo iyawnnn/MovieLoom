@@ -48,7 +48,7 @@ export async function semanticSearch(
 			)
 		)
 		.orderBy(dist)
-		.limit(Math.min(o.limit ?? 30, 100));
+		.limit(Math.min(o.limit ?? 30, 500));
 	return rows.map(({ dist: d, notable, quality, ...r }) => ({
 		film: toSummary(r),
 		sim: 1 - Number(d),

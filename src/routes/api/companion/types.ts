@@ -2,6 +2,8 @@
 import type { FilmSummary } from '#lib/types.ts';
 
 export const MAX_COMPANION_PICKS = 8;
+/** Films already shown that a request can name, so none comes back. Far more than a long conversation shows. */
+export const MAX_SHOWN = 400;
 
 /** ai: model answered. fallback: AI was unavailable or declined this turn. off: AI disabled or not configured. */
 /** catalog: answered from the catalog by design ("more", a change of subject), so no AI turn was needed or spent. */

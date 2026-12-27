@@ -177,7 +177,9 @@ export async function franchisePicks(
 	text: string,
 	o: CatalogOptions,
 	who: { userId?: string },
-	only: string | null = null
+	only: string | null = null,
+	/** Films already shown: "more" reads the list this much further. */
+	further = 0
 ): Promise<FranchisePicks | null> {
 	const f = await getFranchise(db, slug, o, who.userId);
 	if (!f) return null;
@@ -221,7 +223,7 @@ export async function franchisePicks(
 					name,
 					order,
 					notes,
-					films: items.slice(0, MAX_PICKS).map((e, i) => ({
+					films: items.slice(0, MAX_PICKS + further).map((e, i) => ({
 						film: e.film!,
 						reason:
 							i === 0
@@ -237,6 +239,8 @@ export async function franchisePicks(
 		name,
 		order,
 		notes,
-		films: items.slice(0, MAX_PICKS).map((e, i) => ({ film: e.film!, reason: reasonOf(e, i) }))
+		films: items
+			.slice(0, MAX_PICKS + further)
+			.map((e, i) => ({ film: e.film!, reason: reasonOf(e, i) }))
 	};
 }
