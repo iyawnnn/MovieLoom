@@ -1,29 +1,23 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import { centerCurrent } from '#lib/center-current.ts';
 	import { postLibrary } from '#lib/library-client.ts';
 	import Ambient from '#lib/components/Ambient.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import Rating from '#lib/components/Rating.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { IconName } from '#lib/ui/icons.ts';
 	import type { FilmSummary } from '#lib/types.ts';
+	import { PAGE_SIZE } from '../browse/params.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 
-	type Row = {
-		id: string;
-		title: string;
-		title_original: string | null;
-		year: number | null;
-		tier: 'A' | 'B' | 'C';
-		mature: boolean;
-		rating?: number | null;
-		posterUrl: string | null;
-	};
+	type Row = FilmSummary & { myRating?: number | null };
 	// `off` and `body`: how a film leaves the list, as a button on its poster. Ratings have their own control.
 	const tabs: {
 		id: 'watchlist' | 'watched' | 'favorites' | 'rated';
@@ -61,53 +55,46 @@
 	];
 	type TabId = (typeof tabs)[number]['id'];
 
-	// The section and order are in the address: the account page links to one, and Back finds them again.
-	let tab = $state<TabId>(
-		tabs.find((t) => t.id === page.url.searchParams.get('tab'))?.id ?? 'watchlist'
-	);
+	// Section, order and page are in the address: the account page links to one, and Back finds them again.
+	const query = $derived(page.url.searchParams);
+	const tab = $derived<TabId>(tabs.find((t) => t.id === query.get('tab'))?.id ?? 'watchlist');
 	const SORTS = ['recent', 'title', 'year'] as const;
-	let sort = $state<(typeof SORTS)[number]>(
-		SORTS.find((s) => s === page.url.searchParams.get('sort')) ?? 'recent'
-	);
-	const remember = () =>
+	const sort = $derived(SORTS.find((s) => s === query.get('sort')) ?? 'recent');
+	const href = (p: number, t = tab, s = sort) =>
+		`/library?tab=${t}&sort=${s}${p > 1 ? `&page=${p}` : ''}`;
+	// Another section or order starts at its first page.
+	const show = (t: TabId, s: typeof sort) =>
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path is configured
-		void goto(`/library?tab=${tab}&sort=${sort}`, { replace: true, reset: false });
+		void goto(href(1, t, s), { replace: true, reset: false });
 
-	const rows = $derived<Record<TabId, Row[]>>({
-		watchlist: data.library.watchlist,
-		watched: data.library.watched,
-		favorites: data.library.favorites,
-		rated: data.library.rated
-	});
+	const rows = $derived<Record<TabId, Row[]>>(data.library);
 	// Rows arrive newest first, so "recent" keeps the server order.
-	const shown = $derived.by(() => {
+	const sorted = $derived.by(() => {
 		const list = [...rows[tab]];
 		if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
 		if (sort === 'year') list.sort((a, b) => (b.year ?? 0) - (a.year ?? 0));
 		return list;
 	});
-	const toFilm = (r: Row): FilmSummary => ({
-		id: r.id,
-		title: r.title,
-		titleOriginal: r.title_original,
-		year: r.year,
-		genres: [],
-		tier: r.tier,
-		mature: r.mature,
-		posterUrl: r.posterUrl,
-		backdropUrl: null
-	});
+	const pages = $derived(Math.max(1, Math.ceil(sorted.length / PAGE_SIZE)));
+	// Removing the last film of the last page, or an old link, lands on the last page that has films.
+	const current = $derived(
+		Math.min(pages, Math.max(1, Math.trunc(Number(query.get('page'))) || 1))
+	);
+	const shown = $derived(sorted.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE));
 	const active = $derived(tabs.find((t) => t.id === tab)!);
 
 	let busy = $state<string | null>(null);
 	let error = $state('');
+	const rated = $state<Record<string, number>>({});
 	// Server-side the userId comes from the session; the page only names the film.
 	async function undo(body: Record<string, unknown>, id: string) {
 		busy = id;
 		error = '';
 		try {
 			await postLibrary(body);
-			await invalidateAll();
+			// A new rating makes the film the most recent one: keep it where it is, rather than on another page, until the next visit.
+			if (typeof body.rating === 'number') rated[id] = body.rating;
+			else await invalidateAll();
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'That did not save. Try again.';
 		} finally {
@@ -121,41 +108,51 @@
 	<meta name="robots" content="noindex" />
 </svelte:head>
 
-<Ambient src={shown[0]?.posterUrl} />
+<Ambient src={shown[0]?.backdropUrl ?? shown[0]?.posterUrl} />
 
 <div class="page-x grid gap-6 py-6 md:py-8">
-	<div class="flex flex-wrap items-end justify-between gap-4">
+	<!-- On a phone: title, a swipeable tab bar, then the count and order. From sm up the order sits beside the title. -->
+	<div class="grid items-end gap-x-4 gap-y-4 sm:grid-cols-[1fr_auto] sm:gap-y-6">
 		<h1 class="text-3xl">Your library</h1>
-		<div class="flex items-center gap-2">
-			<label for="sort" class="text-sm text-ink-muted">Sort by</label>
-			<select id="sort" bind:value={sort} onchange={remember} class="select">
-				<option value="recent">Recently added</option>
-				<option value="title">Title</option>
-				<option value="year">Year, newest first</option>
-			</select>
+		<div
+			role="group"
+			aria-label="Library sections"
+			class="chip-row max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:gap-0 max-sm:border-b max-sm:border-ink/12 max-sm:p-0 sm:col-span-2 sm:row-start-2 sm:w-fit sm:gap-0.5 sm:rounded-[1.6rem] sm:bg-ink/8 sm:p-1"
+			{@attach centerCurrent(tab)}
+		>
+			{#each tabs as t (t.id)}
+				<button
+					type="button"
+					aria-pressed={tab === t.id}
+					onclick={() => show(t.id, sort)}
+					class="min-h-11 text-sm font-semibold max-sm:px-3 max-sm:focus-visible:-outline-offset-3 sm:rounded-full sm:px-4 {tab ===
+					t.id
+						? 'max-sm:text-ink max-sm:shadow-[inset_0_-2px_0_var(--color-accent)] sm:bg-ink sm:text-canvas forced-colors:underline'
+						: 'max-sm:text-ink-muted sm:text-ink-soft sm:hover:bg-ink/10'}"
+				>
+					{t.label} <span class="tabular-nums max-sm:hidden">({rows[t.id].length})</span>
+				</button>
+			{/each}
 		</div>
-	</div>
-
-	<div
-		role="group"
-		aria-label="Library sections"
-		class="flex w-fit flex-wrap gap-0.5 rounded-[1.6rem] bg-ink/8 p-1"
-	>
-		{#each tabs as t (t.id)}
-			<button
-				type="button"
-				aria-pressed={tab === t.id}
-				onclick={() => {
-					tab = t.id;
-					remember();
-				}}
-				class="min-h-11 rounded-full px-4 text-sm font-semibold {tab === t.id
-					? 'bg-ink text-canvas'
-					: 'text-ink-soft hover:bg-ink/10'}"
-			>
-				{t.label} <span class="tabular-nums">({rows[t.id].length})</span>
-			</button>
-		{/each}
+		<div class="flex items-center justify-between gap-4 sm:col-start-2 sm:row-start-1">
+			<p class="text-sm text-ink-muted tabular-nums sm:hidden">
+				{sorted.length}
+				{sorted.length === 1 ? 'movie' : 'movies'}
+			</p>
+			<div class="flex items-center gap-2">
+				<label for="sort" class="text-sm text-ink-muted max-sm:sr-only">Sort by</label>
+				<select
+					id="sort"
+					value={sort}
+					onchange={(e) => show(tab, e.currentTarget.value as typeof sort)}
+					class="select"
+				>
+					<option value="recent">Recently added</option>
+					<option value="title">Title</option>
+					<option value="year">Year, newest first</option>
+				</select>
+			</div>
+		</div>
 	</div>
 
 	{#if error}
@@ -163,39 +160,43 @@
 	{/if}
 
 	{#if shown.length}
-		<ul
-			class="grid grid-cols-2 gap-x-3.5 gap-y-6 min-[26rem]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8"
-		>
-			{#each shown as r (r.id)}
-				<li class="grid content-start gap-2">
-					<div class="relative">
-						<FilmCard film={toFilm(r)} sizes="(min-width: 1024px) 15vw, 38vw" />
-						{#if active.off}
-							<!-- Lit because the film is in this list; pressing it takes the film out. -->
-							<button
-								type="button"
-								data-on
-								title={active.off}
-								disabled={busy === r.id}
-								onclick={() => undo({ ...active.body, filmId: r.id }, r.id)}
-								class="toggle absolute top-1.5 right-1.5 size-11"
-							>
-								<Icon name={active.icon} size={19} filled />
-								<span class="sr-only">{active.off} for {r.title}</span>
-							</button>
-						{/if}
-					</div>
-					{#if tab === 'rated' && r.rating}
-						<Rating
-							value={r.rating}
-							film={r.title}
-							disabled={busy === r.id}
-							onchange={(rating) => undo({ action: 'rating', filmId: r.id, rating }, r.id)}
-						/>
-					{/if}
-				</li>
-			{/each}
-		</ul>
+		<div>
+			<ul class="card-grid">
+				{#each shown as r, i (r.id)}
+					<li class="grid content-start gap-2">
+						<div class="relative">
+							<FilmCard film={r} variant="landscape" priority={i < 5} defer={i >= 10} />
+							{#if active.off}
+								<!-- Lit because the film is in this list; pressing it takes the film out. -->
+								<button
+									type="button"
+									data-on
+									title={active.off}
+									disabled={busy === r.id}
+									onclick={() => undo({ ...active.body, filmId: r.id }, r.id)}
+									class="toggle absolute top-1.5 right-1.5 size-11"
+								>
+									<Icon name={active.icon} size={19} filled />
+									<span class="sr-only">{active.off} for {r.title}</span>
+								</button>
+							{/if}
+							{#if tab === 'rated' && r.myRating}
+								<div class="absolute top-0 right-0">
+									<Rating
+										compact
+										value={rated[r.id] ?? r.myRating}
+										film={r.title}
+										disabled={busy === r.id}
+										onchange={(rating) => undo({ action: 'rating', filmId: r.id, rating }, r.id)}
+									/>
+								</div>
+							{/if}
+						</div>
+					</li>
+				{/each}
+			</ul>
+			<Pagination page={current} {pages} {href} />
+		</div>
 	{:else}
 		<EmptyState
 			title={active.empty}

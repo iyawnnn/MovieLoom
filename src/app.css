@@ -301,6 +301,30 @@
 	.hide-scrollbar::-webkit-scrollbar {
 		display: none;
 	}
+	/* Pills, chips and tabs: one line that swipes sideways on a phone, wrapping where there is room. The padding keeps focus
+	   rings whole. */
+	.chip-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		white-space: nowrap;
+	}
+	@media (width < 40rem) {
+		.chip-row {
+			flex-wrap: nowrap;
+			width: calc(100% + 0.75rem);
+			margin-inline: -0.375rem;
+			padding: 0.375rem;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.chip-row::-webkit-scrollbar {
+			display: none;
+		}
+		.chip-row > * {
+			flex-shrink: 0;
+		}
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,6 +16,7 @@
 	import { genreLabel } from '#lib/genres.ts';
 	import { addRecent, loadRecent, removeRecent } from '#lib/recent-searches.ts';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { centerCurrent } from '#lib/center-current.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -131,9 +132,6 @@
 	}
 
 	const SIZES = '(min-width: 1024px) 18vw, (min-width: 768px) 23vw, (min-width: 540px) 30vw, 46vw';
-	// On a phone the chips swipe sideways in one line, so the films stay in view. The padding keeps focus rings whole.
-	const chipRow =
-		'hide-scrollbar flex gap-2 whitespace-nowrap max-sm:-mx-1.5 max-sm:w-[calc(100%+0.75rem)] max-sm:overflow-x-auto max-sm:p-1.5 sm:flex-wrap';
 	const chip =
 		'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-ink no-underline transition-colors duration-(--duration-fast) bg-ink/8 hover:bg-ink/15 aria-[current=true]:bg-ink aria-[current=true]:text-canvas';
 </script>
@@ -249,7 +247,7 @@
 
 	{#if !start && !loading && (data.films.length || filtering)}
 		<div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
-			<nav aria-label="Sort" class="flex w-fit rounded-full bg-ink/8 p-1">
+			<nav aria-label="Sort" class="flex w-fit rounded-full bg-ink/8 sm:p-1">
 				{#each SORTS as [id, label] (id)}
 					<a
 						href={link({ sort: id === 'relevance' ? null : id })}
@@ -277,7 +275,11 @@
 					>
 						Filter by genre or decade
 					</summary>
-					<nav aria-label="Genre" class="mt-1 flex flex-wrap gap-1.5">
+					<nav
+						aria-label="Genre"
+						class="chip-row mt-1 sm:gap-1.5"
+						{@attach centerCurrent(data.genre)}
+					>
 						{#each data.facets.genres as g (g.value)}
 							<a
 								href={link({ genre: data.genre === g.value ? null : g.value })}
@@ -290,7 +292,11 @@
 							</a>
 						{/each}
 					</nav>
-					<nav aria-label="Decade" class="mt-1.5 flex flex-wrap gap-1.5">
+					<nav
+						aria-label="Decade"
+						class="chip-row sm:mt-1.5 sm:gap-1.5"
+						{@attach centerCurrent(data.decade)}
+					>
 						{#each data.facets.decades as d (d.value)}
 							<a
 								href={link({ decade: data.decade === Number(d.value) ? null : d.value })}
@@ -374,7 +380,7 @@
 							class="flex max-w-full flex-wrap items-center gap-x-4 gap-y-2"
 						>
 							<h2 id="search-collections" class="text-base">Franchises</h2>
-							<ul class={chipRow}>
+							<ul class="chip-row">
 								{#each data.franchises as f (f.slug)}
 									<li class="shrink-0">
 										<a href="/franchises/{encodeURIComponent(f.slug)}" class={chip}>
@@ -405,7 +411,7 @@
 							class="flex max-w-full flex-wrap items-center gap-x-4 gap-y-2"
 						>
 							<h2 id="search-people" class="text-base">People</h2>
-							<ul class={chipRow}>
+							<ul class="chip-row">
 								{#each data.people as person (person.id)}
 									<li class="shrink-0">
 										<a href="/search?q={encodeURIComponent(person.name)}" class={chip}>

@@ -22,11 +22,16 @@ const FILM = `ml:e2e-${run}`;
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 const q = (text: string, params: unknown[] = []) => sql!.query(text, params);
 
-const users = { a: `e2e-a-${run}`, b: `e2e-b-${run}`, c: `e2e-c-${run}` };
+const users = { a: `e2e-a-${run}`, b: `e2e-b-${run}`, c: `e2e-c-${run}`, d: `e2e-d-${run}` };
 // A genre only these synthetic films carry, so the For you reason is deterministic on a shared dev database.
 const GENRE = `E2E Genre ${run}`;
 const LIKED = [1, 2, 3].map((n) => `ml:e2e-${run}-liked${n}`);
 const CANDIDATE = `ml:e2e-${run}-cand`;
+// 26 films fill one page of 25 and leave one on the second.
+const MANY = Array.from(
+	{ length: 26 },
+	(_, i) => `ml:e2e-${run}-page${String(i + 1).padStart(2, '0')}`
+);
 
 async function signIn(context: BrowserContext, userId: string) {
 	const token = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '').slice(0, 8);
@@ -71,7 +76,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	if (!sql) return;
 	await q(`delete from "user" where id = any($1)`, [Object.values(users)]);
-	await q(`delete from films where id = any($1)`, [[FILM, CANDIDATE, ...LIKED]]);
+	await q(`delete from films where id = any($1)`, [[FILM, CANDIDATE, ...LIKED, ...MANY]]);
 });
 
 test('anonymous visitors are sent to login with a safe next, and the API refuses them', async ({
@@ -211,6 +216,63 @@ test('library unmarks watched and clears a rating', async ({ page, context }) =>
 	await page.getByRole('button', { name: /Your rating 6\/10/ }).click();
 	await page.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByText('You have not rated any film.')).toBeVisible();
+});
+
+test('library pages hold 25 films, keep their place, and survive removing the last film of a page', async ({
+	page,
+	context
+}) => {
+	await signIn(context, users.d);
+	await q(
+		`insert into films (id, title_original, tier, mature, search_text)
+		 select id, 'Paged ' || right(id, 2), 'A', false, id from unnest($1::text[]) as id`,
+		[MANY]
+	);
+	await q(
+		`insert into library (user_id, film_id, watchlist, rating) select $1, id, true, 7 from unnest($2::text[]) as id`,
+		[users.d, MANY]
+	);
+	const cards = page.locator('main li a[href^="/film/"]');
+	const pager = page.getByRole('navigation', { name: 'Pagination' });
+
+	await page.goto('/library?tab=rated&sort=title');
+	await expect(cards).toHaveCount(25);
+	await expect(pager).toContainText('Page 1 of 2');
+	await pager.getByRole('link', { name: 'Next' }).click();
+	await expect(page).toHaveURL(/tab=rated&sort=title&page=2/);
+	await expect(cards).toHaveCount(1);
+	// A changed rating leaves the film where it is.
+	await page.getByRole('button', { name: /Your rating 7\/10/ }).click();
+	await page.locator('label', { has: page.getByRole('radio', { name: '9 out of 10' }) }).click();
+	await expect(page.getByRole('button', { name: /Your rating 9\/10/ })).toBeVisible();
+	await expect(cards).toHaveCount(1);
+
+	// Another section starts at its first page, in the same order.
+	await page.getByRole('button', { name: /^Watchlist/ }).click();
+	await expect(page).toHaveURL(/tab=watchlist&sort=title$/);
+
+	// Back from a film returns to the same page and the same scroll position.
+	await page.setViewportSize({ width: 390, height: 700 });
+	// On a phone the sections are one line, with the count below them.
+	const sections = page.getByRole('group', { name: 'Library sections' });
+	expect((await sections.boundingBox())!.height).toBeLessThan(50);
+	await expect(page.getByText('26 movies')).toBeVisible();
+	const last = cards.last();
+	await last.scrollIntoViewIfNeeded();
+	const y = await page.evaluate(() => scrollY);
+	expect(y).toBeGreaterThan(200);
+	await last.click();
+	await expect(page).toHaveURL(/\/film\//);
+	await page.goBack();
+	await expect(cards).toHaveCount(25);
+	await expect.poll(() => page.evaluate((v) => Math.abs(scrollY - v), y)).toBeLessThan(40);
+
+	// Taking out the only film of page 2 shows page 1 rather than an empty page.
+	await page.goto('/library?tab=watchlist&sort=title&page=2');
+	await page.getByRole('button', { name: /Remove from watchlist/ }).click();
+	await expect(cards).toHaveCount(25);
+	await expect(pager).toHaveCount(0);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('For You is personal only for signed-in users with enough signals, and stays private', async ({
