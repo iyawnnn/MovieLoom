@@ -1,127 +1,92 @@
 <script lang="ts">
-	import Icon from '../ui/Icon.svelte';
-
-	let { tmdb = false }: { tmdb?: boolean } = $props();
-
+	// Provider notices and logos live on /legal (Sources & Credits), where TMDB's FAQ asks for them.
 	const links = [
 		{ href: '/browse', label: 'Browse' },
 		{ href: '/franchises', label: 'Franchises' },
 		{ href: '/ask', label: 'Ask' },
-		{ href: '/library', label: 'Library' },
-		{ href: '/about', label: 'About' }
+		{ href: '/library', label: 'Library' }
 	];
-	const legal = [
-		{ href: '/legal', label: 'Legal and sources' },
+	const about = [
+		{ href: '/about', label: 'About' },
+		{ href: '/legal', label: 'Sources & Credits' },
 		{ href: '/privacy', label: 'Privacy' },
 		{ href: '/terms', label: 'Terms' }
 	];
-	function toTop() {
-		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-		document.getElementById('main')?.focus({ preventScroll: true });
-	}
+	const year = new Date().getFullYear();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
-<!-- The end of the reel: our camera throws its light down the page, and the last lines stand in the beam. -->
-<footer class="relative isolate mt-16 overflow-hidden">
-	<div class="beam" aria-hidden="true"></div>
-	<div class="page-x grid justify-items-center gap-7 pt-14 pb-10 text-center md:pt-20">
-		<a href="/" aria-label="MovieLoom, home" class="lamp relative rounded-lg">
-			<img src="/favicon.svg" alt="" width="75" height="80" loading="lazy" class="h-20 w-auto" />
-		</a>
-		<nav aria-label="Footer" class="mt-4 grid justify-items-center gap-1.5">
-			<ul class="flex flex-wrap justify-center gap-x-5">
-				{#each links as l (l.href)}
-					<li>
-						<a
-							href={l.href}
-							class="inline-flex min-h-11 min-w-11 items-center justify-center text-base font-semibold text-ink no-underline hover:underline"
-						>
-							{l.label}
-						</a>
-					</li>
-				{/each}
-			</ul>
-			<ul class="flex flex-wrap justify-center gap-x-5">
-				{#each legal as l (l.href)}
-					<li>
-						<a
-							href={l.href}
-							class="inline-flex min-h-11 min-w-11 items-center justify-center text-sm text-ink-muted no-underline hover:text-ink"
-						>
-							{l.label}
-						</a>
-					</li>
-				{/each}
-			</ul>
-		</nav>
-		<button
-			type="button"
-			onclick={toTop}
-			class="toggle size-11"
-			aria-label="Back to top"
-			title="Back to top"
-		>
-			<Icon name="arrow-up" size={19} />
-		</button>
-		<div
-			class="grid max-w-[68ch] justify-items-center gap-3 text-xs leading-relaxed text-ink-muted"
-		>
-			{#if tmdb}
-				<img
-					src="/tmdb.svg"
-					alt="TMDB"
-					width="92"
-					height="12"
-					loading="lazy"
-					class="h-3 w-auto opacity-80"
-				/>
-				<p>
-					This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise
-					approved by TMDB.
-				</p>
-			{/if}
-			<p>
-				Film facts from Wikidata (CC0){tmdb ? ' and TMDB' : ''}, some images from Trakt, trailers
-				via YouTube, AI by Cloudflare Workers AI (Built with Llama). Not endorsed or certified by
-				Trakt.
-			</p>
+{#snippet list(items: typeof links, look: string)}
+	<ul class="-mx-2 flex flex-wrap items-center">
+		{#each items as l (l.href)}
+			<li>
+				<a
+					href={l.href}
+					class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 no-underline transition-colors duration-(--duration-fast) hover:text-ink {look}"
+				>
+					{l.label}
+				</a>
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
+<!-- Film leaves the camera's reels as three strips and is woven like cloth: a loom. The weave is the footer's top edge.
+     The bottom right corner stays empty for the back-to-top button. -->
+<footer class="relative isolate mt-18 overflow-x-clip">
+	<div class="page-x">
+		<div class="reel relative">
+			<img
+				src="/footer-film.svg"
+				alt=""
+				width="3400"
+				height="190"
+				loading="lazy"
+				decoding="async"
+				class="film absolute -z-10 max-w-none"
+			/>
+			<img
+				src="/favicon.svg"
+				alt=""
+				width="112"
+				height="120"
+				loading="lazy"
+				class="camera h-full w-auto"
+			/>
+		</div>
+		<div class="grid gap-y-1 pt-5 pb-9 lg:grid-cols-[auto_1fr_auto] lg:gap-x-12 lg:pb-12">
+			<a
+				href="/"
+				class="title-display inline-flex min-h-11 w-fit items-center text-2xl text-ink no-underline"
+			>
+				MovieLoom
+			</a>
+			<nav aria-label="Footer" class="contents">
+				{@render list(links, 'text-base font-semibold text-ink-soft')}
+				{@render list(about, 'text-sm text-ink-muted')}
+			</nav>
+			<p class="py-2 text-sm text-ink-muted lg:col-span-full lg:py-0">© {year} MovieLoom</p>
 		</div>
 	</div>
 </footer>
 
 <style>
-	/* A cone of warm light from the lamp, widening and fading downwards. Still: nothing here moves. */
-	.beam {
-		position: absolute;
-		z-index: -1;
-		top: 8.5rem;
-		left: 50%;
-		width: min(76rem, 150vw);
-		height: calc(100% - 8.5rem);
-		transform: translateX(-50%);
-		filter: blur(
-			20px
-		); /* on the parent: a blur on the clipped shape itself would be cut at its edge */
+	footer {
+		background: linear-gradient(to bottom, transparent, rgb(19 19 22 / 0.72) 6rem);
 	}
-	.beam::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		background: linear-gradient(
-			to bottom,
-			rgb(255 226 206 / 0.24),
-			rgb(229 60 50 / 0.06) 50%,
-			transparent 90%
-		);
-		clip-path: polygon(48% 0, 52% 0, 90% 100%, 10% 100%);
+	/* Everything in the picture is measured from the camera, so strips and reels meet at any size. */
+	.reel {
+		--h: clamp(5.75rem, 4.6rem + 3vw, 7.5rem);
+		height: var(--h);
 	}
-	.lamp::before {
-		content: '';
-		position: absolute;
-		z-index: -1;
-		inset: -3.5rem -5rem;
-		background: radial-gradient(closest-side, rgb(229 9 20 / 0.34), transparent);
+	.film {
+		top: calc(var(--h) * -0.38);
+		left: calc(var(--h) * 0.3);
+		height: calc(var(--h) * 1.42);
+		width: auto;
+	}
+	/* Lifts the camera off the film behind it. */
+	.camera {
+		filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.75));
 	}
 </style>

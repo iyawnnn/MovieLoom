@@ -11,6 +11,8 @@ import Icon from '../../src/lib/ui/Icon.svelte';
 import Rating from '../../src/lib/components/Rating.svelte';
 import WatchActions from '../../src/lib/components/WatchActions.svelte';
 import SiteHeader from '../../src/lib/components/SiteHeader.svelte';
+import Credits from '../../src/routes/legal/+page.svelte';
+import { MODEL } from '../../src/lib/server/ai/workers-ai';
 import SiteFooter from '../../src/lib/components/SiteFooter.svelte';
 import SourcesList from '../../src/lib/components/SourcesList.svelte';
 import EmptyState from '../../src/lib/components/EmptyState.svelte';
@@ -149,12 +151,21 @@ describe('shell', () => {
 		expect(out).toContain('MovieLoom rules: tier');
 		expect(out).toContain('Wikidata (CC0): name');
 	});
-	it('footer carries the required attribution and links', () => {
+	it('footer links to the credits, which lead with the TMDB logo and notice and name the model in use', () => {
 		const out = html(SiteFooter);
-		expect(out).toContain('Wikidata (CC0)');
-		expect(out).toContain('Built with Llama');
-		expect(out).toContain('href="/about"');
-		expect(out).toContain('href="/legal"');
+		for (const p of ['/about', '/legal', '/privacy', '/terms'])
+			expect(out).toContain(`href="${p}"`);
+		const credits = html(Credits, { data: { tmdb: true } }).replace(/\s+/g, ' ');
+		expect(credits).toContain('src="/tmdb.svg"');
+		expect(credits).toContain(
+			'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.'
+		);
+		expect(credits.indexOf('id="tmdb"')).toBeLessThan(credits.indexOf('id="wikidata"'));
+		expect(credits).toContain('not endorsed or certified by Trakt');
+		// A change of model has to change the credit too.
+		expect(MODEL).toContain('mistral-small-3.1');
+		expect(credits).toContain('Mistral Small 3.1');
+		expect(html(Credits, { data: { tmdb: false } })).not.toContain('/tmdb.svg');
 	});
 });
 

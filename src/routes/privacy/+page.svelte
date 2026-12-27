@@ -105,7 +105,7 @@
 
 	<p class="text-ink-muted">
 		More about sources on <a class="underline underline-offset-4" href="/legal">
-			Legal and sources
+			Sources & Credits
 		</a>.
 	</p>
 </article>

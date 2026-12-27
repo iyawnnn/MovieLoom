@@ -126,3 +126,41 @@ test('filled buttons keep an edge in forced-colours mode', async ({ page }) => {
 	});
 	expect(edge).toBeGreaterThan(0);
 });
+
+test('back to top appears halfway down, returns to the top and hands focus to the content', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 700 });
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.goto('/styleguide');
+	const button = page.getByRole('button', { name: 'Back to top' });
+	await expect(button).toBeHidden();
+	const to = (part: number) =>
+		page.evaluate(
+			(p) => scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * p),
+			part
+		);
+	await to(0.4);
+	await expect(button).toBeHidden();
+	await to(1);
+	await expect(button).toBeVisible();
+	// Clear of the phone navigation and, at every width, of the footer's links.
+	const nav = page.getByRole('navigation', { name: 'Primary, mobile' });
+	for (const width of [320, 390, 820, 1024, 1440]) {
+		await page.setViewportSize({ width, height: 700 });
+		await to(1);
+		await expect(button).toBeVisible();
+		const box = (await button.boundingBox())!;
+		if (width < 1024) expect(box.y + box.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+		for (const a of await page.locator('footer a').all()) {
+			const b = (await a.boundingBox())!;
+			const apart = b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height;
+			expect(apart, `${await a.innerText()} at ${width}`).toBe(true);
+		}
+	}
+	await button.focus();
+	await page.keyboard.press('Enter');
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+	await expect(button).toBeHidden();
+	await expect(page.locator('#main')).toBeFocused();
+});

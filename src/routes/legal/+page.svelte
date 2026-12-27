@@ -4,7 +4,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; typed resolve() has no route ids for these static pages -->
 <svelte:head>
-	<title>Legal and sources | MovieLoom</title>
+	<title>Sources & Credits | MovieLoom</title>
 	<meta name="description" content="Data sources, licences and attributions for MovieLoom." />
 </svelte:head>
 
@@ -12,9 +12,36 @@
 	class="page-narrow grid max-w-3xl gap-9 py-8 leading-relaxed text-ink-soft [&_h1]:text-ink [&_h2]:text-ink"
 >
 	<header class="grid gap-2">
-		<h1 class="text-3xl">Legal and sources</h1>
+		<h1 class="text-3xl">Sources & Credits</h1>
 		<p class="text-ink-muted">What MovieLoom uses, who made it and under which terms.</p>
 	</header>
+
+	{#if data.tmdb}
+		<!-- First on the page: TMDB asks for its logo and this notice to be prominent in a credits section. -->
+		<section class="grid gap-3" aria-labelledby="tmdb">
+			<h2 id="tmdb" class="text-xl">TMDB</h2>
+			<a
+				href="https://www.themoviedb.org"
+				rel="noopener noreferrer"
+				class="inline-flex min-h-11 w-fit items-center"
+			>
+				<img src="/tmdb.svg" alt="TMDB" width="154" height="20" class="h-5 w-auto" />
+			</a>
+			<p>
+				<strong class="text-ink">
+					This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise
+					approved by TMDB.
+				</strong>
+			</p>
+			<p>
+				Descriptions, genres, keywords, credits, audience ratings, collections, posters and
+				backdrops come from TMDB, which keeps its rights in this content. We keep a copy for no more
+				than six months before it is fetched again or removed. The film assistant also reads TMDB
+				descriptions and keywords to find and check films. MovieLoom is a personal, non-commercial
+				project; TMDB has not given MovieLoom a separate permission for that use.
+			</p>
+		</section>
+	{/if}
 
 	<section class="grid gap-3" aria-labelledby="wikidata">
 		<h2 id="wikidata" class="text-xl">Wikidata</h2>
@@ -37,6 +64,20 @@
 		</p>
 	</section>
 
+	<section class="grid gap-3" aria-labelledby="wikipedia">
+		<h2 id="wikipedia" class="text-xl">Wikipedia</h2>
+		<p>
+			Some synopses are the opening lines of a Wikipedia article. Each one links to its article and
+			is available under <a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://creativecommons.org/licenses/by-sa/4.0/"
+			>
+				CC BY-SA 4.0
+			</a>.
+		</p>
+	</section>
+
 	<section class="grid gap-3" aria-labelledby="commons">
 		<h2 id="commons" class="text-xl">Wikimedia Commons</h2>
 		<p>
@@ -44,32 +85,6 @@
 			link to the file are shown with it. Public-domain files need no credit.
 		</p>
 	</section>
-
-	{#if data.tmdb}
-		<section class="grid gap-3" aria-labelledby="tmdb">
-			<h2 id="tmdb" class="text-xl">TMDB</h2>
-			<p>
-				Descriptions, genres, keywords, credits, posters and backdrops come from
-				<a
-					class="underline underline-offset-4"
-					rel="noopener noreferrer"
-					href="https://www.themoviedb.org"
-				>
-					TMDB
-				</a>.
-				<strong>
-					MovieLoom uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise
-					approved by TMDB.
-				</strong>
-			</p>
-			<p>
-				TMDB keeps its rights in this content. We keep a copy for no more than six months before it
-				is fetched again or removed. The film assistant also reads TMDB descriptions and keywords to
-				find and check films. MovieLoom is a personal, non-commercial project; TMDB has not given
-				MovieLoom a separate permission for that use.
-			</p>
-		</section>
-	{/if}
 
 	<section class="grid gap-3" aria-labelledby="trakt">
 		<h2 id="trakt" class="text-xl">Trakt</h2>
@@ -110,40 +125,38 @@
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="ai">
-		<h2 id="ai" class="text-xl">AI: Cloudflare Workers AI and Llama</h2>
+		<h2 id="ai" class="text-xl">AI</h2>
 		<p>
-			Recommendation wording is produced by Meta Llama 3.3 running on
-			<a
+			The film assistant is worded by Mistral Small 3.1 from Mistral AI, and matches films by
+			meaning with BGE-M3 from BAAI. Both run on <a
 				class="underline underline-offset-4"
 				rel="noopener noreferrer"
 				href="https://developers.cloudflare.com/workers-ai/"
 			>
 				Cloudflare Workers AI
-			</a>.
-		</p>
-		<p><strong>Built with Llama.</strong></p>
-		<p>
-			Llama 3.3 is licensed under the
+			</a>. Mistral Small 3.1 is released under the
 			<a
 				class="underline underline-offset-4"
 				rel="noopener noreferrer"
-				href="https://www.llama.com/llama3_3/license/"
+				href="https://www.apache.org/licenses/LICENSE-2.0"
 			>
-				Llama 3.3 Community License
-			</a>, Copyright (c) Meta Platforms, Inc. All Rights Reserved. Use is subject to the
-			<a
-				class="underline underline-offset-4"
-				rel="noopener noreferrer"
-				href="https://www.llama.com/llama3_3/use-policy/"
-			>
-				Llama 3.3 Acceptable Use Policy
-			</a>.
+				Apache License 2.0
+			</a>
+			and BGE-M3 under the MIT License.
 		</p>
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="fonts">
-		<h2 id="fonts" class="text-xl">Fonts</h2>
-		<p>The system font stack of your device; no web fonts are loaded.</p>
+		<h2 id="fonts" class="text-xl">Typeface</h2>
+		<p>
+			Manrope, by The Manrope Project Authors, under the <a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://openfontlicense.org"
+			>
+				SIL Open Font License 1.1
+			</a>. It is served from this site.
+		</p>
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="hosting">

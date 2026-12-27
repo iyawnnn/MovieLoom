@@ -55,7 +55,7 @@
 		</ul>
 		<p>
 			Data can be wrong or missing. Full credits and licences are on the
-			<a class="underline underline-offset-4" href="/legal">Legal and sources</a> page.
+			<a class="underline underline-offset-4" href="/legal">Sources & Credits</a> page.
 		</p>
 	</section>
 

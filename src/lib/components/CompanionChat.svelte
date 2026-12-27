@@ -299,7 +299,7 @@
 		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
 			<p id="ask-help" class="text-xs text-ink-muted">
 				{#if remaining !== undefined}{remaining} AI {remaining === 1 ? 'turn' : 'turns'} left today.{/if}
-				AI can be wrong, so check the film page. Built with Llama.
+				AI can be wrong, so check the film page.
 			</p>
 			{#if turns.length}
 				<button

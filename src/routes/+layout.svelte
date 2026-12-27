@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
+	import BackToTop from '#lib/components/BackToTop.svelte';
 	import QuickView from '#lib/components/QuickView.svelte';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import { loginHref } from '#lib/library-client.ts';
@@ -41,6 +42,7 @@
 	<main id="main" tabindex="-1" class="flex-1 outline-none">
 		{@render children()}
 	</main>
-	<SiteFooter tmdb={data.tmdb} />
+	<SiteFooter />
 </div>
+<BackToTop />
 <QuickView />

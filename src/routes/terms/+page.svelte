@@ -16,9 +16,7 @@
 		<ul class="list-disc space-y-1 pl-6">
 			<li>MovieLoom is a free, personal, non-commercial project. Use it for your own enjoyment.</li>
 			<li>Do not scrape it, overload it or try to get around its limits or sign-in.</li>
-			<li>
-				Do not use the assistant for anything unlawful, or against the Llama acceptable use policy.
-			</li>
+			<li>Do not use the assistant for anything unlawful.</li>
 		</ul>
 	</section>
 
@@ -26,7 +24,7 @@
 		<h2 id="content" class="text-xl">Content</h2>
 		<p>
 			Film data, images and trailers belong to their sources (see
-			<a class="underline underline-offset-4" href="/legal">Legal and sources</a>). Recommendations
+			<a class="underline underline-offset-4" href="/legal">Sources & Credits</a>). Recommendations
 			and AI answers can be wrong. Check details before you rely on them.
 		</p>
 	</section>

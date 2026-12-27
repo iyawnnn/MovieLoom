@@ -30,12 +30,15 @@ for (const path of pages) {
 	});
 }
 
-test('legal page carries the required Trakt and Llama notices', async ({ page }) => {
+test('legal page carries the required Trakt notice and names the AI model in use', async ({
+	page
+}) => {
 	await page.goto('/legal');
 	await expect(
 		page.getByRole('main').getByText('not endorsed or certified by Trakt')
 	).toBeVisible();
-	await expect(page.getByRole('main').getByText('Built with Llama')).toBeVisible();
+	await expect(page.getByRole('main').getByText('Mistral Small 3.1').first()).toBeVisible();
+	await expect(page.getByText('Llama')).toHaveCount(0);
 });
 
 test('robots.txt disallows everything and sitemap is empty while private', async ({ request }) => {
