@@ -76,7 +76,8 @@ Franchise knowledge is **data with sources**, not code. One JSON file per top-le
 }
 ```
 
-- `type`: `film` (any feature film, animated or not), `tv` (a series, animated or not), `special`, `short`, `upcoming`. "Movies only" views keep `film` entries.
+- `type`: `film` (any feature film, animated or not), `tv` (a series, animated or not), `special`, `short`, `upcoming`. "Movies only" keeps `film` entries, "Movies and TV" adds `tv`, "Complete timeline" is everything; a view that would change nothing is not offered.
+- `seasons`: for a `tv` entry whose seasons a source places apart, the season numbers this entry covers. Several entries may name one show; it counts once in every total.
 - `qid`: the Wikidata item of the film or series when you verified it with the Wikidata API; otherwise `null`. Do not guess a QID.
 - `confidence`: `official` (the studio or rights holder states it), `reviewed` (a reliable reference and cross-check), `uncertain` (stated unclearly or disputed; say why in `note`).
 - `storyOrder` is a number within a `continuity` (restarts per continuity). `releaseOrder` restarts per file or per group as the source states; say which in a top-level `orderNote`.
@@ -85,7 +86,7 @@ Franchise knowledge is **data with sources**, not code. One JSON file per top-le
 
 ## Importer behaviour
 
-Entries are matched to catalog films by `qid`, else by normalised title and year. Unmatched film entries are listed in an import report; a bounded on-demand import may fetch them from Wikidata (never from Trakt). Non-film entries (`tv`, `special`, `short`, `upcoming`) live in their own table and never appear as catalog films. Last-verified dates are shown to users.
+`tv` entries are matched to catalog shows by `qid`, `film` entries to catalog films by `qid`, else by normalised title and year. Unmatched film entries are listed in an import report; a bounded on-demand import may fetch them from Wikidata (never from Trakt). `special`, `short` and `upcoming` entries, and shows the catalog lacks, stay as rows without a page. Last-verified dates are shown to users.
 
 ## Collections from TMDB
 

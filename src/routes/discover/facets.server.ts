@@ -21,14 +21,15 @@ export async function facets(db: Db, o: CatalogOptions): Promise<Facets> {
 }
 
 async function load(db: Db, o: CatalogOptions): Promise<Facets> {
-	const list = async (col: unknown) => {
+	const list = async (col: unknown, order = sql`v`) => {
 		const r = (await db.execute(
-			sql`select distinct v from ${films}, unnest(${col}) as v where ${visible(o)} order by v`
+			sql`select v from ${films}, unnest(${col}) as v where ${visible(o)} group by v order by ${order}`
 		)) as { rows: { v: string }[] };
 		return r.rows.map((x) => x.v);
 	};
 	const [genres, countries, languages, years] = await Promise.all([
-		list(films.genres),
+		// Common genres first: by name, the list of nearly 300 opens on labels few titles carry.
+		list(films.genres, sql`count(*) desc, v`),
 		list(films.countries),
 		list(films.languages),
 		db.execute(

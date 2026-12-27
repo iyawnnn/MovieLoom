@@ -16,7 +16,9 @@ test('search without a query works without the database, with no empty trending 
 	page
 }) => {
 	await page.goto('/search');
-	await expect(page.getByRole('heading', { level: 1, name: 'Find your next movie' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Find something to watch' })
+	).toBeVisible();
 	await expect(page.getByRole('searchbox')).toBeVisible();
 	await expect(page.getByText('Trending Now')).toHaveCount(0);
 });

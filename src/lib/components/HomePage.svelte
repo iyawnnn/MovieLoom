@@ -80,7 +80,11 @@
 
 <!-- On a phone the bottom bar has room for four places, so the way to Movies and TV Shows is here. From lg up they are in the header. -->
 <div class="page-x pt-1 pb-3 lg:hidden">
-	<ScopeTabs scope={data.scope} href={(s) => ABOUT[s].path} label="Movies or TV shows" />
+	<ScopeTabs
+		scope={data.scope}
+		href={(s: MediaScope) => ABOUT[s].path}
+		label="Movies or TV shows"
+	/>
 </div>
 
 {#if data.failed}

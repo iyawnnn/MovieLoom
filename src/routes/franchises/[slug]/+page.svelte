@@ -169,7 +169,7 @@
 				aria-current={o.on ? 'true' : undefined}
 				data-sveltekit-reset="false"
 				data-sveltekit-replacestate
-				class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:bg-ink/10 hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas max-sm:px-3"
+				class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:bg-ink/10 hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas max-sm:px-3 max-[23rem]:px-2.5"
 			>
 				{o.name}
 			</a>
@@ -281,7 +281,7 @@
 			{/if}
 			{#if views.length > 1}
 				<div class="flex max-w-full items-center gap-3 max-sm:gap-2">
-					<span class="text-sm text-ink-muted" aria-hidden="true">Show</span>
+					<span class="text-sm text-ink-muted max-sm:hidden" aria-hidden="true">Show</span>
 					{@render segments(
 						'What to show',
 						views.map((v, i) => ({

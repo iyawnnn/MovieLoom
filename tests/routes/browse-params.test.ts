@@ -8,7 +8,7 @@ const { db, close } = await testDb();
 afterAll(close);
 await addFilm(db, 'Q1', {
 	year: 1985,
-	genres: ['Drama', 'Horror'],
+	genres: ['Action', 'Drama'],
 	countries: ['Philippines'],
 	languages: ['Tagalog']
 });
@@ -34,7 +34,7 @@ describe('browse params', () => {
 	});
 	it('offers only filter values present in visible films', async () => {
 		const f = await facets(db, {});
-		expect(f.genres).toEqual(['Drama', 'Horror']);
+		expect(f.genres).toEqual(['Drama', 'Action']); // most used first
 		expect(f.decades).toEqual([1980, 2000]);
 		expect(f.countries).toEqual(['Japan', 'Philippines']);
 		expect(f.languages).toEqual(['Japanese', 'Tagalog']);

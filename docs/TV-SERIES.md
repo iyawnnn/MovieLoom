@@ -72,13 +72,36 @@ A show is in one of Watching and Watched. Starting a watched show again shows it
 8. The offline evaluation finds no answer of the wrong medium, and film results are not worse than before.
 9. No budget is raised, no live AI turn is spent, no production data or setting changes.
 
-## Progress
+## Result (dev, 2026-12-27)
 
-- [x] Research and plan
-- [ ] Schema, film-only guards and their tests
-- [ ] Show import and the development catalog
-- [ ] Home scopes, Discover, dropdowns, navigation
-- [ ] Show page and Library
-- [ ] Franchises
-- [ ] Search, Ask and For You
-- [ ] Evaluation, validation, preview
+| Measure                       | Result                                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Catalog                       | 520 shows beside 6,229 films: 88 miniseries. All 11 shows from Vivamax or VMX are kept out of the lists (9 in tier B, 2 in C) |
+| Database                      | 151 MB, from 145. Seasons and episodes take 2.1 MB. Shows have no embeddings yet                                              |
+| TMDB                          | 684 requests in two runs, no errors, at most 95 a minute                                                                      |
+| YouTube                       | 20 units, no searches. 94 official trailers; 270 more are on channels we have not reviewed and stay hidden                    |
+| Workers AI                    | None                                                                                                                          |
+| Slowest query of a page       | Discover 77 ms, home 91 ms, search 81 ms, show page under 1 ms (database time)                                                |
+| Ask, television set (69)      | 68 pass, no answer of the wrong medium. Median 0.36 s, 95th percentile 1.8 s, catalog only                                    |
+| Ask, film set (66 run)        | 55 pass before and after. Requests that say "movie" get the same films; ones that name no medium may now include shows        |
+| Search (66 titles in catalog) | 60 found and 57 first, before and after                                                                                       |
+
+The one miss: "a docuseries about crime" ranks crime dramas above documentaries, because genres are matched as any-of.
+
+The television set was written with the parser and used to correct it, so its score shows that the rules hold, not how unseen requests will do. No live model reply was measured.
+
+## Known limits
+
+- Without embeddings, a descriptive request ("a slow, sad show about grief") finds films by meaning and shows only by their labels. Embedding 520 shows costs about 100 neurons (`pnpm ingest:embeddings --max-neurons 150`).
+- "On the watchlist" and "Watching" are one or the other. There is no "dropped" state.
+- Philippine shows have fewer trailers, logos and ratings than international ones.
+- With `TMDB_ENABLED` off, shows lose their artwork, overview and rating and most drop out of the lists.
+
+## Going to production
+
+Each step needs the owner's approval. The order matters: the code reads the new columns.
+
+1. Apply migration 0017 to production. It only adds; the old code runs on it.
+2. Merge and deploy. Until step 3 the TV pages are empty and everything else is as before.
+3. Against production: `pnpm enrich:shows --max-new 600` (about 700 TMDB requests), `pnpm ingest:franchises`, `pnpm enrich:tiers --lead`, then `pnpm enrich:trailers --kind show --max-searches 0`.
+4. Optional: `pnpm ingest:embeddings --max-neurons 150`.

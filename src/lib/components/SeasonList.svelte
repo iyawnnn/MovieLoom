@@ -26,7 +26,7 @@
 				label="Season"
 				value={String(season.number)}
 				options={seasons.map((s) => ({ value: String(s.number), label: nameOf(s) }))}
-				onselect={(v) => {
+				onselect={(v: string) => {
 					chosen = v;
 					all = false;
 				}}

@@ -122,7 +122,7 @@
 		>
 			<Icon name="star" size={compact ? 13 : 17} filled={value !== null} />
 			{#if value === null}
-				Rate movie
+				Rate this
 			{:else}
 				<span>
 					<span class="sr-only">Your rating </span><span class="tabular-nums">{value}/10</span>

@@ -32,7 +32,7 @@ or pick reason that claims "less violent", "no ghosts", a twist or a rating the 
 
 ## Home categories (`src/lib/server/discover/categories.ts`)
 
-Research behind the set: `docs/research/discovery-research.md`. Four **core** rows always show: New Releases (last six months,
+Research behind the set: `docs/research/discovery-research.md`. The home page has three scopes with one loader and one component: `/` (films and shows), `/movies` and `/tv`. The mixed page runs For You, Top 10 Movies, Trending Now, Top 10 TV Shows, then the rest; the two charts come from TMDB's two weekly lists and are never merged. A row belongs to one kind (`Category.kind`) or follows the page, and vote floors are 30% as high for a show (`voteFloor`). Four **core** rows always show: New Releases (last six months,
 TMDB audience or buzz), Trending Now and Coming Soon (TMDB lists stored in `discover_list`), Top Rated (at least 2,500 votes and 7.5).
 Eight **rotating** rows follow, four of them per visit: Mind-Bending Movies, Psychological Thrillers, Modern Rom-Coms (last ten years),
 Rom-Com Throwbacks (1995 to 2009), Comfort Movies, Grounded Horror, Beyond Reality, Filipino Cinema (made only in the Philippines).
@@ -58,17 +58,17 @@ Eternal Sunshine, The Usual Suspects, Donnie Darko; Rom-Com Throwbacks has 114 f
 (500) Days of Summer, Amélie, The Proposal, Notting Hill, Love Actually; How to Lose a Guy in 10 Days is 19th, Hitch 21st, 13 Going on 30
 17th (it was missing from the assistant earlier because "rom coms" was not parsed, then outranked by acclaimed art-house films).
 
-### "See all" (`/browse?category=<id>`)
+### "See all" (`/discover?category=<id>`)
 
 A home row and its full list share one definition (`categoryWhere`, `categoryOrder`), so the page continues the row in the same order, 25 films at a time; filters and another sort work on top. The link appears only when the category holds more films than the row. An unknown id is a 404. A new category needs no page of its own.
 
 ### Watched films
 
-For a signed-in viewer For You and the genre and theme rows, with their category pages, leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, plain Browse, collections, franchises and the Library keep them. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
+For a signed-in viewer For You and the genre and theme rows, with their category pages, leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, plain Discover, collections, franchises and the Library keep them. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
 
-## Browse sorts (`src/lib/server/catalog/browse.ts`)
+## Discover sorts (`src/lib/server/catalog/browse.ts`)
 
-Popular (default): 60% the quality score above, 40% TMDB popularity on a log scale. New Releases: release date, latest first, unreleased films last. Top Rated: the weighted rating, with films under 100 votes after all others. Upcoming: only films not out yet, soonest first. Oldest first and Title A to Z remain. All but Upcoming reach the whole catalog.
+Popular (default): 60% the quality score above, 40% TMDB popularity on a log scale. New Releases: release date, latest first, unreleased films last. Top Rated: the weighted rating, with films under 100 votes after all others. Upcoming: only films not out yet, soonest first. Oldest first and Title A to Z remain. All but Upcoming reach the whole catalog. For shows alone there is also Most seasons. `type=movies` or `type=tv` limits the list, 25 titles a page; genres are offered most used first. `/browse` redirects here with its query.
 
 ## English-first display
 

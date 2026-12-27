@@ -14,12 +14,12 @@
 	}: {
 		/** What is being chosen: "Genre". */
 		label: string;
-		value: V | '';
-		options: { value: V | ''; label: string }[];
-		href?: (value: V | '') => string;
-		onselect?: (value: V | '') => void;
+		value: V;
+		options: { value: V; label: string }[];
+		href?: (value: V) => string;
+		onselect?: (value: V) => void;
 		/** The choice that means "no filter": the pill then reads as the label alone. */
-		all?: V | '';
+		all?: V;
 	} = $props();
 
 	const id = $props.id();
@@ -81,7 +81,7 @@
 		let next = to[e.key];
 		if (next === undefined && !typing && e.key.length === 1 && /\S/.test(e.key)) {
 			const starts = (el: HTMLElement) =>
-				el.textContent!.trim().toLowerCase().startsWith(e.key.toLowerCase());
+				el.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase());
 			next = list.findIndex((el, i) => i > at && starts(el));
 			if (next < 0) next = list.findIndex(starts);
 			if (next < 0) return;
@@ -90,7 +90,7 @@
 		e.preventDefault();
 		list[Math.max(0, Math.min(next, list.length - 1))]?.focus();
 	}
-	function choose(v: V | '') {
+	function choose(v: V) {
 		panel?.hidePopover();
 		onselect?.(v);
 	}
@@ -98,7 +98,7 @@
 
 <svelte:window
 	onresize={() => open && place()}
-	onscrollcapture={(e) => open && e.target !== panel && place()}
+	onscrollcapture={(e: Event) => open && e.target !== panel && place()}
 />
 
 <button
@@ -121,7 +121,10 @@
 	{#if plain}
 		{label}
 	{:else}
-		<span class="font-medium text-ink-muted">{label}</span>
+		<!-- "Season 1" already says what it is. -->
+		{#if !chosen?.label.startsWith(label)}<span class="font-medium text-ink-muted">
+				{label}
+			</span>{/if}
 		<span class="truncate">{chosen?.label ?? value}</span>
 	{/if}
 	<span

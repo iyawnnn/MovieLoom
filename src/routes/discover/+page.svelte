@@ -14,6 +14,7 @@
 	import { countOf, TYPE_PARAM } from '#lib/media.ts';
 	import { genreLabel } from '#lib/genres.ts';
 	import { DEFAULT_SORT, sortsFor } from './params.ts';
+	import type { MediaScope } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -84,7 +85,7 @@
 
 	<div class="mt-5 grid gap-3">
 		{#if !category?.fixed}
-			<ScopeTabs scope={data.scope} href={(s) => at({ type: TYPE_PARAM[s] })} stay />
+			<ScopeTabs scope={data.scope} href={(s: MediaScope) => at({ type: TYPE_PARAM[s] })} stay />
 		{/if}
 		<div class="flex flex-wrap items-center gap-2">
 			<Dropdown
@@ -95,7 +96,7 @@
 					{ value: '', label: 'All genres' },
 					...data.facets.genres.map((g) => ({ value: g, label: genreLabel(g) }))
 				]}
-				href={(v) => at({ genre: v })}
+				href={(v: string) => at({ genre: v })}
 			/>
 			<Dropdown
 				label="Decade"
@@ -105,7 +106,7 @@
 					{ value: '', label: 'Any decade' },
 					...data.facets.decades.toReversed().map((d) => ({ value: String(d), label: `${d}s` }))
 				]}
-				href={(v) => at({ decade: v })}
+				href={(v: string) => at({ decade: v })}
 			/>
 			<Dropdown
 				label="Country"
@@ -115,7 +116,7 @@
 					{ value: '', label: 'Any country' },
 					...data.facets.countries.map((c) => ({ value: c, label: c }))
 				]}
-				href={(v) => at({ country: v })}
+				href={(v: string) => at({ country: v })}
 			/>
 			<Dropdown
 				label="Language"
@@ -125,7 +126,7 @@
 					{ value: '', label: 'Any language' },
 					...data.facets.languages.map((l) => ({ value: l, label: l }))
 				]}
-				href={(v) => at({ language: v })}
+				href={(v: string) => at({ language: v })}
 			/>
 			{#if active}
 				<Button href={base} variant="ghost">Clear</Button>
@@ -138,7 +139,7 @@
 						...(category ? [{ value: '', label: 'Best match' }] : []),
 						...sorts.map(([value, label]) => ({ value, label }))
 					]}
-					href={(v) => at({ sort: v })}
+					href={(v: string) => at({ sort: v })}
 				/>
 			</div>
 		</div>

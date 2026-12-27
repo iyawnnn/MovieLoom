@@ -29,7 +29,7 @@
 		scope: MediaScope;
 	} = $props();
 
-	const mine = untrack(() => (kept[scope]?.owner === owner ? kept[scope]! : null));
+	const mine = untrack(() => (kept[scope]?.owner === owner ? kept[scope] : null));
 	// What the rows were built from. A film marked watched since, or another order, means they load once more.
 	const made = untrack(() => JSON.stringify([start, order, [...watchedHere]]));
 	let shelves = $state.raw<ShelfData[]>(mine?.shelves ?? []);

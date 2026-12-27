@@ -161,7 +161,7 @@ test('Show more extends the row and Different picks adds one, both keeping the r
 	const more = page.getByRole('button', { name: 'Show more' });
 	// Pressed three times at once: one request.
 	await more.evaluate((b: HTMLButtonElement) => [b.click(), b.click(), b.click()]);
-	await expect(page.getByText('1 more movie added.')).toBeVisible();
+	await expect(page.getByText('1 more title added.')).toBeVisible();
 	expect(sent).toHaveLength(2);
 	expect(sent[1]).toMatchObject({
 		message: 'Jane Example movies, more',

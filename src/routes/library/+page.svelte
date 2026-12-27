@@ -162,7 +162,7 @@
 					all="all"
 					value={scope}
 					options={SCOPES.map((s) => ({ value: s.scope, label: s.label }))}
-					onselect={(m) => show(tab, sort, m || 'all')}
+					onselect={(m: MediaScope) => show(tab, sort, m)}
 				/>
 				<Dropdown
 					label="Sort"
@@ -173,7 +173,7 @@
 						{ value: 'title', label: 'Title' },
 						{ value: 'year', label: 'Year, newest first' }
 					]}
-					onselect={(s) => show(tab, s)}
+					onselect={(s: string) => show(tab, s)}
 				/>
 			</div>
 		</div>

@@ -19,6 +19,7 @@
 	import { addRecent, loadRecent, removeRecent } from '#lib/recent-searches.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { centerCurrent } from '#lib/center-current.ts';
+	import type { MediaScope } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -250,7 +251,7 @@
 
 	{#if !start && !loading && (data.films.length || filtering || data.kind !== 'all')}
 		<div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
-			<ScopeTabs scope={data.kind} href={(s) => link({ type: TYPE_PARAM[s] })} stay />
+			<ScopeTabs scope={data.kind} href={(s: MediaScope) => link({ type: TYPE_PARAM[s] })} stay />
 			<nav aria-label="Sort" class="flex w-fit rounded-full bg-ink/8 sm:p-1">
 				{#each SORTS as [id, label] (id)}
 					<a

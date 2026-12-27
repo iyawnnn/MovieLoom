@@ -46,6 +46,7 @@ Run by hand from a machine with the provider keys in `.env`. Nothing is schedule
 | `pnpm ingest:franchises --dry`              | Checks `data/franchise/*.json`; without `--dry` it loads them       |
 | `pnpm enrich:tmdb`                          | TMDB details and artwork references                                 |
 | `pnpm enrich:discover`                      | Trending, new and upcoming lists, and films new to the catalog      |
+| `pnpm enrich:shows --max-new 100`           | TV shows: trending, upcoming, franchise shows and well-known ones   |
 | `pnpm enrich:collections`                   | TMDB collections                                                    |
 | `pnpm enrich:trailers`                      | Finds and revalidates trailers within the YouTube budget            |
 | `pnpm enrich:tiers --lead --dry-run`        | Shows what the tier rules would change; drop `--dry-run` to apply   |
@@ -59,11 +60,11 @@ What goes stale without them:
 
 | Job                                 | How often      | Otherwise                                                              |
 | ----------------------------------- | -------------- | ---------------------------------------------------------------------- |
-| `enrich:discover`                   | weekly         | Trending, New Releases and Coming Soon age                             |
+| `enrich:discover`, `enrich:shows`   | weekly         | Trending, New Releases and Coming Soon age                             |
 | `enrich:trailers`                   | every 30 days  | Trailers disappear: only those validated in the last 30 days are shown |
 | `enrich:tmdb`, `enrich:collections` | every 4 months | TMDB data must not be kept past 6 months                               |
 | `maintain:prune`                    | monthly        | The `usage` table grows                                                |
 
 ## Evaluation
 
-`scripts/eval` measures search and recommendations; it is not part of CI. `search-bench.ts`, `companion-bench.ts` and `benchmark.ts` are free and read-only. Anything with `--ai`, `EVAL_AI=1`, `e2e.ts` or `model-compare.ts` spends the shared daily neurons. Results and their limits are in [eval](eval); raw output is ignored by Git.
+`scripts/eval` measures search and recommendations; it is not part of CI. `search-bench.ts`, `companion-bench.ts` (films; `--file data/bench/tv.json --intent` for television and mixed requests) and `benchmark.ts` are free and read-only. Anything with `--ai`, `EVAL_AI=1`, `e2e.ts` or `model-compare.ts` spends the shared daily neurons. Results and their limits are in [eval](eval); raw output is ignored by Git.
