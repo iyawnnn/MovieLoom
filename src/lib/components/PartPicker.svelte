@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { centerCurrent } from '../center-current';
 	import { fitPills } from '../fit-pills';
 	import Icon from '../ui/Icon.svelte';
 
-	// The parts of a collection (phases, eras, continuities) as one row of pills. What does not fit goes into a More menu:
-	// the row is measured, so it adapts to any names, any number of them and any width. Each part is a link.
+	// The parts of a collection (phases, eras, continuities) as one row of pills. On a phone the row
+	// swipes sideways; on wider screens what does not fit goes into a More menu: the row is measured, so it adapts to any names
+	// and any number of them. Each part is a link.
 	interface Part {
 		key: string;
 		name: string;
@@ -21,7 +23,7 @@
 	let ruler = $state<HTMLElement>();
 	let trigger = $state<HTMLButtonElement>();
 	let open = $state(false);
-	/** Indexes in the row; null until measured (and without JavaScript): then every pill is there and the row can be swiped. */
+	/** Indexes in the row; null on a phone, until measured and without JavaScript: every pill is there and the row swipes. */
 	let fits = $state<number[] | null>(null);
 
 	const at = $derived(parts.findIndex((p) => p.key === current));
@@ -32,7 +34,12 @@
 	$effect(() => {
 		if (!row || !ruler) return;
 		const [box, copy, selected] = [row, ruler, at];
+		const phone = matchMedia('(width < 40rem)');
 		const measure = () => {
+			if (phone.matches) {
+				fits = null;
+				return;
+			}
 			const widths = [...copy.children].map((c) => c.getBoundingClientRect().width);
 			const more = widths.pop() ?? 0;
 			fits = fitPills(widths, selected, box.clientWidth, more, GAP);
@@ -96,7 +103,7 @@
 	}
 
 	const pill =
-		'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold whitespace-nowrap no-underline transition-colors duration-(--duration-fast)';
+		'inline-flex min-h-11 items-center gap-2 rounded-full max-sm:max-w-full px-3.5 text-sm font-semibold whitespace-nowrap no-underline transition-colors sm:px-4 duration-(--duration-fast)';
 	const look = (on: boolean) =>
 		on
 			? 'bg-accent-deep text-accent-ink min-w-0'
@@ -135,7 +142,10 @@
 <nav
 	bind:this={row}
 	aria-label={label}
-	class="relative flex min-w-0 gap-2 {fits ? '' : 'hide-scrollbar overflow-x-auto'}"
+	class="relative {fits
+		? 'flex min-w-0 gap-2'
+		: 'chip-row hide-scrollbar sm:flex-nowrap sm:overflow-x-auto'}"
+	{@attach centerCurrent(current)}
 	{onkeydown}
 	onfocusout={(e) => {
 		if (open && !row?.contains(e.relatedTarget as Node | null)) open = false;

@@ -152,7 +152,7 @@
 				aria-current={o.on ? 'true' : undefined}
 				data-sveltekit-reset="false"
 				data-sveltekit-replacestate
-				class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:bg-ink/10 hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas"
+				class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold whitespace-nowrap text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:bg-ink/10 hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas max-sm:px-3"
 			>
 				{o.name}
 			</a>
@@ -249,27 +249,29 @@
 </FranchiseHero>
 
 <div class="page-x grid gap-6 pt-1 pb-6">
-	<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
-		{#if story}
-			<div class="flex items-center gap-3">
-				<span class="text-sm text-ink-muted" aria-hidden="true">Order</span>
-				{@render segments('Viewing order', [
-					{ name: 'Release', href: link({ order: null }), on: !inStory },
-					{ name: 'Story', href: link({ order: 'story' }), on: inStory }
-				])}
-			</div>
-		{/if}
-		{#if extras}
-			<div class="flex items-center gap-3">
-				<span class="text-sm text-ink-muted" aria-hidden="true">Show</span>
-				{@render segments('What to show', [
-					{ name: 'Movies only', href: link({ show: null }), on: !complete },
-					{ name: 'Complete timeline', href: link({ show: 'all' }), on: complete }
-				])}
-			</div>
-		{/if}
-		<OrderSources franchise={f} />
-	</div>
+	{#if story || extras}
+		<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
+			{#if story}
+				<div class="flex items-center">
+					<span class="text-sm text-ink-muted" aria-hidden="true">Order</span>
+					<OrderSources franchise={f} />
+					{@render segments('Viewing order', [
+						{ name: 'Release', href: link({ order: null }), on: !inStory },
+						{ name: 'Story', href: link({ order: 'story' }), on: inStory }
+					])}
+				</div>
+			{/if}
+			{#if extras}
+				<div class="flex items-center gap-3 max-sm:gap-2">
+					<span class="text-sm text-ink-muted" aria-hidden="true">Show</span>
+					{@render segments('What to show', [
+						{ name: 'Movies only', href: link({ show: null }), on: !complete },
+						{ name: 'Complete timeline', href: link({ show: 'all' }), on: complete }
+					])}
+				</div>
+			{/if}
+		</div>
+	{/if}
 
 	{#if sections && (!inStory || sections.by === 'continuity')}
 		<PartPicker
@@ -287,8 +289,12 @@
 
 	<section aria-labelledby="order-h" class="grid min-w-0 gap-4">
 		<header class="grid gap-1.5">
-			<div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-				<h2 id="order-h" class="text-xl">{heading}</h2>
+			<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+				<div class="flex items-center">
+					<h2 id="order-h" class="text-xl">{heading}</h2>
+					<!-- Beside the Order switch where there is one. The margin keeps the touch area out of the row height. -->
+					{#if !story}<div class="-my-2.5"><OrderSources franchise={f} /></div>{/if}
+				</div>
 				<p class="text-sm text-ink-muted">
 					{count(items.length - coming, complete ? 'title' : 'movie')}{#if coming}, {coming} upcoming{/if}{#if openDone?.watched},
 						{openDone.watched}

@@ -3,7 +3,7 @@
 	import Icon from '../ui/Icon.svelte';
 	import IconButton from './IconButton.svelte';
 
-	// Where a collection's orders come from, one click from the order controls. Every line is the stored data: which sources
+	// Where a collection's orders come from, behind an information icon beside the order. Every line is the stored data: which sources
 	// the entries cite, the continuities, and the notes and doubts kept with single titles.
 	let {
 		franchise: f
@@ -72,10 +72,11 @@
 	type="button"
 	aria-haspopup="dialog"
 	onclick={() => dlg?.showModal()}
-	class="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink/8 pr-4 pl-3 text-sm font-semibold text-ink-soft ring-1 ring-ink/8 transition-colors duration-(--duration-fast) ring-inset hover:bg-ink/14 hover:text-ink"
+	aria-label="Viewing order & sources"
+	title="Viewing order & sources"
+	class="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/10 hover:text-ink"
 >
 	<Icon name="info" size={18} />
-	Viewing order & sources
 </button>
 
 <!-- Native modal: focus trap, Escape and focus return come with it; app.css locks page scroll. Clicking the dimmed page closes it. -->

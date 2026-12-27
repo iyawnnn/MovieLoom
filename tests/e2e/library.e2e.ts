@@ -253,6 +253,10 @@ test('library pages hold 25 films, keep their place, and survive removing the la
 
 	// Back from a film returns to the same page and the same scroll position.
 	await page.setViewportSize({ width: 390, height: 700 });
+	// On a phone the sections are one line, with the count below them.
+	const sections = page.getByRole('group', { name: 'Library sections' });
+	expect((await sections.boundingBox())!.height).toBeLessThan(50);
+	await expect(page.getByText('26 movies')).toBeVisible();
 	const last = cards.last();
 	await last.scrollIntoViewIfNeeded();
 	const y = await page.evaluate(() => scrollY);

@@ -336,33 +336,36 @@
 								: 'pt-4'}"
 						>
 							{#if t.reply.picks.length}
-								{#if t.reply.hasMore}
+								<div class="chip-row sm:gap-2.5">
+									{#if t.reply.hasMore}
+										<button
+											type="button"
+											class={pill}
+											aria-disabled={pending === 'more'}
+											onclick={more}
+										>
+											<Icon name="plus" size={17} />
+											{pending === 'more' ? 'Finding more…' : 'Show more'}
+										</button>
+										<button
+											type="button"
+											class={pill}
+											aria-disabled={pending === 'more'}
+											onclick={() =>
+												send(followUp(turns, 'six more'), { label: 'Different picks' })}
+										>
+											<Icon name="refresh" size={17} /> Different picks
+										</button>
+									{/if}
 									<button
 										type="button"
+										bind:this={refineButton}
 										class={pill}
-										aria-disabled={pending === 'more'}
-										onclick={more}
+										onclick={() => compose()}
 									>
-										<Icon name="plus" size={17} />
-										{pending === 'more' ? 'Finding more…' : 'Show more'}
+										<Icon name="sliders" size={17} /> Refine picks
 									</button>
-									<button
-										type="button"
-										class={pill}
-										aria-disabled={pending === 'more'}
-										onclick={() => send(followUp(turns, 'six more'), { label: 'Different picks' })}
-									>
-										<Icon name="refresh" size={17} /> Different picks
-									</button>
-								{/if}
-								<button
-									type="button"
-									bind:this={refineButton}
-									class={pill}
-									onclick={() => compose()}
-								>
-									<Icon name="sliders" size={17} /> Refine picks
-								</button>
+								</div>
 							{:else}
 								{@render starters()}
 							{/if}
