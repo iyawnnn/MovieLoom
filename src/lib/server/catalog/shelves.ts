@@ -7,7 +7,6 @@ import {
 	CATEGORIES,
 	CORE_IDS,
 	SECONDARY_SHOWN,
-	categoryPlaces,
 	findCategory,
 	loadCategory
 } from '../discover/categories';
@@ -220,10 +219,7 @@ export async function getHomeRows(
 		slice.map(async (id) => {
 			const c = findCategory(id)!;
 			// One more than a row holds, to know whether "See all" has anything to add.
-			const [rows, places] = await Promise.all([
-				loadCategory(db, o, c, new Date(), MAX_LIMIT + 1),
-				id === 'trending' ? categoryPlaces(db, o, c) : null
-			]);
+			const rows = await loadCategory(db, o, c, new Date(), MAX_LIMIT + 1);
 			if (rows.length < c.min) return [];
 			const row: Shelf = {
 				id: c.id,
@@ -233,7 +229,6 @@ export async function getHomeRows(
 				films: rows.slice(0, MAX_LIMIT)
 			};
 			if (rows.length > MAX_LIMIT) row.more = true;
-			if (places) row.places = Object.fromEntries(row.films.map((f) => [f.id, places.get(f.id)!]));
 			return [row];
 		})
 	);

@@ -65,7 +65,7 @@
 				: data.params.sort === 'upcoming'
 					? ' on the way'
 					: ' in the catalog'}.
-		{#if category && data.user}Films you have watched are left out.{/if}
+		{#if category?.hidesWatched}Films you have watched are left out.{/if}
 	</p>
 
 	<form method="GET" action="/browse" class="mt-5 grid grid-cols-2 items-end gap-3 md:grid-cols-6">
@@ -150,7 +150,7 @@
 				? 'There are no more films on this page.'
 				: active
 					? 'Remove a filter to see more.'
-					: category
+					: category?.hidesWatched
 						? 'You may have watched everything in this category.'
 						: 'The catalog is still being built. Check back soon.'}
 		>

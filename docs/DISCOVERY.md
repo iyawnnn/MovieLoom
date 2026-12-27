@@ -64,7 +64,7 @@ A home row and its full list share one definition (`categoryWhere`, `categoryOrd
 
 ### Watched films
 
-For a signed-in viewer the home rows and category pages leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. Search, plain Browse, collections, franchises and the Library keep them. Trending still shows each film's real place (`Shelf.places`), so the Top 10 numbers skip rather than move up. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
+For a signed-in viewer For You and the genre and theme rows, with their category pages, leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, plain Browse, collections, franchises and the Library keep them. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
 
 ## Browse sorts (`src/lib/server/catalog/browse.ts`)
 

@@ -16,7 +16,12 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 	const params = parseBrowse(url.searchParams);
 	const found = findCategory(params.category);
 	if (params.category && !found) error(404, 'There is no such category');
-	const category = found && { id: found.id, title: found.title, reason: found.reason };
+	const category = found && {
+		id: found.id,
+		title: found.title,
+		reason: found.reason,
+		hidesWatched: !found.core && !!locals.user
+	};
 	try {
 		const [result, options] = await Promise.all([
 			browseFilms(db, {

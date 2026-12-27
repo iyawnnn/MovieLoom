@@ -9,7 +9,7 @@ import { certificationCol, ratingScoreCol, ratingVotesCol, toRating } from './qu
 export interface CatalogOptions {
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
 	includeUnrated?: boolean;
-	/** Discovery only: leave out what this account has watched. Search, collections and plain Browse never set it. */
+	/** Recommendation categories only: leave out what this account has watched. Charts (`core`), search, collections and plain Browse ignore it. */
 	hideWatchedBy?: string;
 }
 

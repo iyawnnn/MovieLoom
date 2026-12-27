@@ -24,16 +24,16 @@ The preview must be on `dev`: it shows the catalog, and no other branch has one.
 
 ## 2. Production settings on `movieloom-v2`
 
-| Variable                                                            | Production today           | Needed                                                                                                                                  |
-| ------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                      | set, value not readable    | replace with the `production` branch                                                                                                    |
-| `ORIGIN`                                                            | set, value not readable    | set to `https://movieloom.iansebastian.dev`                                                                                             |
-| `BETTER_AUTH_SECRET`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `UA_CONTACT` | set                        | keep. The local copy of the Cloudflare token expires 2027-01-22; if production uses the same one, AI falls back to the catalog that day |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                          | **missing**                | a separate production client                                                                                                            |
-| `RESEND_API_KEY`, `EMAIL_FROM`                                      | **missing**                | without both, password accounts are off                                                                                                 |
-| `TMDB_ENABLED`                                                      | **missing**, so off        | `true` only once the TMDB gate is settled                                                                                               |
-| AI limits, `AI_ENABLED`, `ART_ENABLED`                              | unset                      | defaults are right: 5,000 neurons, 10 and 3 turns a day                                                                                 |
-| `TRAKT_CLIENT_ID`, `YOUTUBE_API_KEY`, `BLOB_PUBLIC_URL`             | set, never read by the app | remove from Vercel                                                                                                                      |
+| Variable                                                            | Production today           | Needed                                                                                                                                                                |
+| ------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                      | set, value not readable    | replace with the `production` branch                                                                                                                                  |
+| `ORIGIN`                                                            | set, value not readable    | set to `https://movieloom.iansebastian.dev`                                                                                                                           |
+| `BETTER_AUTH_SECRET`, `CF_ACCOUNT_ID`, `CF_API_TOKEN`, `UA_CONTACT` | set                        | keep. `CF_API_TOKEN` was replaced on 2026-12-27 by `movieloom-workers-ai`: Workers AI only, this account only, no expiry; the same one is used locally and in preview |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                          | **missing**                | a separate production client                                                                                                                                          |
+| `RESEND_API_KEY`, `EMAIL_FROM`                                      | **missing**                | without both, password accounts are off                                                                                                                               |
+| `TMDB_ENABLED`                                                      | **missing**, so off        | `true` only once the TMDB gate is settled                                                                                                                             |
+| AI limits, `AI_ENABLED`, `ART_ENABLED`                              | unset                      | defaults are right: 5,000 neurons, 10 and 3 turns a day                                                                                                               |
+| `TRAKT_CLIENT_ID`, `YOUTUBE_API_KEY`, `BLOB_PUBLIC_URL`             | set, never read by the app | remove from Vercel                                                                                                                                                    |
 
 ## 3. Steps
 

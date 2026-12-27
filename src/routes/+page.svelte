@@ -13,18 +13,16 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	// Trending is TMDB's own order: places 1 to 10 open the page as a ranked row, the rest follow as Trending Now. A viewer's
-	// watched films are left out, and the others keep their real place, so the numbers may skip.
+	// Trending is TMDB's own order: places 1 to 10 open the page as a ranked row, the rest follow as Trending Now.
 	const RANKED = 10;
 	const trending = $derived(data.shelves.find((s) => s.id === 'trending'));
-	const place = (id: string) => trending?.places?.[id] ?? Infinity;
-	const ten = $derived((trending?.films ?? []).filter((f) => place(f.id) <= RANKED));
+	const ten = $derived((trending?.films ?? []).slice(0, RANKED));
 	const top = $derived(
-		trending && ten.length >= 4 && trending.films.some((f) => place(f.id) >= RANKED)
+		trending && ten.length === RANKED
 			? { ...trending, id: 'top-10', title: 'Top 10 this week', more: false, films: ten }
 			: null
 	);
-	const ranks = $derived(Object.fromEntries((top?.films ?? []).map((f) => [f.id, place(f.id)])));
+	const ranks = $derived(Object.fromEntries((top?.films ?? []).map((f, i) => [f.id, i + 1])));
 	const rows = $derived(
 		data.shelves
 			.map((s) =>
@@ -72,13 +70,7 @@
 			{/key}
 		{/if}
 		{#if top}
-			<Shelf
-				shelf={top}
-				variant="ranked"
-				note={top.films.length < RANKED
-					? 'Films you have watched are left out. The numbers are their real places.'
-					: undefined}
-			/>
+			<Shelf shelf={top} variant="ranked" />
 		{/if}
 		{#each rows.slice(0, 3) as shelf (shelf.id)}
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />

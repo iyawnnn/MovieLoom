@@ -29,7 +29,10 @@ export interface Category {
 	list?: string;
 	where: (now: Date) => SQL;
 	order: SQL[];
-	/** Home rows: `core` rows always show; the others rotate, led by what the viewer likes (facets are model.ts facets). */
+	/**
+	 * `core` rows are charts: they always show, the same for everyone, watched films included. The others are recommendations: they
+	 * rotate, led by what the viewer likes (facets are model.ts facets), and leave out what the viewer has watched.
+	 */
 	core?: boolean;
 	facets?: string[];
 }
@@ -197,7 +200,7 @@ export const categoryWhere = (o: CatalogOptions, c: Category, now = new Date()):
 		visible(o),
 		c.where(now),
 		c.list ? sql`${listRank(c.list)} is not null` : undefined,
-		unwatched(o.hideWatchedBy)
+		c.core ? undefined : unwatched(o.hideWatchedBy)
 	)!;
 export const categoryOrder = (c: Category): SQL[] => (c.list ? [asc(listRank(c.list))] : c.order);
 
@@ -216,18 +219,4 @@ export async function loadCategory(
 		.orderBy(...categoryOrder(c), asc(films.id))
 		.limit(limit);
 	return rows.map((r) => toSummary(r));
-}
-
-/** Every film's place in a category before anything is hidden for a viewer, so a filtered list can still show true positions. */
-export async function categoryPlaces(
-	db: Db,
-	o: CatalogOptions,
-	c: Category
-): Promise<Map<string, number>> {
-	const rows = await db
-		.select({ id: films.id })
-		.from(films)
-		.where(categoryWhere({ ...o, hideWatchedBy: undefined }, c))
-		.orderBy(...categoryOrder(c), asc(films.id));
-	return new Map(rows.map((r, i) => [r.id, i + 1]));
 }
