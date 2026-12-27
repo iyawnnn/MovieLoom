@@ -42,7 +42,7 @@
 			</li>
 			<li>
 				One-time links: a scrambled record of each password link, valid for one hour. We also count
-				account emails per day under a scrambled form of the address.
+				account emails under a scrambled form of the address.
 			</li>
 			<li>
 				Usage counters: how many AI requests were made today, keyed by a hash of the IP address, so

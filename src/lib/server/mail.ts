@@ -11,11 +11,16 @@ export interface Mail {
 	action: { label: string; url: string };
 	/** What to do if the reader did not ask for this. */
 	ignore: string;
+	/** Password recovery: has its own share of the quota, so registrations cannot use it up. */
+	recovery?: boolean;
 }
 export type SendMail = (mail: Mail) => Promise<void>;
 
-/** Resend's free plan stops at 100 a day. The per-address cap stops anyone from flooding someone else's inbox. */
-export const MAIL_LIMITS = { perDay: 90, perAddress: 6 };
+/**
+ * Resend's free plan stops at 100 a day; 30 of ours are kept for recovery. The hourly cap per address stops anyone from
+ * flooding an inbox, and is as long as a link lasts: whoever hits it still holds one that works.
+ */
+export const MAIL_LIMITS = { recoveryPerDay: 30, otherPerDay: 60, perAddressHour: 3 };
 
 export function mailConfig(env: { key?: string; from?: string; vercelEnv?: string }) {
 	if (!env.key || !env.from) return null;
@@ -42,14 +47,19 @@ export function createMailer(o: {
 	now?: () => Date;
 }): SendMail {
 	return async (mail) => {
-		const day = (o.now?.() ?? new Date()).toISOString().slice(0, 10);
+		const now = (o.now?.() ?? new Date()).toISOString();
+		const kind = mail.recovery ? 'mail-recovery' : 'mail';
 		const who = createHmac('sha256', o.secret)
 			.update(mail.to.toLowerCase())
 			.digest('hex')
 			.slice(0, 32);
 		// Over a cap the mail is dropped quietly: saying so on the page would reveal which addresses have an account.
-		if ((await o.usage.increment(`mail:${who}`, day, 1)) > MAIL_LIMITS.perAddress) return;
-		if ((await o.usage.increment('mail', day, 1)) > MAIL_LIMITS.perDay) {
+		if (
+			(await o.usage.increment(`${kind}:${who}`, now.slice(0, 13), 1)) > MAIL_LIMITS.perAddressHour
+		)
+			return;
+		const max = mail.recovery ? MAIL_LIMITS.recoveryPerDay : MAIL_LIMITS.otherPerDay;
+		if ((await o.usage.increment(kind, now.slice(0, 10), 1)) > max) {
 			console.error('mail daily cap reached');
 			return;
 		}

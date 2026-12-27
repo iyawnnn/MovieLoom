@@ -55,9 +55,12 @@ describe('createMailer', () => {
 			fetch
 		});
 		for (let i = 0; i < 20; i++) await send(mail);
-		expect(fetch).toHaveBeenCalledTimes(MAIL_LIMITS.perAddress);
+		expect(fetch).toHaveBeenCalledTimes(MAIL_LIMITS.perAddressHour);
 		for (let i = 0; i < 200; i++) await send({ ...mail, to: `u${i}@example.test` });
-		expect(fetch).toHaveBeenCalledTimes(MAIL_LIMITS.perDay);
+		expect(fetch).toHaveBeenCalledTimes(MAIL_LIMITS.otherPerDay);
+		// Registrations have used their share: recovery still goes out, to the same address too.
+		await send({ ...mail, recovery: true });
+		expect(fetch).toHaveBeenCalledTimes(MAIL_LIMITS.otherPerDay + 1);
 		expect(JSON.stringify(log.mock.calls)).not.toMatch(/SECRET|example\.test/);
 	});
 });

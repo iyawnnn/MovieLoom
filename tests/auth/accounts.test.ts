@@ -4,7 +4,15 @@ import { betterAuth } from 'better-auth/minimal';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { authOptions, signedInRecently } from '../../src/lib/server/auth-options';
-import { account, films, library, rateLimit, session, user } from '../../src/lib/server/db/schema';
+import {
+	account,
+	films,
+	library,
+	rateLimit,
+	session,
+	user,
+	verification
+} from '../../src/lib/server/db/schema';
 import type { Db } from '../../src/lib/server/db/types';
 import type { Mail } from '../../src/lib/server/mail';
 import { testDb } from '../helpers/db';
@@ -125,6 +133,7 @@ describe('registration', () => {
 
 	it('answers the same for a taken address, creates nothing and tells only the owner', async () => {
 		const first = await register(browser(), 'ann@example.test');
+		await browser().go(lastLink());
 		const again = await register(browser(), 'ann@example.test', 'another password');
 		expect(again.status).toBe(first.status);
 		expect(Object.keys(again.data!)).toEqual(Object.keys(first.data!));
@@ -133,6 +142,26 @@ describe('registration', () => {
 		);
 		expect(await rows('ann@example.test')).toHaveLength(1);
 		expect(inbox.at(-1)!.subject).toBe('You already have an account');
+	});
+
+	it('lets the newest registration of an unconfirmed address replace the older one', async () => {
+		await register(browser(), 'ann@example.test', 'attacker password');
+		const old = lastLink();
+		await register(browser(), 'ann@example.test');
+		expect((await browser().go(old)).location).toContain('error=INVALID_TOKEN');
+		await browser().go('/send-verification-email', { email: 'ann@example.test' });
+		await browser().go(lastLink());
+		expect((await signIn(browser(), 'ann@example.test', 'attacker password')).status).toBe(401);
+		expect((await signIn(browser(), 'ann@example.test')).status).toBe(200);
+	});
+
+	it('leaves an unconfirmed account alone when it was made with Google', async () => {
+		await db.insert(user).values({ id: 'u-g', name: 'G', email: 'gia@example.test' });
+		await db
+			.insert(account)
+			.values({ id: 'a-g', accountId: 'g', providerId: 'google', userId: 'u-g' });
+		await register(browser(), 'gia@example.test');
+		expect((await rows('gia@example.test')).map((r) => r.id)).toEqual(['u-g']);
 	});
 
 	it('refuses a tampered or expired verification link', async () => {
@@ -163,6 +192,11 @@ describe('recovery', () => {
 		await b.go(lastLink());
 		await signIn(b, 'ann@example.test');
 		const token = await resetToken(browser(), 'ann@example.test');
+		const kept = JSON.stringify([
+			await db.select().from(rateLimit),
+			await db.select().from(verification)
+		]);
+		expect(kept).not.toContain(token);
 		const other = browser();
 		expect((await other.go('/reset-password', { token, newPassword: 'short' })).status).toBe(400);
 		expect(
@@ -338,9 +372,9 @@ describe('limits', () => {
 
 	it('hold when requests arrive together', async () => {
 		const all = await Promise.all(
-			Array.from({ length: 9 }, () => register(browser('10.1.1.3'), 'ann@example.test'))
+			Array.from({ length: 12 }, () => register(browser('10.1.1.3'), 'ann@example.test'))
 		);
-		expect(all.filter((r) => r.status === 200).length).toBeLessThanOrEqual(5);
+		expect(all.filter((r) => r.status === 200).length).toBeLessThanOrEqual(8);
 		expect(await rows('ann@example.test')).toHaveLength(1);
 	});
 });

@@ -1,9 +1,10 @@
 // Better Auth's settings, apart from auth.ts so tests can run the real library against an in-memory database.
-import { eq } from 'drizzle-orm';
+import { and, eq, ne, notExists } from 'drizzle-orm';
 import type { BetterAuthOptions } from 'better-auth';
+import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../auth-form';
-import { user as users } from './db/schema';
+import { account, user as users } from './db/schema';
 import type { Db } from './db/types';
 import type { SendMail } from './mail';
 import { errorLabel } from './security';
@@ -40,6 +41,7 @@ export function authOptions(o: {
 			sendResetPassword: async ({ user, url }) =>
 				mail?.({
 					to: user.email,
+					recovery: true,
 					subject: 'Choose a new password',
 					text: 'Use this link to choose your MovieLoom password. It works once, for one hour, and signs you out everywhere.',
 					action: { label: 'Choose a password', url },
@@ -49,7 +51,6 @@ export function authOptions(o: {
 			onPasswordReset: async ({ user }) => {
 				await db.update(users).set({ emailVerified: true }).where(eq(users.id, user.id));
 			},
-			// Not a verification link: whoever registered first chose the password, and it may not have been this reader.
 			onExistingUserSignUp: async ({ user }) =>
 				mail?.({
 					to: user.email,
@@ -86,12 +87,39 @@ export function authOptions(o: {
 			storage: 'database',
 			customRules: {
 				'/sign-in/email': { window: 5 * 60, max: 10 },
-				'/sign-up/email': { window: HOUR, max: 5 },
-				'/send-verification-email': { window: 15 * 60, max: 4 },
-				'/request-password-reset': { window: 15 * 60, max: 4 },
+				// These send email. Long windows, so one address cannot spend the day's quota.
+				'/sign-up/email': { window: 4 * HOUR, max: 8 },
+				'/send-verification-email': { window: 4 * HOUR, max: 6 },
+				'/request-password-reset': { window: 4 * HOUR, max: 6 },
 				'/reset-password': { window: 15 * 60, max: 10 },
+				// Opening a reset link: the limiter would store the path, and with it the token. 24 random characters need no limit.
+				'/reset-password/*': false,
 				'/change-password': { window: 15 * 60, max: 5 }
 			}
+		},
+		hooks: {
+			// The newest registration of an unconfirmed address replaces the older one, whose links stop working. Otherwise
+			// whoever registered it first would have their password confirmed by the real owner. Nobody can have signed in to
+			// such an account, so it holds nothing.
+			before: createAuthMiddleware(async (ctx) => {
+				if (ctx.path !== '/sign-up/email' || !mail) return;
+				const { email, password } = (ctx.body ?? {}) as Record<string, unknown>;
+				if (typeof email !== 'string' || typeof password !== 'string') return;
+				if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) return;
+				const viaOther = db
+					.select({ id: account.id })
+					.from(account)
+					.where(and(eq(account.userId, users.id), ne(account.providerId, 'credential')));
+				await db
+					.delete(users)
+					.where(
+						and(
+							eq(users.email, email.toLowerCase()),
+							eq(users.emailVerified, false),
+							notExists(viaOther)
+						)
+					);
+			})
 		},
 		databaseHooks: {
 			user: {

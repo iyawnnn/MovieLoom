@@ -23,9 +23,10 @@ Working document for CP-12. Code: `src/lib/server/security.ts`, `src/hooks.serve
   - Confirmation links are signed and last one hour. They only mark the address as confirmed: they never sign anyone in, so opening one again does nothing.
   - Reset links last one hour, work once, are stored hashed and sign out every session.
   - Google and a password are never joined because the emails match. Google is connected from Account while signed in; a password is added through a link sent to the account's email.
+  - Registering an unconfirmed address again replaces the earlier registration and its links, so nobody can plant a password for the real owner to confirm.
   - Registration, recovery and resend answer the same whether or not the address has an account. On Vercel the email goes out after the reply, so timing does not tell either.
   - Deleting an account needs a sign-in less than 15 minutes old.
-  - Limits per IP: sign-in 10 in 5 minutes, registration 5 an hour, recovery and resend 4 in 15 minutes each. Emails: 6 a day per address, 90 a day in total.
+  - Limits per IP: sign-in 10 in 5 minutes, registration 8 in 4 hours, recovery and resend 6 in 4 hours each. Emails: 3 an hour per address and kind; 60 a day for registration and 30 kept for recovery. Someone with many IP addresses could still use those up for a day.
   - Known limit: there is no lockout per account, because that would let anyone lock someone else out. Guessing one account from many IP addresses is slowed only by the password's strength.
 - **Authorization:** `user_id` always comes from the session, never the request body. Account deletion needs the body `{"confirm":"DELETE"}`.
 - **Injection:** Drizzle parameterised queries; AI output is validated against catalog ids and rendered as text.
