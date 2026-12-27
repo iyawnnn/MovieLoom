@@ -608,3 +608,7 @@ Branch `v2`. Details: `DESIGN.md`, `docs/FRANCHISE-DATA.md` (Collections from TM
 - Better Auth 1.7.31 kept, with Google. Added registration, confirmation, recovery, change password and explicit linking. Rules in `docs/SECURITY.md`.
 - Migration `0016_password_accounts` (one new table, `rate_limit`) applied to the Neon `dev` branch only. **Any other branch needs it before this code runs there**: without the table every `/api/auth` call fails, Google included.
 - **Owner step:** Resend key and sender, `docs/EMAIL-SETUP.md`. Until then the site offers Google only.
+
+## Production readiness audit (2026-12-27)
+
+Plan, settings and rollback: `docs/CUTOVER.md`. Waiting for the owner: TMDB, Trakt, the Google production client and the go-ahead.
