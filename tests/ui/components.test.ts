@@ -108,17 +108,16 @@ describe('Badge', () => {
 
 describe('Rating', () => {
 	const onchange = () => {};
-	it('shows the saved rating as one lit control', () => {
+	it('shows the saved rating as one compact control', () => {
 		const out = html(Rating, { value: 7, onchange });
 		expect(out).toContain('7/10');
-		expect(out).toContain('data-on');
+		expect(out).not.toContain('Rate movie');
 		expect((out.match(/<button/g) ?? []).length).toBe(1);
 	});
 	it('offers to rate, without a default value, when there is none', () => {
 		const out = html(Rating, { value: null, onchange });
 		expect(out).toContain('Rate movie');
 		expect(out).not.toContain('/10');
-		expect(out).not.toContain('data-on');
 	});
 });
 

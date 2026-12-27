@@ -157,10 +157,13 @@
 	<!-- Always in the DOM so screen readers announce changes. -->
 	<p role="alert" class="text-sm font-semibold text-danger empty:hidden">{message}</p>
 </div>
-{#if undo}
-	<UndoToast
-		message="Marked as watched and removed from your watchlist."
-		onaction={() => doUndo(undo!.eventId, undo!.restoreWatchlist)}
-		ondismiss={() => (undo = null)}
-	/>
-{/if}
+<div role="status">
+	{#if undo}
+		<UndoToast
+			message="Marked as watched"
+			detail={undo.restoreWatchlist ? 'Removed from your watchlist' : undefined}
+			onaction={() => undo && doUndo(undo.eventId, undo.restoreWatchlist)}
+			ondismiss={() => (undo = null)}
+		/>
+	{/if}
+</div>

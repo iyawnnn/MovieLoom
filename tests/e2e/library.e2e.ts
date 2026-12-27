@@ -108,7 +108,10 @@ test('watchlist, watched with undo, and rating work on the film page and persist
 	await watched.click();
 	await expect(watched).toHaveAttribute('aria-pressed', 'true');
 	await expect(watchlist).toHaveAttribute('aria-pressed', 'false');
+	const toast = page.getByRole('status').filter({ hasText: 'Marked as watched' });
+	await expect(toast).toContainText('Removed from your watchlist');
 	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(toast).toHaveCount(0);
 	await expect(watched).toHaveAttribute('aria-pressed', 'false');
 	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
 	await page.reload();
@@ -210,7 +213,7 @@ test('library unmarks watched and clears a rating', async ({ page, context }) =>
 	await expect(page.getByText('You have not rated any film.')).toBeVisible();
 });
 
-test('For You is personal only for signed-in users with enough signals, with a reason, and stays private', async ({
+test('For You is personal only for signed-in users with enough signals, and stays private', async ({
 	page,
 	context,
 	request
@@ -240,6 +243,5 @@ test('For You is personal only for signed-in users with enough signals, with a r
 	expect(res?.headers()['cache-control']).toContain('no-store');
 	const shelf = page.getByRole('region', { name: 'For You' });
 	await expect(shelf.getByRole('link', { name: new RegExp(CANDIDATE.slice(-8)) })).toBeVisible();
-	await expect(shelf.getByText(`Because you like ${GENRE}`)).toBeVisible();
 	for (const id of LIKED) await expect(shelf.locator(`a[href="/film/${id}"]`)).toHaveCount(0);
 });

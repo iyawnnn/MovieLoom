@@ -19,8 +19,16 @@ test('a film card goes straight to the film page, and Back returns to the same p
 test('the rating control opens, takes one click, and Escape closes only it', async ({ page }) => {
 	await page.goto('/styleguide');
 	const rate = page.getByRole('button', { name: 'Your rating 7/10' });
+	const layout = () =>
+		rate.evaluate((e: HTMLElement) => [
+			document.documentElement.scrollHeight,
+			e.offsetWidth,
+			Math.round(e.getBoundingClientRect().top + scrollY)
+		]);
+	const before = await layout();
 	await rate.click();
 	await expect(page.getByRole('radio', { name: '7 out of 10', exact: true })).toBeFocused();
+	expect(await layout()).toEqual(before); // it opens over the page
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('Escape');
 	await expect(rate).toBeFocused();
