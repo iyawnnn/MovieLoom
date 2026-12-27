@@ -147,7 +147,7 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 	) {
 		// Evidence says "not adult", not "for everyone": unless a recognised all-ages rating vouches for it, a film that
 		// got in without canon (an award, a bare R/NR, no rating at all) is hidden from default shelves.
-		return { tier: 'A', mature: !(film.broadcast || (cert !== null && ALLOWED_CERT.has(cert))) };
+		return { tier: 'A', mature: cert === null ? !film.broadcast : !ALLOWED_CERT.has(cert) };
 	}
 	// Opt-in (docs/TIERS.md section 4): an unrated film whose own lead describes an ordinary genre film with nothing
 	// sexual in it joins the Mature opt-in pool. Unrecognised ratings returned above; adult signals returned first.

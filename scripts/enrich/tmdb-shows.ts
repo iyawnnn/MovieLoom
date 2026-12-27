@@ -9,6 +9,7 @@ import { inArray, sql } from 'drizzle-orm';
 import { createTmdb } from '../../src/lib/server/enrich/tmdb';
 import { discoverTmdb, importOne, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
 import { buildTmdbRelated, saveTmdbRecord } from '../../src/lib/server/enrich/tmdb-run';
+import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { saveShowParts } from '../../src/lib/server/enrich/tmdb-show';
 import * as s from '../../src/lib/server/db/schema';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
@@ -123,7 +124,7 @@ const aged = (await db.execute(sql`
 	order by t.popularity desc nulls last limit ${Number(arg('max-refresh', '200'))}`)) as {
 	rows: { id: string; tv: number }[];
 };
-let reread = 0;
+const reread: string[] = [];
 if (stats.stoppedBy !== 'rate_limited')
 	for (const f of aged.rows) {
 		const r = await tmdb.show(f.tv);
@@ -131,11 +132,19 @@ if (stats.stoppedBy !== 'rate_limited')
 		if (r.kind !== 'found') continue;
 		await saveTmdbRecord(db, now(), { id: f.id, kind: 'show' }, r.movie);
 		await saveShowParts(db, f.id, r.show);
-		reread++;
+		reread.push(f.id);
 	}
+// A rating or keyword can have changed: a re-read show is judged again.
+if (reread.length) await assignTiers(db, { now, only: reread });
 
 const relatedEdges = stats.stoppedBy === 'rate_limited' ? null : await buildTmdbRelated(db);
-const out = { franchise, ...stats, reread, relatedEdges, failures: stats.failures.slice(0, 50) };
+const out = {
+	franchise,
+	...stats,
+	reread: reread.length,
+	relatedEdges,
+	failures: stats.failures.slice(0, 50)
+};
 await recordRun(
 	db,
 	'enrich:shows',

@@ -43,7 +43,8 @@ const ALLOWED = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
  * their shows have a rating or many votes on TMDB, so this is the evidence that vouches for them (docs/TIERS.md).
  */
 const BROADCAST = new Set(['ABS-CBN', 'GMA', 'GMA Network', 'TV5', 'A2Z', 'ALLTV', 'PTV', 'IBC']);
-export const isBroadcast = (networks: string[]) => networks.some((n) => BROADCAST.has(n));
+export const isBroadcast = (networks: string[], countries: string[]) =>
+	countries.includes('Philippines') && networks.some((n) => BROADCAST.has(n));
 
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
@@ -70,6 +71,7 @@ export async function assignTiers(
 			id: s.films.id,
 			kind: s.films.kind,
 			networks: s.showDetails.networks,
+			countries: s.films.countries,
 			genres: s.films.genres,
 			src: s.films.src,
 			tier: s.films.tier,
@@ -127,7 +129,7 @@ export async function assignTiers(
 			distributors: [],
 			adultSignals: signals,
 			show: f.kind === 'show',
-			broadcast: isBroadcast(f.networks ?? []),
+			broadcast: isBroadcast(f.networks ?? [], f.countries),
 			...(f.tmdbVotes != null || f.tmdbPopularity != null
 				? {
 						tmdb: {

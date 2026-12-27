@@ -9,11 +9,13 @@ import { createTmdb } from '../../src/lib/server/enrich/tmdb';
 import {
 	asDetails,
 	MAX_EPISODES_KEPT,
+	showCertification,
 	showGenres,
 	showParts,
 	type TmdbShow
 } from '../../src/lib/server/enrich/tmdb-show';
 import { browseFilms, searchFilms } from '../../src/lib/server/catalog';
+import { isBroadcast } from '../../src/lib/server/enrich/tiers';
 import { classifyFilm } from '../../src/lib/server/policy/tier';
 import { testDb } from '../helpers/db';
 import { addFilm } from '../catalog/seed';
@@ -217,6 +219,15 @@ describe('films by default', () => {
 });
 
 describe('tier of a show', () => {
+	it('takes the stricter rating, and Philippine networks only for Philippine shows', () => {
+		const both = [
+			{ iso_3166_1: 'US', rating: 'NR' },
+			{ iso_3166_1: 'PH', rating: 'R-18' }
+		];
+		expect(showCertification(show(1, { content_ratings: { results: both } }))).toBe('R-18');
+		expect(isBroadcast(['TV5'], ['France'])).toBe(false);
+		expect(isBroadcast(['TV5'], ['Philippines'])).toBe(true);
+	});
 	const ctx = { canon: new Map(), distributors: new Set<string>() };
 	const base = { id: 'TV1', genres: [], awards: 0, distributors: [], show: true };
 	const tmdb = (votes: number) => ({ votes, popularity: 1, unreleased: false });
@@ -232,6 +243,7 @@ describe('tier of a show', () => {
 			tier: 'A',
 			mature: false
 		});
+		expect(classifyFilm({ ...base, cert: 'TV-MA', broadcast: true }, ctx).mature).toBe(true);
 		expect(
 			classifyFilm({ ...base, cert: null, broadcast: true, genres: ['erotic film'] }, ctx).tier
 		).toBe('C');

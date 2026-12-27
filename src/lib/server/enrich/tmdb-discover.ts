@@ -355,7 +355,7 @@ export async function importOne(
 			unreleased: !!d.release_date && d.release_date > deps.now().toISOString().slice(0, 10)
 		},
 		show: kind === 'show',
-		broadcast: isBroadcast(det.show?.networks ?? [])
+		broadcast: isBroadcast(det.show?.networks ?? [], row.countries)
 	};
 	const { tier, mature } = classifyFilm(input, { canon: new Map(), distributors: new Set() });
 	await db
