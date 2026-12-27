@@ -14,13 +14,10 @@
 | Service    | Name                                                                                            |
 | ---------- | ----------------------------------------------------------------------------------------------- |
 | Vercel     | Project `movieloom`, functions in `sin1`                                                        |
-| Vercel     | Project `movieloom-legacy`: version 1, kept for rollback at `movie-loom.vercel.app`             |
 | Neon       | Branches `production`, `dev`, `backup-pre-cutover` (2026-12-27). `main` and `preview` are empty |
 | Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing   |
 | Resend     | One sending-only API key, shared by production and preview                                      |
 | Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                           |
-
-`movieloom-legacy` is connected to this repository too. `ignoreCommand` in `vercel.json` skips its builds by project id, so a merge can never replace version 1. `pnpm check:vercel-ignore` tests that. Cancelled deployments in that project are expected.
 
 ## Variables
 
@@ -55,10 +52,7 @@ Set a secret with `vercel env add NAME production` and type the value at the pro
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                |
 | Bad data                       | `backup-pre-cutover` holds the data of 2026-12-27; Neon's free plan keeps 6 hours of history. Take a branch before risky work   |
-| Return to version 1            | Move the domain from `movieloom` to `movieloom-legacy`. Its deployment (tag `v1-final`) does not use this database              |
 | AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false` |
-
-Until version 1 is retired, do not delete `movieloom-legacy` or `v1-final`, and do not rotate the TMDB key: version 1 uses it.
 
 ## Opening to the public
 

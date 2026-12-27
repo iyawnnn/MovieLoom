@@ -27,7 +27,6 @@
 		"db:studio": "drizzle-kit studio",
 		"scan:secrets": "node scripts/scan-secrets.mjs --all && node scripts/scan-secrets.mjs --self-test",
 		"check:bundle": "node scripts/check-client-bundle.mjs",
-		"check:vercel-ignore": "node scripts/check-vercel-ignore.mjs",
 		"verify-keys": "node --env-file=.env scripts/verify-keys.mjs",
 		"auth:schema": "auth generate --config src/lib/server/auth.ts --output src/lib/server/db/auth.schema.ts --yes",
 		"ingest:wikidata": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/wikidata.ts",

@@ -17,7 +17,7 @@ A pre-commit hook scans staged files for secrets; `pnpm install` sets it up.
 | Server logic, queries, scripts | `pnpm exec vitest run tests/<area>`, then `pnpm test:unit --run` |
 | Pages, components, headers     | `pnpm exec playwright test`                                      |
 | Library, ratings, sign-in      | also the signed-in browser tests (below)                         |
-| `vercel.json`, environment     | `pnpm check:vercel-ignore`, `pnpm build`, `pnpm check:bundle`    |
+| `vercel.json`, environment     | `pnpm build`, `pnpm check:bundle`                                |
 
 - **Unit and integration tests** run on PGlite, an in-process Postgres with the real migrations. No network, no `.env`. The full run takes a few minutes; `--shard=1/2` and `--shard=2/2` in two terminals halve it.
 - **Browser tests** build the app and serve it on port 4173 with placeholder values. Pages that need a database are stubbed or skipped. They need `DATABASE_URL`, `ORIGIN=http://localhost:4173` and `BETTER_AUTH_SECRET` set; copy the dummy values from `.github/workflows/ci.yml`. Stop `pnpm dev` first.

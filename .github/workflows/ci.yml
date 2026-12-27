@@ -26,7 +26,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm scan:secrets
-      - run: pnpm check:vercel-ignore
       - run: pnpm check
       - run: pnpm lint
       - run: pnpm test:unit --run
