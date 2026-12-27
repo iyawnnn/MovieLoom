@@ -26,6 +26,11 @@ describe('browse params', () => {
 		expect(p).toMatchObject({ genre: 'Drama', decade: 1980, sort: undefined, page: 1 });
 		expect(parseBrowse(new URLSearchParams('decade=abc&page=x')).decade).toBeUndefined();
 		expect(parseBrowse(new URLSearchParams('page=4')).page).toBe(4);
+		expect(parseBrowse(new URLSearchParams('category=top-rated&sort=new&page=2'))).toMatchObject({
+			category: 'top-rated',
+			sort: 'new',
+			page: 2
+		});
 	});
 	it('offers only filter values present in visible films', async () => {
 		const f = await facets(db, {});

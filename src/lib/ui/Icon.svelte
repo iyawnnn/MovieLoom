@@ -44,7 +44,8 @@
 			'M12 2.8 20 6v5.5c0 4.7-3.3 8.2-8 9.7-4.7-1.5-8-5-8-9.7V6l8-3.2Zm-3.5 9 2.5 2.5 4.5-4.5',
 		sparkle:
 			'M10.5 4.5 12.6 10l5.4 2-5.4 2-2.1 5.5L8.4 14 3 12l5.4-2 2.1-5.5ZM18.5 3v4m-2-2h4M19 17v3m-1.5-1.5h3',
-		'sign-out': 'M14 4H5v16h9M10 12h11m-4-4 4 4-4 4'
+		'sign-out': 'M14 4H5v16h9M10 12h11m-4-4 4 4-4 4',
+		refresh: 'M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 3.5v5h-5'
 	};
 	// Open strokes have no inside: filling one draws a wedge across it. "Filled" makes them bolder instead.
 	const OPEN = new Set<IconName>([
@@ -55,7 +56,8 @@
 		'search',
 		'chevron-left',
 		'chevron-right',
-		'arrow-up'
+		'arrow-up',
+		'refresh'
 	]);
 	const solid = $derived(filled && !OPEN.has(name));
 </script>

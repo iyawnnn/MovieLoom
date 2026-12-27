@@ -29,4 +29,5 @@ export type IconName =
 	| 'lock'
 	| 'shield'
 	| 'sparkle'
-	| 'sign-out';
+	| 'sign-out'
+	| 'refresh';

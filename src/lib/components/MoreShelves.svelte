@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import type { Shelf as ShelfData } from '../types';
 	import Button from './Button.svelte';
 	import Shelf from './Shelf.svelte';
@@ -6,7 +7,16 @@
 
 	// Loads the rest of the home shelves as the visitor nears the end of the page: one small request per few shelves,
 	// never all at once. Without JavaScript the first page of shelves and a Browse link remain.
-	let { next: start, order }: { next: number | null; order: string[] } = $props();
+	let {
+		next: start,
+		order,
+		version
+	}: {
+		next: number | null;
+		order: string[];
+		/** Changes when the page has reloaded its own rows (a film was marked watched): these rows reload too. */
+		version: unknown;
+	} = $props();
 
 	let shelves = $state<ShelfData[]>([]);
 	// svelte-ignore state_referenced_locally
@@ -16,17 +26,48 @@
 	let sentinel = $state<HTMLDivElement>();
 	let ctrl: AbortController | undefined;
 
+	async function get(from: number) {
+		const r = await fetch(`/api/shelves?from=${from}&order=${order.join(',')}`, {
+			signal: ctrl?.signal
+		});
+		if (!r.ok) throw new Error(String(r.status));
+		return (await r.json()) as { shelves: ShelfData[]; next: number | null };
+	}
+
+	/** The rows already here, once more. They stay on screen until the new ones have arrived, or if that fails. */
+	async function reload() {
+		const until = next ?? Infinity;
+		ctrl?.abort();
+		ctrl = new AbortController();
+		const rows: ShelfData[] = [];
+		let at = start;
+		try {
+			while (at !== null && at < until) {
+				const page = await get(at);
+				rows.push(...page.shelves);
+				at = page.next;
+			}
+			shelves = rows;
+			next = at;
+		} catch {
+			/* the rows on screen are still good enough */
+		}
+	}
+	// svelte-ignore state_referenced_locally
+	let loadedFor = version;
+	$effect(() => {
+		if (version === loadedFor) return;
+		loadedFor = version;
+		untrack(() => void reload());
+	});
+
 	async function more() {
 		if (next === null || loading) return;
 		loading = true;
 		failed = false;
 		ctrl = new AbortController();
 		try {
-			const r = await fetch(`/api/shelves?from=${next}&order=${order.join(',')}`, {
-				signal: ctrl.signal
-			});
-			if (!r.ok) throw new Error(String(r.status));
-			const page = (await r.json()) as { shelves: ShelfData[]; next: number | null };
+			const page = await get(next);
 			shelves = [...shelves, ...page.shelves];
 			next = page.next;
 		} catch (e) {

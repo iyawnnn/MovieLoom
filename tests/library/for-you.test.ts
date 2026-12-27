@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getForYou, getForYouShelf } from '../../src/lib/server/library/for-you';
+import { FOR_YOU_SHOWN, refreshForYou } from '../../src/lib/server/personal/recommend';
 import { markWatched, setFavorite, setRating, setWatchlist } from '../../src/lib/server/library';
 import {
 	getReaction,
@@ -133,5 +134,39 @@ describe('getForYou', () => {
 		expect(await getReaction(db, 'v', 'Q10')).toBeNull();
 		await resetPreferences(db, 'v');
 		expect(await getReaction(db, 'u', 'Q10')).toBe('like');
+	});
+});
+
+describe('refreshing For You', () => {
+	const more = async (n: number) => {
+		for (let i = 0; i < n; i++) await addFilm(db, `Q${100 + i}`, { genres: ['Drama'] });
+	};
+
+	it('offers films not shown yet for the same taste, and starts over when they run out', async () => {
+		await likeThree();
+		await more(2 * FOR_YOU_SHOWN + 2); // with Q10, Q11, Q12: 29 candidates
+		const first = ids((await getForYouShelf(db, 'u')).items);
+		const second = await refreshForYou(db, 'u', first);
+		expect(second.restarted).toBe(false);
+		expect(second.items).toHaveLength(FOR_YOU_SHOWN);
+		expect(ids(second.items).filter((id) => first.includes(id))).toEqual([]);
+
+		// Five are left: not a full row, so it starts over without the row on screen.
+		const third = await refreshForYou(db, 'u', [...first, ...ids(second.items)]);
+		expect(third.restarted).toBe(true);
+		expect(third.items).toHaveLength(FOR_YOU_SHOWN);
+		expect(ids(third.items).filter((id) => ids(second.items).includes(id))).toEqual([]);
+	});
+
+	it('never brings back a watched film and leaves the taste signals alone', async () => {
+		await likeThree();
+		await more(FOR_YOU_SHOWN + 2);
+		const before = await getForYouShelf(db, 'u');
+		await refreshForYou(db, 'u', ids(before.items));
+		const after = await getForYouShelf(db, 'u');
+		expect([...after.profile!.keys()]).toEqual([...before.profile!.keys()]);
+		expect(ids(after.items)).toEqual(ids(before.items));
+		await markWatched(db, 'u', 'Q10');
+		expect(ids((await refreshForYou(db, 'u', [])).items)).not.toContain('Q10');
 	});
 });

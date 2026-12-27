@@ -6,11 +6,13 @@
 
 	let {
 		shelf,
-		variant = 'landscape'
+		variant = 'landscape',
+		note
 	}: {
 		shelf: ShelfData;
 		/** landscape: 16:9 stills (default). poster: 2:3 posters. ranked: posters beside their place in the list. */
 		variant?: 'landscape' | 'poster' | 'ranked';
+		note?: string;
 	} = $props();
 
 	// Cards past the first few sit off-screen in a sideways row: they ask for their image only when scrolled near.
@@ -23,14 +25,21 @@
 </script>
 
 {#if shelf.films.length > 0}
-	<Rail title={shelf.title} reason={shelf.reason} captioned={variant !== 'ranked'}>
+	<!-- `more`: only a home category with films beyond this row links to its full list. -->
+	<Rail
+		title={shelf.title}
+		reason={shelf.reason}
+		{note}
+		href={shelf.more ? `/browse?category=${shelf.id}` : undefined}
+		captioned={variant !== 'ranked'}
+	>
 		{#each shelf.films as film, i (film.id)}
 			{#if variant === 'ranked'}
 				<!-- One card: the poster stands on the number's right edge. Sizes hang off the poster's width, so the two keep
 				     their proportions on every screen. -->
 				<li class="flex shrink-0 snap-start items-end [--w:clamp(8.5rem,14vw,15.5rem)]">
 					<span class="-mr-[calc(var(--w)*0.13)] flex h-[calc(var(--w)*0.94)]">
-						<RankNumeral n={i + 1} />
+						<RankNumeral n={shelf.places?.[film.id] ?? i + 1} />
 					</span>
 					<div class="relative w-(--w)">
 						<FilmCard

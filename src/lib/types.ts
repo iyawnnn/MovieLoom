@@ -47,4 +47,8 @@ export interface Shelf {
 	/** landscape (16:9 backdrop cards) or poster (2:3) row; defaults to landscape. */
 	variant?: 'landscape' | 'poster';
 	films: FilmSummary[];
+	/** The category holds more films than the row: it gets a "See all". */
+	more?: boolean;
+	/** Trending only: each film's real place in TMDB's list, which stays true when watched films are left out. */
+	places?: Record<string, number>;
 }

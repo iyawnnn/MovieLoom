@@ -7,23 +7,29 @@
 	import MoreShelves from '#lib/components/MoreShelves.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
-	import FilmCard from '#lib/components/FilmCard.svelte';
+	import ForYou from '#lib/components/ForYou.svelte';
 	import FranchiseCard from '#lib/components/FranchiseCard.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
-	import { viewerReason } from '#lib/reason.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	// The trending list is TMDB's own order: its first ten open the page as a ranked row, the rest follow as Trending Now.
+	// Trending is TMDB's own order: places 1 to 10 open the page as a ranked row, the rest follow as Trending Now. A viewer's
+	// watched films are left out, and the others keep their real place, so the numbers may skip.
 	const RANKED = 10;
 	const trending = $derived(data.shelves.find((s) => s.id === 'trending'));
-	const top = $derived(trending && trending.films.length >= RANKED ? trending : null);
-	const ranks = $derived(
-		Object.fromEntries((top?.films.slice(0, RANKED) ?? []).map((f, i) => [f.id, i + 1]))
+	const place = (id: string) => trending?.places?.[id] ?? Infinity;
+	const ten = $derived((trending?.films ?? []).filter((f) => place(f.id) <= RANKED));
+	const top = $derived(
+		trending && ten.length >= 4 && trending.films.some((f) => place(f.id) >= RANKED)
+			? { ...trending, id: 'top-10', title: 'Top 10 this week', more: false, films: ten }
+			: null
 	);
+	const ranks = $derived(Object.fromEntries((top?.films ?? []).map((f) => [f.id, place(f.id)])));
 	const rows = $derived(
 		data.shelves
-			.map((s) => (s.id === 'trending' && top ? { ...s, films: s.films.slice(RANKED) } : s))
+			.map((s) =>
+				s === trending && top ? { ...s, films: s.films.filter((f) => !ten.includes(f)) } : s
+			)
 			.filter((s) => s.id !== 'trending' || s.films.length >= 4)
 	);
 </script>
@@ -61,30 +67,17 @@
 	<HeroCarousel films={data.heroes} signedIn={!!data.user} {ranks} />
 	<div id="shelves">
 		{#if data.forYou?.items.length}
-			<Rail title="For You">
-				{#each data.forYou.items as item, i (item.film.id)}
-					<li
-						class="w-[70vw] max-w-[27rem] shrink-0 snap-start sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"
-					>
-						<FilmCard film={item.film} variant="landscape" defer={i >= 4} reason={item.reason} />
-						{#if viewerReason(item.reason)}
-							<p class="mt-0.5 truncate px-0.5 text-xs text-ink-muted" title={item.reason}>
-								{viewerReason(item.reason)}
-							</p>
-						{/if}
-					</li>
-				{/each}
-			</Rail>
+			{#key data.chatOwner}
+				<ForYou items={data.forYou.items} owner={data.chatOwner} />
+			{/key}
 		{/if}
 		{#if top}
 			<Shelf
-				shelf={{
-					...top,
-					id: 'top-10',
-					title: 'Top 10 this week',
-					films: top.films.slice(0, RANKED)
-				}}
+				shelf={top}
 				variant="ranked"
+				note={top.films.length < RANKED
+					? 'Films you have watched are left out. The numbers are their real places.'
+					: undefined}
 			/>
 		{/if}
 		{#each rows.slice(0, 3) as shelf (shelf.id)}
@@ -104,7 +97,7 @@
 		{#each rows.slice(3) as shelf (shelf.id)}
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
-		<MoreShelves next={data.next} order={data.order} />
+		<MoreShelves next={data.next} order={data.order} version={data.shelves} />
 		<div class="page-x pt-4 pb-6">
 			<Button href="/browse">Browse the whole catalog</Button>
 		</div>

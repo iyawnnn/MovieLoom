@@ -29,14 +29,16 @@ describe('browseFilms', () => {
 	});
 	it('never shows tier C; hides unrated unless opted in and mature films nothing vouches for', async () => {
 		expect(await ids()).toEqual(['Q1', 'Q2', 'Q3']);
-		expect(await ids({ includeUnrated: true })).toEqual(['Q1', 'Q6', 'Q2', 'Q3']);
+		expect(await ids({ includeUnrated: true })).toEqual(['Q1', 'Q2', 'Q3', 'Q6']);
 	});
-	it('sorts by year descending on request', async () => {
-		expect(await ids({ sort: 'year-desc' })).toEqual(['Q3', 'Q2', 'Q1']);
+	it('puts the newest first under New Releases, by year when no date is known', async () => {
+		expect(await ids({ sort: 'new' })).toEqual(['Q3', 'Q2', 'Q1']);
 	});
 	it('pages through every film once, in every order, even when the sort values tie', async () => {
+		// Not out yet, so that "Upcoming", which lists only those, pages through them as well.
 		const all = Array.from({ length: 60 }, (_, i) => `Q${900 + i}`);
-		for (const id of all) await addFilm(db, id, { year: 2001, genres: ['Paging'] });
+		for (const id of all)
+			await addFilm(db, id, { year: 2001, releaseDate: '2999-01-01', genres: ['Paging'] });
 		for (const [sort] of SORTS) {
 			const seen: string[] = [];
 			for (let page = 0; page < 3; page++)

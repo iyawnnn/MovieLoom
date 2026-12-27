@@ -34,6 +34,9 @@ export interface ForYouShelf {
 	profile: Profile | null;
 }
 
+export const FOR_YOU_SHOWN = 12;
+/** How many already-shown films a refresh takes into account; older ones may come round again. */
+export const SEEN_MAX = 240;
 const POOL_NEAR = 160;
 const POOL_QUALITY = 120;
 const POSITIVE_ANCHORS = 14;
@@ -104,15 +107,20 @@ function reasonFor(s: Scored, profile: Profile): string {
 export async function getForYouShelf(
 	db: Db,
 	userId: string,
-	o: { limit?: number; now?: Date } = {}
+	o: { limit?: number; now?: Date; exclude?: string[] } = {}
 ): Promise<ForYouShelf> {
 	const now = o.now ?? new Date();
-	const limit = o.limit ?? 12;
+	const limit = o.limit ?? FOR_YOU_SHOWN;
 	const sig = await loadSignals(db, userId, now);
 	const aff = affinities(sig.interactions, now, sig.resetAt);
 	const personal = explicitCount(sig.interactions, sig.resetAt) >= MIN_EXPLICIT;
 	// Never recommended again: films already watched (a reset does not undo that), already in the library, or already given a "more like this" or "not for me".
-	const skip = new Set([...sig.watched, ...sig.saved, ...sig.reaction.keys()]);
+	const skip = new Set([
+		...sig.watched,
+		...sig.saved,
+		...sig.reaction.keys(),
+		...(o.exclude ?? [])
+	]);
 
 	const strong = [...aff]
 		.filter(([, w]) => w >= 2)
@@ -207,6 +215,22 @@ export async function getForYouShelf(
 		profile,
 		items: picked.map((s) => ({ film: summaries.get(s.c.id)!, reason: reasonFor(s, profile) }))
 	};
+}
+
+/**
+ * Another selection for the same taste: the same model, without the films already shown (`seen`, oldest first, the row on screen
+ * last). When too few suitable films are left it starts over, leaving out only the row on screen.
+ */
+export async function refreshForYou(
+	db: Db,
+	userId: string,
+	seen: string[]
+): Promise<{ items: ForYouItem[]; restarted: boolean }> {
+	const next = await getForYouShelf(db, userId, { exclude: seen });
+	if (next.items.length >= FOR_YOU_SHOWN || seen.length <= FOR_YOU_SHOWN)
+		return { items: next.items, restarted: false };
+	const again = await getForYouShelf(db, userId, { exclude: seen.slice(-FOR_YOU_SHOWN) });
+	return { items: again.items, restarted: true };
 }
 
 /** The personal shelf only: empty for a viewer with too few signals (the assistant then answers generally). */

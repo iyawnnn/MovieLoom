@@ -22,7 +22,13 @@ export const GET: RequestHandler = async ({ url, locals, getClientAddress }) => 
 	if (!order.length) error(400, 'Invalid request');
 	if (!allow(`shelves:${getClientAddress()}`, 20, 10_000)) error(429, 'Slow down');
 	try {
-		const page = await getHomeRows(db, {}, order, from, from + SHELF_PAGE_MAX);
+		const page = await getHomeRows(
+			db,
+			{ hideWatchedBy: locals.user?.id },
+			order,
+			from,
+			from + SHELF_PAGE_MAX
+		);
 		return json(page, {
 			headers: { 'cache-control': cacheControl({ private: !!locals.user }) }
 		});

@@ -58,6 +58,18 @@ Eternal Sunshine, The Usual Suspects, Donnie Darko; Rom-Com Throwbacks has 114 f
 (500) Days of Summer, Amélie, The Proposal, Notting Hill, Love Actually; How to Lose a Guy in 10 Days is 19th, Hitch 21st, 13 Going on 30
 17th (it was missing from the assistant earlier because "rom coms" was not parsed, then outranked by acclaimed art-house films).
 
+### "See all" (`/browse?category=<id>`)
+
+A home row and its full list share one definition (`categoryWhere`, `categoryOrder`), so the page continues the row in the same order, 25 films at a time; filters and another sort work on top. The link appears only when the category holds more films than the row. An unknown id is a 404. A new category needs no page of its own.
+
+### Watched films
+
+For a signed-in viewer the home rows and category pages leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. Search, plain Browse, collections, franchises and the Library keep them. Trending still shows each film's real place (`Shelf.places`), so the Top 10 numbers skip rather than move up. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
+
+## Browse sorts (`src/lib/server/catalog/browse.ts`)
+
+Popular (default): 60% the quality score above, 40% TMDB popularity on a log scale. New Releases: release date, latest first, unreleased films last. Top Rated: the weighted rating, with films under 100 votes after all others. Upcoming: only films not out yet, soonest first. Oldest first and Title A to Z remain. All but Upcoming reach the whole catalog.
+
 ## English-first display
 
 `FilmSummary.title` is the English title (`coalesce(title_en, title_original)`); `titleOriginal` is the original only when it differs,

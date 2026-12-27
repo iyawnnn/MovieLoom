@@ -3,6 +3,7 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { getHomeRows, homeOrder, HOME_FIRST_PAGE } from '#lib/server/catalog/index.ts';
 import { getForYouShelf, type ForYouShelf } from '#lib/server/personal/recommend.ts';
+import { WATCHED } from '#lib/watched.ts';
 import { applyCache } from '#lib/seo.ts';
 import { getHeroDetails } from '#lib/server/catalog/hero.ts';
 import { listFeatured } from '#lib/server/franchise/collections.ts';
@@ -12,7 +13,8 @@ import type { FilmSummary, HeroFilm, Shelf } from '#lib/types.ts';
 const FRANCHISES_SHOWN = 12;
 const HEROES = 6;
 
-export const load: PageServerLoad = async ({ locals, setHeaders }) => {
+export const load: PageServerLoad = async ({ locals, setHeaders, depends }) => {
+	depends(WATCHED);
 	let shelves: Shelf[] = [];
 	let next: number | null = null;
 	let failed = false;
@@ -31,7 +33,13 @@ export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	);
 	try {
 		// Only the first few rows are built here; the rest arrive from /api/shelves as the visitor scrolls.
-		({ shelves, next } = await getHomeRows(db, {}, order, 0, HOME_FIRST_PAGE));
+		({ shelves, next } = await getHomeRows(
+			db,
+			{ hideWatchedBy: locals.user?.id },
+			order,
+			0,
+			HOME_FIRST_PAGE
+		));
 	} catch (e) {
 		failed = true;
 		console.error('home shelves failed', errorLabel(e));

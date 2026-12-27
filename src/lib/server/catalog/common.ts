@@ -9,7 +9,15 @@ import { certificationCol, ratingScoreCol, ratingVotesCol, toRating } from './qu
 export interface CatalogOptions {
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
 	includeUnrated?: boolean;
+	/** Discovery only: leave out what this account has watched. Search, collections and plain Browse never set it. */
+	hideWatchedBy?: string;
 }
+
+/** Not in this account's watch history. Undefined (no condition) for a guest. */
+export const unwatched = (userId: string | undefined): SQL | undefined =>
+	userId === undefined
+		? undefined
+		: sql`not exists (select 1 from watch_events w where w.user_id = ${userId} and w.film_id = films.id)`;
 
 export const MAX_LIMIT = 20;
 export const clampLimit = (n: number | undefined, fallback = MAX_LIMIT) =>

@@ -85,7 +85,8 @@
 		const opener = quickView.opener;
 		closeQuickView();
 		await tick();
-		if (opener?.isConnected) opener.focus();
+		// Marking a film watched can remove the very card that opened this: the page content takes focus then.
+		(opener?.isConnected ? opener : document.querySelector<HTMLElement>('main'))?.focus();
 	}
 	// Following "Full details" (or any link) leaves the page: just close, the new page owns focus.
 	afterNavigate(({ type }) => {

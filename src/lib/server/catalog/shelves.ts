@@ -3,7 +3,14 @@ import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
 import { genreLabel } from '../../genres';
 import type { FilmSummary, Shelf } from '../../types';
 import { canon, films, series, seriesMembers } from '../db/schema';
-import { CATEGORIES, CORE_IDS, SECONDARY_SHOWN, loadCategory } from '../discover/categories';
+import {
+	CATEGORIES,
+	CORE_IDS,
+	SECONDARY_SHOWN,
+	categoryPlaces,
+	findCategory,
+	loadCategory
+} from '../discover/categories';
 import { chooseShelves, type Profile } from '../personal/model';
 import type { Db } from '../db/types';
 import {
@@ -207,17 +214,27 @@ export async function getHomeRows(
 	from: number,
 	to: number
 ): Promise<{ shelves: Shelf[]; next: number | null }> {
-	const known = order.filter((id) => CATEGORIES.some((c) => c.id === id));
+	const known = order.filter((id) => findCategory(id));
 	const slice = known.slice(Math.max(0, from), Math.max(0, to));
 	const loaded = await Promise.all(
 		slice.map(async (id) => {
-			const c = CATEGORIES.find((x) => x.id === id)!;
-			const rows = await loadCategory(db, o, c);
-			return rows.length >= c.min
-				? ([
-						{ id: c.id, title: c.title, reason: c.reason, variant: c.variant, films: rows }
-					] as Shelf[])
-				: [];
+			const c = findCategory(id)!;
+			// One more than a row holds, to know whether "See all" has anything to add.
+			const [rows, places] = await Promise.all([
+				loadCategory(db, o, c, new Date(), MAX_LIMIT + 1),
+				id === 'trending' ? categoryPlaces(db, o, c) : null
+			]);
+			if (rows.length < c.min) return [];
+			const row: Shelf = {
+				id: c.id,
+				title: c.title,
+				reason: c.reason,
+				variant: c.variant,
+				films: rows.slice(0, MAX_LIMIT)
+			};
+			if (rows.length > MAX_LIMIT) row.more = true;
+			if (places) row.places = Object.fromEntries(row.films.map((f) => [f.id, places.get(f.id)!]));
+			return [row];
 		})
 	);
 	return { shelves: loaded.flat(), next: to < known.length ? to : null };

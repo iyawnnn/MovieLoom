@@ -47,6 +47,10 @@ export const englishBoost = sql<number>`${whenTmdb(
 	() => sql`0`
 )}`;
 
+/** 0..1. Browse's "Popular": what people are watching now (TMDB popularity, on a log scale), steadied by quality and audience size. */
+export const popularScore = sql<number>`(0.6 * ${qualityScore}
+	+ 0.4 * least(ln(1 + coalesce(${popularityCol}, 0)) / ln(201), 1))`;
+
 /** For "hidden gems": well rated but not widely seen. Higher is better; films nobody has rated enough score 0. */
 export const hiddenGemScore = sql<number>`case
 	when ${ratingVotesCol} between 100 and 6000 and ${ratingScoreCol} >= 7 and ${sitelinks} < 60 then ${ratingScoreCol}

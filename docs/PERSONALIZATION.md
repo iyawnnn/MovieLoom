@@ -35,6 +35,10 @@ different: well rated, outside your usual picks".
 
 The home page's rotating rows are ordered by the same profile (`chooseShelves`): the top half by interest, the rest rotated by day.
 
+### Refreshing the row
+
+The refresh button asks `POST /api/for-you` for another selection: the same model and signals, minus the films already shown in this tab (up to 240 ids in `sessionStorage`, tagged by account, cleared on sign-out). It only reads, makes no AI call and is limited to 10 a minute per account. When fewer than a full row of suitable films is left it starts over, without the row on screen, and says so.
+
 ## Privacy and control
 
 - Per account: every statement is keyed by `user_id`; tests check that two accounts never see each other's signals.

@@ -1,7 +1,7 @@
 // Home discovery categories. A category is a rule over evidence (a TMDB list, keywords, genres, a date window, an audience
 // floor) plus a ranking; the films come from the catalog at request time and the reason shown says what the rule is.
 // Nothing here names a film. A category with too few films for a row is dropped (min), never padded.
-import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, sql, type SQL } from 'drizzle-orm';
 import { discoverList, films } from '../db/schema';
 import type { Db } from '../db/types';
 import type { FilmSummary } from '../../types';
@@ -9,6 +9,7 @@ import {
 	MAX_LIMIT,
 	summaryCols,
 	toSummary,
+	unwatched,
 	visible,
 	posterFirst,
 	type CatalogOptions
@@ -184,23 +185,49 @@ export const CORE_IDS = CATEGORIES.filter((c) => c.core).map((c) => c.id);
 /** Rotating rows: how many of them a visit shows. */
 export const SECONDARY_SHOWN = 6;
 
+/** The film's place in an ordered TMDB list; null when it is not on it. */
+const listRank = (list: string) =>
+	sql`(select d.rank from ${discoverList} d where d.list = ${list} and d.film_id = films.id)`;
+
+export const findCategory = (id: string | undefined) => CATEGORIES.find((c) => c.id === id);
+
+/** Who is in a category and in what order: one definition for the home row and its "See all" page. */
+export const categoryWhere = (o: CatalogOptions, c: Category, now = new Date()): SQL =>
+	and(
+		visible(o),
+		c.where(now),
+		c.list ? sql`${listRank(c.list)} is not null` : undefined,
+		unwatched(o.hideWatchedBy)
+	)!;
+export const categoryOrder = (c: Category): SQL[] => (c.list ? [asc(listRank(c.list))] : c.order);
+
 /** Films of one category, best first. */
 export async function loadCategory(
 	db: Db,
 	o: CatalogOptions,
 	c: Category,
-	now = new Date()
+	now = new Date(),
+	limit = MAX_LIMIT
 ): Promise<FilmSummary[]> {
-	const base = db.select(summaryCols).from(films);
-	const q = c.list
-		? base.innerJoin(
-				discoverList,
-				and(eq(discoverList.filmId, films.id), eq(discoverList.list, c.list))
-			)
-		: base;
-	const rows = await q
-		.where(and(visible(o), c.where(now)))
-		.orderBy(...(c.list ? [asc(discoverList.rank)] : c.order), asc(films.id))
-		.limit(MAX_LIMIT);
+	const rows = await db
+		.select(summaryCols)
+		.from(films)
+		.where(categoryWhere(o, c, now))
+		.orderBy(...categoryOrder(c), asc(films.id))
+		.limit(limit);
 	return rows.map((r) => toSummary(r));
+}
+
+/** Every film's place in a category before anything is hidden for a viewer, so a filtered list can still show true positions. */
+export async function categoryPlaces(
+	db: Db,
+	o: CatalogOptions,
+	c: Category
+): Promise<Map<string, number>> {
+	const rows = await db
+		.select({ id: films.id })
+		.from(films)
+		.where(categoryWhere({ ...o, hideWatchedBy: undefined }, c))
+		.orderBy(...categoryOrder(c), asc(films.id));
+	return new Map(rows.map((r, i) => [r.id, i + 1]));
 }

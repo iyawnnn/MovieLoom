@@ -4,15 +4,19 @@ import type { BrowseOptions } from '../../lib/server/catalog';
 /** Five rows of five on a desktop. */
 export const PAGE_SIZE = 25;
 export const SORTS = [
-	['recent', 'Recently added'],
-	['year-desc', 'Newest first'],
+	['popular', 'Popular'],
+	['new', 'New Releases'],
+	['top', 'Top Rated'],
+	['upcoming', 'Upcoming'],
 	['year-asc', 'Oldest first'],
 	['title', 'Title A to Z']
 ] as const;
-/** What a page without ?sort shows: not the oldest films first. */
-export const DEFAULT_SORT = 'recent';
+/** What a page without ?sort shows. A category page without one keeps the category's own order. */
+export const DEFAULT_SORT = 'popular';
 
 export interface BrowseParams {
+	/** A home category's id; the page checks that it exists. */
+	category?: string;
 	genre?: string;
 	decade?: number;
 	country?: string;
@@ -28,6 +32,7 @@ export function parseBrowse(q: URLSearchParams): BrowseParams {
 	const page = Math.trunc(Number(q.get('page')));
 	const sort = SORTS.find(([k]) => k === q.get('sort'))?.[0];
 	return {
+		category: text(q.get('category')),
 		genre: text(q.get('genre')),
 		country: text(q.get('country')),
 		language: text(q.get('language')),

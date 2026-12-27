@@ -12,6 +12,7 @@
 		href,
 		hrefLabel = 'See all',
 		captioned = true,
+		actions,
 		children
 	}: {
 		title: string;
@@ -23,6 +24,8 @@
 		hrefLabel?: string;
 		/** The cards have text under their picture: the arrows centre on the picture alone. */
 		captioned?: boolean;
+		/** Controls beside the heading. */
+		actions?: Snippet;
 		children: Snippet;
 	} = $props();
 
@@ -59,8 +62,16 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 <section aria-labelledby="{uid}-h" class="py-(--space-shelf)">
 	<header class="page-x mb-1.5">
-		<div class="flex items-baseline gap-4">
-			<h2 id="{uid}-h" class="text-xl">{title}</h2>
+		<div class="flex {actions ? 'items-center gap-1.5' : 'items-baseline gap-4'}">
+			<h2 id="{uid}-h" class="text-xl">
+				{#if href}
+					<a {href} class="text-ink no-underline hover:underline hover:underline-offset-4">
+						{title}
+					</a>
+				{:else}
+					{title}
+				{/if}
+			</h2>
 			{#if href}
 				<a
 					{href}
@@ -69,6 +80,7 @@
 					{hrefLabel}<span class="sr-only"> {title}</span>
 				</a>
 			{/if}
+			{@render actions?.()}
 		</div>
 		{#if note}<p class="mt-0.5 text-sm text-ink-muted">{note}</p>{/if}
 		{#if reason}<p class="sr-only">{reason}</p>{/if}

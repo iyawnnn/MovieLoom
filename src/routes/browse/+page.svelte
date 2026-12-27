@@ -7,6 +7,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { genreLabel } from '#lib/genres.ts';
 	import { DEFAULT_SORT, SORTS } from './params.ts';
 	import type { PageProps } from './$types';
@@ -14,6 +15,9 @@
 	let { data }: PageProps = $props();
 
 	const pages = $derived(Math.max(1, Math.ceil(data.total / data.pageSize)));
+	const category = $derived(data.category);
+	/** Clear and Apply stay inside the open category. */
+	const base = $derived(category ? `/browse?category=${category.id}` : '/browse');
 	const active = $derived(
 		[data.params.genre, data.params.decade, data.params.country, data.params.language].some(Boolean)
 	);
@@ -24,25 +28,48 @@
 		const s = q.toString();
 		return '/browse' + (s ? `?${s}` : '');
 	}
+	// A category sets its own dates, so "Upcoming" inside one would mostly be an empty page.
+	const sorts = $derived(SORTS.filter(([k]) => !category || k !== 'upcoming'));
 	const select = 'select w-full';
 </script>
 
 <SeoHead
-	title={data.params.genre ? `${genreLabel(data.params.genre)} films` : 'Browse films'}
+	title={category
+		? category.title
+		: data.params.genre
+			? `${genreLabel(data.params.genre)} films`
+			: 'Browse films'}
 	description="Browse the MovieLoom catalog by genre, decade, country and language."
 	url={page.url.origin + '/browse'}
 />
 
 <Ambient src={data.films[0]?.backdropUrl ?? data.films[0]?.posterUrl} />
 
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 <div class="page-x py-6 md:py-8">
-	<h1 class="text-3xl">Browse</h1>
+	{#if category}
+		<a
+			href="/browse"
+			class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-ink-soft no-underline hover:text-ink"
+		>
+			<Icon name="chevron-left" size={14} /> All films
+		</a>
+	{/if}
+	<h1 class="text-3xl">{category?.title ?? 'Browse'}</h1>
 	<p class="mt-1 text-sm text-ink-muted">
 		{data.total.toLocaleString('en-US')}
-		{data.total === 1 ? 'film' : 'films'}{active ? ' match your filters' : ' in the catalog'}.
+		{data.total === 1 ? 'film' : 'films'}{active
+			? ' match your filters'
+			: category
+				? ''
+				: data.params.sort === 'upcoming'
+					? ' on the way'
+					: ' in the catalog'}.
+		{#if category && data.user}Films you have watched are left out.{/if}
 	</p>
 
 	<form method="GET" action="/browse" class="mt-5 grid grid-cols-2 items-end gap-3 md:grid-cols-6">
+		{#if category}<input type="hidden" name="category" value={category.id} />{/if}
 		<div>
 			<label for="f-genre" class="mb-1 block text-xs font-semibold text-ink-muted">Genre</label>
 			<select id="f-genre" name="genre" class={select}>
@@ -84,8 +111,11 @@
 		<div>
 			<label for="f-sort" class="mb-1 block text-xs font-semibold text-ink-muted">Sort</label>
 			<select id="f-sort" name="sort" class={select}>
-				{#each SORTS as [value, label] (value)}
-					<option {value} selected={value === (data.params.sort ?? DEFAULT_SORT)}>{label}</option>
+				{#if category}<option value="">Best match</option>{/if}
+				{#each sorts as [value, label] (value)}
+					<option {value} selected={value === (data.params.sort ?? (category ? '' : DEFAULT_SORT))}>
+						{label}
+					</option>
 				{/each}
 			</select>
 		</div>
@@ -96,7 +126,7 @@
 			>
 				Apply
 			</button>
-			{#if active}<Button href="/browse" variant="ghost">Clear</Button>{/if}
+			{#if active}<Button href={base} variant="ghost">Clear</Button>{/if}
 		</div>
 	</form>
 </div>
@@ -113,14 +143,21 @@
 				? 'That page is empty'
 				: active
 					? 'No films match these filters'
-					: 'No films yet'}
+					: category
+						? 'Nothing left to show here'
+						: 'No films yet'}
 			description={data.total > 0
 				? 'There are no more films on this page.'
 				: active
 					? 'Remove a filter to see more.'
-					: 'The catalog is still being built. Check back soon.'}
+					: category
+						? 'You may have watched everything in this category.'
+						: 'The catalog is still being built. Check back soon.'}
 		>
-			{#snippet actions()}{#if active || data.total > 0}<Button href={href(1)} variant="primary">
+			{#snippet actions()}{#if active || data.total > 0}<Button
+						href={data.total > 0 ? href(1) : base}
+						variant="primary"
+					>
 						{data.total > 0 ? 'Back to page 1' : 'Clear filters'}
 					</Button>{/if}{/snippet}
 		</EmptyState>

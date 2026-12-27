@@ -51,7 +51,8 @@
 		</ul>
 		<p>
 			Your recent searches are kept in your own browser, not on our server. You can remove them on
-			the search page, and signing out clears them.
+			the search page, and signing out clears them. If you refresh For You, the films it has shown
+			are remembered in that browser tab until you close it or sign out.
 		</p>
 		<p>We do not store your chat messages. There is no analytics or advertising tracking.</p>
 	</section>

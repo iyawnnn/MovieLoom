@@ -16,7 +16,10 @@ const handleBetterAuth: Handle = async ({ event, resolve }) => {
 		event.locals.user = session.user;
 	}
 
-	return svelteKitHandler({ event, resolve, auth, building });
+	const response = await svelteKitHandler({ event, resolve, auth, building });
+	// The same URL differs by account: without this a shared cache would hand a signed-in viewer the stored guest page.
+	response.headers.append('Vary', 'Cookie');
+	return response;
 };
 
 // Outermost, so every response carries the headers: pages, endpoints, redirects and the auth handler's own.

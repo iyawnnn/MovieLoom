@@ -1,11 +1,12 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import WatchActions from './WatchActions.svelte';
 	import Rating from './Rating.svelte';
 	import UndoToast from './UndoToast.svelte';
 	import Icon from '../ui/Icon.svelte';
+	import { WATCHED, watchedHere } from '../watched';
 	import {
 		applyOptimistic,
 		loginHref,
@@ -59,6 +60,12 @@
 		await run({ action, on }, { action, on });
 	}
 
+	/** Discovery rows on this page leave out watched films: let them catch up. */
+	function changed(on: boolean) {
+		watchedHere.set(filmId, on);
+		void invalidate(WATCHED);
+	}
+
 	async function watched(next: boolean) {
 		if (!signedIn) return needLogin();
 		if (!next) {
@@ -73,6 +80,7 @@
 		if (res && typeof res.eventId === 'number') {
 			lastEvent = res.eventId;
 			undo = { eventId: res.eventId, restoreWatchlist };
+			changed(true);
 		}
 	}
 
@@ -82,8 +90,10 @@
 			{ action: 'undo-watched', restoreWatchlist },
 			{ action: 'undo-watched', eventId, restoreWatchlist }
 		);
-		if (res?.ok) lastEvent = null;
-		else if (res) message = 'Could not undo. It may already be removed.';
+		if (res?.ok) {
+			lastEvent = null;
+			changed(false);
+		} else if (res) message = 'Could not undo. It may already be removed.';
 	}
 
 	// Opening a film is a weak taste signal; it never blocks or reports an error.
