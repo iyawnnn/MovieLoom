@@ -7,6 +7,7 @@
 	import Button from '#lib/components/Button.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
+	import Pagination from '#lib/components/Pagination.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { genreLabel } from '#lib/genres.ts';
 	import { DEFAULT_SORT, SORTS } from './params.ts';
@@ -167,26 +168,6 @@
 				<li><FilmCard {film} variant="landscape" priority={i < 5} defer={i >= 10} /></li>
 			{/each}
 		</ul>
-		{#if pages > 1}
-			<nav aria-label="Pagination" class="mt-10 flex items-center justify-between gap-4">
-				<Button
-					href={href(data.params.page - 1)}
-					aria-disabled={data.params.page <= 1}
-					tabindex={data.params.page <= 1 ? -1 : undefined}
-					rel="prev"
-				>
-					Previous
-				</Button>
-				<p class="text-sm text-ink-muted" aria-current="page">Page {data.params.page} of {pages}</p>
-				<Button
-					href={href(data.params.page + 1)}
-					aria-disabled={data.params.page >= pages}
-					tabindex={data.params.page >= pages ? -1 : undefined}
-					rel="next"
-				>
-					Next
-				</Button>
-			</nav>
-		{/if}
+		<Pagination page={data.params.page} {pages} {href} />
 	{/if}
 </div>

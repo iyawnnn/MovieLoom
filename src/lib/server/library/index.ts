@@ -1,21 +1,10 @@
 // User library logic. userId always comes from the server session, never from client input.
 // No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
 import { exportConversations } from '../companion/legacy-chats';
-import { and, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';
 import { films, library, usage, user, userInterest, userSignal, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
-import { imageUrl } from '../catalog/images';
-import { displayTitle, otherTitle, posterKey } from '../catalog/common';
-
-const summary = {
-	id: films.id,
-	title: displayTitle,
-	title_original: otherTitle,
-	year: films.year,
-	tier: films.tier,
-	mature: films.mature,
-	poster: posterKey
-};
+import { summaryCols, toSummary } from '../catalog/common';
 
 async function assertFilm(db: Db, filmId: string) {
 	// Tier C (adult signal) films are never served, so they cannot be saved either (a crafted POST would list one).
@@ -100,30 +89,29 @@ export async function unwatchFilm(db: Db, userId: string, filmId: string) {
 export async function getLibrary(db: Db, userId: string) {
 	const flagged = (flag: SQL) =>
 		db
-			.select({ ...summary, rating: library.rating })
+			.select({ ...summaryCols, myRating: library.rating })
 			.from(library)
 			.innerJoin(films, eq(films.id, library.filmId))
 			.where(and(eq(library.userId, userId), flag, ne(films.tier, 'C')))
-			.orderBy(desc(library.updatedAt));
+			.orderBy(desc(library.updatedAt), asc(films.id));
 	const [watchlist, favorites, rated, watched] = await Promise.all([
 		flagged(eq(library.watchlist, true)),
 		flagged(eq(library.favorite, true)),
 		flagged(sql`${library.rating} is not null`),
 		db
-			.select({ ...summary, count: count(), last: max(watchEvents.watchedOn) })
+			.select({ ...summaryCols, count: count(), last: max(watchEvents.watchedOn) })
 			.from(watchEvents)
 			.innerJoin(films, eq(films.id, watchEvents.filmId))
 			.where(and(eq(watchEvents.userId, userId), ne(films.tier, 'C')))
 			.groupBy(films.id)
-			.orderBy(desc(max(watchEvents.createdAt)))
+			.orderBy(desc(max(watchEvents.createdAt)), asc(films.id))
 	]);
-	const withArt = <T extends { id: string; poster: string | null }>(rows: T[]) =>
-		rows.map(({ poster, ...r }) => ({ ...r, posterUrl: imageUrl(r.id, 'poster', poster) }));
 	return {
-		watchlist: withArt(watchlist),
-		favorites: withArt(favorites),
-		rated: withArt(rated),
-		watched: withArt(watched)
+		watchlist: watchlist.map(toSummary),
+		favorites: favorites.map(toSummary),
+		// `rating` on a summary is the audience's score; this one is the viewer's.
+		rated: rated.map((r) => ({ ...toSummary(r), myRating: r.myRating })),
+		watched: watched.map((r) => ({ ...toSummary(r), count: r.count, last: r.last }))
 	};
 }
 

@@ -10,12 +10,15 @@
 		value,
 		onchange,
 		disabled = false,
+		compact = false,
 		film
 	}: {
 		value: number | null;
 		/** The new rating, or null to remove it. */
 		onchange: (next: number | null) => void;
 		disabled?: boolean;
+		/** A small dark pill for the corner of artwork. The button around it keeps the full touch size. */
+		compact?: boolean;
 		/** Names the film where several of these share a page. */
 		film?: string;
 	} = $props();
@@ -108,17 +111,25 @@
 		aria-controls={open ? `${uid}-p` : undefined}
 		onmousedown={(e) => open && e.preventDefault()}
 		onclick={() => (open ? save(draft) : !disabled && show())}
-		class="toggle min-h-11 gap-2 px-4.5 text-sm font-semibold"
+		class={compact
+			? 'group/rate grid min-h-11 min-w-11 cursor-pointer place-items-center rounded-full p-2'
+			: 'toggle min-h-11 gap-2 px-4.5 text-sm font-semibold'}
 	>
-		<Icon name="star" size={17} filled={value !== null} />
-		{#if value === null}
-			Rate movie
-		{:else}
-			<span>
-				<span class="sr-only">Your rating </span><span class="tabular-nums">{value}/10</span>
-			</span>
-		{/if}
-		{#if film}<span class="sr-only"> for {film}</span>{/if}
+		<span
+			class={compact
+				? 'inline-flex h-7 items-center gap-1 rounded-full bg-canvas/75 px-2.5 text-xs font-bold text-ink ring-1 ring-ink/20 backdrop-blur-sm transition-colors duration-(--duration-fast) group-hover/rate:bg-canvas/90'
+				: 'contents'}
+		>
+			<Icon name="star" size={compact ? 13 : 17} filled={value !== null} />
+			{#if value === null}
+				Rate movie
+			{:else}
+				<span>
+					<span class="sr-only">Your rating </span><span class="tabular-nums">{value}/10</span>
+				</span>
+			{/if}
+			{#if film}<span class="sr-only"> for {film}</span>{/if}
+		</span>
 	</button>
 	{#if open}
 		<!-- tabindex: a press on the popover itself, or on Remove in Safari, keeps focus inside. -->
