@@ -64,6 +64,26 @@ test('results follow the typing, a late answer never replaces a newer one, and t
 	await expect(page.getByText('Result for dune')).toHaveCount(0);
 });
 
+test('words typed before the page script has loaded are kept and searched for', async ({
+	page
+}) => {
+	await page.route('**/api/search?*', (route) =>
+		route.fulfill({ json: answer(new URL(route.request().url()).searchParams.get('q') ?? '') })
+	);
+	let load = () => {};
+	const typed = new Promise<void>((r) => (load = r));
+	await page.route(/\.(?:js|ts|svelte)(?:\?|$)|\/@/, async (route) => {
+		await typed;
+		await route.continue();
+	});
+	await page.goto('/search', { waitUntil: 'commit' });
+	const box = page.getByRole('searchbox');
+	await box.fill('dune');
+	load();
+	await expect(page.getByText('Result for dune').first()).toBeVisible({ timeout: 15_000 });
+	await expect(box).toHaveValue('dune');
+});
+
 test('only used searches are remembered; each can be run again or removed', async ({ page }) => {
 	await page.route('**/api/search?*', (route) =>
 		route.fulfill({ json: answer(new URL(route.request().url()).searchParams.get('q') ?? '') })
@@ -82,7 +102,7 @@ test('only used searches are remembered; each can be run again or removed', asyn
 	await recent.getByRole('link', { name: 'heat' }).click();
 	await expect(box).toHaveValue('heat');
 	await expect(page.getByText('Result for heat').first()).toBeVisible();
-	await page.reload();
+	await page.reload({ waitUntil: 'networkidle' }); // a press before the script has loaded does nothing
 	await page.getByRole('button', { name: 'Clear search' }).click();
 	await expect(recent.getByRole('link')).toHaveText(['heat', 'dune']);
 

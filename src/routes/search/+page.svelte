@@ -60,8 +60,11 @@
 		return () => clearTimeout(timer);
 	});
 	// A link, Back or Forward changed the address: follow it. Our own `goto` must not, or a late answer would undo typing.
+	// Words typed before the page's script had loaded are kept, and searched for.
 	afterNavigate(({ type }) => {
-		if (type !== 'goto') text = data.q;
+		if (type === 'enter') {
+			if (typed.length >= 2 && typed !== data.q) go();
+		} else if (type !== 'goto') text = data.q;
 	});
 
 	function go() {
