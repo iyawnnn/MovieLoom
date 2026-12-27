@@ -14,7 +14,6 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { genreLabel } from '#lib/genres.ts';
-	import { openQuickView } from '#lib/quickview.svelte.ts';
 	import { addRecent, loadRecent, removeRecent } from '#lib/recent-searches.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { PageProps } from './$types';
@@ -474,19 +473,16 @@
 										{/if}
 										<div class="mt-1.5 flex flex-wrap gap-2.5">
 											{#if data.best.hasTrailer}
-												<Button
-													variant="primary"
-													onclick={() => openQuickView(best.id, { trailer: true })}
-												>
+												<Button variant="primary" href="/film/{best.id}#trailer">
 													<Icon name="play" size={16} filled /> Watch trailer
 												</Button>
 											{/if}
 											<Button
 												variant={data.best.hasTrailer ? 'secondary' : 'primary'}
 												class={data.best.hasTrailer ? 'backdrop-blur-md' : ''}
-												onclick={() => openQuickView(best.id)}
+												href="/film/{best.id}"
 											>
-												<Icon name="info" size={16} /> Quick view
+												<Icon name="info" size={16} /> View details
 											</Button>
 										</div>
 									</div>

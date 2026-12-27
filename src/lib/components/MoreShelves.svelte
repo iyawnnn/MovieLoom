@@ -1,6 +1,14 @@
-<script lang="ts">
-	import { untrack } from 'svelte';
+<script lang="ts" module>
 	import type { Shelf as ShelfData } from '../types';
+
+	// The rows already loaded in this tab: Back finds the page at its full height, so the scroll position still fits.
+	let kept: { owner: string; made: string; shelves: ShelfData[]; next: number | null } | null =
+		null;
+</script>
+
+<script lang="ts">
+	import { onMount, untrack } from 'svelte';
+	import { watchedHere } from '../watched';
 	import Button from './Button.svelte';
 	import Shelf from './Shelf.svelte';
 	import Skeleton from './Skeleton.svelte';
@@ -10,17 +18,20 @@
 	let {
 		next: start,
 		order,
-		version
+		owner
 	}: {
 		next: number | null;
 		order: string[];
-		/** Changes when the page has reloaded its own rows (a film was marked watched): these rows reload too. */
-		version: unknown;
+		/** The account tag: one account's rows are never shown to another. */
+		owner: string;
 	} = $props();
 
-	let shelves = $state<ShelfData[]>([]);
-	// svelte-ignore state_referenced_locally
-	let next = $state<number | null>(start);
+	const mine = untrack(() => (kept?.owner === owner ? kept : null));
+	// What the rows were built from. A film marked watched since, or another order, means they load once more.
+	const made = untrack(() => JSON.stringify([start, order, [...watchedHere]]));
+	let shelves = $state.raw<ShelfData[]>(mine?.shelves ?? []);
+	let next = $state<number | null>(untrack(() => (mine ? mine.next : start)));
+	let reloading = $state(false);
 	let loading = $state(false);
 	let failed = $state(false);
 	let sentinel = $state<HTMLDivElement>();
@@ -34,10 +45,12 @@
 		return (await r.json()) as { shelves: ShelfData[]; next: number | null };
 	}
 
+	const keep = () => (kept = { owner, made, shelves, next });
+
 	/** The rows already here, once more. They stay on screen until the new ones have arrived, or if that fails. */
 	async function reload() {
 		const until = next ?? Infinity;
-		ctrl?.abort();
+		reloading = true;
 		ctrl = new AbortController();
 		const rows: ShelfData[] = [];
 		let at = start;
@@ -49,16 +62,15 @@
 			}
 			shelves = rows;
 			next = at;
+			keep();
 		} catch {
 			/* the rows on screen are still good enough */
+		} finally {
+			reloading = false;
 		}
 	}
-	// svelte-ignore state_referenced_locally
-	let loadedFor = version;
-	$effect(() => {
-		if (version === loadedFor) return;
-		loadedFor = version;
-		untrack(() => void reload());
+	onMount(() => {
+		if (mine && mine.made !== made) void reload();
 	});
 
 	async function more() {
@@ -70,6 +82,7 @@
 			const page = await get(next);
 			shelves = [...shelves, ...page.shelves];
 			next = page.next;
+			keep();
 		} catch (e) {
 			if ((e as Error)?.name !== 'AbortError') failed = true;
 		} finally {
@@ -78,7 +91,7 @@
 	}
 
 	$effect(() => {
-		if (!sentinel || next === null || failed) return;
+		if (!sentinel || next === null || failed || reloading) return;
 		const io = new IntersectionObserver(
 			(e) => {
 				if (e.some((x) => x.isIntersecting)) void more();

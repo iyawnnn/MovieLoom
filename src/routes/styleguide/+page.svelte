@@ -89,8 +89,6 @@
 		<h1 class="text-2xl">Style guide</h1>
 		<p class="mt-1 max-w-prose text-sm text-ink-muted">
 			Every shared component, rendered with synthetic data. Rules and reasons live in DESIGN.md.
-			Film cards open the quick view (<code>openQuickView(id, {'{ reason }'})</code> from
-			<code>quickview.svelte.ts</code>) on a plain click.
 		</p>
 	</header>
 
@@ -107,8 +105,7 @@
 		</ul>
 		<p class="max-w-prose text-xs text-ink-muted">
 			Red is the only accent: primary buttons use accent-deep, red text uses accent-strong, gold is
-			for ratings only. Radius by role: sm (badges), md (controls, cards, artwork), lg (panels), xl
-			(quick view sheet).
+			for ratings only. Radius by role: sm (badges), md (controls, cards, artwork), lg (panels).
 		</p>
 	</section>
 
@@ -173,7 +170,7 @@
 			<Poster film={films[0]} priority />
 			<Poster film={films[5]} />
 			<FilmCard film={films[3]} />
-			<FilmCard film={films[1]} variant="landscape" reason="Because the style guide says so." />
+			<FilmCard film={films[1]} variant="landscape" />
 			<FilmCard film={films[5]} variant="landscape" />
 		</div>
 	</section>

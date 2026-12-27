@@ -1,4 +1,4 @@
-// The assistant conversation lives in the visitor's tab (sessionStorage): it survives navigation, a refresh, Quick View and
+// The assistant conversation lives in the visitor's tab (sessionStorage): it survives navigation, a refresh and
 // switching to another tab, and is gone when this tab closes. Nothing is sent anywhere to keep it. It is tagged with the account
 // it belongs to, so signing out, or into another account, in the same tab never shows the previous person's chat.
 const KEY = 'ml-ask-session';

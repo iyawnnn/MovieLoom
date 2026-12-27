@@ -1,4 +1,11 @@
+<script lang="ts" module>
+	// How far each row was scrolled, so Back finds it as it was. Written in the browser only.
+	const places: Record<string, number> = {};
+</script>
+
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { navigating, page as here } from '$app/state';
 	import type { Snippet } from 'svelte';
 	import Icon from '../ui/Icon.svelte';
 	import IconButton from './IconButton.svelte';
@@ -32,12 +39,14 @@
 	} = $props();
 
 	const uid = $props.id();
+	let place = '';
 	let scroller = $state<HTMLUListElement>();
 	let canPrev = $state(false);
 	let canNext = $state(false);
 
 	function sync() {
 		if (!scroller) return;
+		places[place] = scroller.scrollLeft;
 		canPrev = scroller.scrollLeft > 4;
 		canNext = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 4;
 	}
@@ -51,6 +60,8 @@
 	}
 	$effect(() => {
 		if (!scroller) return;
+		place = untrack(() => `${here.url.pathname} ${title}`);
+		if (untrack(() => navigating.type) === 'popstate') scroller.scrollLeft = places[place] ?? 0;
 		const ro = new ResizeObserver(sync);
 		ro.observe(scroller);
 		return () => ro.disconnect();

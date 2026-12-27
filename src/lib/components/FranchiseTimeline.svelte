@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { isOut, TYPE_LABEL, type TimelineEntry } from '../franchise';
-	import { quickViewClick } from '../quickview.svelte.ts';
 	import Icon from '../ui/Icon.svelte';
 	import FilmCard from './FilmCard.svelte';
 	import Poster from './Poster.svelte';
@@ -75,7 +74,6 @@
 				{#if e.film}
 					<a
 						href="/film/{e.film.id}"
-						onclick={(ev) => quickViewClick(ev, e.film!.id)}
 						class="no-underline after:absolute after:inset-0 after:rounded-md"
 					>
 						{titleOf(e)}

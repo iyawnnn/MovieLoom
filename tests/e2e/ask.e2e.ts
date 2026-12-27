@@ -32,7 +32,7 @@ test('asks, shows a grounded pick, and says when it is catalog-only', async ({ p
 	await page.getByRole('button', { name: 'Ask', exact: true }).click();
 	await expect(page.getByRole('log')).toContainText('Eto yung mga movies');
 	await expect(page.getByTestId('fallback-note')).toContainText('straight from the catalog');
-	await expect(page.getByRole('link', { name: 'Synthetic Film' })).toHaveAttribute(
+	await expect(page.getByRole('link', { name: 'Synthetic Film', exact: true })).toHaveAttribute(
 		'href',
 		'/film/Q1'
 	);
@@ -88,7 +88,7 @@ test('a placeholder poster at pick size does not clip its label', async ({ page 
 	await page.goto('/ask');
 	await page.getByLabel('Ask for a movie').fill('anything');
 	await page.getByRole('button', { name: 'Ask', exact: true }).click();
-	const ph = page.getByRole('img', { name: /no poster available/ });
+	const ph = page.getByRole('img', { name: /no poster available/, includeHidden: true });
 	await expect(ph).toBeVisible();
 	await expect(ph.getByText('No poster')).toBeHidden(); // the "No poster" eyebrow is dropped when the frame is tiny
 	expect(await ph.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);

@@ -6,7 +6,7 @@
   TMDB by 12,345 people"). Never labelled IMDb, never shown with fewer than 5 votes, never invented. `film_tmdb.vote_average` and
   `vote_count` hold what TMDB returned; a spot check of 40 random stored values against TMDB's live API: 40/40 within 0.3 points and
   25% of the vote count (`scripts/eval/verify-ratings.ts`).
-- Where shown: film card, Quick View, film page, assistant picks. Personal ratings are optional: the film page folds them into
+- Where shown: film card, film page, assistant picks. Personal ratings are optional: the film page folds them into
   "Add your own rating (optional)"; stored ratings, the Library "Rated" tab and "For you" are unchanged.
 
 ## Ranking (`src/lib/server/catalog/quality.ts`)

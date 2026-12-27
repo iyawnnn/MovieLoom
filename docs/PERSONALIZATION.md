@@ -5,16 +5,16 @@
 A small content-based profile, computed from signals the account already has plus a few new ones. No model is trained, no paid
 ML, no live AI call: `getForYouShelf` (`src/lib/server/personal/recommend.ts`) runs on SQL and the film embeddings already stored.
 
-| Signal                           | Source                                           | Weight (base)         | Half-life |
-| -------------------------------- | ------------------------------------------------ | --------------------- | --------- |
-| Favorite                         | library                                          | +5                    | 365 days  |
-| Rating 1 to 10                   | library                                          | ((v − 5.5) / 4.5) × 4 | 365 days  |
-| "More like this" / "Not for me"  | `user_signal` kind like / dislike                | +4 / −5               | 270 days  |
-| Watchlist                        | library                                          | +2                    | 120 days  |
-| Watched                          | watch events                                     | +1.5                  | 180 days  |
-| Opened a film page or Quick View | `user_signal` kind view                          | 0.4 × log2(1 + count) | 21 days   |
-| Found a film by searching        | `user_signal` kind search                        | 0.4 × log2(1 + count) | 21 days   |
-| Theme asked of the assistant     | `user_interest` (genre / concept / origin names) | up to 6, × 0.8        | 30 days   |
+| Signal                          | Source                                           | Weight (base)         | Half-life |
+| ------------------------------- | ------------------------------------------------ | --------------------- | --------- |
+| Favorite                        | library                                          | +5                    | 365 days  |
+| Rating 1 to 10                  | library                                          | ((v − 5.5) / 4.5) × 4 | 365 days  |
+| "More like this" / "Not for me" | `user_signal` kind like / dislike                | +4 / −5               | 270 days  |
+| Watchlist                       | library                                          | +2                    | 120 days  |
+| Watched                         | watch events                                     | +1.5                  | 180 days  |
+| Opened a film page              | `user_signal` kind view                          | 0.4 × log2(1 + count) | 21 days   |
+| Found a film by searching       | `user_signal` kind search                        | 0.4 × log2(1 + count) | 21 days   |
+| Theme asked of the assistant    | `user_interest` (genre / concept / origin names) | up to 6, × 0.8        | 30 days   |
 
 Explicit signals outweigh casual ones. Until a viewer has at least 3 explicit signals the row is **popular and well rated**, said
 to be so; it is never presented as personal.
@@ -51,7 +51,7 @@ The refresh button asks `POST /api/for-you` for another selection: the same mode
 ## Assistant chats live in the browser tab
 
 - A conversation is kept in `sessionStorage` (`src/lib/chat-session.ts`, key `ml-ask-session`): it survives navigation, refresh,
-  Quick View and switching to another browser tab, and is gone when the tab closes.
+  a film page and switching to another browser tab, and is gone when the tab closes.
 - It is tagged with a one-way tag of the account (`chatOwner` from the root layout; never the account id). Signing out or into
   another account drops it (`syncChatSession` in the layout and `clearChatSession` on sign-out). "New chat" clears it.
 - The server keeps nothing: `/api/companion` takes history, shown films and intent from the request, as the signed-out path

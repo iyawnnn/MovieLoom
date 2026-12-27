@@ -4,7 +4,6 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { browseFilms } from '#lib/server/catalog/index.ts';
 import { findCategory } from '#lib/server/discover/categories.ts';
-import { WATCHED } from '#lib/watched.ts';
 import { applyCache } from '#lib/seo.ts';
 import { DEFAULT_SORT, PAGE_SIZE, parseBrowse } from './params.ts';
 import { facets } from './facets.server.ts';
@@ -13,12 +12,11 @@ const NO_FACETS = { genres: [], countries: [], languages: [], decades: [] } as A
 	ReturnType<typeof facets>
 >;
 
-export const load: PageServerLoad = async ({ url, locals, setHeaders, depends }) => {
+export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 	const params = parseBrowse(url.searchParams);
 	const found = findCategory(params.category);
 	if (params.category && !found) error(404, 'There is no such category');
 	const category = found && { id: found.id, title: found.title, reason: found.reason };
-	if (found) depends(WATCHED);
 	try {
 		const [result, options] = await Promise.all([
 			browseFilms(db, {

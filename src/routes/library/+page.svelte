@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { postLibrary } from '#lib/library-client.ts';
 	import Ambient from '#lib/components/Ambient.svelte';
@@ -61,11 +61,17 @@
 	];
 	type TabId = (typeof tabs)[number]['id'];
 
-	// ?tab= lets the account page link to one section.
+	// The section and order are in the address: the account page links to one, and Back finds them again.
 	let tab = $state<TabId>(
 		tabs.find((t) => t.id === page.url.searchParams.get('tab'))?.id ?? 'watchlist'
 	);
-	let sort = $state<'recent' | 'title' | 'year'>('recent');
+	const SORTS = ['recent', 'title', 'year'] as const;
+	let sort = $state<(typeof SORTS)[number]>(
+		SORTS.find((s) => s === page.url.searchParams.get('sort')) ?? 'recent'
+	);
+	const remember = () =>
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path is configured
+		void goto(`/library?tab=${tab}&sort=${sort}`, { replace: true, reset: false });
 
 	const rows = $derived<Record<TabId, Row[]>>({
 		watchlist: data.library.watchlist,
@@ -122,7 +128,7 @@
 		<h1 class="text-3xl">Your library</h1>
 		<div class="flex items-center gap-2">
 			<label for="sort" class="text-sm text-ink-muted">Sort by</label>
-			<select id="sort" bind:value={sort} class="select">
+			<select id="sort" bind:value={sort} onchange={remember} class="select">
 				<option value="recent">Recently added</option>
 				<option value="title">Title</option>
 				<option value="year">Year, newest first</option>
@@ -139,7 +145,10 @@
 			<button
 				type="button"
 				aria-pressed={tab === t.id}
-				onclick={() => (tab = t.id)}
+				onclick={() => {
+					tab = t.id;
+					remember();
+				}}
 				class="min-h-11 rounded-full px-4 text-sm font-semibold {tab === t.id
 					? 'bg-ink text-canvas'
 					: 'text-ink-soft hover:bg-ink/10'}"

@@ -1,8 +1,18 @@
+<script lang="ts" module>
+	// What the viewer did to each pick here, by account, so it still shows after a visit to the film page. Written in the
+	// browser only. The film page remains the place for ratings and favourites.
+	interface Mark {
+		saved: boolean;
+		watched: boolean;
+		eventId: number | null;
+	}
+	const marks = $state<Record<string, Mark>>({});
+</script>
+
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { CompanionPick } from '../../routes/api/companion/types';
 	import { loginHref, postLibrary } from '../library-client';
-	import { openQuickView } from '../quickview.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import { genreLabel } from '../genres';
 	import { viewerReason } from '../reason';
@@ -11,16 +21,11 @@
 
 	let { picks }: { picks: CompanionPick[] } = $props();
 
-	// What the viewer did to each pick here. The film page remains the place for ratings and favourites.
-	interface Mark {
-		saved: boolean;
-		watched: boolean;
-		eventId: number | null;
-	}
-	let marks = $state<Record<string, Mark>>({});
 	let busy = $state<string | null>(null);
 	let problem = $state<{ id: string; text: string; login?: boolean } | null>(null);
-	const mark = (id: string): Mark => marks[id] ?? { saved: false, watched: false, eventId: null };
+	const key = (id: string) => `${page.data.chatOwner} ${id}`;
+	const mark = (id: string): Mark =>
+		marks[key(id)] ?? { saved: false, watched: false, eventId: null };
 
 	// Signing in leaves the page, which would drop the conversation: say so inline instead of navigating.
 	const needLogin = (id: string) =>
@@ -32,7 +37,7 @@
 		problem = null;
 		try {
 			const res = await postLibrary({ ...body, filmId: id });
-			marks[id] = {
+			marks[key(id)] = {
 				...next,
 				eventId: typeof res.eventId === 'number' ? res.eventId : next.eventId
 			};
@@ -70,7 +75,7 @@
 			.filter((x) => x != null && x !== '')
 			.join(' · ');
 
-	// One clear action (Quick view) and two icon buttons: three wide pills made each card two rows tall on a phone.
+	// One clear action (View details) and two icon buttons: three wide pills made each card two rows tall on a phone.
 	const primary =
 		'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-soft px-5 text-sm font-semibold text-canvas no-underline transition-colors duration-(--duration-fast) hover:bg-ink';
 </script>
@@ -81,14 +86,15 @@
 		<li
 			class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 rounded-lg bg-ink/6 p-3 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-x-5 sm:p-4"
 		>
-			<button
-				type="button"
-				class="block self-start rounded-md text-left"
-				aria-label="Quick view: {p.film.title}"
-				onclick={() => openQuickView(p.film.id, { reason: p.reason })}
+			<!-- The title beside it is the same link: once is enough for the keyboard and assistive tech. -->
+			<a
+				href="/film/{p.film.id}"
+				class="block self-start rounded-md"
+				tabindex="-1"
+				aria-hidden="true"
 			>
 				<Poster film={p.film} sizes="8.5rem" />
-			</button>
+			</a>
 			<div class="grid min-w-0 content-start gap-1.5">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 					<a
@@ -112,14 +118,9 @@
 						{viewerReason(p.reason)}
 					</p>{/if}
 				<div class="mt-1.5 flex flex-wrap items-center gap-2">
-					<button
-						type="button"
-						class={primary}
-						aria-label="Quick view: {p.film.title}"
-						onclick={() => openQuickView(p.film.id, { reason: p.reason })}
-					>
-						Quick view
-					</button>
+					<a href="/film/{p.film.id}" class={primary} aria-label="View details: {p.film.title}">
+						View details
+					</a>
 					<button
 						type="button"
 						class="toggle size-11"

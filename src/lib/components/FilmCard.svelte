@@ -3,7 +3,6 @@
 	import Icon from '../ui/Icon.svelte';
 	import Poster from './Poster.svelte';
 	import { genreLabel } from '../genres';
-	import { quickViewClick } from '../quickview.svelte.ts';
 
 	let {
 		film,
@@ -13,7 +12,6 @@
 		defer = false,
 		caption = true,
 		wrap = false,
-		reason,
 		sizes
 	}: {
 		film: FilmSummary;
@@ -26,19 +24,12 @@
 		caption?: boolean;
 		/** Two lines for the title, where films share a long beginning (a franchise). */
 		wrap?: boolean;
-		/** Shown in the quick view as "why this is here". */
-		reason?: string;
 		sizes?: string;
 	} = $props();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are dynamic -->
-<!-- A real link (middle-click, no-JS, crawlers); a plain click opens the quick view instead of leaving the page. -->
-<a
-	{href}
-	onclick={(e) => quickViewClick(e, film.id, { reason })}
-	class="group block min-w-0 rounded-md no-underline"
->
+<a {href} class="group block min-w-0 rounded-md no-underline">
 	<span
 		class="relative block rounded-md transition-transform duration-(--duration-base) ease-projector motion-safe:group-hover:scale-[1.025]"
 	>

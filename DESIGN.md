@@ -11,7 +11,7 @@ Direction: **a dark room lit by the film on screen**. A charcoal page takes its 
 5. **Status by shape and text.** Badges pair an icon with words; toggles use `aria-pressed`; selected links use `aria-current`; an uncertain franchise order has a dashed outline and the words "Order uncertain".
 6. **Radius by role.** sm for small art, md for artwork, lg for panels, xl for the hero frame and dialogs. Buttons, nav items and filters are pills.
 7. **Motion answers an action.** The exceptions are the hero cross-fade with its countdown bar and the ambient fade. `prefers-reduced-motion` stops all of them.
-8. **Light on JS.** Carousel, shelf scroll buttons, progressive shelf loading, quick view and library actions need JavaScript; every card is also a real link, search filters are plain links, and the first shelves are server-rendered.
+8. **Light on JS.** Carousel, shelf scroll buttons, progressive shelf loading and library actions need JavaScript; every card is also a real link, search filters are plain links, and the first shelves are server-rendered.
 9. **Less copy.** Provenance stays (sources, how orders are built) but sits behind a `<details>`.
 
 ## Tokens
@@ -19,7 +19,7 @@ Direction: **a dark room lit by the film on screen**. A charcoal page takes its 
 | Token         | Hex     | Role                                                    |
 | ------------- | ------- | ------------------------------------------------------- |
 | canvas        | #09090b | page background                                         |
-| surface       | #131316 | footer, inputs, panels, quick view                      |
+| surface       | #131316 | footer, inputs, panels                                  |
 | raised        | #1c1c20 | hover, skeleton, poster ground, menus                   |
 | line          | #26262b | decorative hairlines                                    |
 | line-strong   | #767676 | edges that must be seen (dashed outlines; non-text 3:1) |
@@ -59,10 +59,9 @@ accent-ink on accent-deep 6.00; accent on canvas 4.15 (non-text, needs 3). Text 
 
 - **Button** (primary, secondary, ghost; md or lg; 44px minimum) and **IconButton** (translucent, `label` required).
 - **Poster:** 2:3 (`kind="poster"`) or 16:9 (`kind="backdrop"`); a missing image becomes the title on a dark panel; `decorative` when a caption already names the film.
-- **FilmCard:** image, then a one-line title and a meta line (TMDB score, year, genre). `variant` landscape or poster. A plain click opens the quick view; the link stays for middle-click, modifier-click, crawlers and no-JS.
+- **FilmCard:** image, then a one-line title and a meta line (TMDB score, year, genre). `variant` landscape or poster. A plain link to the film page. Back returns to the same place: `MoreShelves` keeps its loaded rows and `Rail` its sideways position for the tab.
 - **Rail:** heading and sideways scroller. With `href` the heading is the link: "See all" and a chevron fade in beside it on hover or focus, and touch screens always show the chevron. The arrows sit in the page gutter, outside the cards: mouse only, shown while the row is hovered or holds focus, and only in a direction that has more. Touch swipes, no scrollbar. The scroller must stay `relative` (hidden labels in the cards would otherwise widen the page) and `overflow-y-hidden`. **Shelf** fills one with films: landscape (default), poster or ranked. **MoreShelves** loads the rest of the home rows from `/api/shelves` on scroll.
-- **QuickView:** one native `<dialog>` mounted in the root layout, opened with `openQuickView(filmId, { reason })` from `src/lib/quickview.svelte.ts` (`quickViewClick` is the link helper). Data from `GET /api/film/[id]/quick`, the trailer only from `GET /api/film/[id]/trailer` after "Watch trailer". The still fills the top and dissolves into the panel, with title artwork (or type) and facts on its lower edge; the poster shows only when there is no still. Desktop: centred panel. Under 768px: bottom sheet (90dvh, safe-area padding). The dialog is the only thing that scrolls. Reasons pass through `viewerReason` (`src/lib/reason.ts`), which drops how a film was matched. Focus is trapped, Escape and the close button return focus to the opener, scroll position is kept (the html element is locked with a scrollbar gutter, so nothing shifts). Signed-out visitors get an inline "Sign in" link.
-- **HeroCarousel:** up to six films in one rounded frame: title artwork (or type), rating, year, genres, two lines of overview, Watch trailer (only with a verified trailer), Quick view, watchlist. Thumbnails double as the countdown; pause button, and hover or focus holds it. **Ambient** takes the current still.
+- **HeroCarousel:** up to six films in one rounded frame: title artwork (or type), rating, year, genres, two lines of overview, Watch trailer (only with a verified trailer; opens the film page with `#trailer`, which starts it), View details, watchlist. Thumbnails double as the countdown; pause button, and hover or focus holds it. **Ambient** takes the current still.
 - **Top 10:** the first ten of TMDB's weekly trending list that are in our catalog. MovieLoom has no viewing statistics and shows none. The numerals are SVG (`RankNumeral`), sized from the poster, which stands on the number's right edge, so the pair reads as one card.
 - **FranchiseCard:** `landscape` (16:9 still with the name on it: universes, home row) or `poster` (2:3 with two sheets behind it: the collections grid). Progress shows once the viewer has started. `/franchises` leads with the first universe, then the other universes, then collections by audience, 24 at a time, with search.
 - **Collection page (`/franchises/[slug]`):** `FranchiseHero` is a shorter `FilmHero` (shared `.hero-still`): the first still that loads of the collection's own, then its best-known films'; progress and Next up sit on it. The page opens on movies; "Complete timeline" shows only where the source lists series or shorts, "Story" only where a sourced story order differs from release order. `sectionsOf` (`src/lib/franchise.ts`) gives the tabs: groups, or continuities when there are three or more. A long collection whose parts follow one another (phases) opens one at a time, at the next film; the rest open as one list in release order. **FranchiseTimeline:** films as `FilmCard` with number, watched mark and "Next up"; titles we do not hold are short rows, and the complete timeline is all rows. Unreleased films have a date instead of a number and are never counted or suggested. **PartPicker** shows them as one row of pills, red for the open one with its years; what does not fit is measured (`fitPills`) into a More menu, and the open part always stays in the row. **OrderSources** ("Viewing order & sources", beside the order controls) is a dialog with what each order rests on, uncertain entries, continuities, notes and sources.
@@ -76,7 +75,7 @@ accent-ink on accent-deep 6.00; accent on canvas 4.15 (non-text, needs 3). Text 
 
 ## Accessibility rules
 
-WCAG 2.2 AA. Skip link first, one `<main id="main" tabindex=-1>`, labelled landmarks. `:focus-visible` is a 3px light outline with a canvas gap so it reads on any image; forced-colors uses `Highlight`. Icons are `aria-hidden`; icon-only controls need a label. No information on hover only. Reduced motion handled globally in `app.css` and by the carousel. The quick view is a native modal dialog: the page behind is inert, the dialog is labelled by its title.
+WCAG 2.2 AA. Skip link first, one `<main id="main" tabindex=-1>`, labelled landmarks. `:focus-visible` is a 3px light outline with a canvas gap so it reads on any image; forced-colors uses `Highlight`. Icons are `aria-hidden`; icon-only controls need a label. No information on hover only. Reduced motion handled globally in `app.css` and by the carousel.
 
 ## Status of verification
 

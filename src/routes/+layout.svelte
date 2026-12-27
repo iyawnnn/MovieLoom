@@ -4,7 +4,6 @@
 	import SiteHeader from '#lib/components/SiteHeader.svelte';
 	import SiteFooter from '#lib/components/SiteFooter.svelte';
 	import BackToTop from '#lib/components/BackToTop.svelte';
-	import QuickView from '#lib/components/QuickView.svelte';
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import { loginHref } from '#lib/library-client.ts';
 	import { syncChatSession } from '#lib/chat-session.ts';
@@ -13,7 +12,7 @@
 
 	let { children, data }: LayoutProps = $props();
 
-	// Sign-in pages bring their own frame: no site navigation, footer or quick view.
+	// Sign-in pages bring their own frame: no site navigation, or footer.
 	const bare = $derived(page.route.id?.startsWith('/(auth)') ?? false);
 
 	// A chat kept for one account (or for nobody) is dropped as soon as the tab belongs to another.
@@ -55,5 +54,4 @@
 		<SiteFooter />
 	</div>
 	<BackToTop />
-	<QuickView />
 {/if}

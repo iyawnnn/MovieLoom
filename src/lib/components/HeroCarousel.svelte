@@ -4,7 +4,6 @@
 	import { artSize, artSrcset } from '#lib/art.ts';
 	import { genreLabel } from '#lib/genres.ts';
 	import { loginHref, postLibrary } from '../library-client';
-	import { openQuickView } from '../quickview.svelte.ts';
 	import type { HeroFilm } from '../types';
 	import { onImageError } from '../ui/attach.ts';
 	import Icon from '../ui/Icon.svelte';
@@ -139,11 +138,7 @@
 			<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
 				<div class="flex flex-wrap items-center gap-2.5">
 					{#if film.hasTrailer}
-						<Button
-							variant="primary"
-							size="lg"
-							onclick={() => openQuickView(film.id, { trailer: true })}
-						>
+						<Button variant="primary" size="lg" href="/film/{film.id}#trailer">
 							<Icon name="play" size={18} filled /> Watch trailer
 						</Button>
 					{/if}
@@ -151,9 +146,9 @@
 						variant={film.hasTrailer ? 'secondary' : 'primary'}
 						size="lg"
 						class={film.hasTrailer ? 'backdrop-blur-md' : ''}
-						onclick={() => openQuickView(film.id)}
+						href="/film/{film.id}"
 					>
-						<Icon name="info" size={18} /> Quick view
+						<Icon name="info" size={18} /> View details
 					</Button>
 					{#if signedIn}
 						<IconButton

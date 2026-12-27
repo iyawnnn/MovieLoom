@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { afterNavigate } from '$app/navigation';
 	import { page } from '$app/state';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -91,6 +92,11 @@
 		playing = videoId;
 		dlg?.showModal();
 	}
+	// "Watch trailer" on another page links here with #trailer. Coming back to this page does not start it again.
+	afterNavigate(({ to, type }) => {
+		if (type !== 'popstate' && to?.url.hash === '#trailer' && f.trailers[0])
+			play(f.trailers[0].videoId);
+	});
 
 	const description = $derived(
 		f.synopsis

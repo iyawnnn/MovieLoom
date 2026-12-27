@@ -85,7 +85,7 @@
 						? 'opacity-45'
 						: ''}"
 				>
-					<FilmCard film={item.film} variant="landscape" defer={i >= 4} reason={item.reason} />
+					<FilmCard film={item.film} variant="landscape" defer={i >= 4} />
 				</li>
 			{/each}
 		</Rail>

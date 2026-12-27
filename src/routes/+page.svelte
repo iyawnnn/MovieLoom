@@ -97,6 +97,6 @@
 		{#each rows.slice(3) as shelf (shelf.id)}
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
-		<MoreShelves next={data.next} order={data.order} version={data.shelves} />
+		<MoreShelves next={data.next} order={data.order} owner={data.chatOwner} />
 	</div>
 {/if}

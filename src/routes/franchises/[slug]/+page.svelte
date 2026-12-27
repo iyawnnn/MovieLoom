@@ -9,7 +9,6 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import Rail from '#lib/components/Rail.svelte';
 	import SeoHead from '#lib/components/SeoHead.svelte';
-	import { quickViewClick } from '#lib/quickview.svelte.ts';
 	import {
 		arrange,
 		isMovie,
@@ -225,7 +224,6 @@
 				{#if next?.film}
 					<a
 						href="/film/{next.film.id}"
-						onclick={(ev) => quickViewClick(ev, next.film!.id)}
 						class="group/next flex items-center gap-3 rounded-md no-underline"
 					>
 						<span class="w-28 shrink-0">

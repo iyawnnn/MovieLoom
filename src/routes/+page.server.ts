@@ -3,7 +3,6 @@ import type { PageServerLoad } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { getHomeRows, homeOrder, HOME_FIRST_PAGE } from '#lib/server/catalog/index.ts';
 import { getForYouShelf, type ForYouShelf } from '#lib/server/personal/recommend.ts';
-import { WATCHED } from '#lib/watched.ts';
 import { applyCache } from '#lib/seo.ts';
 import { getHeroDetails } from '#lib/server/catalog/hero.ts';
 import { listFeatured } from '#lib/server/franchise/collections.ts';
@@ -13,8 +12,7 @@ import type { FilmSummary, HeroFilm, Shelf } from '#lib/types.ts';
 const FRANCHISES_SHOWN = 12;
 const HEROES = 6;
 
-export const load: PageServerLoad = async ({ locals, setHeaders, depends }) => {
-	depends(WATCHED);
+export const load: PageServerLoad = async ({ locals, setHeaders }) => {
 	let shelves: Shelf[] = [];
 	let next: number | null = null;
 	let failed = false;

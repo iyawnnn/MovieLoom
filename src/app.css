@@ -94,7 +94,7 @@
 			radial-gradient(60rem 36rem at 12% -8%, rgb(229 9 20 / 0.13), transparent 70%) no-repeat fixed,
 			radial-gradient(64rem 40rem at 92% 4%, rgb(56 88 160 / 0.16), transparent 70%) no-repeat fixed,
 			var(--color-canvas);
-		/* Reserve the scrollbar's width so locking page scroll (quick view) never shifts the layout. */
+		/* Reserve the scrollbar's width so locking page scroll (a dialog) never shifts the layout. */
 		scrollbar-gutter: stable;
 		-webkit-text-size-adjust: 100%;
 		scroll-padding-top: 5rem;

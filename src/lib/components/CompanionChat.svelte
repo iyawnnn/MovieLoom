@@ -82,7 +82,7 @@
 		grow();
 	});
 
-	// The conversation lives in this tab only (chat-session.ts): back from a film page or Quick View, after a refresh, or from
+	// The conversation lives in this tab only (chat-session.ts): back from a film page, after a refresh, or from
 	// another tab, it is still here; closing the tab ends it.
 	let restored = false;
 	onMount(() => {

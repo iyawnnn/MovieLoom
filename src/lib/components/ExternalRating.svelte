@@ -6,9 +6,8 @@
 	// is the provider's (TMDB users), not ours and not another site's. Nothing renders when the provider has no score.
 	let {
 		rating,
-		certification = null,
-		compact = false
-	}: { rating?: FilmRating | null; certification?: string | null; compact?: boolean } = $props();
+		certification = null
+	}: { rating?: FilmRating | null; certification?: string | null } = $props();
 
 	const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
 	const full = new Intl.NumberFormat('en');
@@ -26,7 +25,7 @@
 				<span aria-hidden="true" class="inline-flex items-center gap-1">
 					<span class="text-gold"><Icon name="star" size={13} filled /></span>
 					<span class="font-bold text-ink">{rating.score.toFixed(1)}</span>
-					<span>{rating.source}{compact ? '' : ` · ${short.format(rating.votes)} votes`}</span>
+					<span>{rating.source} · {short.format(rating.votes)} votes</span>
 				</span>
 			</span>
 		{/if}
