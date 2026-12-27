@@ -1,10 +1,9 @@
 // Better Auth's settings, apart from auth.ts so tests can run the real library against an in-memory database.
-import { and, eq, ne, notExists } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { BetterAuthOptions } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { PASSWORD_MAX, PASSWORD_MIN } from '../auth-form';
-import { account, user as users } from './db/schema';
+import { user as users } from './db/schema';
 import type { Db } from './db/types';
 import type { SendMail } from './mail';
 import { errorLabel } from './security';
@@ -65,14 +64,22 @@ export function authOptions(o: {
 			sendOnSignUp: true,
 			// Verifying never signs anyone in: the password is still needed, so a stray click cannot hand over a session.
 			autoSignInAfterVerification: false,
-			sendVerificationEmail: async ({ user, url }) =>
-				mail?.({
+			// The link opens our page, not the endpoint: the page asks for the password before it confirms anything. Whoever
+			// registered an address chose its password, so confirming on the click alone could activate a stranger's.
+			sendVerificationEmail: async ({ user, url, token }) => {
+				const page = new URL('/verify-email', o.baseURL);
+				const back = new URL(new URL(url).searchParams.get('callbackURL') ?? '/', page);
+				const next = back.searchParams.get('next');
+				if (next) page.searchParams.set('next', next); // checked again by the page
+				page.searchParams.set('token', token);
+				await mail?.({
 					to: user.email,
 					subject: 'Confirm your email',
-					text: 'Confirm this address to finish creating your MovieLoom account. The link works for one hour.',
-					action: { label: 'Confirm email', url },
-					ignore: 'If you did not create an account, do not use the link. Ignore this email.'
-				})
+					text: 'Confirm this address to finish creating your MovieLoom account. You will need the password you chose. The link works for one hour.',
+					action: { label: 'Confirm email', url: page.href },
+					ignore: 'If you did not create an account, ignore this email.'
+				});
+			}
 		},
 		socialProviders: o.google ? { google: o.google } : {},
 		// Same email is never enough to join two sign-in methods: someone could register your address with their password and
@@ -96,30 +103,6 @@ export function authOptions(o: {
 				'/reset-password/*': false,
 				'/change-password': { window: 15 * 60, max: 5 }
 			}
-		},
-		hooks: {
-			// The newest registration of an unconfirmed address replaces the older one, whose links stop working. Otherwise
-			// whoever registered it first would have their password confirmed by the real owner. Nobody can have signed in to
-			// such an account, so it holds nothing.
-			before: createAuthMiddleware(async (ctx) => {
-				if (ctx.path !== '/sign-up/email' || !mail) return;
-				const { email, password } = (ctx.body ?? {}) as Record<string, unknown>;
-				if (typeof email !== 'string' || typeof password !== 'string') return;
-				if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) return;
-				const viaOther = db
-					.select({ id: account.id })
-					.from(account)
-					.where(and(eq(account.userId, users.id), ne(account.providerId, 'credential')));
-				await db
-					.delete(users)
-					.where(
-						and(
-							eq(users.email, email.toLowerCase()),
-							eq(users.emailVerified, false),
-							notExists(viaOther)
-						)
-					);
-			})
 		},
 		databaseHooks: {
 			user: {

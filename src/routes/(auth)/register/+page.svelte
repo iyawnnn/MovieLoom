@@ -19,7 +19,7 @@
 	let { data }: PageProps = $props();
 	const google = $derived(data.providers.includes('google'));
 	const byEmail = $derived(data.providers.includes('email'));
-	const callbackURL = $derived(withNext('/verify-email?ok=1', data.next));
+	const callbackURL = $derived(withNext('/verify-email', data.next));
 
 	let form: HTMLFormElement | undefined = $state();
 	let name = $state('');

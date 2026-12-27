@@ -3,12 +3,20 @@ import type { PageServerLoad } from './$types';
 import { enabledProviders } from '#lib/server/auth.ts';
 import { safeRedirectPath } from '#lib/server/security.ts';
 
+/** The address a confirmation link is for, only to show it: Better Auth checks the token itself. */
+function emailOf(token: string | null): string | null {
+	try {
+		const part = JSON.parse(Buffer.from(token?.split('.')[1] ?? '', 'base64url').toString()) as {
+			email?: unknown;
+		};
+		return typeof part.email === 'string' ? part.email : null;
+	} catch {
+		return null;
+	}
+}
+
 export const load: PageServerLoad = ({ url }) => {
 	if (!enabledProviders.includes('email')) redirect(303, '/login');
-	const q = url.searchParams;
-	return {
-		// Better Auth comes back here with ?error= when the link was wrong or too old.
-		state: q.has('error') ? 'failed' : q.has('ok') ? 'done' : 'ask',
-		next: safeRedirectPath(q.get('next'))
-	} as const;
+	const token = url.searchParams.get('token');
+	return { token, email: emailOf(token), next: safeRedirectPath(url.searchParams.get('next')) };
 };

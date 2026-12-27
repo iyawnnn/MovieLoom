@@ -49,7 +49,7 @@ test('sign-in checks the fields, reports a wrong password and offers a new link 
 	await submit.click();
 	await page.getByRole('button', { name: 'Send a new link' }).click();
 	await expect(page.getByRole('status').filter({ hasText: 'Sent.' })).toBeVisible();
-	expect(links[0]).toMatchObject({ callbackURL: '/verify-email?ok=1&next=%2Flibrary' });
+	expect(links[0]).toMatchObject({ callbackURL: '/verify-email?next=%2Flibrary' });
 
 	await submit.click();
 	await expect(page.getByText('Too many tries')).toBeVisible();
@@ -73,7 +73,7 @@ test('registration validates, then asks for the emailed link', async ({ page }) 
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
 	await expect(page.getByText('ann@example.test')).toBeVisible();
-	expect(sent[0]).toMatchObject({ name: 'Ann', callbackURL: '/verify-email?ok=1' });
+	expect(sent[0]).toMatchObject({ name: 'Ann', callbackURL: '/verify-email' });
 });
 
 test('recovery: ask, choose a password with a cleaned address, and handle a spent link', async ({
@@ -129,4 +129,35 @@ test('phones never download the artwork', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await open(page, '/login');
 	expect(art).toEqual([]);
+});
+
+test('a confirmation link confirms only with the password the account was made with', async ({
+	page
+}) => {
+	const verified: string[] = [];
+	await page.route('**/api/auth/verify-email?*', async (route) => {
+		verified.push(new URL(route.request().url()).searchParams.get('token')!);
+		await route.fulfill({ json: { status: true } });
+	});
+	await mock(
+		page,
+		'sign-in/email',
+		{ status: 401, code: 'INVALID_EMAIL_OR_PASSWORD' },
+		{ status: 403, code: 'EMAIL_NOT_VERIFIED' },
+		{}
+	);
+	const token = `h.${Buffer.from(JSON.stringify({ email: 'ann@example.test' })).toString('base64url')}.s`;
+	await open(page, `/verify-email?token=${token}&next=/about`);
+	await expect(page).toHaveURL(base + '/verify-email');
+	await expect(page.getByText('ann@example.test')).toBeVisible();
+	const password = page.getByLabel('Password', { exact: true });
+	const confirm = page.getByRole('button', { name: 'Confirm and sign in' });
+	await password.fill('not the one');
+	await confirm.click();
+	await expect(page.getByRole('link', { name: 'Choose a new password instead' })).toBeVisible();
+	expect(verified).toEqual([]);
+	await password.fill('correct horse battery');
+	await confirm.click();
+	await expect(page).toHaveURL(base + '/about');
+	expect(verified).toEqual([token]);
 });

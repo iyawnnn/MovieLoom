@@ -75,6 +75,9 @@ const register = (b: Browser, email: string, password = PW) =>
 const signIn = (b: Browser, email: string, password = PW) =>
 	b.go('/sign-in/email', { email, password });
 const lastLink = () => inbox.at(-1)!.action.url;
+/** What our page does with the emailed link once the password has matched. */
+const confirm = (b: Browser, link = lastLink()) =>
+	b.go(`/verify-email?token=${new URL(link).searchParams.get('token')}`);
 /** Opens the emailed reset link and returns the token it hands to the page. */
 async function resetToken(b: Browser, email: string) {
 	await b.go('/request-password-reset', { email, redirectTo: '/reset-password' });
@@ -120,7 +123,7 @@ describe('registration', () => {
 		const early = await signIn(b, 'ann@example.test');
 		expect(early).toMatchObject({ status: 403, data: { code: 'EMAIL_NOT_VERIFIED' } });
 
-		expect((await b.go(lastLink())).location).toBe('/verify-email');
+		expect((await confirm(b)).status).toBe(200);
 		expect(await b.me()).toBeUndefined(); // the link proves the address, it is not a sign-in
 		expect((await signIn(b, 'ann@example.test')).status).toBe(200);
 		expect(await b.me()).toBeDefined();
@@ -133,7 +136,7 @@ describe('registration', () => {
 
 	it('answers the same for a taken address, creates nothing and tells only the owner', async () => {
 		const first = await register(browser(), 'ann@example.test');
-		await browser().go(lastLink());
+		await confirm(browser());
 		const again = await register(browser(), 'ann@example.test', 'another password');
 		expect(again.status).toBe(first.status);
 		expect(Object.keys(again.data!)).toEqual(Object.keys(first.data!));
@@ -144,35 +147,34 @@ describe('registration', () => {
 		expect(inbox.at(-1)!.subject).toBe('You already have an account');
 	});
 
-	it('lets the newest registration of an unconfirmed address replace the older one', async () => {
+	it('emails a link to our page, never to the endpoint that confirms, and keeps the first registration', async () => {
+		await browser().go('/sign-up/email', {
+			name: 'Ann',
+			email: 'ann@example.test',
+			password: PW,
+			callbackURL: '/verify-email?next=%2Flibrary'
+		});
+		const link = new URL(lastLink());
+		expect(link.origin + link.pathname).toBe(`${ORIGIN}/verify-email`);
+		expect(link.searchParams.get('next')).toBe('/library');
+		// Someone else registering the address again changes nothing: the first link and password still work.
+		const [before] = await rows('ann@example.test');
 		await register(browser(), 'ann@example.test', 'attacker password');
-		const old = lastLink();
-		await register(browser(), 'ann@example.test');
-		expect((await browser().go(old)).location).toContain('error=INVALID_TOKEN');
-		await browser().go('/send-verification-email', { email: 'ann@example.test' });
-		await browser().go(lastLink());
-		expect((await signIn(browser(), 'ann@example.test', 'attacker password')).status).toBe(401);
+		expect((await rows('ann@example.test'))[0].id).toBe(before.id);
+		await browser().go(`/verify-email?token=${link.searchParams.get('token')}`);
 		expect((await signIn(browser(), 'ann@example.test')).status).toBe(200);
-	});
-
-	it('leaves an unconfirmed account alone when it was made with Google', async () => {
-		await db.insert(user).values({ id: 'u-g', name: 'G', email: 'gia@example.test' });
-		await db
-			.insert(account)
-			.values({ id: 'a-g', accountId: 'g', providerId: 'google', userId: 'u-g' });
-		await register(browser(), 'gia@example.test');
-		expect((await rows('gia@example.test')).map((r) => r.id)).toEqual(['u-g']);
+		expect((await signIn(browser(), 'ann@example.test', 'attacker password')).status).toBe(401);
 	});
 
 	it('refuses a tampered or expired verification link', async () => {
 		const b = browser();
 		await register(b, 'ann@example.test');
-		const bad = await b.go(lastLink().replace(/token=[^&]+/, 'token=nope'));
-		expect(bad.location).toContain('error=INVALID_TOKEN');
+		const bad = await b.go('/verify-email?token=nope');
+		expect(bad.data).toMatchObject({ code: 'INVALID_TOKEN' });
 		vi.useFakeTimers({ now: Date.now() + 61 * 60_000, toFake: ['Date'] });
-		const late = await b.go(lastLink());
+		const late = await confirm(b);
 		vi.useRealTimers();
-		expect(late.location).toContain('error=TOKEN_EXPIRED');
+		expect(late.data).toMatchObject({ code: 'TOKEN_EXPIRED' });
 		expect((await rows('ann@example.test'))[0].emailVerified).toBe(false);
 	});
 
@@ -189,7 +191,7 @@ describe('recovery', () => {
 	it('resets once, signs out everywhere and refuses the old password', async () => {
 		const b = browser();
 		await register(b, 'ann@example.test');
-		await b.go(lastLink());
+		await confirm(b);
 		await signIn(b, 'ann@example.test');
 		const token = await resetToken(browser(), 'ann@example.test');
 		const kept = JSON.stringify([
@@ -276,7 +278,7 @@ describe('Google and passwords together', () => {
 		// An attacker registers the victim's address, and the victim clicks the link.
 		const attacker = browser();
 		await register(attacker, 'vic@example.test', 'attacker password');
-		await attacker.go(lastLink());
+		await confirm(attacker);
 		await signIn(attacker, 'vic@example.test', 'attacker password');
 
 		google = { sub: 'g-2', email: 'vic@example.test', email_verified: true, name: 'Vic' };
@@ -300,7 +302,7 @@ describe('Google and passwords together', () => {
 	it('will not connect a Google account with another email', async () => {
 		const b = browser();
 		await register(b, 'ann@example.test');
-		await b.go(lastLink());
+		await confirm(b);
 		await signIn(b, 'ann@example.test');
 		google = { sub: 'g-3', email: 'other@example.test', email_verified: true, name: 'O' };
 		expect((await viaGoogle(b, '/link-social')).location).toContain('error=email_does_not_match');
@@ -320,7 +322,7 @@ describe('changing a password', () => {
 	it('needs the current one and signs out other devices', async () => {
 		const b = browser();
 		await register(b, 'ann@example.test');
-		await b.go(lastLink());
+		await confirm(b);
 		await signIn(b, 'ann@example.test');
 		const other = browser();
 		await signIn(other, 'ann@example.test');
@@ -344,7 +346,7 @@ describe('changing a password', () => {
 		expect((await browser().go('/change-password', body)).status).toBe(401);
 		const b = browser();
 		await register(b, 'ann@example.test');
-		await b.go(lastLink());
+		await confirm(b);
 		await signIn(b, 'ann@example.test');
 		expect((await b.go('/change-password', body, { origin: 'https://evil.test' })).status).toBe(
 			403

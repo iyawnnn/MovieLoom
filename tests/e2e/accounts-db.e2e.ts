@@ -42,11 +42,9 @@ test('register, confirm, sign in, change and reset the password, delete the acco
 	const sig = createHmac('sha256', process.env.BETTER_AUTH_SECRET ?? '')
 		.update(body)
 		.digest('base64url');
-	const back = encodeURIComponent('/verify-email?ok=1&next=%2Faccount');
-	await open(`/api/auth/verify-email?token=${body}.${sig}&callbackURL=${back}`);
-	await expect(page.getByRole('heading', { name: 'Email confirmed' })).toBeVisible();
-	await page.getByRole('link', { name: 'Sign in' }).click();
-	await signIn('first password');
+	await open(`/verify-email?token=${body}.${sig}&next=%2Faccount`);
+	await page.getByLabel('Password', { exact: true }).fill('first password');
+	await page.getByRole('button', { name: 'Confirm and sign in' }).click();
 	await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
 
 	await page.getByLabel('Current password', { exact: true }).fill('first password');

@@ -52,7 +52,7 @@
 		const error = await attempt(
 			authClient.sendVerificationEmail({
 				email: email.trim(),
-				callbackURL: withNext('/verify-email?ok=1', data.next)
+				callbackURL: withNext('/verify-email', data.next)
 			})
 		);
 		failure = error ? authMessage(error) : '';
