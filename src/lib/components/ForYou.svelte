@@ -12,7 +12,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { loadSeen, saveSeen, withShown } from '../for-you';
-	import { viewerReason } from '../reason';
 	import { watchedHere } from '../watched';
 	import FilmCard from './FilmCard.svelte';
 	import IconButton from './IconButton.svelte';
@@ -87,11 +86,6 @@
 						: ''}"
 				>
 					<FilmCard film={item.film} variant="landscape" defer={i >= 4} reason={item.reason} />
-					{#if viewerReason(item.reason)}
-						<p class="mt-0.5 truncate px-0.5 text-xs text-ink-muted" title={item.reason}>
-							{viewerReason(item.reason)}
-						</p>
-					{/if}
 				</li>
 			{/each}
 		</Rail>

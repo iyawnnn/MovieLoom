@@ -98,8 +98,5 @@
 			<Shelf {shelf} variant={shelf.variant ?? 'landscape'} />
 		{/each}
 		<MoreShelves next={data.next} order={data.order} version={data.shelves} />
-		<div class="page-x pt-4 pb-6">
-			<Button href="/browse">Browse the whole catalog</Button>
-		</div>
 	</div>
 {/if}
