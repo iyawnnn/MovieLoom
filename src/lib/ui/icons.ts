@@ -25,4 +25,8 @@ export type IconName =
 	| 'arrow-up'
 	| 'mail'
 	| 'eye'
-	| 'eye-off';
+	| 'eye-off'
+	| 'lock'
+	| 'shield'
+	| 'sparkle'
+	| 'sign-out';

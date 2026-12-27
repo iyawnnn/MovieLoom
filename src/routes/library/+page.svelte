@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import { page } from '$app/state';
 	import { postLibrary } from '#lib/library-client.ts';
 	import Ambient from '#lib/components/Ambient.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
@@ -60,7 +61,10 @@
 	];
 	type TabId = (typeof tabs)[number]['id'];
 
-	let tab = $state<TabId>('watchlist');
+	// ?tab= lets the account page link to one section.
+	let tab = $state<TabId>(
+		tabs.find((t) => t.id === page.url.searchParams.get('tab'))?.id ?? 'watchlist'
+	);
 	let sort = $state<'recent' | 'title' | 'year'>('recent');
 
 	const rows = $derived<Record<TabId, Row[]>>({

@@ -108,6 +108,10 @@ export function authOptions(o: {
 			user: {
 				create: {
 					before: (u) => Promise.resolve({ data: { ...u, name: u.name.trim().slice(0, 80) } })
+				},
+				update: {
+					before: (u) =>
+						Promise.resolve({ data: u.name ? { ...u, name: u.name.trim().slice(0, 80) } : u })
 				}
 			}
 		},

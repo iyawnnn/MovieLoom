@@ -58,15 +58,22 @@
 		<Button variant="primary" size="lg" href="/forgot-password">Get a new link</Button>
 	</div>
 {:else}
-	<div class="grid gap-6">
+	<div class="grid gap-(--gap-block)">
 		<h1 class="text-3xl">Choose a new password</h1>
-		<form bind:this={form} method="post" novalidate onsubmit={submit} class="grid gap-4">
+		<form
+			bind:this={form}
+			method="post"
+			novalidate
+			onsubmit={submit}
+			class="grid gap-(--gap-field)"
+		>
 			<Notice text={failure} />
 			<Field
 				label="New password"
 				name="password"
 				type="password"
 				autocomplete="new-password"
+				placeholder="Create a password"
 				hint="At least {PASSWORD_MIN} characters. You'll be signed out on every device."
 				bind:value={password}
 				error={invalid}

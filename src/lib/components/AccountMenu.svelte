@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { goto, invalidateAll } from '$app/navigation';
 	import { tick } from 'svelte';
-	import { authClient } from '../auth-client';
-	import { clearChatSession } from '../chat-session';
+	import { signOut } from '../sign-out';
 	import Icon from '../ui/Icon.svelte';
 
 	let { user }: { user: { name: string; image: string | null } } = $props();
@@ -50,14 +48,6 @@
 					? list.length - 1
 					: (at + (e.key === 'ArrowDown' ? 1 : -1) + list.length) % list.length;
 		list[next]?.focus();
-	}
-
-	async function signOut() {
-		close();
-		clearChatSession(); // the assistant chat belongs to this account and this tab
-		await authClient.signOut();
-		await invalidateAll();
-		await goto('/'); // eslint-disable-line svelte/no-navigation-without-resolve -- no base path
 	}
 </script>
 
@@ -131,7 +121,7 @@
 			<button
 				data-menu-item
 				type="button"
-				onclick={signOut}
+				onclick={() => signOut()}
 				class="flex min-h-11 items-center rounded-md px-3 text-left text-sm font-semibold hover:bg-ink/10"
 			>
 				Sign out

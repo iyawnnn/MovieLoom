@@ -381,6 +381,55 @@ describe('limits', () => {
 	});
 });
 
+it('answers the same when an email cannot be sent, logs no address, and a later resend works', async () => {
+	const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+	const down = betterAuth(
+		authOptions({
+			db,
+			baseURL: ORIGIN,
+			secret: signingKey,
+			mail: () => Promise.reject(new Error('to ann@example.test failed'))
+		})
+	);
+	expect((await register(browser('10.1.1.4', down), 'ann@example.test')).status).toBe(200);
+	const ask = { email: 'ann@example.test', redirectTo: '/reset-password' };
+	expect((await browser('10.1.1.4', down).go('/request-password-reset', ask)).status).toBe(200);
+	expect(log).toHaveBeenCalled();
+	expect(JSON.stringify(log.mock.calls)).not.toContain('ann@example.test');
+	log.mockRestore();
+	const b = browser();
+	await b.go('/send-verification-email', { email: 'ann@example.test' });
+	await confirm(b);
+	expect((await signIn(b, 'ann@example.test')).status).toBe(200);
+});
+
+it('ends sessions: other devices on request, any when expired, this one on sign-out', async () => {
+	const [a, b, c] = [browser(), browser(), browser()];
+	await register(a, 'ann@example.test');
+	await confirm(a);
+	for (const x of [a, b, c]) await signIn(x, 'ann@example.test');
+	expect((await a.go('/revoke-other-sessions', {})).status).toBe(200);
+	expect([!!(await a.me()), !!(await b.me()), !!(await c.me())]).toEqual([true, false, false]);
+	await signIn(b, 'ann@example.test');
+	await a.go('/sign-out', {});
+	expect([!!(await a.me()), !!(await b.me())]).toEqual([false, true]);
+	await db.update(session).set({ expiresAt: new Date(Date.now() - 1000) });
+	expect(await b.me()).toBeUndefined();
+});
+
+it('lets a signed-in person rename themselves, within the limit', async () => {
+	const b = browser();
+	await register(b, 'ann@example.test');
+	await confirm(b);
+	expect((await b.go('/update-user', { name: 'Eve' })).status).toBe(401);
+	await signIn(b, 'ann@example.test');
+	await b.go('/update-user', { name: `  ${'n'.repeat(200)}` });
+	expect((await rows('ann@example.test'))[0]).toMatchObject({
+		name: 'n'.repeat(80),
+		emailVerified: true
+	});
+});
+
 it('counts only a fresh sign-in as recent', async () => {
 	const at = (min: number) => signedInRecently({ createdAt: new Date(Date.now() - min * 60_000) });
 	expect([at(1), at(14), at(16), at(600)]).toEqual([true, true, false, false]);

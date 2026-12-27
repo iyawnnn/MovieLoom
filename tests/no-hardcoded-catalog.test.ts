@@ -49,7 +49,13 @@ describe('no hardcoded catalog data in UI source', () => {
 
 	it('contains no benchmark film titles', () => {
 		const hits = sources.flatMap(({ path, text }) =>
-			titles.filter((t) => text.includes(t)).map((t) => `${path}: ${t}`)
+			titles
+				.filter((t) => text.includes(t))
+				// Whole words only: "Personal" is not a film.
+				.filter((t) =>
+					text.split(t).some((_, i, a) => i > 0 && !/\w$/.test(a[i - 1]) && !/^\w/.test(a[i]))
+				)
+				.map((t) => `${path}: ${t}`)
 		);
 		expect(hits).toEqual([]);
 	});

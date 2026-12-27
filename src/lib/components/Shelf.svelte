@@ -6,13 +6,11 @@
 
 	let {
 		shelf,
-		variant = 'landscape',
-		note
+		variant = 'landscape'
 	}: {
 		shelf: ShelfData;
 		/** landscape: 16:9 stills (default). poster: 2:3 posters. ranked: posters beside their place in the list. */
 		variant?: 'landscape' | 'poster' | 'ranked';
-		note?: string;
 	} = $props();
 
 	// Cards past the first few sit off-screen in a sideways row: they ask for their image only when scrolled near.
@@ -25,12 +23,7 @@
 </script>
 
 {#if shelf.films.length > 0}
-	<Rail
-		title={shelf.title}
-		reason={note ? undefined : shelf.reason}
-		{note}
-		captioned={variant !== 'ranked'}
-	>
+	<Rail title={shelf.title} reason={shelf.reason} captioned={variant !== 'ranked'}>
 		{#each shelf.films as film, i (film.id)}
 			{#if variant === 'ranked'}
 				<!-- One card: the poster stands on the number's right edge. Sizes hang off the poster's width, so the two keep

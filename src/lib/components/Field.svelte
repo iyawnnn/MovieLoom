@@ -56,7 +56,7 @@
 <style>
 	.field {
 		width: 100%;
-		min-height: 3rem;
+		min-height: var(--control, 3rem);
 		padding-inline: 0.95rem;
 		border-radius: var(--radius-md);
 		border: 1px solid var(--color-line-strong);
@@ -69,6 +69,10 @@
 	}
 	.reveal {
 		padding-right: 3rem;
+	}
+	.field::placeholder {
+		color: color-mix(in srgb, var(--color-ink-muted) 80%, transparent);
+		opacity: 1;
 	}
 	.field:hover {
 		border-color: var(--color-ink-muted);

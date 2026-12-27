@@ -91,7 +91,7 @@
 		a new link is on its way. It works for one hour.
 	</CheckEmail>
 {:else}
-	<div class="grid gap-6">
+	<div class="grid gap-(--gap-block)">
 		<div class="grid gap-2" role={expired ? 'alert' : undefined}>
 			<h1 class="text-3xl">{expired ? 'This link has expired' : 'Confirm your email'}</h1>
 			<p class="text-ink-muted">
@@ -103,7 +103,13 @@
 				{/if}
 			</p>
 		</div>
-		<form bind:this={form} method="post" novalidate onsubmit={submit} class="grid gap-4">
+		<form
+			bind:this={form}
+			method="post"
+			novalidate
+			onsubmit={submit}
+			class="grid gap-(--gap-field)"
+		>
 			<Notice text={failure} />
 			{#if confirming}
 				<!-- Tells password managers which account this is. -->
@@ -113,15 +119,17 @@
 					name="password"
 					type="password"
 					autocomplete="current-password"
+					placeholder="Enter your password"
 					bind:value={password}
 					error={invalid}
 				/>
 			{:else}
 				<Field
-					label="Email"
+					label="Email address"
 					name="email"
 					type="email"
 					autocomplete="username"
+					placeholder="you@example.com"
 					bind:value={email}
 					error={invalid}
 				/>
@@ -137,7 +145,7 @@
 		{#if mismatch}
 			<a
 				href="/forgot-password"
-				class="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-ink"
+				class="inline-flex min-h-(--tap) w-fit items-center justify-self-center text-sm font-semibold text-ink"
 			>
 				Choose a new password instead
 			</a>

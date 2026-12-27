@@ -46,18 +46,25 @@
 		to choose a new password is on its way. It works for one hour.
 	</CheckEmail>
 {:else}
-	<div class="grid gap-6">
+	<div class="grid gap-(--gap-block)">
 		<div class="grid gap-2">
 			<h1 class="text-3xl">Forgot your password?</h1>
 			<p class="text-ink-muted">We'll email you a link to choose a new one.</p>
 		</div>
-		<form bind:this={form} method="post" novalidate onsubmit={submit} class="grid gap-4">
+		<form
+			bind:this={form}
+			method="post"
+			novalidate
+			onsubmit={submit}
+			class="grid gap-(--gap-field)"
+		>
 			<Notice text={failure} />
 			<Field
-				label="Email"
+				label="Email address"
 				name="email"
 				type="email"
 				autocomplete="username"
+				placeholder="you@example.com"
 				bind:value={email}
 				error={invalid}
 			/>
@@ -67,7 +74,7 @@
 		</form>
 		<a
 			href="/login"
-			class="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-ink-soft no-underline hover:underline"
+			class="inline-flex min-h-(--tap) w-fit items-center justify-self-center text-sm font-semibold text-ink-soft no-underline hover:underline"
 		>
 			Back to sign in
 		</a>

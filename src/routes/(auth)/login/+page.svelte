@@ -66,12 +66,18 @@
 </svelte:head>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
-<div class="grid gap-6">
+<div class="grid gap-(--gap-block)">
 	<h1 class="text-3xl">Sign in</h1>
 
 	{#if byEmail}
 		<!-- method=post: if the page's script has not started yet, a password must never end up in the address bar. -->
-		<form bind:this={form} method="post" novalidate onsubmit={submit} class="grid gap-4">
+		<form
+			bind:this={form}
+			method="post"
+			novalidate
+			onsubmit={submit}
+			class="grid gap-(--gap-field)"
+		>
 			<Notice text={failure || (tried ? '' : data.callbackError)} />
 			{#if unverified}
 				<Button onclick={resend}>Send a new link</Button>
@@ -81,10 +87,11 @@
 				text={resent || (data.reset && !tried ? 'Password saved. Sign in with it now.' : '')}
 			/>
 			<Field
-				label="Email"
+				label="Email address"
 				name="email"
 				type="email"
 				autocomplete="username"
+				placeholder="you@example.com"
 				bind:value={email}
 				error={errors.email}
 			/>
@@ -94,12 +101,13 @@
 					name="password"
 					type="password"
 					autocomplete="current-password"
+					placeholder="Enter your password"
 					bind:value={password}
 					error={errors.password}
 				/>
 				<a
 					href="/forgot-password"
-					class="inline-flex min-h-11 items-center justify-self-end text-sm font-semibold text-ink-soft no-underline hover:underline"
+					class="inline-flex min-h-(--tap) items-center justify-self-end text-sm font-semibold text-ink-soft no-underline hover:underline"
 				>
 					Forgot password?
 				</a>
@@ -118,11 +126,11 @@
 	{/if}
 
 	{#if google || byEmail}
-		<p class="text-sm text-ink-muted">
+		<p class="text-center text-sm text-ink-muted">
 			New to MovieLoom?
 			<a
 				href={withNext('/register', data.next)}
-				class="inline-flex min-h-11 items-center px-1 font-semibold text-ink"
+				class="inline-flex min-h-(--tap) items-center px-1 font-semibold text-ink"
 			>
 				Create an account
 			</a>

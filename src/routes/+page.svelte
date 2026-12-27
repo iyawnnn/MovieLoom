@@ -61,12 +61,7 @@
 	<HeroCarousel films={data.heroes} signedIn={!!data.user} {ranks} />
 	<div id="shelves">
 		{#if data.forYou?.items.length}
-			<Rail
-				title="For You"
-				note={data.forYou.mode === 'popular'
-					? 'Popular picks for now. Save, like or mark a few films watched and this row learns your taste.'
-					: undefined}
-			>
+			<Rail title="For You">
 				{#each data.forYou.items as item, i (item.film.id)}
 					<li
 						class="w-[70vw] max-w-[27rem] shrink-0 snap-start sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"
@@ -90,7 +85,6 @@
 					films: top.films.slice(0, RANKED)
 				}}
 				variant="ranked"
-				note="From TMDB’s weekly trending list, among the films in MovieLoom."
 			/>
 		{/if}
 		{#each rows.slice(0, 3) as shelf (shelf.id)}

@@ -35,7 +35,7 @@
 		type="button"
 		aria-disabled={busy}
 		onclick={go}
-		class="google inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full px-6 text-base font-medium aria-disabled:cursor-progress"
+		class="google inline-flex min-h-(--control,3rem) w-full items-center justify-center gap-3 rounded-full px-6 text-base font-medium aria-disabled:cursor-progress"
 	>
 		<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
 			<path

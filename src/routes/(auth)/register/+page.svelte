@@ -71,25 +71,33 @@
 		Open it within an hour to finish.
 	</CheckEmail>
 {:else}
-	<div class="grid gap-6">
+	<div class="grid gap-(--gap-block)">
 		<h1 class="text-3xl">Create your account</h1>
 
 		{#if byEmail}
-			<form bind:this={form} method="post" novalidate onsubmit={submit} class="grid gap-4">
+			<form
+				bind:this={form}
+				method="post"
+				novalidate
+				onsubmit={submit}
+				class="grid gap-(--gap-field)"
+			>
 				<Notice text={failure} />
 				<Field
 					label="Name"
 					name="name"
 					autocomplete="name"
+					placeholder="Enter your name"
 					maxlength={80}
 					bind:value={name}
 					error={errors.name}
 				/>
 				<Field
-					label="Email"
+					label="Email address"
 					name="email"
 					type="email"
 					autocomplete="username"
+					placeholder="you@example.com"
 					bind:value={email}
 					error={errors.email}
 				/>
@@ -98,6 +106,7 @@
 					name="password"
 					type="password"
 					autocomplete="new-password"
+					placeholder="Create a password"
 					hint="At least {PASSWORD_MIN} characters."
 					bind:value={password}
 					error={errors.password}
@@ -114,26 +123,28 @@
 			{/if}
 			<GoogleButton next={data.next} errorPath={withNext('/login', data.next)} />
 		{/if}
-		{#if google || byEmail}
-			<p class="text-sm text-ink-muted">
-				By creating an account you agree to the <a href="/terms" class="text-ink-soft underline">
-					terms
-				</a>
-				and
-				<a href="/privacy" class="text-ink-soft underline">privacy policy</a>.
-			</p>
-		{:else}
-			<p role="status" class="text-ink-muted">Accounts are not set up yet.</p>
-		{/if}
+		<div class="grid gap-1">
+			{#if google || byEmail}
+				<p class="text-center text-sm text-ink-muted">
+					By creating an account you agree to the <a href="/terms" class="text-ink-soft underline">
+						terms
+					</a>
+					and
+					<a href="/privacy" class="text-ink-soft underline">privacy policy</a>.
+				</p>
+			{:else}
+				<p role="status" class="text-ink-muted">Accounts are not set up yet.</p>
+			{/if}
 
-		<p class="text-sm text-ink-muted">
-			Already have an account?
-			<a
-				href={withNext('/login', data.next)}
-				class="inline-flex min-h-11 items-center px-1 font-semibold text-ink"
-			>
-				Sign in
-			</a>
-		</p>
+			<p class="text-center text-sm text-ink-muted">
+				Already have an account?
+				<a
+					href={withNext('/login', data.next)}
+					class="inline-flex min-h-(--tap) items-center px-1 font-semibold text-ink"
+				>
+					Sign in
+				</a>
+			</p>
+		</div>
 	</div>
 {/if}

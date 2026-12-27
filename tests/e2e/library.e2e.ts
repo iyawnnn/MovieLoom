@@ -182,7 +182,10 @@ test('deleting the account needs the typed word and removes the user', async ({
 }) => {
 	await signIn(context, users.b);
 	await page.goto('/account');
+	await page.getByRole('button', { name: 'Privacy & data' }).click();
 	const del = page.getByRole('button', { name: 'Delete my account' });
+	await expect(del).toHaveCount(0); // nothing sensitive until asked for
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await expect(del).toBeDisabled();
 	await page.getByLabel('Type DELETE to confirm').fill('DELETE');
 	await del.click();

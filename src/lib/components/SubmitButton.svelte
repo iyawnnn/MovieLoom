@@ -6,7 +6,7 @@
 <button
 	type="submit"
 	aria-disabled={busy}
-	class="inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full bg-accent-deep px-7 text-base font-bold text-accent-ink transition-[filter] duration-(--duration-fast) hover:brightness-115 aria-disabled:cursor-progress aria-disabled:brightness-75"
+	class="inline-flex min-h-(--control,3rem) w-full items-center justify-center gap-2.5 rounded-full bg-accent-deep px-7 text-base font-bold text-accent-ink transition-[filter] duration-(--duration-fast) hover:brightness-115 aria-disabled:cursor-progress aria-disabled:brightness-75"
 >
 	{#if busy}
 		<span

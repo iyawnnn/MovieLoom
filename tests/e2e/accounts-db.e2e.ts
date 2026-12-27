@@ -45,11 +45,24 @@ test('register, confirm, sign in, change and reset the password, delete the acco
 	await open(`/verify-email?token=${body}.${sig}&next=%2Faccount`);
 	await page.getByLabel('Password', { exact: true }).fill('first password');
 	await page.getByRole('button', { name: 'Confirm and sign in' }).click();
-	await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'E2E Ann' })).toBeVisible();
 
+	// Four cards, one dialog: Escape closes it and focus goes back to the card.
+	const card = page.getByRole('button', { name: 'Personal information' });
+	await card.click();
+	await page.getByLabel('Name', { exact: true }).fill('E2E Anna');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByText('Name saved.')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(card).toBeFocused();
+	await expect(page.getByRole('heading', { name: 'E2E Anna' })).toBeVisible();
+
+	await page.getByRole('button', { name: 'Login & security' }).click();
+	await page.getByRole('button', { name: 'Change password' }).click();
 	await page.getByLabel('Current password', { exact: true }).fill('first password');
 	await page.getByLabel('New password', { exact: true }).fill('second password');
-	await page.getByRole('button', { name: 'Change password' }).click();
+	await page.getByRole('button', { name: 'Save password' }).click();
 	await expect(page.getByText('Password changed.')).toBeVisible();
 
 	// The reset link's token is stored hashed, so plant one the way the server does.
@@ -71,9 +84,12 @@ test('register, confirm, sign in, change and reset the password, delete the acco
 	// An old sign-in cannot delete the account; a new one can.
 	await q(`update session set created_at = now() - interval '1 hour' where user_id = $1`, [id]);
 	await open('/account');
+	await page.getByRole('button', { name: 'Privacy & data' }).click();
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
 	await page.getByRole('button', { name: 'Sign in again' }).click();
 	await expect(page).toHaveURL(/\/login\?next=%2Faccount/);
 	await signIn('third password');
+	await page.getByRole('button', { name: 'Delete', exact: true }).click(); // back in the same panel
 	await page.getByLabel('Type DELETE to confirm').fill('DELETE');
 	await page.getByRole('button', { name: 'Delete my account' }).click();
 	await expect(page).toHaveURL(base + '/');

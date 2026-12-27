@@ -74,6 +74,15 @@ test('registration validates, then asks for the emailed link', async ({ page }) 
 	await expect(page.getByRole('heading', { name: 'Check your email' })).toBeFocused();
 	await expect(page.getByText('ann@example.test')).toBeVisible();
 	expect(sent[0]).toMatchObject({ name: 'Ann', callbackURL: '/verify-email' });
+
+	// The server sends three an hour to one address, so the page stops offering more.
+	await mock(page, 'send-verification-email', {}, {});
+	const again = page.getByRole('button', { name: 'Send it again' });
+	await again.click();
+	await expect(page.getByText('It can take a minute')).toBeVisible();
+	await again.click();
+	await expect(page.getByText('try again in an hour')).toBeVisible();
+	await expect(again).toHaveCount(0);
 });
 
 test('recovery: ask, choose a password with a cleaned address, and handle a spent link', async ({
@@ -160,4 +169,25 @@ test('a confirmation link confirms only with the password the account was made w
 	await confirm.click();
 	await expect(page).toHaveURL(base + '/about');
 	expect(verified).toEqual([token]);
+});
+
+test('sign-in and registration fit a laptop window, and scroll once errors need the room', async ({
+	page
+}) => {
+	const over = () =>
+		page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+	// What a 1366x768 screen leaves for the page, with and without a bookmarks bar.
+	for (const height of [600, 650]) {
+		await page.setViewportSize({ width: 1366, height });
+		for (const path of ['/login', '/register']) {
+			await open(page, path);
+			expect(await over(), `${path} at ${height}px`).toBeLessThanOrEqual(0);
+		}
+	}
+	await page.setViewportSize({ width: 1366, height: 560 });
+	await page.getByRole('button', { name: 'Create account' }).click();
+	expect(await over()).toBeGreaterThan(0);
+	const last = page.getByRole('link', { name: 'Privacy', exact: true });
+	await last.scrollIntoViewIfNeeded();
+	await expect(last).toBeInViewport({ ratio: 1 });
 });

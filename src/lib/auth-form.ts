@@ -28,8 +28,9 @@ const messages: Record<string, string> = {
 export type AuthError = { status?: number; code?: string } | null | undefined;
 export const authMessage = (e: AuthError) =>
 	e?.status === 429
-		? 'Too many tries. Wait a few minutes, then try again.'
-		: (messages[e?.code ?? ''] ?? TRY_AGAIN);
+		? 'Too many tries. Take a break, then try again later.'
+		: (messages[e?.code ?? ''] ??
+			(e?.status === 401 ? 'You have been signed out. Sign in again.' : TRY_AGAIN));
 
 /** Better Auth's client returns errors, but a dropped connection throws: this makes both a returned error. */
 export async function attempt(
@@ -47,7 +48,7 @@ export const callbackMessage = (code: string | null) =>
 	!code
 		? ''
 		: code === 'account_not_linked'
-			? 'This email already has a MovieLoom password. Sign in with it, then connect Google from your account page.'
+			? 'This email already has a MovieLoom password. Sign in with it, or use Forgot password, then connect Google from your account page.'
 			: code === 'email_does_not_match'
 				? 'That Google account uses a different email from your MovieLoom account.'
 				: 'Google sign-in did not finish. Try again.';
