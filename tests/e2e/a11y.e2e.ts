@@ -6,7 +6,21 @@ import { expect, test } from '@playwright/test';
 
 const live = !!process.env.A11Y_BASE;
 const base = process.env.A11Y_BASE ?? 'http://localhost:4173';
-const staticPages = ['/about', '/legal', '/privacy', '/terms', '/ask', '/search', '/styleguide'];
+const staticPages = [
+	'/about',
+	'/legal',
+	'/privacy',
+	'/terms',
+	'/ask',
+	'/search',
+	'/styleguide',
+	'/login',
+	'/register',
+	'/forgot-password',
+	'/reset-password?token=t',
+	'/reset-password',
+	'/verify-email'
+];
 const dataPages = [
 	'/',
 	'/browse',

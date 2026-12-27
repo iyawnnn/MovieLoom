@@ -602,3 +602,9 @@ Branch `v2`. Details: `DESIGN.md`, `docs/FRANCHISE-DATA.md` (Collections from TM
 - **Malformed check:** `Icon filled` filled the open check path into a wedge. Open strokes are never filled now, with a test.
 - Quick View, footer, Top 10 cards, personal rating and `/franchises` redesigned; `favicon.svg` is the header logo.
 - Looked at in Chromium on the dev database at 1440 and 390 px, signed out; the signed-in Quick View with a stand-in account state.
+
+## Email and password accounts, new sign-in pages (2026-12-27)
+
+- Better Auth 1.7.31 kept, with Google. Added registration, confirmation, recovery, change password and explicit linking. Rules in `docs/SECURITY.md`.
+- Migration `0016_password_accounts` (one new table, `rate_limit`) applied to the Neon `dev` branch only. **Any other branch needs it before this code runs there**: without the table every `/api/auth` call fails, Google included.
+- **Owner step:** Resend key and sender, `docs/EMAIL-SETUP.md`. Until then the site offers Google only.

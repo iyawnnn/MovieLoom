@@ -62,7 +62,7 @@
 	<section class="grid gap-3" aria-labelledby="more">
 		<h2 id="more" class="text-xl">Your data</h2>
 		<p>
-			Signing in is optional and uses Google. See the
+			Signing in is optional, with your email or with Google. See the
 			<a class="underline underline-offset-4" href="/privacy">privacy policy</a> and the
 			<a class="underline underline-offset-4" href="/terms">terms</a>.
 		</p>

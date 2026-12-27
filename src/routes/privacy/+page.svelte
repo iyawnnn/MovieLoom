@@ -17,24 +17,55 @@
 	<section class="grid gap-3" aria-labelledby="signin">
 		<h2 id="signin" class="text-xl">Signing in</h2>
 		<p>
-			You can browse without an account. To keep a library you sign in with Google. There are no
-			passwords. From the provider we receive and store your name, email address and avatar image
-			address.
+			You can browse without an account. To keep a library you create one with your email and a
+			password, or with Google. From Google we receive and store your name, email address and avatar
+			image address. With a password we store your name, your email address and a scrambled form of
+			the password (a salted hash). We cannot read the password itself, and we never see your Google
+			password.
 		</p>
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="stored">
 		<h2 id="stored" class="text-xl">What we store</h2>
 		<ul class="list-disc space-y-1 pl-6">
-			<li>Your profile from the provider: name, email, avatar.</li>
+			<li>
+				Your profile: name, email, whether the email is confirmed, and an avatar if you use Google.
+			</li>
 			<li>Your library: watchlist, watched films, favorites and ratings. It is private to you.</li>
-			<li>Sessions: a cookie that keeps you signed in, and its record on our server.</li>
+			<li>
+				Sessions: a cookie that keeps you signed in, and its record on our server with the IP
+				address and browser type it was started from.
+			</li>
+			<li>
+				Sign-in limits: a short-lived count of attempts by IP address, to stop password guessing.
+				Old counts are removed as new ones come in.
+			</li>
+			<li>
+				One-time links: a scrambled record of each password link, valid for one hour. We also count
+				account emails per day under a scrambled form of the address.
+			</li>
 			<li>
 				Usage counters: how many AI requests were made today, keyed by a hash of the IP address, so
-				the free daily allowance is shared fairly. The IP address itself is not stored.
+				the free daily allowance is shared fairly. These counters do not hold the IP address itself.
 			</li>
 		</ul>
 		<p>We do not store your chat messages. There is no analytics or advertising tracking.</p>
+	</section>
+
+	<section class="grid gap-3" aria-labelledby="email">
+		<h2 id="email" class="text-xl">Emails</h2>
+		<p>
+			We email you only about your account: to confirm your address, to let you choose a password,
+			or to tell you someone tried to register with your address. Resend delivers these emails, so
+			it receives your address and the message. See
+			<a
+				class="underline underline-offset-4"
+				rel="noopener noreferrer"
+				href="https://resend.com/legal/privacy-policy"
+			>
+				Resend's privacy policy
+			</a>. We send no newsletters.
+		</p>
 	</section>
 
 	<section class="grid gap-3" aria-labelledby="ai">

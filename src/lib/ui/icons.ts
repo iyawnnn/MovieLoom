@@ -22,4 +22,7 @@ export type IconName =
 	| 'pause'
 	| 'thumb-up'
 	| 'thumb-down'
-	| 'arrow-up';
+	| 'arrow-up'
+	| 'mail'
+	| 'eye'
+	| 'eye-off';

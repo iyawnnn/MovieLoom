@@ -1,36 +1,50 @@
 import {
 	ORIGIN,
 	BETTER_AUTH_SECRET,
+	EMAIL_FROM,
 	GOOGLE_CLIENT_ID,
-	GOOGLE_CLIENT_SECRET
+	GOOGLE_CLIENT_SECRET,
+	RESEND_API_KEY,
+	VERCEL_ENV
 } from '$app/env/private';
 import { betterAuth } from 'better-auth/minimal';
-import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { sveltekitCookies } from 'better-auth/svelte-kit';
+import { waitUntil } from '@vercel/functions';
 import { getRequestEvent } from '$app/server';
+import { createDbUsageStore } from '#lib/server/ai/store.ts';
+import { authOptions } from '#lib/server/auth-options.ts';
 import { db } from '#lib/server/db/index.ts';
+import { createMailer, mailConfig } from '#lib/server/mail.ts';
 
 // Google is switched on only when both its id and secret are set, so a missing OAuth client means "no button",
 // never a half-configured sign-in.
-const social =
+const google =
 	GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
-		? { google: { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } }
-		: {};
+		? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET }
+		: undefined;
+const config = mailConfig({ key: RESEND_API_KEY, from: EMAIL_FROM, vercelEnv: VERCEL_ENV });
 
-/** Names of the providers that are actually configured (for the sign-in page). */
-export const enabledProviders = Object.keys(social) as Array<'google'>;
+/** Sign-in methods that are actually configured (for the sign-in pages). 'email' needs a working mailer. */
+export const enabledProviders: Array<'google' | 'email'> = [
+	...(google ? (['google'] as const) : []),
+	...(config ? (['email'] as const) : [])
+];
 
 export const auth = betterAuth({
-	baseURL: ORIGIN,
-	secret: BETTER_AUTH_SECRET,
-	onAPIError: { errorURL: '/login' },
-	database: drizzleAdapter(db, { provider: 'pg' }),
-	// OAuth only (SPEC D1): no passwords to store, leak or reset.
-	emailAndPassword: { enabled: false },
-	socialProviders: social,
-	// No trustedProviders: implicit linking by email needs the provider to report the email as verified.
-	account: { accountLinking: { enabled: true } },
-	session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
+	...authOptions({
+		db,
+		baseURL: ORIGIN,
+		secret: BETTER_AUTH_SECRET,
+		google,
+		mail:
+			config &&
+			createMailer({
+				config,
+				usage: createDbUsageStore(db),
+				secret: BETTER_AUTH_SECRET ?? 'build'
+			}),
+		background: VERCEL_ENV ? waitUntil : undefined
+	}),
 	plugins: [
 		sveltekitCookies(getRequestEvent) // make sure this is the last plugin in the array
 	]

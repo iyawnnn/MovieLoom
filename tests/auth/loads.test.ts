@@ -49,15 +49,32 @@ describe('protected pages', () => {
 
 describe('login load', () => {
 	it('lists configured providers and sanitises next', async () => {
-		const { load } = await import('../../src/routes/login/+page.server');
+		const { load } = await import('../../src/routes/(auth)/login/+page.server');
 		const d = await (load as unknown as Load)({
 			locals: {},
 			url: url('/login?next=//evil.example')
 		});
-		expect(d).toEqual({ providers: ['google'], next: '/', callbackFailed: false });
+		expect(d).toEqual({ providers: ['google'], next: '/', callbackError: '', reset: false });
+	});
+	it('explains why Google did not join a password account', async () => {
+		const { load } = await import('../../src/routes/(auth)/login/+page.server');
+		const d = await (load as unknown as Load)({
+			locals: {},
+			url: url('/login?error=account_not_linked')
+		});
+		expect((d as { callbackError: string }).callbackError).toContain('connect Google');
+	});
+	it('keeps recovery closed while no email can be sent', async () => {
+		for (const page of ['forgot-password', 'reset-password', 'verify-email']) {
+			const { load } = (await import(`../../src/routes/(auth)/${page}/+page.server.ts`)) as {
+				load: Load;
+			};
+			const r = await redirectOf(() => load({ locals: {}, url: url(`/${page}`) }));
+			expect(r?.location, page).toBe('/login');
+		}
 	});
 	it('sends an already signed-in user to a safe next', async () => {
-		const { load } = await import('../../src/routes/login/+page.server');
+		const { load } = await import('../../src/routes/(auth)/login/+page.server');
 		const r = await redirectOf(() =>
 			(load as unknown as Load)({ locals: { user: { id: 'u' } }, url: url('/login?next=/library') })
 		);

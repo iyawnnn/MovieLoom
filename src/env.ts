@@ -34,6 +34,15 @@ export const variables = defineEnvVars({
 
 	GOOGLE_CLIENT_ID: { schema: optional },
 	GOOGLE_CLIENT_SECRET: { schema: optional },
+	RESEND_API_KEY: {
+		description: 'Sends verification and recovery emails. Password accounts stay off without it.',
+		schema: optional
+	},
+	EMAIL_FROM: {
+		description: 'Sender on a domain verified in Resend, e.g. MovieLoom <hello@example.com>.',
+		schema: optional
+	},
+	VERCEL_ENV: { description: 'Set by Vercel: production or preview.', schema: optional },
 	UA_CONTACT: {
 		description:
 			'A contact URL (never a personal email) put in the User-Agent of Wikidata lookups, per their policy.',

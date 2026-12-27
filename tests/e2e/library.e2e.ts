@@ -80,7 +80,7 @@ test('anonymous visitors are sent to login with a safe next, and the API refuses
 }) => {
 	await page.goto('/library?tab=watched');
 	await expect(page).toHaveURL(/\/login\?next=%2Flibrary%3Ftab%3Dwatched/);
-	await expect(page.getByRole('heading', { name: /sign in to movieloom/i })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
 	expect((await request.get('/api/library/export')).status()).toBe(401);
 	const post = await request.post('/api/library', {
 		data: { action: 'watchlist', filmId: FILM, on: true }

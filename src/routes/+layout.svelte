@@ -12,6 +12,9 @@
 
 	let { children, data }: LayoutProps = $props();
 
+	// Sign-in pages bring their own frame: no site navigation, footer or quick view.
+	const bare = $derived(page.route.id?.startsWith('/(auth)') ?? false);
+
 	// A chat kept for one account (or for nobody) is dropped as soon as the tab belongs to another.
 	$effect(() => syncChatSession(data.chatOwner));
 </script>
@@ -33,16 +36,20 @@
 	Skip to content
 </a>
 
-<div class="flex min-h-dvh flex-col pb-14 lg:pb-0">
-	<SiteHeader
-		currentPath={page.url.pathname}
-		signInHref={loginHref(page.url.pathname, page.url.search)}
-		account={data.user ? account : undefined}
-	/>
-	<main id="main" tabindex="-1" class="flex-1 outline-none">
-		{@render children()}
-	</main>
-	<SiteFooter />
-</div>
-<BackToTop />
-<QuickView />
+{#if bare}
+	{@render children()}
+{:else}
+	<div class="flex min-h-dvh flex-col pb-14 lg:pb-0">
+		<SiteHeader
+			currentPath={page.url.pathname}
+			signInHref={loginHref(page.url.pathname, page.url.search)}
+			account={data.user ? account : undefined}
+		/>
+		<main id="main" tabindex="-1" class="flex-1 outline-none">
+			{@render children()}
+		</main>
+		<SiteFooter />
+	</div>
+	<BackToTop />
+	<QuickView />
+{/if}

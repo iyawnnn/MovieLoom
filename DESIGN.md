@@ -70,6 +70,7 @@ accent-ink on accent-deep 6.00; accent on canvas 4.15 (non-text, needs 3). Text 
 - **`.toggle`** (`app.css`): every on/off control. Off is glass, on is solid white. Used by WatchActions, Rating, the taste buttons, Ask picks and Library. `Icon filled` never fills an open stroke such as the check: it gets bolder instead.
 - **Rating:** the viewer's own score. One pill ("Rate movie" or "Your rating 8/10") that opens into ten white stars; a click saves, the arrow keys choose and Enter saves, Remove clears. Gold stays reserved for the audience score.
 - **SiteFooter:** film leaves the camera's reels as three strips, one of them red, woven over and under each other (`static/footer-film.svg`); the weave is the footer's top edge. Links and copyright only: provider logos and notices live on `/legal` (Sources & Credits). Its bottom right corner stays empty for **BackToTop**, a floating button that appears from halfway down.
+- Sign-in pages (`src/routes/(auth)`): their own frame, without the site header or footer. From 1024px the left side is `static/loom.svg`, original artwork of film woven on a loom; phones never download it. Field (label, error, show-password), SubmitButton (the one red button), GoogleButton (Google's dark colours and mark), Notice, CheckEmail. Field and Notice are reused on Account.
 - Others: Badge, WatchedMark, EmptyState, ErrorState, Skeleton (poster, landscape, line, block), SiteHeader (logo from `favicon.svg`, nav, link to search, sign-in; fixed bottom nav under 1024px), AccountMenu.
 
 ## Accessibility rules
