@@ -611,4 +611,4 @@ Branch `v2`. Details: `DESIGN.md`, `docs/FRANCHISE-DATA.md` (Collections from TM
 
 ## Production readiness audit (2026-12-27)
 
-Plan, settings and rollback: `docs/CUTOVER.md`. Waiting for the owner: TMDB, Trakt, the Google production client and the go-ahead.
+Plan, settings and rollback: `docs/CUTOVER.md`. Cut over the same day behind Vercel Authentication. Open: TMDB and Trakt permission, then public access.

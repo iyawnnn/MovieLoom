@@ -1,6 +1,14 @@
 # Production cutover plan
 
-Audited 2026-12-27. **Not started: every step in section 3 waits for the owner's confirmation.** Launch gates: `LICENSING.md` section 3.
+**Done 2026-12-27, with access still restricted.** `main` is at `20313fa`, `movieloom.iansebastian.dev` serves `movieloom-v2`, and production
+uses the Neon branch `production` (its own password). Vercel Authentication stays on `all`, custom domain included, because the TMDB and
+Trakt gates in `LICENSING.md` are open. Production shares the Google client "MovieLoom beta" and its consent screen is in Testing.
+
+**To open it to the public**, once the gates are met and the owner says so: publish the Google consent screen, then set Vercel Authentication to
+`all_except_custom_domains` (step 6). Local work and the preview stay on `dev`, which no longer shares data with production: apply new
+migrations to `production` as well before releasing code that needs them.
+
+Sections 1 to 3 are the plan as it was written before the cutover.
 
 ## 1. Where things are
 
