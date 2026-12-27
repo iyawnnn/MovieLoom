@@ -1,7 +1,7 @@
 // Fills the `related` table from stored facts (series, directors, genres, cast). Tier C films never take part.
 // Edges are upserted, so a rerun after an ingest only adds or re-scores. Stale edges to films that later became
 // tier C are hidden at read time by the catalog's tier rules.
-import { ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { buildRelated, type RelFilm } from './related';
@@ -21,7 +21,8 @@ export async function refreshRelated(
 			genres: s.films.genres
 		})
 		.from(s.films)
-		.where(ne(s.films.tier, 'C'));
+		// Films only: a show's neighbours come from TMDB's recommendations, and a film and a show are never offered as alike.
+		.where(and(ne(s.films.tier, 'C'), eq(s.films.kind, 'film')));
 	const byId = new Map<string, RelFilm>(
 		films.map((f) => [
 			f.id,

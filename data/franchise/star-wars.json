@@ -11,14 +11,14 @@
 			"url": "https://www.starwars.com/news/star-wars-movies-and-series-guide",
 			"publisher": "Lucasfilm / Star Wars (Disney)",
 			"title": "Star Wars Movies and Series Viewing Guide",
-			"accessed": "2026-12-25"
+			"accessed": "2026-12-27"
 		},
 		{
 			"id": "s2",
 			"url": "https://www.wikidata.org/wiki/Q462",
 			"publisher": "Wikidata (CC0)",
 			"title": "Star Wars and the individual film and series items listed by QID",
-			"accessed": "2026-12-25"
+			"accessed": "2026-12-27"
 		}
 	],
 	"groups": [
@@ -181,7 +181,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "The animated series (2008 to 2020); the guide places it right after the film.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars Rebels",
@@ -197,7 +197,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "The guide says Rebels and Andor take place at the same time, both leading into Rogue One.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Episode VII – The Force Awakens",
@@ -273,7 +273,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "The guide notes it starts before The Force Awakens and then runs past it.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "The Mandalorian",
@@ -288,7 +288,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Episode IX – The Rise of Skywalker",
@@ -318,7 +318,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: The Bad Batch",
@@ -333,7 +333,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Obi-Wan Kenobi",
@@ -348,7 +348,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Andor",
@@ -364,7 +364,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "The guide says Andor and Rebels take place at the same time, both leading into Rogue One.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Tales of the Jedi",
@@ -380,7 +380,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "Listed as an anthology in the official guide, so it spans a wide stretch of time; the story position is approximate.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Ahsoka",
@@ -395,7 +395,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Tales of the Empire",
@@ -411,7 +411,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "Listed as an anthology in the official guide, so it spans a wide stretch of time; the story position is approximate.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "The Acolyte",
@@ -427,7 +427,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "Placed first in the official chronological list.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Skeleton Crew",
@@ -442,7 +442,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Tales of the Underworld",
@@ -458,7 +458,7 @@
 			"storySource": "s1",
 			"confidence": "official",
 			"note": "Listed as an anthology in the official guide, so it spans a wide stretch of time; the story position is approximate.",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "Star Wars: Maul – Shadow Lord",
@@ -473,7 +473,7 @@
 			"releaseSource": "s1",
 			"storySource": "s1",
 			"confidence": "official",
-			"verifiedOn": "2026-12-25"
+			"verifiedOn": "2026-12-27"
 		},
 		{
 			"title": "The Mandalorian and Grogu",

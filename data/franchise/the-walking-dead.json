@@ -1,0 +1,144 @@
+{
+	"slug": "the-walking-dead",
+	"name": "The Walking Dead",
+	"kind": "franchise",
+	"wikidata": "Q3177580",
+	"description": "AMC's shows about survivors of a world overrun by the dead: the original series, its companion series and the spin-offs that follow.",
+	"orderNote": "releaseOrder runs over the whole file by premiere date. There is no storyOrder: the shows overlap in time, no AMC viewing order was found, and the third-party guides found do not agree with one another. Short web series and shows without a date are left out.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/The_Walking_Dead_(franchise)",
+			"publisher": "Wikipedia",
+			"title": "The Walking Dead (franchise)",
+			"accessed": "2026-12-27"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q3177580",
+			"publisher": "Wikidata (CC0)",
+			"title": "Wikidata items for each title (ids, types and dates checked)",
+			"accessed": "2026-12-27"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "television",
+			"name": "The Walking Dead television universe",
+			"explanation": "The AMC shows, which share one story world. The comics and games are separate.",
+			"source": "s1",
+			"canon": true
+		}
+	],
+	"entries": [
+		{
+			"title": "The Walking Dead",
+			"year": 2010,
+			"type": "tv",
+			"qid": "Q232737",
+			"releaseDate": "2010-10-31",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Fear the Walking Dead",
+			"year": 2015,
+			"type": "tv",
+			"qid": "Q18844725",
+			"releaseDate": "2015-08-23",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Starts at the beginning of the outbreak and later crosses over with the original series.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "The Walking Dead: World Beyond",
+			"year": 2020,
+			"type": "tv",
+			"qid": "Q77422787",
+			"releaseDate": "2020-10-04",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 3,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Tales of the Walking Dead",
+			"year": 2022,
+			"type": "tv",
+			"qid": "Q110938096",
+			"releaseDate": "2022-08-14",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 4,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "An anthology, with a separate story in each episode.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "The Walking Dead: Dead City",
+			"year": 2023,
+			"type": "tv",
+			"qid": "Q113838713",
+			"releaseDate": "2023-06-18",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 5,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "The Walking Dead: Daryl Dixon",
+			"year": 2023,
+			"type": "tv",
+			"qid": "Q116148366",
+			"releaseDate": "2023-09-10",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 6,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "The Walking Dead: The Ones Who Live",
+			"year": 2024,
+			"type": "tv",
+			"qid": "Q116873394",
+			"releaseDate": "2024-02-25",
+			"group": null,
+			"continuity": "television",
+			"releaseOrder": 7,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		}
+	],
+	"links": []
+}

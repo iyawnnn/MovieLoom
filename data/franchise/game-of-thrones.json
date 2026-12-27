@@ -1,0 +1,84 @@
+{
+	"slug": "game-of-thrones",
+	"name": "Game of Thrones",
+	"kind": "franchise",
+	"wikidata": "Q17164884",
+	"description": "HBO's shows set in Westeros, adapted from George R. R. Martin's books: Game of Thrones and the two prequels released so far.",
+	"orderNote": "releaseOrder runs over the whole file by premiere date. storyOrder follows how long before Game of Thrones each prequel is set according to Wikipedia (s1): House of the Dragon about two hundred years, A Knight of the Seven Kingdoms about a century. HBO pages were not read, so confidence is at most reviewed.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/Game_of_Thrones_(franchise)",
+			"publisher": "Wikipedia",
+			"title": "Game of Thrones (franchise)",
+			"accessed": "2026-12-27"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q17164884",
+			"publisher": "Wikidata (CC0)",
+			"title": "Wikidata items for each title (ids, types and dates checked)",
+			"accessed": "2026-12-27"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "westeros",
+			"name": "HBO's Westeros",
+			"explanation": "All three shows share one history, at different points in time.",
+			"source": "s1",
+			"canon": true
+		}
+	],
+	"entries": [
+		{
+			"title": "Game of Thrones",
+			"year": 2011,
+			"type": "tv",
+			"qid": "Q23572",
+			"releaseDate": "2011-04-17",
+			"group": null,
+			"continuity": "westeros",
+			"releaseOrder": 1,
+			"storyOrder": 3,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "House of the Dragon",
+			"year": 2022,
+			"type": "tv",
+			"qid": "Q72930269",
+			"releaseDate": "2022-08-21",
+			"group": null,
+			"continuity": "westeros",
+			"releaseOrder": 2,
+			"storyOrder": 1,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"note": "Prequel set about two hundred years before Game of Thrones.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "A Knight of the Seven Kingdoms",
+			"year": 2026,
+			"type": "tv",
+			"qid": "Q120277524",
+			"releaseDate": "2026-01-18",
+			"group": null,
+			"continuity": "westeros",
+			"releaseOrder": 3,
+			"storyOrder": 2,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"note": "Prequel set about a century before Game of Thrones.",
+			"verifiedOn": "2026-12-27"
+		}
+	],
+	"links": []
+}

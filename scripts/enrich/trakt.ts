@@ -1,7 +1,7 @@
 // Trakt ids + artwork REFERENCES (URLs in Postgres). No image is downloaded or stored: the /art route
 // fetches on demand and the CDN caches (docs/ARTWORK.md). Needs DATABASE_URL, TRAKT_CLIENT_ID, UA_CONTACT in .env.
 //   pnpm enrich:trakt [--limit N]      (default 300 films per run, at most 1000)
-import { and, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { enrichTraktFilms, type Target } from '../../src/lib/server/enrich/trakt-run';
 import { createTrakt } from '../../src/lib/server/enrich/trakt';
@@ -31,6 +31,7 @@ const rows = await db
 	.from(s.films)
 	.where(
 		and(
+			eq(s.films.kind, 'film'),
 			isNotNull(s.films.imdbId),
 			sql`(${s.films.traktId} is null or not exists (select 1 from images i where i.film_id = films.id and i.kind = 'poster'))`,
 			sql`not exists (select 1 from match_review m where m.film_id = films.id and m.candidate->>'provider' = 'trakt')`

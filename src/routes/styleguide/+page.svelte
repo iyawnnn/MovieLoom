@@ -23,6 +23,7 @@
 		)}`;
 	const film = (n: number, over: Partial<FilmSummary> = {}): FilmSummary => ({
 		id: `sample-${n}`,
+		kind: 'film',
 		title: `Sample Film ${n}`,
 		titleOriginal: n % 2 ? `Sample Film ${n} (original)` : null,
 		year: 1990 + n,

@@ -27,6 +27,10 @@ export interface TierInput {
 	 * adult signals are still checked first.
 	 */
 	tmdb?: { votes: number; popularity: number; unreleased?: boolean };
+	/** A television show: fewer people rate shows on TMDB, so the same audience is a smaller number. */
+	show?: boolean;
+	/** Shown on a national free-to-air network, whose programmes are classified for general broadcast. */
+	broadcast?: boolean;
 	/** The film's Wikipedia lead, only when the caller opts in (enrich:tiers --lead). Never the sole reason for a film to be A by default. */
 	lead?: string | null;
 }
@@ -35,6 +39,8 @@ export interface TierInput {
 export const NOTABLE_SITELINKS = 40;
 /** A film this many TMDB users rated, or this popular right now (new releases), is a recognisable mainstream film. */
 export const NOTABLE_VOTES = 1000;
+/** The same bar for a show: about the 2,700 best-known on TMDB (2026-12, docs/TV-SERIES.md). */
+export const NOTABLE_SHOW_VOTES = 200;
 export const NOTABLE_POPULARITY = 25;
 /** TMDB's popularity runs low before release (the whole upcoming slate peaks near 30), so an unreleased film needs less. */
 export const NOTABLE_UNRELEASED_POPULARITY = 8;
@@ -58,10 +64,13 @@ export interface TierContext {
 }
 
 // A bare 'R' or 'NR' is deliberately absent: it is not evidence of a non-adult rating.
-const ALLOWED_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
+const ALLOWED_CERT = new Set(
+	'G PG PG-13 R-13 R-16 SPG TV-Y TV-Y7 TV-Y7-FV TV-G TV-PG TV-14'.split(' ')
+);
 const ADULT_CERT = new Set(['NC-17', 'R-18', 'X', 'XXX']);
 // Bare ratings and "unrated" spellings: not evidence either way.
-const BARE_CERT = new Set(['R', 'NR', 'NA', 'N/A', 'UNRATED', 'NOT-RATED']);
+// TV-MA is television's R: for adults, which says nothing about whether it is explicit.
+const BARE_CERT = new Set(['R', 'TV-MA', 'NR', 'NA', 'N/A', 'UNRATED', 'NOT-RATED']);
 
 /** True for NC-17, R-18, X and XXX (after spelling is unified). */
 export const isAdultCert = (cert: string | null | undefined): boolean => {
@@ -88,7 +97,15 @@ const ADULT_GENRE = /erotic|pornograph|sexploitation|softcore|hardcore|bomba|pin
  */
 export function worstCert(certs: Array<string | null | undefined>): string | null {
 	const rank = (c: string) =>
-		ADULT_CERT.has(c) ? 4 : ALLOWED_CERT.has(c) ? 0 : c === 'R' ? 2 : BARE_CERT.has(c) ? -1 : 3;
+		ADULT_CERT.has(c)
+			? 4
+			: ALLOWED_CERT.has(c)
+				? 0
+				: c === 'R' || c === 'TV-MA'
+					? 2
+					: BARE_CERT.has(c)
+						? -1
+						: 3;
 	const list = certs.map(canonCert).filter((c): c is string => c !== null);
 	return list.sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
@@ -119,7 +136,8 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 	if (
 		film.awards > 0 ||
 		(film.sitelinks ?? 0) >= NOTABLE_SITELINKS ||
-		(film.tmdb?.votes ?? 0) >= NOTABLE_VOTES ||
+		(film.tmdb?.votes ?? 0) >= (film.show ? NOTABLE_SHOW_VOTES : NOTABLE_VOTES) ||
+		film.broadcast ||
 		(film.tmdb?.popularity ?? 0) >=
 			(film.tmdb?.unreleased ? NOTABLE_UNRELEASED_POPULARITY : NOTABLE_POPULARITY) ||
 		(cert !== null && ALLOWED_CERT.has(cert)) ||
@@ -129,7 +147,7 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 	) {
 		// Evidence says "not adult", not "for everyone": unless a recognised all-ages rating vouches for it, a film that
 		// got in without canon (an award, a bare R/NR, no rating at all) is hidden from default shelves.
-		return { tier: 'A', mature: !(cert !== null && ALLOWED_CERT.has(cert)) };
+		return { tier: 'A', mature: !(film.broadcast || (cert !== null && ALLOWED_CERT.has(cert))) };
 	}
 	// Opt-in (docs/TIERS.md section 4): an unrated film whose own lead describes an ordinary genre film with nothing
 	// sexual in it joins the Mature opt-in pool. Unrecognised ratings returned above; adult signals returned first.

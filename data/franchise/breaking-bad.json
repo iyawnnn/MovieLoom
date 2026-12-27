@@ -1,0 +1,90 @@
+{
+	"slug": "breaking-bad",
+	"name": "Breaking Bad",
+	"kind": "franchise",
+	"wikidata": "Q113461786",
+	"description": "Vince Gilligan's crime story set in Albuquerque: Breaking Bad, the prequel series Better Call Saul and the sequel film El Camino.",
+	"orderNote": "releaseOrder runs over the whole file by premiere date. storyOrder follows Wikipedia (s1, s3): Better Call Saul is mainly a prequel, and El Camino continues from the end of Breaking Bad. Web shorts and talk shows are left out.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/Breaking_Bad_(franchise)",
+			"publisher": "Wikipedia",
+			"title": "Breaking Bad (franchise)",
+			"accessed": "2026-12-27"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q113461786",
+			"publisher": "Wikidata (CC0)",
+			"title": "Wikidata items for each title (ids, types and dates checked)",
+			"accessed": "2026-12-27"
+		},
+		{
+			"id": "s3",
+			"url": "https://en.wikipedia.org/wiki/Better_Call_Saul",
+			"publisher": "Wikipedia",
+			"title": "Better Call Saul",
+			"accessed": "2026-12-27"
+		}
+	],
+	"groups": [],
+	"continuities": [
+		{
+			"key": "main",
+			"name": "Breaking Bad universe",
+			"explanation": "The two shows and the film tell one connected story.",
+			"source": "s1",
+			"canon": true
+		}
+	],
+	"entries": [
+		{
+			"title": "Breaking Bad",
+			"year": 2008,
+			"type": "tv",
+			"qid": "Q1079",
+			"releaseDate": "2008-01-20",
+			"group": null,
+			"continuity": "main",
+			"releaseOrder": 1,
+			"storyOrder": 2,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Better Call Saul",
+			"year": 2015,
+			"type": "tv",
+			"qid": "Q14925221",
+			"releaseDate": "2015-02-08",
+			"group": null,
+			"continuity": "main",
+			"releaseOrder": 2,
+			"storyOrder": 1,
+			"releaseSource": "s1",
+			"storySource": "s3",
+			"confidence": "reviewed",
+			"note": "Starts about six years before Breaking Bad, but some scenes take place during and after it.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "El Camino: A Breaking Bad Movie",
+			"year": 2019,
+			"type": "film",
+			"qid": "Q61741521",
+			"releaseDate": "2019-10-11",
+			"group": null,
+			"continuity": "main",
+			"releaseOrder": 3,
+			"storyOrder": 3,
+			"releaseSource": "s1",
+			"storySource": "s1",
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		}
+	],
+	"links": []
+}

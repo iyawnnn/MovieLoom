@@ -22,6 +22,7 @@ const html = (c: Component<any>, props: Record<string, unknown> = {}) => render(
 
 const film = (n: number, over: Partial<FilmSummary> = {}): FilmSummary => ({
 	id: `sample-${n}`,
+	kind: 'film',
 	title: `Sample Film ${n}`,
 	titleOriginal: null,
 	year: 2000 + n,

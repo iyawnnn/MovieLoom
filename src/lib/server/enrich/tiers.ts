@@ -38,6 +38,13 @@ export type TierReport = {
 // Same list as policy/tier.ts; only used to decide which films vouch for a company.
 const ALLOWED = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 
+/**
+ * National free-to-air networks of the Philippines. What they air is classified by the MTRCB for general broadcast, and few of
+ * their shows have a rating or many votes on TMDB, so this is the evidence that vouches for them (docs/TIERS.md).
+ */
+const BROADCAST = new Set(['ABS-CBN', 'GMA', 'GMA Network', 'TV5', 'A2Z', 'ALLTV', 'PTV', 'IBC']);
+export const isBroadcast = (networks: string[]) => networks.some((n) => BROADCAST.has(n));
+
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
 	db: Db,
@@ -61,6 +68,8 @@ export async function assignTiers(
 	const rows = await db
 		.select({
 			id: s.films.id,
+			kind: s.films.kind,
+			networks: s.showDetails.networks,
 			genres: s.films.genres,
 			src: s.films.src,
 			tier: s.films.tier,
@@ -78,6 +87,7 @@ export async function assignTiers(
 		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
 		.leftJoin(s.filmText, eq(s.filmText.filmId, s.films.id))
 		.leftJoin(s.filmTmdb, eq(s.filmTmdb.filmId, s.films.id))
+		.leftJoin(s.showDetails, eq(s.showDetails.filmId, s.films.id))
 		.where(o.only ? inArray(s.films.id, o.only) : undefined);
 	const report: TierReport = {
 		distribution: { A: 0, B: 0, C: 0 },
@@ -116,6 +126,8 @@ export async function assignTiers(
 					: undefined,
 			distributors: [],
 			adultSignals: signals,
+			show: f.kind === 'show',
+			broadcast: isBroadcast(f.networks ?? []),
 			...(f.tmdbVotes != null || f.tmdbPopularity != null
 				? {
 						tmdb: {

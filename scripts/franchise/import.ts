@@ -29,10 +29,10 @@ for (const name of readdirSync(dir)
 	const r = await loadFranchise(db, file);
 	loaded.push(file);
 	console.log(
-		`${r.slug}: ${r.entries} entries, ${r.matchedFilms} matched to catalog films, ${r.unmatchedFilms.length} film entries not in catalog`
+		`${r.slug}: ${r.entries} entries, ${r.matchedFilms} matched to catalog films, ${r.unmatchedFilms.length} film entries not in catalog; ${r.matchedShows} show entries matched, ${r.unmatchedShows.length} not in catalog`
 	);
-	if (r.unmatchedFilms.length)
-		console.log('   not in catalog:', r.unmatchedFilms.slice(0, 40).join('; '));
+	const missing = [...r.unmatchedFilms, ...r.unmatchedShows];
+	if (missing.length) console.log('   not in catalog:', missing.slice(0, 40).join('; '));
 }
 for (const f of loaded) await loadLinks(db, f.slug, f.links);
 process.exit(0);

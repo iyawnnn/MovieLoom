@@ -15,6 +15,7 @@ import {
 	clampLimit,
 	clampOffset,
 	MAINSTREAM,
+	ofKind,
 	summaryCols,
 	toSummary,
 	type CatalogOptions
@@ -56,6 +57,8 @@ export interface ParsedQuery {
 	key: string;
 	/** `key` without a leading article ("the", "a", "ang", "mga"). */
 	keyBare: string;
+	/** `key` before a leading or trailing "movie" or "show" was taken off: some titles really end that way. */
+	keyFull: string;
 	tokens: string[];
 	year: number | null;
 }
@@ -77,7 +80,9 @@ export interface SearchResult {
 }
 
 const MAX_QUERY = 100;
-const FILLER = new Set(['movie', 'movies', 'film', 'films', 'pelikula']);
+const FILLER = new Set(
+	'movie movies film films pelikula show shows tv series teleserye'.split(' ')
+);
 const ARTICLE = /^(the|a|an|ang|mga|ang mga) /;
 const YEAR = /(?:^|\s)((?:18|19|20)\d\d)(?=\s|$)/;
 
@@ -89,12 +94,13 @@ export function parseQuery(raw: string): ParsedQuery | null {
 		year = Number(m[1]);
 		text = text.replace(m[0], ' ').replace(/\s+/g, ' ').trim();
 	}
+	const keyFull = text;
 	let tokens = text.split(' ').filter(Boolean);
 	const trimmed = tokens.filter((t, i) => !(FILLER.has(t) && (i === 0 || i === tokens.length - 1)));
 	if (trimmed.length && trimmed.length < tokens.length) tokens = trimmed;
 	const key = tokens.join(' ');
 	if (key.length < 2) return null;
-	return { key, keyBare: key.replace(ARTICLE, ''), tokens: tokens.slice(0, 6), year };
+	return { key, keyBare: key.replace(ARTICLE, ''), keyFull, tokens: tokens.slice(0, 6), year };
 }
 
 const col = (name: string) => sql.raw(`films.${name}`);
@@ -102,7 +108,7 @@ const editLimit = (key: string) => (key.length <= 4 ? 1 : key.length <= 9 ? 2 : 
 
 /** SQL predicates and scores for one parsed query (shared by search and its facets). */
 function predicates(q: ParsedQuery, personIds: string[]) {
-	const keys = sql`array[${q.key}, ${q.keyBare}]::text[]`;
+	const keys = sql`array[${q.key}, ${q.keyBare}, ${q.keyFull}]::text[]`;
 	const exact = sql`(${col('title_keys')} && ${keys})`;
 	const prefix = sql`exists (select 1 from unnest(${col('title_keys')}) k where k like ${q.key + '%'} or k like ${q.keyBare + '%'})`;
 	const words = q.tokens.length
@@ -126,7 +132,7 @@ function predicates(q: ParsedQuery, personIds: string[]) {
 			: sql``;
 	const fuzzy = sql`(((${col('search_text')} % ${q.key} or ${q.key} <% ${col('search_text')}) and exists (select 1 from unnest(${col('title_keys')}) k where levenshtein_less_equal(k, ${q.key}, ${lim}) <= ${lim}))${typedSoFar})`;
 	const person = personIds.length
-		? sql`exists (select 1 from credits pc where pc.film_id = films.id and pc.role in ('director', 'cast') and pc.person_id = any(${sql.raw(`array[${personIds.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]::text[]`)}))`
+		? sql`exists (select 1 from credits pc where pc.film_id = films.id and pc.role in ('director', 'cast', 'writer') and pc.person_id = any(${sql.raw(`array[${personIds.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]::text[]`)}))`
 		: sql`false`;
 	const kind = sql<MatchKind>`case when ${exact} then 'exact' when ${prefix} then 'prefix' when ${words} then 'words'
 		when ${contains} or ${inSentence} then 'contains' when ${fuzzy} then 'fuzzy' when ${person} then 'person' end`;
@@ -161,7 +167,7 @@ async function findPeople(db: Db, q: ParsedQuery): Promise<PersonHit[]> {
 			: sql`false`;
 	const rows = (await db.execute(sql`
 		select p.id, p.name, count(c.film_id)::int as films
-		from people p join credits c on c.person_id = p.id and c.role in ('director', 'cast')
+		from people p join credits c on c.person_id = p.id and c.role in ('director', 'cast', 'writer')
 		where p.search_text = ${q.key} or (${q.tokens.length >= 2 ? allWords : sql`false`}) or ${wholeWord} or ${typo}
 		group by p.id, p.name
 		order by (p.search_text = ${q.key}) desc, films desc
@@ -185,7 +191,7 @@ async function findSeries(db: Db, q: ParsedQuery): Promise<SeriesHit[]> {
 }
 
 const baseWhere = (where: SQL, o: SearchOptions) =>
-	sql`${col('tier')} <> 'C' and ${where}${o.forRecommendation ? sql` and (${col('mature')} = false or ${MAINSTREAM})` : sql``}`;
+	sql`${col('tier')} <> 'C' and ${ofKind(o.kind) ?? sql`true`} and ${where}${o.forRecommendation ? sql` and (${col('mature')} = false or ${MAINSTREAM})` : sql``}`;
 
 /** Decade and genre narrow the whole match set, so they run before the page is cut (never on one page of results). */
 function filterWhere(o: SearchOptions, skip?: 'decade' | 'genre'): SQL {
