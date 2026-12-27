@@ -2,7 +2,7 @@
 // film embeddings it uses were computed ahead of time. A viewer with too few signals gets popular, well-rated films instead.
 import { and, asc, desc, inArray, sql } from 'drizzle-orm';
 import { genreLabel } from '../../genres';
-import type { FilmSummary } from '../../types';
+import type { FilmSummary, MediaKind, MediaScope } from '../../types';
 import { qualityScore } from '../catalog/quality';
 import { summaryCols, toSummary, visible } from '../catalog/common';
 import { films } from '../db/schema';
@@ -104,10 +104,29 @@ function reasonFor(s: Scored, profile: Profile): string {
 	return g ? `Because you like ${genreLabel(g).toLowerCase()}` : 'Matches your taste';
 }
 
+/**
+ * How many places each kind gets. Films and shows are ranked apart (there are ten times as many films, which would crowd shows
+ * out); between a third and two thirds go to shows, by what the viewer has liked so far.
+ */
+function places(kinds: MediaKind[], limit: number, liked: MediaKind[]): number[] {
+	if (kinds.length === 1) return [limit];
+	const share = liked.length ? liked.filter((k) => k === 'show').length / liked.length : 0;
+	const shows = Math.round(limit * Math.min(Math.max(share, 1 / 3), 2 / 3));
+	return [limit - shows, shows];
+}
+
+/** One list from several, each kept in order and spread evenly. */
+function inTurn<T>(lists: T[][]): T[] {
+	return lists
+		.flatMap((l) => l.map((x, i) => ({ x, at: (i + 0.5) / l.length })))
+		.sort((a, b) => a.at - b.at)
+		.map((r) => r.x);
+}
+
 export async function getForYouShelf(
 	db: Db,
 	userId: string,
-	o: { limit?: number; now?: Date; exclude?: string[] } = {}
+	o: { limit?: number; now?: Date; exclude?: string[]; kind?: MediaScope } = {}
 ): Promise<ForYouShelf> {
 	const now = o.now ?? new Date();
 	const limit = o.limit ?? FOR_YOU_SHOWN;
@@ -144,76 +163,98 @@ export async function getForYouShelf(
 	const dNeg = negLit
 		? sql<number>`(select e.embedding <=> ${negLit} from film_embeddings e where e.film_id = films.id)`
 		: sql<number | null>`null`;
+	const summaries = new Map<string, FilmSummary>();
 	const cols = { ...summaryCols, ...factsCols, quality: qualityScore, dPos, dNeg };
 	// Quality has a floor: a handful of 9.0 votes must not reach someone's home page. The nearest films by meaning come first.
-	const base = and(
-		visible({}),
-		// With TMDB off there is no vote count to judge by, so nothing is filtered on it.
-		sql`${whenTmdb(
-			() => sql`${qualityScore} >= 0.4`,
-			() => sql`true`
-		)}`,
-		skip.size
-			? sql`${films.id} not in (${sql.join(
-					[...skip].map((i) => sql`${i}`),
-					sql`, `
-				)})`
-			: undefined
-	);
-	const [near, best] = await Promise.all([
-		posLit
-			? db
-					.select(cols)
-					.from(films)
-					.where(
-						and(base, sql`exists (select 1 from film_embeddings e where e.film_id = films.id)`)
-					)
-					.orderBy(asc(dPos), asc(films.id))
-					.limit(POOL_NEAR)
-			: Promise.resolve([]),
-		db
-			.select(cols)
-			.from(films)
-			.where(base)
-			.orderBy(desc(qualityScore), asc(films.id))
-			.limit(POOL_QUALITY)
-	]);
-	const rows = new Map<string, (typeof best)[number]>();
-	for (const r of [...near, ...best]) rows.set(r.id, r);
-	const summaries = new Map<string, FilmSummary>();
-	const pool: Candidate[] = [...rows.values()].map((r) => {
-		summaries.set(r.id, toSummary(r));
-		return {
-			...toFacts(r),
-			quality: Number(r.quality),
-			semantic: r.dPos == null ? null : stretch(Number(r.dPos)),
-			rejected: r.dNeg == null ? null : clamp01((0.85 - Number(r.dNeg)) / 0.4) // close to what they rejected
-		};
-	});
+	const pool = async (kind: MediaKind) => {
+		const base = and(
+			visible({ kind }),
+			// With TMDB off there is no vote count to judge by, so nothing is filtered on it.
+			sql`${whenTmdb(
+				() => sql`${qualityScore} >= 0.4`,
+				() => sql`true`
+			)}`,
+			skip.size
+				? sql`${films.id} not in (${sql.join(
+						[...skip].map((i) => sql`${i}`),
+						sql`, `
+					)})`
+				: undefined
+		);
+		const [near, best] = await Promise.all([
+			posLit
+				? db
+						.select(cols)
+						.from(films)
+						.where(
+							and(base, sql`exists (select 1 from film_embeddings e where e.film_id = films.id)`)
+						)
+						.orderBy(asc(dPos), asc(films.id))
+						.limit(POOL_NEAR)
+				: Promise.resolve([]),
+			db
+				.select(cols)
+				.from(films)
+				.where(base)
+				.orderBy(desc(qualityScore), asc(films.id))
+				.limit(POOL_QUALITY)
+		]);
+		const rows = new Map<string, (typeof best)[number]>();
+		for (const r of [...near, ...best]) rows.set(r.id, r);
+		return [...rows.values()].map((r): Candidate => {
+			summaries.set(r.id, toSummary(r));
+			return {
+				...toFacts(r),
+				quality: Number(r.quality),
+				semantic: r.dPos == null ? null : stretch(Number(r.dPos)),
+				rejected: r.dNeg == null ? null : clamp01((0.85 - Number(r.dNeg)) / 0.4) // close to what they rejected
+			};
+		});
+	};
+	const kinds: MediaKind[] = o.kind === 'all' ? ['film', 'show'] : [o.kind ?? 'film'];
 
 	if (!personal) {
-		const picked = coldStart(pool, limit);
+		const share = places(kinds, limit, []);
+		const picked = await Promise.all(kinds.map(async (k, i) => coldStart(await pool(k), share[i])));
 		return {
 			mode: 'popular',
 			profile: null,
-			items: picked.map((s) => ({ film: summaries.get(s.c.id)!, reason: reasonFor(s, new Map()) }))
+			items: inTurn(picked).map((s) => ({
+				film: summaries.get(s.c.id)!,
+				reason: reasonFor(s, new Map())
+			}))
 		};
 	}
 	// Facts for the films the profile is built from.
 	const ids = [...aff.keys()].slice(0, 400);
 	const known = ids.length
 		? await db
-				.select({ id: films.id, year: films.year, ...factsCols })
+				.select({ id: films.id, kind: films.kind, year: films.year, ...factsCols })
 				.from(films)
 				.where(inArray(films.id, ids))
 		: [];
 	const profile = buildProfile(aff, new Map(known.map((r) => [r.id, toFacts(r)])), sig.interests);
-	const scored = scoreCandidates(profile, pool);
-	const picked = diversify(scored, limit, { profile, explore: Math.max(1, Math.round(limit / 6)) });
+	const liked = new Set(anchors);
+	const share = places(
+		kinds,
+		limit,
+		known.filter((r) => liked.has(r.id)).map((r) => r.kind)
+	);
+	const picked = await Promise.all(
+		kinds.map(async (k, i) =>
+			diversify(scoreCandidates(profile, await pool(k)), share[i], {
+				profile,
+				explore: Math.max(1, Math.round(share[i] / 6))
+			})
+		)
+	);
 	return {
 		mode: 'personal',
 		profile,
-		items: picked.map((s) => ({ film: summaries.get(s.c.id)!, reason: reasonFor(s, profile) }))
+		items: inTurn(picked).map((s) => ({
+			film: summaries.get(s.c.id)!,
+			reason: reasonFor(s, profile)
+		}))
 	};
 }
 
@@ -224,12 +265,16 @@ export async function getForYouShelf(
 export async function refreshForYou(
 	db: Db,
 	userId: string,
-	seen: string[]
+	seen: string[],
+	kind: MediaScope = 'film'
 ): Promise<{ items: ForYouItem[]; restarted: boolean }> {
-	const next = await getForYouShelf(db, userId, { exclude: seen });
+	const next = await getForYouShelf(db, userId, { exclude: seen, kind });
 	if (next.items.length >= FOR_YOU_SHOWN || seen.length <= FOR_YOU_SHOWN)
 		return { items: next.items, restarted: false };
-	const again = await getForYouShelf(db, userId, { exclude: seen.slice(-FOR_YOU_SHOWN) });
+	const again = await getForYouShelf(db, userId, {
+		exclude: seen.slice(-FOR_YOU_SHOWN),
+		kind
+	});
 	return { items: again.items, restarted: true };
 }
 
@@ -237,7 +282,7 @@ export async function refreshForYou(
 export async function getForYou(
 	db: Db,
 	userId: string,
-	o: { limit?: number } = {}
+	o: { limit?: number; kind?: MediaScope } = {}
 ): Promise<ForYouItem[]> {
 	const s = await getForYouShelf(db, userId, o);
 	return s.mode === 'personal' ? s.items : [];

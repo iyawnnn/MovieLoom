@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { browseFilms } from '../../src/lib/server/catalog';
-import { PAGE_SIZE, SORTS } from '../../src/routes/browse/params';
+import { PAGE_SIZE, SORTS } from '../../src/routes/discover/params';
 import { testDb } from '../helpers/db';
 import { addFilm } from './seed';
 

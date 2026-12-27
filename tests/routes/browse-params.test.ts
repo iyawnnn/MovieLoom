@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import { parseBrowse } from '../../src/routes/browse/params';
-import { facets } from '../../src/routes/browse/facets.server';
+import { parseBrowse } from '../../src/routes/discover/params';
+import { facets } from '../../src/routes/discover/facets.server';
 import { testDb } from '../helpers/db';
 import { addFilm } from '../catalog/seed';
 

@@ -4,7 +4,7 @@ import type { FilmSummary, MediaKind, MediaScope } from '../../types';
 import { films, related } from '../db/schema';
 import { whenTmdb } from '../providers';
 import { imageUrl } from './images';
-import { certificationCol, ratingScoreCol, ratingVotesCol, toRating } from './quality';
+import { certificationCol, ratingScoreCol, ratingVotesCol, toRating, voteFloor } from './quality';
 
 export interface CatalogOptions {
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
@@ -40,7 +40,7 @@ export const MAINSTREAM = sql`(coalesce((films.src->'sitelinks'->>'value')::int,
 	or exists (select 1 from canon c where c.film_id = films.id)
 	or ${whenTmdb(
 		() =>
-			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and (t.vote_count >= 300 or t.popularity >= 15))`,
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and (t.vote_count >= ${voteFloor(300)} or t.popularity >= 15))`,
 		() => sql`false`
 	)})`;
 

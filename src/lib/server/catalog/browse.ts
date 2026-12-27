@@ -14,7 +14,7 @@ import {
 } from './common';
 import { popularScore, ratingVotesCol, weightedRating } from './quality';
 
-export type BrowseSort = 'popular' | 'new' | 'top' | 'upcoming' | 'year-asc' | 'title';
+export type BrowseSort = 'popular' | 'new' | 'top' | 'upcoming' | 'seasons' | 'year-asc' | 'title';
 
 // An average is trusted from this many votes on; below it a film sorts after every film that has them.
 const MIN_VOTES = 100;
@@ -31,6 +31,11 @@ const ORDER: Record<BrowseSort, SQL[]> = {
 		sql`${weightedRating} desc nulls last`
 	],
 	upcoming: [sql`${films.releaseDate} asc`, desc(popularScore)],
+	/** Shows only: the longest-running first. */
+	seasons: [
+		sql`(select d.seasons from show_details d where d.film_id = films.id) desc nulls last`,
+		desc(popularScore)
+	],
 	'year-asc': [sql`${films.year} asc nulls last`],
 	title: [asc(films.titleOriginal)]
 };

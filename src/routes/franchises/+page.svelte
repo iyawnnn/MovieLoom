@@ -43,7 +43,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 <SeoHead
 	title="Franchises and collections"
-	description="Featured franchises and movie collections, in viewing order, with what you have watched."
+	description="Featured movie and TV franchises and movie collections, in viewing order, with what you have watched."
 	url={page.url.origin + '/franchises'}
 />
 
@@ -101,11 +101,9 @@
 						<p class="line-clamp-3 text-base text-ink-soft/90">{lead.description}</p>
 						<p class="text-sm font-semibold">
 							{#if lead.progress?.watched}
-								{lead.progress.watched} of {lead.progress.total} films watched
+								{lead.progress.watched} of {lead.progress.total} watched
 							{:else}
-								{lead.films} films{lead.entries > lead.films
-									? ` and ${lead.entries - lead.films} series, specials and shorts`
-									: ''}
+								{lead.films} films{lead.shows ? ` and ${lead.shows} TV shows` : ''}
 							{/if}
 						</p>
 						<div class="mt-1">

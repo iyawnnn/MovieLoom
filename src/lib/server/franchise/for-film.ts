@@ -42,7 +42,10 @@ export async function filmCollection(
 					.orderBy(asc(franchiseEntries.position))
 			).flatMap((r) => (r.id ? [r.id] : []))
 		: (series?.members.map((m) => m.id) ?? []);
-	const films = found?.films ?? (await filmsByIds(db, [...new Set(ids)]));
+	const all = found?.films ?? (await filmsByIds(db, [...new Set(ids)]));
+	// A film's page keeps to the films, as long as there are others; a show's lists everything it belongs with.
+	const movies = all.filter((x) => x.kind === 'film');
+	const films = movies.length > 1 && movies.some((x) => x.id === filmId) ? movies : all;
 	if (films.length < 2) return null;
 	const shown = films.map((x) => x.id);
 	const watched = userId

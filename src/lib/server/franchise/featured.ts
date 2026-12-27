@@ -17,10 +17,15 @@ export const FEATURED_FRANCHISES = [
 	'dc-films',
 	'guardians-of-the-galaxy',
 	'deadpool',
-	'fast-and-furious'
+	'fast-and-furious',
+	'star-trek',
+	'arrowverse',
+	'game-of-thrones',
+	'the-walking-dead',
+	'breaking-bad'
 ];
 
-/** Wikidata series ids for major franchises that have no franchise data file: Jurassic Park, Mission: Impossible, Pirates of the Caribbean, The Matrix, Indiana Jones, Back to the Future, Terminator, The Hunger Games, Planet of the Apes, Alien, John Wick, Star Trek, Transformers. */
+/** Wikidata series ids for major franchises that have no franchise data file: Jurassic Park, Mission: Impossible, Pirates of the Caribbean, The Matrix, Indiana Jones, Back to the Future, Terminator, The Hunger Games, Planet of the Apes, Alien, John Wick, Transformers. */
 export const FEATURED_SERIES = [
 	'Q17862144',
 	'Q1356213',
@@ -33,7 +38,6 @@ export const FEATURED_SERIES = [
 	'Q731663',
 	'Q1990792',
 	'Q106544377',
-	'Q1102217',
 	'Q2073466'
 ];
 
@@ -43,7 +47,7 @@ const TITLES: Record<string, string> = {
 	'harry-potter': 'Harry Potter',
 	'lord-of-the-rings': 'The Lord of the Rings',
 	'x-men': 'X-Men',
-	'dc-films': 'DC Movies',
+	'dc-films': 'DC Movies and TV',
 	'spider-man': 'Spider-Man',
 	'fantastic-four': 'Fantastic Four',
 	'james-bond': 'James Bond',
@@ -58,7 +62,7 @@ const ABOUT: Record<string, string> = {
 	'harry-potter':
 		'Every film of the Wizarding World: the eight Harry Potter films and the three Fantastic Beasts films, which are set decades earlier in the same world.',
 	'lord-of-the-rings':
-		'Every Middle-earth film, not only the trilogy: The Lord of the Rings, The Hobbit trilogy set before it, the later animated prequel, an announced new film, and a separate animated film from 1978.'
+		'Every Middle-earth film, not only the trilogy: The Lord of the Rings, The Hobbit trilogy set before it, the later animated prequel, an announced new film, and a separate animated film from 1978. The series The Rings of Power is listed apart: it tells its own version of the age before them.'
 };
 export const franchiseAbout = (f: { slug: string; description: string }) =>
 	ABOUT[f.slug] ?? f.description;

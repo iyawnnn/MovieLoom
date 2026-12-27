@@ -35,6 +35,8 @@ export interface FranchiseCard {
 	description: string;
 	entries: number;
 	films: number;
+	/** TV shows, each counted once however many places its seasons have. */
+	shows: number;
 	verifiedOn: string | null;
 	/** Where the card links when it is not a franchise page (a Wikidata series). */
 	href?: string;
@@ -63,9 +65,11 @@ async function franchiseArt(db: Db) {
 		})
 		.from(franchiseEntries)
 		.innerJoin(films, eq(films.id, franchiseEntries.filmId))
-		.where(visible({}, { allowB: true }))
+		.where(visible({ kind: 'all' }, { allowB: true }))
 		.orderBy(
 			asc(franchiseEntries.franchiseSlug),
+			// A show stands for a franchise only where there is no film to.
+			asc(films.kind),
 			sql`coalesce(${ratingVotesCol}, 0) desc`,
 			asc(franchiseEntries.position)
 		);
@@ -87,6 +91,8 @@ async function franchiseArt(db: Db) {
 	return art;
 }
 
+const showCount = sql<number>`(select count(distinct coalesce(e.qid, e.title))::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'tv')`;
+
 export async function listFranchises(db: Db): Promise<FranchiseCard[]> {
 	const rows = await db
 		.select({
@@ -96,7 +102,8 @@ export async function listFranchises(db: Db): Promise<FranchiseCard[]> {
 			description: franchises.description,
 			verifiedOn: franchises.verifiedOn,
 			entries: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug})`,
-			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`
+			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`,
+			shows: showCount
 		})
 		.from(franchises)
 		.orderBy(asc(franchises.name));
@@ -153,6 +160,7 @@ export async function featuredSeries(db: Db): Promise<FranchiseCard[]> {
 			description: 'Films in the series, in release order.',
 			entries: 0,
 			films: 0,
+			shows: 0,
 			verifiedOn: null,
 			href: `/series/${r.sid}`,
 			backdropUrl: null,
@@ -178,6 +186,7 @@ export interface FranchiseHit {
 	name: string;
 	kind: string;
 	films: number;
+	shows: number;
 	/** Wikidata id of the same franchise, when known: lets a search drop the series of the same id. */
 	wikidata: string | null;
 }
@@ -204,7 +213,8 @@ export async function findFranchises(db: Db, query: string, limit = 3): Promise<
 			name: franchises.name,
 			kind: franchises.kind,
 			wikidata: franchises.wikidata,
-			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`
+			films: sql<number>`(select count(*)::int from franchise_entries e where e.franchise_slug = ${franchises.slug} and e.type = 'film')`,
+			shows: showCount
 		})
 		.from(franchises)
 		.where(inArray(franchises.slug, hits))
@@ -285,7 +295,9 @@ export async function getFranchise(
 					await db
 						.select(summaryCols)
 						.from(films)
-						.where(and(inArray(films.id, ids), visible({}, { allowB: true, named: true })))
+						.where(
+							and(inArray(films.id, ids), visible({ kind: 'all' }, { allowB: true, named: true }))
+						)
 				).map((r) => [r.id, toSummary(r)] as const)
 			: []
 	);
@@ -343,6 +355,7 @@ export async function getFranchise(
 					storySource: e.storySource,
 					confidence: e.confidence as Confidence,
 					note: e.note,
+					seasons: e.seasons,
 					verifiedOn: e.verifiedOn,
 					film,
 					watched: userId && e.filmId && film ? seen.has(e.filmId) : null

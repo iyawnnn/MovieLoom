@@ -35,12 +35,12 @@
 			</span>
 		</span>
 	{:else}
-		{f.films}
-		{f.films === 1 ? 'film' : 'films'}{#if f.entries > f.films}, {f.entries - f.films} other {f.entries -
-				f.films ===
-			1
-				? 'title'
-				: 'titles'}{/if}
+		{[
+			f.films ? `${f.films} ${f.films === 1 ? 'film' : 'films'}` : '',
+			f.shows ? `${f.shows} TV ${f.shows === 1 ? 'show' : 'shows'}` : ''
+		]
+			.filter(Boolean)
+			.join(', ')}
 	{/if}
 {/snippet}
 

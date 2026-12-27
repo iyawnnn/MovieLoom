@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { artSize, artSrcset } from '#lib/art.ts';
 	import { genreLabel } from '#lib/genres.ts';
+	import { runLabel, titleHref } from '#lib/media.ts';
 	import { loginHref, postLibrary } from '../library-client';
 	import type { HeroFilm } from '../types';
 	import { onImageError } from '../ui/attach.ts';
@@ -73,7 +74,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic -->
 <section
 	aria-roledescription="carousel"
-	aria-label="Featured films"
+	aria-label="Featured titles"
 	class="page-x pt-1 pb-3"
 	onmouseenter={() => (hovered = true)}
 	onmouseleave={() => (hovered = false)}
@@ -113,7 +114,9 @@
 				</h1>
 				{#if ranks[film.id]}
 					<p class="text-sm font-semibold sm:text-base">
-						Number {ranks[film.id]} in this week’s Top 10
+						Number {ranks[film.id]} in this week’s Top 10 {film.kind === 'show'
+							? 'TV shows'
+							: 'movies'}
 					</p>
 				{/if}
 				<ul class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold text-ink-soft">
@@ -126,6 +129,7 @@
 						</li>
 					{/if}
 					{#if film.year}<li>{film.year}</li>{/if}
+					{#if film.kind === 'show'}<li>{runLabel(film) ?? 'TV show'}</li>{/if}
 					{#each film.genres.slice(0, 3) as g (g)}<li>{genreLabel(g)}</li>{/each}
 				</ul>
 				{#if film.overview}
@@ -138,7 +142,7 @@
 			<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
 				<div class="flex flex-wrap items-center gap-2.5">
 					{#if film.hasTrailer}
-						<Button variant="primary" size="lg" href="/film/{film.id}#trailer">
+						<Button variant="primary" size="lg" href="{titleHref(film)}#trailer">
 							<Icon name="play" size={18} filled /> Watch trailer
 						</Button>
 					{/if}
@@ -146,7 +150,7 @@
 						variant={film.hasTrailer ? 'secondary' : 'primary'}
 						size="lg"
 						class={film.hasTrailer ? 'backdrop-blur-md' : ''}
-						href="/film/{film.id}"
+						href={titleHref(film)}
 					>
 						<Icon name="info" size={18} /> View details
 					</Button>

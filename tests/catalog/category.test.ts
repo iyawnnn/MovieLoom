@@ -6,7 +6,7 @@ import { CORE_IDS, findCategory } from '../../src/lib/server/discover/categories
 import { discoverList, filmTmdb, user, watchEvents } from '../../src/lib/server/db/schema';
 import { markWatched, undoWatched } from '../../src/lib/server/library';
 import { configureProviders } from '../../src/lib/server/providers';
-import { PAGE_SIZE } from '../../src/routes/browse/params';
+import { PAGE_SIZE } from '../../src/routes/discover/params';
 import { testDb } from '../helpers/db';
 import { addFilm } from './seed';
 

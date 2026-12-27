@@ -10,7 +10,7 @@ export async function filmsByIds(db: Db, ids: string[]): Promise<FilmSummary[]> 
 	const rows = await db
 		.select(summaryCols)
 		.from(films)
-		.where(sql`${films.tier} <> 'C' and ${inArray(films.id, ids.slice(0, 50))}`);
+		.where(sql`${films.tier} <> 'C' and ${inArray(films.id, ids.slice(0, 100))}`);
 	const by = new Map(rows.map((r) => [r.id, toSummary(r)]));
 	return ids.flatMap((id) => (by.has(id) ? [by.get(id)!] : []));
 }

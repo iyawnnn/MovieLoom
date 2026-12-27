@@ -122,6 +122,7 @@ const e = (position: number, o: Partial<TimelineEntry>): TimelineEntry => ({
 	storySource: null,
 	confidence: 'reviewed',
 	note: null,
+	seasons: null,
 	verifiedOn: null,
 	film: null,
 	watched: null,
@@ -137,14 +138,14 @@ describe('arrange', () => {
 	];
 	it('orders release by date and keeps series unless movies only', () => {
 		expect(
-			arrange(entries, { order: 'release', moviesOnly: false }).items.map((x) => x.position)
+			arrange(entries, { order: 'release', show: 'all' }).items.map((x) => x.position)
 		).toEqual([1, 2, 0, 3]);
 		expect(
-			arrange(entries, { order: 'release', moviesOnly: true }).items.map((x) => x.position)
+			arrange(entries, { order: 'release', show: 'movies' }).items.map((x) => x.position)
 		).toEqual([1, 0, 3]);
 	});
 	it('story order lists only sourced positions in one continuity; the rest are unplaced and unnumbered', () => {
-		const a = arrange(entries, { order: 'story', moviesOnly: false, continuity: 'main' });
+		const a = arrange(entries, { order: 'story', show: 'all', continuity: 'main' });
 		expect(a.items.map((x) => x.position)).toEqual([1, 0]);
 		expect(a.unplaced.map((x) => x.position)).toEqual([2]);
 	});
@@ -170,7 +171,7 @@ describe('arrange', () => {
 		];
 		expect(nextUnwatched(items)?.position).toBe(3);
 		expect(progress(items)).toEqual({ watched: 0, total: 1 });
-		expect(arrange(items, { order: 'release', moviesOnly: true }).items).toHaveLength(4);
+		expect(arrange(items, { order: 'release', show: 'movies' }).items).toHaveLength(4);
 	});
 	it('offers story order only where it differs from release order', () => {
 		expect(storyContinuities(entries)).toEqual([]);

@@ -55,6 +55,6 @@ export interface Shelf {
 	/** landscape (16:9 backdrop cards) or poster (2:3) row; defaults to landscape. */
 	variant?: 'landscape' | 'poster';
 	films: FilmSummary[];
-	/** The category holds more films than the row: it gets a "See all". */
-	more?: boolean;
+	/** Where "See all" goes, when the category holds more than the row. */
+	more?: string;
 }

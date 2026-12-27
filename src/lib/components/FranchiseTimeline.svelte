@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { isOut, TYPE_LABEL, type TimelineEntry } from '../franchise';
+	import { isOut, seasonsLabel, TYPE_LABEL, type TimelineEntry } from '../franchise';
+	import { titleHref } from '../media';
 	import Icon from '../ui/Icon.svelte';
 	import FilmCard from './FilmCard.svelte';
 	import Poster from './Poster.svelte';
@@ -44,6 +45,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; ids are dynamic -->
 {#snippet facts(e: TimelineEntry)}
+	{#if e.seasons}<span class="font-semibold text-ink-soft">{seasonsLabel(e.seasons)}</span>{/if}
 	{#if labels.get(e.position)}<span>{labels.get(e.position)}</span>{/if}
 	{#if e.confidence === 'uncertain'}
 		<span class="inline-flex items-center gap-1">
@@ -73,7 +75,7 @@
 			<span class="text-sm leading-snug font-semibold [overflow-wrap:anywhere] text-ink">
 				{#if e.film}
 					<a
-						href="/film/{e.film.id}"
+						href={titleHref(e.film)}
 						class="no-underline after:absolute after:inset-0 after:rounded-md"
 					>
 						{titleOf(e)}
@@ -141,7 +143,7 @@
 						</span>
 					{/if}
 				</div>
-				{#if labels.get(e.position) || e.confidence === 'uncertain'}
+				{#if e.seasons || labels.get(e.position) || e.confidence === 'uncertain'}
 					<p class="mt-1 grid gap-0.5 px-0.5 text-xs text-ink-muted">{@render facts(e)}</p>
 				{/if}
 			</li>

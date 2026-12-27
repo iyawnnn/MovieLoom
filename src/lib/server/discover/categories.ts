@@ -4,7 +4,7 @@
 import { and, asc, desc, sql, type SQL } from 'drizzle-orm';
 import { discoverList, films } from '../db/schema';
 import type { Db } from '../db/types';
-import type { FilmSummary } from '../../types';
+import type { FilmSummary, MediaKind, MediaScope } from '../../types';
 import {
 	MAX_LIMIT,
 	summaryCols,
@@ -14,8 +14,14 @@ import {
 	posterFirst,
 	type CatalogOptions
 } from '../catalog/common';
-import { englishBoost, popularityCol, qualityScore, ratingVotesCol } from '../catalog/quality';
-import { CONCEPTS, RELEASE, mindKindsScore, wellRated } from './concepts';
+import {
+	englishBoost,
+	popularityCol,
+	qualityScore,
+	ratingVotesCol,
+	voteFloor
+} from '../catalog/quality';
+import { hasGenre, CONCEPTS, RELEASE, mindKindsScore, wellRated } from './concepts';
 
 export interface Category {
 	id: string;
@@ -23,9 +29,11 @@ export interface Category {
 	/** The rule, in words a visitor can check. */
 	reason: string;
 	variant: 'landscape' | 'poster';
+	/** Set when the rule only makes sense for one kind. Otherwise the row follows the page: films, shows or both. */
+	kind?: MediaKind;
 	/** Fewer films than this and the row is not shown. */
 	min: number;
-	/** An ordered TMDB list (discover_list) this category reads instead of ranking by quality. */
+	/** An ordered TMDB list (discover_list; a show's is named `tv_…`) this category reads instead of ranking by quality. */
 	list?: string;
 	where: (now: Date) => SQL;
 	order: SQL[];
@@ -37,14 +45,16 @@ export interface Category {
 	facets?: string[];
 }
 
-const votes = (n: number) => sql`${ratingVotesCol} >= ${n}`;
+const votes = (n: number) => sql`${ratingVotesCol} >= ${voteFloor(n)}`;
+/** One of the catalog's own genre labels (tmdb-discover.ts writes them for shows). */
+const labelled = (g: string) => sql`${g} = any(${films.genres})`;
 const byQuality = [desc(sql`${qualityScore} + ${englishBoost}`)];
 
 export const CATEGORIES: Category[] = [
 	{
 		id: 'trending',
 		title: 'Trending Now',
-		reason: "TMDB's trending films this week, in TMDB's order.",
+		reason: "TMDB's trending titles this week, in TMDB's order.",
 		variant: 'landscape',
 		min: 6,
 		core: true,
@@ -68,7 +78,7 @@ export const CATEGORIES: Category[] = [
 		id: 'top-rated',
 		title: 'Top Rated',
 		reason:
-			'Rated 7.5 or higher by at least 2,500 TMDB voters, ranked by weighted rating so a few votes cannot win.',
+			'Rated 7.5 or higher by at least 2,500 TMDB voters (750 for a show), ranked by weighted rating so a few votes cannot win.',
 		variant: 'poster',
 		min: 8,
 		core: true,
@@ -78,8 +88,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'upcoming',
 		title: 'Coming Soon',
-		reason:
-			"Not out yet and among TMDB's most anticipated theatrical releases, soonest popular first.",
+		reason: "Not out yet and among TMDB's most anticipated releases, soonest popular first.",
 		variant: 'landscape',
 		min: 6,
 		core: true,
@@ -90,6 +99,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'mind-bending',
 		title: 'Mind-Bending Movies',
+		kind: 'film',
 		reason:
 			'Thrillers, mysteries, science fiction and dramas tagged with more than one mind-bending theme on TMDB (unreliable narrators, shifting reality, identity, time, memory) and rated 6.8 or higher by at least 1,000 voters. A twist tag alone is not enough.',
 		variant: 'landscape',
@@ -105,6 +115,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'psychological-thrillers',
 		title: 'Psychological Thrillers',
+		kind: 'film',
 		reason:
 			'Thrillers tagged psychological, paranoia or mental illness on TMDB, with at least 500 votes.',
 		variant: 'landscape',
@@ -116,6 +127,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'romcoms-recent',
 		title: 'Modern Rom-Coms',
+		kind: 'film',
 		reason:
 			'Romantic comedies (comedy and romance are their main genres) from the last ten years with at least 300 TMDB votes; best weighted rating first.',
 		variant: 'landscape',
@@ -127,6 +139,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'romcoms-throwbacks',
 		title: 'Rom-Com Throwbacks',
+		kind: 'film',
 		reason:
 			'Romantic comedies from 1995 to 2009 with at least 800 TMDB votes; the best known and best liked first.',
 		variant: 'landscape',
@@ -139,6 +152,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'comfort',
 		title: 'Comfort Movies',
+		kind: 'film',
 		reason:
 			'Warm genres (comedy, family, animation, romance, music, adventure) rated PG-13 or below, rated 7 or higher by at least 1,500 voters, tagged lighthearted, friendship or similar or made for families, and never a thriller, horror, crime or war film.',
 		variant: 'landscape',
@@ -150,6 +164,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'horror-realistic',
 		title: 'Grounded Horror',
+		kind: 'film',
 		reason:
 			'Horror whose TMDB keywords and plot summary mention no ghosts, demons, curses, monsters or other supernatural elements.',
 		variant: 'landscape',
@@ -162,7 +177,7 @@ export const CATEGORIES: Category[] = [
 		id: 'beyond-reality',
 		title: 'Beyond Reality',
 		reason:
-			'Science fiction and fantasy that at least 2,500 TMDB voters rated 7 or higher: other worlds, other times, other rules.',
+			'Science fiction and fantasy that at least 2,500 TMDB voters (750 for a show) rated 7 or higher: other worlds, other times, other rules.',
 		variant: 'landscape',
 		min: 6,
 		facets: ['genre:science fiction', 'genre:fantasy', 'genre:adventure'],
@@ -172,6 +187,7 @@ export const CATEGORIES: Category[] = [
 	{
 		id: 'filipino-cinema',
 		title: 'Filipino Cinema',
+		kind: 'film',
 		reason:
 			'Films made only in the Philippines (a co-production shot there is not Filipino cinema); widely rated and well-liked first.',
 		variant: 'landscape',
@@ -180,24 +196,98 @@ export const CATEGORIES: Category[] = [
 		where: () =>
 			sql`('Philippines' = any(${films.countries}) and cardinality(${films.countries}) = 1)`,
 		order: [desc(qualityScore), posterFirst]
+	},
+	{
+		id: 'anime-series',
+		title: 'Anime Series',
+		kind: 'show',
+		reason: 'Animated shows originally in Japanese; best weighted rating first.',
+		variant: 'landscape',
+		min: 6,
+		facets: ['genre:animation', 'genre:fantasy', 'genre:action'],
+		where: () => labelled('anime'),
+		order: byQuality
+	},
+	{
+		id: 'k-dramas',
+		title: 'K-Dramas',
+		kind: 'show',
+		reason: 'Drama shows made in South Korea; best weighted rating first.',
+		variant: 'landscape',
+		min: 6,
+		facets: ['genre:romance', 'genre:drama', 'genre:thriller'],
+		where: () => sql`'South Korea' = any(${films.countries}) and ${hasGenre('Drama', 'drama')}`,
+		order: byQuality
+	},
+	{
+		id: 'miniseries',
+		title: 'Miniseries',
+		kind: 'show',
+		reason: 'Shows TMDB lists as a miniseries, so the story ends; best weighted rating first.',
+		variant: 'poster',
+		min: 6,
+		facets: ['genre:drama', 'genre:crime', 'genre:history'],
+		where: () => sql`exists (select 1 from show_details d where d.film_id = films.id and d.mini)`,
+		order: byQuality
+	},
+	{
+		id: 'filipino-tv',
+		title: 'Filipino TV',
+		kind: 'show',
+		reason: 'Shows made in the Philippines; widely rated and well-liked first.',
+		variant: 'landscape',
+		min: 6,
+		facets: ['origin:ph', 'genre:drama', 'genre:romance'],
+		where: () => sql`'Philippines' = any(${films.countries})`,
+		order: [desc(qualityScore), posterFirst]
+	},
+	{
+		id: 'crime-series',
+		title: 'Crime and Mystery',
+		kind: 'show',
+		reason:
+			'Crime and mystery shows, not animated, that at least 300 TMDB voters rated 7.5 or higher.',
+		variant: 'landscape',
+		min: 6,
+		facets: ['genre:crime', 'genre:mystery', 'genre:thriller'],
+		where: () =>
+			sql`(${hasGenre('Crime', 'crime')} or ${hasGenre('Mystery', 'mystery')}) and not ${hasGenre('Animation', 'animat')} and ${wellRated(1000, 7.5)}`,
+		order: byQuality
+	},
+	{
+		id: 'comedy-series',
+		title: 'Comedy Series',
+		kind: 'show',
+		reason: 'Live-action comedy shows that at least 300 TMDB voters rated 7.5 or higher.',
+		variant: 'landscape',
+		min: 6,
+		facets: ['genre:comedy', 'concept:comfort'],
+		where: () =>
+			sql`${hasGenre('Comedy', 'comedy')} and not ${hasGenre('Animation', 'animat')} and ${wellRated(1000, 7.5)}`,
+		order: byQuality
 	}
 ];
 
-/** Always on the home page, in this order. */
+/** Always on the home pages, in this order. */
 export const CORE_IDS = CATEGORIES.filter((c) => c.core).map((c) => c.id);
+/** What a category covers on a page of this scope. */
+export const scopeOfCategory = (c: Category, scope: MediaScope): MediaScope => c.kind ?? scope;
 /** Rotating rows: how many of them a visit shows. */
 export const SECONDARY_SHOWN = 6;
 
-/** The film's place in an ordered TMDB list; null when it is not on it. */
+/**
+ * The title's place in an ordered TMDB list; null when it is not on it. Films and shows have a list each, so where both are shown
+ * the two number ones come first, then the two number twos.
+ */
 const listRank = (list: string) =>
-	sql`(select d.rank from ${discoverList} d where d.list = ${list} and d.film_id = films.id)`;
+	sql`(select d.rank from ${discoverList} d where d.list = (case when films.kind = 'show' then ${'tv_' + list}::text else ${list}::text end) and d.film_id = films.id)`;
 
 export const findCategory = (id: string | undefined) => CATEGORIES.find((c) => c.id === id);
 
 /** Who is in a category and in what order: one definition for the home row and its "See all" page. */
 export const categoryWhere = (o: CatalogOptions, c: Category, now = new Date()): SQL =>
 	and(
-		visible(o),
+		visible({ ...o, kind: scopeOfCategory(c, o.kind ?? 'film') }),
 		c.where(now),
 		c.list ? sql`${listRank(c.list)} is not null` : undefined,
 		c.core ? undefined : unwatched(o.hideWatchedBy)

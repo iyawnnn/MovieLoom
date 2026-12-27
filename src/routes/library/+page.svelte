@@ -12,7 +12,7 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { IconName } from '#lib/ui/icons.ts';
 	import type { FilmSummary } from '#lib/types.ts';
-	import { PAGE_SIZE } from '../browse/params.ts';
+	import { PAGE_SIZE } from '../discover/params.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -203,7 +203,7 @@
 			description="Open any film and use its buttons to add it here."
 		>
 			{#snippet actions()}
-				<Button variant="primary" href="/browse">Browse films</Button>
+				<Button variant="primary" href="/discover">Discover titles</Button>
 			{/snippet}
 		</EmptyState>
 	{/if}

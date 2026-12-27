@@ -23,11 +23,11 @@ const staticPages = [
 ];
 const dataPages = [
 	'/',
-	'/browse',
+	'/discover',
 	'/search?q=anak',
 	'/series',
 	'/franchises',
-	process.env.A11Y_FILM ?? '/browse'
+	process.env.A11Y_FILM ?? '/discover'
 ];
 
 for (const width of [360, 1280]) {

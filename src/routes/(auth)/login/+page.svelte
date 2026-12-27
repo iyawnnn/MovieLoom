@@ -139,6 +139,6 @@
 		<p role="status" class="text-ink-muted">
 			Sign-in is not set up yet. You can still browse every film.
 		</p>
-		<Button href="/browse">Browse films</Button>
+		<Button href="/discover">Discover titles</Button>
 	{/if}
 </div>

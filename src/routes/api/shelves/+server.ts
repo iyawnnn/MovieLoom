@@ -1,5 +1,6 @@
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { SCOPES } from '#lib/media.ts';
 import { db } from '#lib/server/db/index.ts';
 import { getHomeRows, SHELF_PAGE_MAX } from '#lib/server/catalog/index.ts';
 import { CATEGORIES } from '#lib/server/discover/categories.ts';
@@ -19,12 +20,13 @@ export const GET: RequestHandler = async ({ url, locals, getClientAddress }) => 
 		.split(',')
 		.slice(0, 20)
 		.filter((id) => known.has(id));
-	if (!order.length) error(400, 'Invalid request');
+	const scope = SCOPES.find((s) => s.scope === url.searchParams.get('scope'))?.scope;
+	if (!order.length || !scope) error(400, 'Invalid request');
 	if (!allow(`shelves:${getClientAddress()}`, 20, 10_000)) error(429, 'Slow down');
 	try {
 		const page = await getHomeRows(
 			db,
-			{ hideWatchedBy: locals.user?.id },
+			{ hideWatchedBy: locals.user?.id, kind: scope },
 			order,
 			from,
 			from + SHELF_PAGE_MAX

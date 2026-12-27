@@ -1,19 +1,22 @@
 import { sql } from 'drizzle-orm';
 import { films } from '../../lib/server/db/schema';
+import type { MediaScope } from '../../lib/types';
 import type { Db } from '../../lib/server/db/types';
 import { visible, type CatalogOptions } from '../../lib/server/catalog/common';
 
 type Facets = { genres: string[]; countries: string[]; languages: string[]; decades: number[] };
-// Four full scans per request would let a script spend database time through /browse; the options change only when the
-// catalog does, so one copy per server instance is kept for ten minutes. shortcut: per instance, not shared.
-let cache: { at: number; value: Facets } | null = null;
+// Four full scans per request would let a script spend database time through /discover; the options change only when the
+// catalog does, so one copy of each scope per server instance is kept for ten minutes. shortcut: per instance, not shared.
+const cache = new Map<MediaScope, { at: number; value: Facets }>();
 const FRESH_MS = 10 * 60_000;
 
 /** Filter choices that exist in the visible catalog, so no option leads to an empty page. */
 export async function facets(db: Db, o: CatalogOptions): Promise<Facets> {
-	if (cache && Date.now() - cache.at < FRESH_MS) return cache.value;
+	const kind = o.kind ?? 'film';
+	const held = cache.get(kind);
+	if (held && Date.now() - held.at < FRESH_MS) return held.value;
 	const value = await load(db, o);
-	cache = { at: Date.now(), value };
+	cache.set(kind, { at: Date.now(), value });
 	return value;
 }
 

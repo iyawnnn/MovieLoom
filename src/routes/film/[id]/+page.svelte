@@ -135,7 +135,10 @@
 			<ul class="flex flex-wrap gap-x-4 gap-y-1 text-base font-semibold">
 				{#each f.genres.slice(0, 4) as g (g)}
 					<li>
-						<a href="/browse?genre={encodeURIComponent(g)}" class="no-underline hover:underline">
+						<a
+							href="/discover?type=movies&genre={encodeURIComponent(g)}"
+							class="no-underline hover:underline"
+						>
 							{genreLabel(g)}
 						</a>
 					</li>

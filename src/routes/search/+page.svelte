@@ -367,7 +367,7 @@
 			>
 				{#snippet actions()}
 					<Button href="/ask" variant="primary">Ask MovieLoom</Button>
-					<Button href="/browse">Browse the catalog</Button>
+					<Button href="/discover">Discover titles</Button>
 				{/snippet}
 			</EmptyState>
 			<LookupOffer title={data.q} />

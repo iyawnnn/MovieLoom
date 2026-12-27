@@ -29,7 +29,7 @@ test('a film id with the database down gives a plain error page, not a stack', a
 });
 
 test('browse and series never show a blank page', async ({ page }) => {
-	for (const path of ['/browse?genre=Drama&page=2', '/series']) {
+	for (const path of ['/discover?genre=Drama&page=2', '/series']) {
 		await page.goto(path);
 		await expect(page.locator('h1')).toBeVisible();
 	}

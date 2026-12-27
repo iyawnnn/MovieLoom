@@ -15,22 +15,39 @@
 		isOut,
 		nextUnwatched,
 		progress,
+		seasonsLabel,
 		sectionsOf,
 		storyContinuities,
+		viewsOf,
+		type Show,
 		yearSpan
 	} from '#lib/franchise.ts';
+	import { titleHref } from '#lib/media.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const f = $derived(data.franchise);
 	const param = (k: string) => page.url.searchParams.get(k);
 
-	// What to show: movies, or every entry where the source also lists series, specials or shorts.
+	// What to show: movies, movies and TV shows, or every entry where the source also lists specials or shorts.
+	const VIEW: Record<Show, string> = {
+		movies: 'Movies only',
+		titles: 'Movies and TV',
+		all: 'Complete timeline'
+	};
+	const views = $derived(viewsOf(f.entries));
+	const view = $derived(views.find((v) => v === param('show')) ?? views[0] ?? 'movies');
+	const complete = $derived(view === 'all');
 	const movies = $derived(f.entries.filter(isMovie));
-	const extras = $derived(f.entries.length - movies.length);
-	const complete = $derived(extras > 0 && param('show') === 'all');
+	const shows = $derived(
+		new Set(f.entries.flatMap((e) => (e.type === 'tv' ? [e.film?.id ?? e.title] : []))).size
+	);
+	const others = $derived(
+		f.entries.filter((e) => e.type === 'special' || e.type === 'short').length
+	);
+	const noun = $derived(view === 'movies' ? 'movie' : movies.length ? 'title' : 'TV show');
 	const release = $derived(
-		arrange(f.entries, { order: 'release', moviesOnly: !complete, continuity: null }).items
+		arrange(f.entries, { order: 'release', show: view, continuity: null }).items
 	);
 
 	// Which part: phases, eras or separate continuities. In a long collection whose parts follow one another, one opens at a
@@ -55,7 +72,7 @@
 	});
 	const inStory = $derived(story !== null && param('order') === 'story');
 	const placed = $derived(
-		arrange(release, { order: 'story', moviesOnly: false, continuity: story }).items
+		arrange(release, { order: 'story', show: 'all', continuity: story }).items
 	);
 	// Phases follow release order; a story order across them is one list.
 	const open = $derived(inStory && sections?.by !== 'continuity' ? null : part);
@@ -87,7 +104,7 @@
 	});
 
 	// Progress counts every released film we hold; "next" stays in the part and order on screen while it has one left.
-	const done = $derived(f.personal ? progress(movies) : null);
+	const done = $derived(f.personal ? progress(release) : null);
 	const next = $derived(nextUnwatched([...items, ...unplaced]) ?? nextUnwatched(release));
 	const percent = (p: { watched: number; total: number }) =>
 		Math.round((p.watched / p.total) * 100);
@@ -139,7 +156,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; links are same-page query changes -->
 <SeoHead
 	title={f.name}
-	description={f.description || `The ${f.name} films in release order.`}
+	description={f.description || `${f.name} in release order.`}
 	url={page.url.origin + '/franchises/' + encodeURIComponent(f.slug)}
 	image={poster}
 />
@@ -189,9 +206,10 @@
 	</nav>
 	<h1 class="text-display leading-[1.02] [overflow-wrap:anywhere]">{f.name}</h1>
 	<p class="flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-ink">
-		<span>{count(movies.length - upcoming, 'movie')}</span>
+		{#if movies.length}<span>{count(movies.length - upcoming, 'movie')}</span>{/if}
 		{#if upcoming}<span>{upcoming} upcoming</span>{/if}
-		{#if extras}<span>{extras} series, specials and shorts</span>{/if}
+		{#if shows}<span>{count(shows, 'TV show')}</span>{/if}
+		{#if others}<span>{others} specials and shorts</span>{/if}
 		<span>{yearSpan(f.entries)}</span>
 	</p>
 	{#if f.description}
@@ -217,13 +235,13 @@
 				class="grid w-full max-w-md gap-3 rounded-lg bg-canvas/60 p-4 ring-1 ring-ink/10 backdrop-blur-xl ring-inset lg:w-88"
 			>
 				<p class="flex items-baseline justify-between gap-4 text-sm">
-					<span class="font-semibold">{done.watched} of {count(done.total, 'movie')} watched</span>
+					<span class="font-semibold">{done.watched} of {count(done.total, noun)} watched</span>
 					<span class="text-ink-muted tabular-nums">{percent(done)}%</span>
 				</p>
-				{@render bar(done, 'Movies watched')}
+				{@render bar(done, 'Titles watched')}
 				{#if next?.film}
 					<a
-						href="/film/{next.film.id}"
+						href={titleHref(next.film)}
 						class="group/next flex items-center gap-3 rounded-md no-underline"
 					>
 						<span class="w-28 shrink-0">
@@ -236,7 +254,7 @@
 							<span
 								class="line-clamp-2 text-sm leading-snug font-semibold underline-offset-4 group-hover/next:underline"
 							>
-								{next.title}
+								{next.title}{#if next.seasons}, {seasonsLabel(next.seasons)?.toLowerCase()}{/if}
 							</span>
 						</span>
 					</a>
@@ -249,7 +267,7 @@
 </FranchiseHero>
 
 <div class="page-x grid gap-6 pt-1 pb-6">
-	{#if story || extras}
+	{#if story || views.length > 1}
 		<div class="flex flex-wrap items-center gap-x-8 gap-y-3">
 			{#if story}
 				<div class="flex items-center">
@@ -261,13 +279,17 @@
 					])}
 				</div>
 			{/if}
-			{#if extras}
-				<div class="flex items-center gap-3 max-sm:gap-2">
+			{#if views.length > 1}
+				<div class="flex max-w-full items-center gap-3 max-sm:gap-2">
 					<span class="text-sm text-ink-muted" aria-hidden="true">Show</span>
-					{@render segments('What to show', [
-						{ name: 'Movies only', href: link({ show: null }), on: !complete },
-						{ name: 'Complete timeline', href: link({ show: 'all' }), on: complete }
-					])}
+					{@render segments(
+						'What to show',
+						views.map((v, i) => ({
+							name: VIEW[v],
+							href: link({ show: i ? v : null }),
+							on: v === view
+						}))
+					)}
 				</div>
 			{/if}
 		</div>
@@ -296,7 +318,7 @@
 					{#if !story}<div class="-my-2.5"><OrderSources franchise={f} /></div>{/if}
 				</div>
 				<p class="text-sm text-ink-muted">
-					{count(items.length - coming, complete ? 'title' : 'movie')}{#if coming}, {coming} upcoming{/if}{#if openDone?.watched},
+					{count(items.length - coming, noun)}{#if coming}, {coming} upcoming{/if}{#if openDone?.watched},
 						{openDone.watched}
 						of {openDone.total} watched{/if}
 				</p>
@@ -307,9 +329,9 @@
 					{#if !openNote.canon}Not part of the main canon.{/if}
 				</p>
 			{/if}
-			{#if complete}
+			{#if complete && others}
 				<p class="max-w-[75ch] text-sm text-ink-muted">
-					Series, specials and shorts hold their place here; our catalog has movies only.
+					Specials and shorts hold their place here; our catalog does not have them.
 				</p>
 			{/if}
 		</header>

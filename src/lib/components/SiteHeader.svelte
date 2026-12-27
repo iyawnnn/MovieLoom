@@ -10,14 +10,20 @@
 		signInHref = '/login'
 	}: { currentPath?: string; account?: Snippet; signInHref?: string } = $props();
 
-	const links: { href: string; label: string; icon: IconName }[] = [
+	// The phone's bottom bar has room for four: there, Movies and TV Shows are the switch at the top of Home.
+	const links: { href: string; label: string; icon?: IconName }[] = [
 		{ href: '/', label: 'Home', icon: 'home' },
-		{ href: '/browse', label: 'Browse', icon: 'grid' },
+		{ href: '/movies', label: 'Movies' },
+		{ href: '/tv', label: 'TV Shows' },
+		{ href: '/discover', label: 'Discover', icon: 'grid' },
 		{ href: '/franchises', label: 'Franchises', icon: 'layers' },
 		{ href: '/library', label: 'Library', icon: 'bookmark' }
 	];
 	const current = (href: string) =>
 		currentPath === href || (href !== '/' && currentPath.startsWith(href + '/'));
+	/** On a phone, Movies and TV Shows are part of Home. */
+	const onHome = $derived(['/', '/movies', '/tv'].includes(currentPath));
+	const currentBelow = (href: string) => (href === '/' ? onHome : current(href));
 
 	// Clear over the hero, a dark glass bar once content scrolls beneath it.
 	let y = $state(0);
@@ -55,7 +61,7 @@
 				<a
 					href={l.href}
 					aria-current={current(l.href) ? 'page' : undefined}
-					class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft/80 no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=page]:bg-ink/14 aria-[current=page]:text-ink"
+					class="inline-flex min-h-11 items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap text-ink-soft/80 no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=page]:bg-ink/14 aria-[current=page]:text-ink"
 				>
 					{l.label}
 				</a>
@@ -101,13 +107,15 @@
 	class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col bg-canvas/85 pb-[env(safe-area-inset-bottom)] shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] backdrop-blur-xl lg:hidden"
 >
 	{#each links as l (l.href)}
-		<a
-			href={l.href}
-			aria-current={current(l.href) ? 'page' : undefined}
-			class="grid min-h-14 place-items-center content-center gap-1 text-2xs font-semibold text-ink-muted no-underline aria-[current=page]:text-ink"
-		>
-			<Icon name={l.icon} size={21} filled={current(l.href) && l.icon !== 'layers'} />
-			{l.label}
-		</a>
+		{#if l.icon}
+			<a
+				href={l.href}
+				aria-current={currentBelow(l.href) ? 'page' : undefined}
+				class="grid min-h-14 place-items-center content-center gap-1 text-2xs font-semibold text-ink-muted no-underline aria-[current=page]:text-ink"
+			>
+				<Icon name={l.icon} size={21} filled={currentBelow(l.href) && l.icon !== 'layers'} />
+				{l.label}
+			</a>
+		{/if}
 	{/each}
 </nav>
