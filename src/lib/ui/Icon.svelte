@@ -28,7 +28,10 @@
 		home: 'm3.5 11 8.5-7.5 8.5 7.5M6 9v11h4.5v-6h3v6H18V9',
 		grid: 'M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z',
 		layers: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9.5 9 5 9-5M3 16.5l9 5 9-5',
-		chat: 'M4 4.5h16v11.5h-9L6.5 20v-4H4V4.5Z',
+		// A speech bubble left open at the corner where a glint of projector light sits.
+		ask: 'M12 4.5H6.3A2.8 2.8 0 0 0 3.5 7.3v7.4a2.8 2.8 0 0 0 2.8 2.8h.9V21l4.3-3.5h6.2a2.8 2.8 0 0 0 2.8-2.8v-1.9M17.8 2.2c.4 2.4 1.3 3.3 3.7 3.7-2.4.4-3.3 1.3-3.7 3.7-.4-2.4-1.3-3.3-3.7-3.7 2.4-.4 3.3-1.3 3.7-3.7Z',
+		sliders:
+			'M4 8h9m5 0h2M4 16h2m5 0h9M15.5 10.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm-7 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
 		pause: 'M8 5v14M16 5v14',
 		'thumb-up':
 			'M7 10.5v10M14.5 5.9 13.6 10h5.6a1.9 1.9 0 0 1 1.8 2.4l-2.1 7a1.9 1.9 0 0 1-1.8 1.4H5a2 2 0 0 1-2-2v-6.3a2 2 0 0 1 2-2h2.3a1.9 1.9 0 0 0 1.7-1L12 3.2a2.7 2.7 0 0 1 2.5 2.7Z',
@@ -57,7 +60,8 @@
 		'chevron-left',
 		'chevron-right',
 		'arrow-up',
-		'refresh'
+		'refresh',
+		'ask'
 	]);
 	const solid = $derived(filled && !OPEN.has(name));
 </script>

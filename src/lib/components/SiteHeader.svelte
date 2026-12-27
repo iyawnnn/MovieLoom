@@ -14,7 +14,6 @@
 		{ href: '/', label: 'Home', icon: 'home' },
 		{ href: '/browse', label: 'Browse', icon: 'grid' },
 		{ href: '/franchises', label: 'Franchises', icon: 'layers' },
-		{ href: '/ask', label: 'Ask', icon: 'chat' },
 		{ href: '/library', label: 'Library', icon: 'bookmark' }
 	];
 	const current = (href: string) =>
@@ -65,7 +64,17 @@
 
 		<div class="ml-auto flex items-center gap-2">
 			<a
+				href="/ask"
+				aria-label="Ask MovieLoom"
+				title="Ask MovieLoom"
+				aria-current={current('/ask') ? 'page' : undefined}
+				class="grid size-11 place-items-center rounded-full text-ink hover:bg-ink/12 aria-[current=page]:bg-ink/14"
+			>
+				<Icon name="ask" size={22} />
+			</a>
+			<a
 				href="/search"
+				title="Search"
 				aria-label="Search"
 				aria-current={current('/search') ? 'page' : undefined}
 				class="grid size-11 place-items-center rounded-full text-ink hover:bg-ink/12 aria-[current=page]:bg-ink/14"

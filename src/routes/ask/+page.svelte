@@ -11,13 +11,7 @@
 	/>
 </svelte:head>
 
-<div class="mx-auto grid max-w-3xl gap-6 px-4 pt-8 pb-2 md:pt-12">
-	<header class="grid gap-1">
-		<h1 class="text-3xl">Ask MovieLoom</h1>
-		<p class="text-ink-muted">Describe a mood, a story or a film you liked.</p>
-	</header>
-	<!-- A different account (signed out or in elsewhere) remounts the chat empty, so no turn is ever saved under the wrong owner. -->
-	{#key page.data.chatOwner}
-		<CompanionChat />
-	{/key}
-</div>
+<!-- A different account (signed out or in elsewhere) remounts the chat empty, so no turn is ever saved under the wrong owner. -->
+{#key page.data.chatOwner}
+	<CompanionChat />
+{/key}

@@ -19,6 +19,7 @@
 		note,
 		href,
 		hrefLabel,
+		hideTitle = false,
 		captioned = true,
 		actions,
 		children
@@ -31,6 +32,8 @@
 		href?: string;
 		/** Words of its own for the link, always shown beside the heading. Without them the heading itself is the link. */
 		hrefLabel?: string;
+		/** The heading is for assistive tech only: the page already says what the row is. */
+		hideTitle?: boolean;
 		/** The cards have text under their picture: the arrows centre on the picture alone. */
 		captioned?: boolean;
 		/** Controls beside the heading. */
@@ -74,7 +77,7 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 <section aria-labelledby="{uid}-h" class="py-(--space-shelf)">
-	<header class="page-x mb-1.5">
+	<header class={hideTitle ? 'sr-only' : 'page-x mb-1.5'}>
 		<div class="flex {actions ? 'items-center gap-1.5' : 'items-baseline gap-4'}">
 			<h2 id="{uid}-h" class="text-xl">
 				{#if href && !hrefLabel}

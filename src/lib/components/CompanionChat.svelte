@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import { page } from '$app/state';
 	import type { CompanionReply, CompanionWhy, HistoryTurn } from '../../routes/api/companion/types';
 	import Ambient from './Ambient.svelte';
 	import Button from './Button.svelte';
-	import Skeleton from './Skeleton.svelte';
 	import CompanionPicks from './CompanionPicks.svelte';
 	import { clearChatSession, loadChatSession, saveChatSession } from '../chat-session';
+	import { followUp } from '../follow-up';
+	import { loginHref } from '../library-client';
 	import Icon from '../ui/Icon.svelte';
-	import { MAX_COMPANION_PICKS } from '../../routes/api/companion/types';
+	import { MAX_COMPANION_PICKS, MAX_SHOWN } from '../../routes/api/companion/types';
 
 	// Same caps as the server (src/lib/server/ai/companion.ts), which cannot be imported into browser code.
 	const MAX_USER_BYTES = 500;
@@ -24,39 +26,54 @@
 	interface Turn {
 		role: 'user' | 'assistant';
 		text: string;
+		/** What was sent, when a button's words are shown instead ("Different picks"). */
+		sent?: string;
 		reply?: CompanionReply;
 	}
 
+	// `ask` is what is sent: a full request, in words the catalog search understands.
 	const STARTERS = [
-		'Movies with a great plot twist',
-		'Thrillers that keep you guessing',
-		'Highly rated romantic comedies from the 2000s',
-		'Horror without supernatural elements',
-		'Good Filipino movies',
-		'Feel-good films the whole family can watch'
+		{ label: 'Mind-bending movies', ask: 'Mind-bending movies' },
+		{ label: 'Underrated thrillers', ask: 'Underrated thrillers' },
+		{ label: 'Rom-com classics from the 90s', ask: 'Highly rated romantic comedies from the 90s' },
+		{ label: 'Movies for tonight', ask: 'Recommend something to watch tonight' }
 	];
+	const LIKE = 'Something similar to ';
 	const NOTES: Partial<Record<CompanionWhy, string>> = {
-		disabled: 'The AI companion is switched off right now. These come straight from the catalog.',
+		disabled:
+			'The assistant is switched off right now. These picks come straight from the catalog.',
 		breaker:
-			'The AI companion is resting until 8:00 am Philippine time. These come straight from the catalog.',
-		budget: 'The AI companion has reached its daily limit. These come straight from the catalog.',
-		rate: 'The AI companion is busy. These come straight from the catalog.',
+			'The assistant is resting until 8:00 am Philippine time. These picks come straight from the catalog.',
+		budget:
+			'The assistant is done for today and returns at 8:00 am Philippine time. These picks come straight from the catalog.',
+		rate: 'The assistant is busy. These picks come straight from the catalog.',
 		user_limit:
-			"You've used today's AI turns (they reset at 8:00 am Philippine time). These come straight from the catalog.",
+			'You have used today’s AI turns. They return at 8:00 am Philippine time; until then, picks come straight from the catalog.',
 		ip_limit:
-			"You've used today's free AI turns. Sign in for more, or come back after 8:00 am Philippine time. These come straight from the catalog.",
-		failed: "The AI companion couldn't answer just now. These come straight from the catalog."
+			'You have used today’s free AI turns. They return at 8:00 am Philippine time; until then, picks come straight from the catalog.',
+		failed: 'The assistant could not answer just now. These picks come straight from the catalog.'
 	};
 
 	let turns = $state<Turn[]>([]);
 	let text = $state('');
-	let pending = $state(false);
+	/** turn: a new answer is on its way. more: the last row is being extended. */
+	let pending = $state<'turn' | 'more' | null>(null);
 	let error = $state<string | null>(null);
-	let lastMessage = $state('');
+	let retry = $state<(() => void) | null>(null);
+	let said = $state('');
 	let remaining = $state<number | undefined>();
 	let input = $state<HTMLTextAreaElement>();
 	let errorBox = $state<HTMLDivElement>();
 	let logBox = $state<HTMLDivElement>();
+	let refineButton = $state<HTMLButtonElement>();
+
+	const empty = $derived(!turns.length);
+	/** The same note is not repeated under every answer. */
+	const noteOf = (i: number) => {
+		const why = turns[i].reply?.why;
+		const before = turns.slice(0, i).findLast((t) => t.reply)?.reply?.why;
+		return why && why !== before ? NOTES[why] : undefined;
+	};
 
 	// The page takes its light from the first film of the latest answer.
 	const lit = $derived(turns.findLast((t) => t.reply?.picks.length)?.reply?.picks[0].film);
@@ -66,6 +83,7 @@
 	function reset() {
 		turns = [];
 		error = null;
+		said = '';
 		text = '';
 		remaining = undefined;
 		clearChatSession();
@@ -90,6 +108,13 @@
 		if (saved) {
 			turns = saved.turns;
 			remaining = saved.remaining;
+			// Left the page before the answer came: offer it again.
+			const open = saved.turns.at(-1);
+			if (open?.role === 'user')
+				fail(
+					'That answer was interrupted.',
+					() => void send(open.sent ?? open.text, { again: true })
+				);
 		}
 		restored = true;
 	});
@@ -105,85 +130,142 @@
 			.slice(-MAX_HISTORY)
 			.map((t) => ({ role: t.role, content: clipBytes(t.text, MAX_USER_BYTES) }));
 
-	async function send(message: string, retry = false) {
-		const msg = message.trim();
-		if (!msg || pending) return;
-		if (bytes(msg) > MAX_USER_BYTES) {
-			error = 'That message is too long. Please keep it to a couple of sentences.';
-			return;
-		}
-		error = null;
-		pending = true;
-		lastMessage = msg;
-		// Everything the answer needs rides along from this tab; the server keeps none of it.
+	function fail(text: string, again: () => void) {
+		error = text;
+		retry = again;
+	}
+
+	/** One request to the assistant. Everything the answer needs rides along from this tab; the server keeps none of it. */
+	async function post(message: string, before: Turn[]): Promise<CompanionReply> {
 		const lastReply = turns.findLast((turn) => turn.reply)?.reply;
-		const body: Record<string, unknown> = { message: msg };
-		// On retry the user turn is already in the log, so it is not part of the history.
-		body.history = history(retry ? turns.slice(0, -1) : turns);
+		const body: Record<string, unknown> = { message, history: history(before) };
 		body.lastYears = (lastReply?.picks ?? [])
 			.slice(0, MAX_COMPANION_PICKS)
 			.flatMap(({ film }) => (film.year === null ? [] : [film.year]));
 		body.shown = [
 			...new Set(turns.flatMap((turn) => turn.reply?.picks.map(({ film }) => film.id) ?? []))
-		].slice(-80);
+		].slice(-MAX_SHOWN);
 		if (lastReply?.intent) body.intent = lastReply.intent;
-		if (!retry) {
-			turns.push({ role: 'user', text: msg });
+		const res = await fetch('/api/companion', {
+			method: 'POST',
+			headers: JSON_HEADERS,
+			body: JSON.stringify(body)
+		});
+		if (!res.ok) throw new Error(String(res.status));
+		const r = (await res.json()) as CompanionReply;
+		if (typeof r?.reply !== 'string' || !Array.isArray(r.picks)) throw new Error('bad reply');
+		remaining = r.remaining ?? remaining; // a catalog answer spends no turn and says nothing about them
+		return r;
+	}
+	const problem = (e: unknown) =>
+		e instanceof Error && e.message === '429'
+			? 'MovieLoom is busy right now. Wait a moment and try again.'
+			: "Couldn't reach MovieLoom. Check your connection and try again.";
+	const behavior = () => (prefersReducedMotion.current ? 'auto' : 'smooth') as ScrollBehavior;
+
+	async function send(message: string, o: { label?: string; again?: boolean } = {}) {
+		const msg = message.trim();
+		if (!msg || pending) return;
+		if (bytes(msg) > MAX_USER_BYTES) {
+			error = 'That message is too long. Please keep it to a couple of sentences.';
+			retry = null;
+			return;
+		}
+		error = null;
+		said = '';
+		pending = 'turn';
+		if (!o.again) {
+			turns.push(
+				o.label ? { role: 'user', text: o.label, sent: msg } : { role: 'user', text: msg }
+			);
 			text = '';
 		}
-		try {
-			const res = await fetch('/api/companion', {
-				method: 'POST',
-				headers: JSON_HEADERS,
-				body: JSON.stringify(body)
-			});
-			if (!res.ok) throw new Error(String(res.status));
-			const r = (await res.json()) as CompanionReply;
-			if (typeof r?.reply !== 'string' || !Array.isArray(r.picks)) throw new Error('bad reply');
-			turns.push({ role: 'assistant', text: r.reply, reply: r });
-			remaining = r.remaining;
-			// The reply lands above the input; on a phone that is off screen unless we bring it into view.
+		// The request goes to the top of the screen, where its answer will appear under it.
+		const show = async () => {
 			await tick();
-			logBox?.lastElementChild?.scrollIntoView({ block: 'start' });
+			[...(logBox?.querySelectorAll('[data-request]') ?? [])]
+				.at(-1)
+				?.scrollIntoView({ block: 'start', behavior: behavior() });
+		};
+		void show();
+		try {
+			const r = await post(msg, turns.slice(0, -1)); // the request itself is not part of the history
+			turns.push({ role: 'assistant', text: r.reply, reply: r });
+			await show();
 		} catch (e) {
-			const m = e instanceof Error ? e.message : '';
-			error =
-				m === '429'
-					? 'MovieLoom is busy right now. Wait a moment and try again.'
-					: "Couldn't reach MovieLoom. Check your connection and try again.";
+			fail(problem(e), () => void send(msg, { ...o, again: true }));
 			await tick();
 			errorBox?.focus();
 		} finally {
-			pending = false;
+			pending = null;
 		}
 		if (!error) input?.focus({ preventScroll: true });
 	}
+
+	/** "Show more": the same request again, into the same row. */
+	async function more() {
+		const at = turns.length - 1;
+		const row = turns[at]?.reply;
+		if (!row || pending) return;
+		error = null;
+		said = '';
+		pending = 'more';
+		try {
+			const r = await post(followUp(turns), turns);
+			const have = new Set(row.picks.map((p) => p.film.id));
+			const fresh = r.picks.filter((p) => !have.has(p.film.id));
+			row.picks.push(...fresh);
+			row.hasMore = !!r.hasMore && fresh.length > 0;
+			said = fresh.length
+				? `${fresh.length} more ${fresh.length === 1 ? 'movie' : 'movies'} added.`
+				: ''; // the line about no more movies says it
+			await tick();
+			if (fresh.length)
+				document
+					.getElementById(`pick-${fresh[0].film.id}`)
+					?.scrollIntoView({ inline: 'start', block: 'nearest', behavior: behavior() });
+			// The pressed button is gone when nothing is left: the next one takes the focus.
+			if (!row.hasMore) refineButton?.focus({ preventScroll: true });
+		} catch (e) {
+			fail(problem(e), () => void more());
+			await tick();
+			errorBox?.focus();
+		} finally {
+			pending = null;
+		}
+	}
+
+	/** Puts the cursor in the composer, after any words to start from. */
+	function compose(start = '') {
+		if (start) text = start;
+		input?.focus();
+		void tick().then(() => input?.setSelectionRange(text.length, text.length));
+	}
+	const pill =
+		'inline-flex min-h-11 items-center gap-2 rounded-full bg-ink/10 px-4.5 text-sm font-semibold text-ink ring-1 ring-ink/12 backdrop-blur-md ring-inset transition-colors duration-(--duration-fast) hover:bg-ink/20 aria-disabled:cursor-progress aria-disabled:opacity-60';
 </script>
 
-<Ambient src={lit?.backdropUrl ?? lit?.posterUrl} />
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
+{#snippet starters()}
+	<ul class="flex flex-wrap gap-2.5 {empty ? 'justify-center' : ''}">
+		{#each STARTERS as s (s.label)}
+			<li><button type="button" class={pill} onclick={() => send(s.ask)}>{s.label}</button></li>
+		{/each}
+		<li>
+			<button type="button" class={pill} onclick={() => compose(LIKE)}>
+				Something similar to a movie I liked
+			</button>
+		</li>
+	</ul>
+{/snippet}
 
-<div class="grid w-full min-w-0 content-start gap-6">
-	{#if !turns.length}
-		<section aria-label="Suggestions" class="grid gap-3">
-			<ul class="grid gap-2 sm:grid-cols-2">
-				{#each STARTERS as s (s)}
-					<li class="grid">
-						<button
-							type="button"
-							onclick={() => send(s)}
-							class="min-h-11 rounded-lg bg-ink/8 px-5 py-4 text-left text-base font-semibold text-ink transition-colors duration-(--duration-fast) hover:bg-ink/15"
-						>
-							{s}
-						</button>
-					</li>
-				{/each}
-			</ul>
-			<p class="text-sm text-ink-muted">
-				This chat stays in this tab only and is gone when you close it. Nothing is saved to your
-				account.
-			</p>
-		</section>
-	{/if}
+<Ambient src={lit?.backdropUrl ?? lit?.posterUrl} />
+{#if empty}<div class="loom" aria-hidden="true"></div>{/if}
+
+<div class={['ask', { empty }]}>
+	<h1 class={empty ? 'page-x text-center text-display text-balance' : 'sr-only'}>
+		{empty ? 'What do you feel like watching?' : 'Ask MovieLoom'}
+	</h1>
 
 	<!-- The log is the live region: each new reply is announced once, in order. -->
 	<div
@@ -191,125 +273,279 @@
 		role="log"
 		aria-live="polite"
 		aria-relevant="additions"
-		aria-label="Conversation with the MovieLoom companion"
-		class="grid gap-7"
+		aria-label="Conversation with MovieLoom"
+		class="grid grid-cols-[minmax(0,1fr)] content-start gap-10 md:gap-14"
 	>
 		{#each turns as t, i (i)}
 			{#if t.role === 'user'}
-				<div class="justify-self-end">
-					<p
-						class="max-w-[34rem] rounded-[1.25rem] bg-ink/14 px-4 py-2.5 [overflow-wrap:anywhere] text-ink"
-					>
-						<span class="sr-only">You: </span>{t.text}
-					</p>
-				</div>
+				<!-- A request heads its answer the way a title heads a shelf. -->
+				<h2
+					data-request
+					class="page-x -mb-7 scroll-mt-24 [overflow-wrap:anywhere] md:-mb-11 {t.text.length > 90
+						? 'text-xl'
+						: 'text-3xl'}"
+				>
+					<span class="sr-only">You: </span>{t.text}
+				</h2>
 			{:else if t.reply}
-				<div class="scroll-mt-20">
-					<p class="leading-relaxed [overflow-wrap:anywhere]">
-						<span class="sr-only">MovieLoom: </span>{t.text}
-					</p>
-					{#if t.reply.mode !== 'ai' && t.reply.why && NOTES[t.reply.why]}
-						<p class="mt-2 flex gap-2 text-sm text-ink-muted" data-testid="fallback-note">
-							<span class="mt-0.5 shrink-0"><Icon name="alert" size={16} /></span>
-							{NOTES[t.reply.why]}
+				{const note = $derived(noteOf(i))}
+				{const latest = $derived(i === turns.length - 1)}
+				<div class="grid grid-cols-[minmax(0,1fr)] gap-1">
+					<div class="page-x grid gap-3">
+						<p class="max-w-[60ch] text-lg leading-relaxed [overflow-wrap:anywhere] text-ink-soft">
+							<span class="sr-only">MovieLoom: </span>{t.text}
+							{#if t.reply.personal && t.reply.picks.length}
+								<span class="text-ink-muted">
+									{t.reply.personal === 'library'
+										? 'From your own library.'
+										: 'Films you have watched are left out.'}
+								</span>
+							{/if}
 						</p>
+						{#if note}
+							<p
+								class="flex w-fit max-w-[88ch] gap-2.5 rounded-lg bg-ink/7 px-4 py-2.5 text-sm text-ink-soft"
+								data-testid="fallback-note"
+							>
+								<span class="shrink-0 text-ink-muted"><Icon name="info" size={18} /></span>
+								<span>
+									{note}
+									{#if t.reply.why === 'ip_limit'}
+										<a
+											href={loginHref(page.url.pathname, page.url.search)}
+											class="font-semibold text-ink underline"
+										>
+											Sign in for more
+										</a>.
+									{/if}
+								</span>
+							</p>
+						{/if}
+					</div>
+					{#if t.reply.picks.length}
+						<CompanionPicks
+							picks={t.reply.picks}
+							title="Movies for “{turns[i - 1]?.text ?? 'your request'}”"
+							loading={latest && pending === 'more' ? 5 : 0}
+						/>
 					{/if}
-					{#if t.reply.picks.length}<CompanionPicks picks={t.reply.picks} />{/if}
-					{#if t.reply.personal && t.reply.picks.length}
-						<p class="mt-3 text-sm text-ink-muted">
-							{t.reply.personal === 'library'
-								? 'Chosen from your own library.'
-								: 'General picks, with films you have watched left out.'}
-						</p>
-					{/if}
-					{#if t.reply.hasMore && t.reply.picks.length && i === turns.length - 1}
-						<div class="mt-4">
-							<Button variant="secondary" disabled={pending} onclick={() => send('more')}>
-								Show more
-							</Button>
+					{#if latest && pending !== 'turn'}
+						<div
+							class="page-x flex flex-wrap items-center gap-2.5 {t.reply.picks.length
+								? ''
+								: 'pt-4'}"
+						>
+							{#if t.reply.picks.length}
+								{#if t.reply.hasMore}
+									<button
+										type="button"
+										class={pill}
+										aria-disabled={pending === 'more'}
+										onclick={more}
+									>
+										<Icon name="plus" size={17} />
+										{pending === 'more' ? 'Finding more…' : 'Show more'}
+									</button>
+									<button
+										type="button"
+										class={pill}
+										aria-disabled={pending === 'more'}
+										onclick={() => send(followUp(turns, 'six more'), { label: 'Different picks' })}
+									>
+										<Icon name="refresh" size={17} /> Different picks
+									</button>
+								{/if}
+								<button
+									type="button"
+									bind:this={refineButton}
+									class={pill}
+									onclick={() => compose()}
+								>
+									<Icon name="sliders" size={17} /> Refine picks
+								</button>
+							{:else}
+								{@render starters()}
+							{/if}
+							<p role="status" class="text-sm text-ink-muted empty:hidden">
+								{said}
+								{#if t.reply.picks.length && !t.reply.hasMore && !pending}No more movies match this
+									request.{/if}
+							</p>
 						</div>
 					{/if}
 				</div>
 			{/if}
 		{/each}
-		{#if pending}
-			<div class="grid max-w-[44rem] gap-4" aria-busy="true">
-				<p class="text-ink-muted" role="status">Looking through the catalog…</p>
-				<div class="grid grid-cols-[5rem_1fr] gap-4 sm:grid-cols-[6.5rem_1fr]">
-					<Skeleton shape="poster" />
-					<div class="grid content-start gap-3 pt-1">
-						<Skeleton shape="line" class="w-2/3" />
-						<Skeleton shape="line" class="w-1/4" />
-						<Skeleton shape="line" />
-						<Skeleton shape="line" class="w-5/6" />
-					</div>
-				</div>
+		{#if pending === 'turn'}
+			<div aria-busy="true">
+				<p class="page-x flex items-center gap-2.5 text-lg text-ink-muted" role="status">
+					<span class="animate-pulse-soft text-ink"><Icon name="ask" size={20} /></span>
+					Finding your movies…
+				</p>
+				<CompanionPicks picks={[]} title="Loading" loading={5} />
 			</div>
 		{/if}
 	</div>
 
 	{#if error}
-		<div
-			bind:this={errorBox}
-			tabindex="-1"
-			role="alert"
-			class="flex flex-wrap items-center gap-3 rounded-lg border border-line-strong bg-surface p-3"
-		>
-			<span class="text-danger"><Icon name="alert" size={20} /></span>
-			<p class="flex-1">{error}</p>
-			{#if lastMessage && turns.at(-1)?.role === 'user'}
-				<Button onclick={() => send(lastMessage, true)}>Try again</Button>
-			{/if}
+		<div class="page-x">
+			<div
+				bind:this={errorBox}
+				tabindex="-1"
+				role="alert"
+				class="flex w-fit max-w-full flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-ink/8 py-3 pr-3 pl-4"
+			>
+				<span class="text-danger"><Icon name="alert" size={20} /></span>
+				<p>{error}</p>
+				{#if retry}<Button onclick={retry}>Try again</Button>{/if}
+			</div>
 		</div>
 	{/if}
 
-	<!-- Docked: stays in reach while the replies scroll, above the phone nav bar. -->
+	<!-- Docked once there is a conversation: it keeps its own room at the end, and the page fades out beneath it. -->
 	<form
-		class="composer sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 grid gap-1 pb-2 lg:bottom-0"
+		class="composer page-x"
 		onsubmit={(e) => {
 			e.preventDefault();
 			void send(text);
 		}}
 	>
-		<label for="ask-input" class="sr-only">Ask for a movie</label>
-		<div
-			class="flex items-end gap-2 rounded-[1.75rem] bg-raised p-2 pl-3 shadow-pop focus-within:ring-2 focus-within:ring-ink/60"
-		>
-			<textarea
-				id="ask-input"
-				bind:this={input}
-				bind:value={text}
-				rows="1"
-				maxlength="500"
-				enterkeyhint="send"
-				autocomplete="off"
-				placeholder="Describe what you feel like watching, or name a film you liked"
-				aria-describedby="ask-help"
-				class="max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted"
-				onkeydown={(e) => {
-					if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-						e.preventDefault();
-						void send(text);
-					}
-				}}></textarea>
-			<Button variant="primary" type="submit" disabled={pending || !text.trim()}>
-				{pending ? 'Thinking…' : 'Ask'}
-			</Button>
-		</div>
-		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-			<p id="ask-help" class="text-xs text-ink-muted">
-				{#if remaining !== undefined}{remaining} AI {remaining === 1 ? 'turn' : 'turns'} left today.{/if}
-				AI can be wrong, so check the film page.
-			</p>
-			{#if turns.length}
+		<div class="mx-auto grid w-full max-w-3xl">
+			<label for="ask-input" class="sr-only">Ask for a movie</label>
+			<div
+				class="flex items-end gap-2 rounded-[1.75rem] bg-raised/95 p-1.5 pl-3 shadow-pop ring-1 ring-ink/12 transition-shadow duration-(--duration-base) ring-inset focus-within:ring-2 focus-within:ring-ink/60"
+			>
+				<textarea
+					id="ask-input"
+					bind:this={input}
+					bind:value={text}
+					rows="1"
+					maxlength="500"
+					enterkeyhint="send"
+					autocomplete="off"
+					placeholder={empty
+						? 'A mood, a story, a movie you loved'
+						: 'Newer, shorter, or something else'}
+					aria-describedby="ask-help"
+					class="quiet-scroll max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:shadow-none!"
+					onkeydown={(e) => {
+						if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+							e.preventDefault();
+							void send(text);
+						}
+					}}></textarea>
 				<button
-					type="button"
-					onclick={reset}
-					class="inline-flex min-h-11 items-center text-sm font-semibold text-ink-muted hover:text-ink"
+					type="submit"
+					aria-label="Ask"
+					title="Ask"
+					disabled={!!pending || !text.trim()}
+					class="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-canvas transition-[background-color,color,scale] duration-(--duration-fast) hover:bg-ink-soft active:scale-94 disabled:cursor-not-allowed disabled:bg-ink/12 disabled:text-ink-muted"
 				>
-					New chat
+					<Icon name="arrow-up" size={20} />
 				</button>
-			{/if}
+			</div>
+			<div class="flex min-h-11 items-center justify-between gap-4 px-3 text-xs text-ink-muted">
+				<p id="ask-help" class="flex flex-wrap gap-x-3">
+					{#if remaining !== undefined}<span>
+							{remaining} AI {remaining === 1 ? 'turn' : 'turns'} left today
+						</span>{/if}
+					<span>
+						{empty ? 'Chats stay in this tab and end when you close it.' : 'AI can be wrong.'}
+					</span>
+				</p>
+				{#if !empty}
+					<button
+						type="button"
+						onclick={reset}
+						disabled={!!pending}
+						class="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink disabled:opacity-50"
+					>
+						<Icon name="plus" size={15} /> New chat
+					</button>
+				{/if}
+			</div>
 		</div>
 	</form>
+
+	{#if empty}<div class="page-x">{@render starters()}</div>{/if}
 </div>
+
+<style>
+	/* Five posters fill the reading width; beyond it the row runs on into the gutter and fades, like every other shelf. */
+	.ask {
+		--page-gutter: max(clamp(1rem, 3.9vw, 4.5rem), calc((100vw - 74rem) / 2));
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
+		gap: 2.5rem;
+		padding-top: 2rem;
+	}
+	.empty {
+		align-content: center;
+		gap: 1.25rem;
+		min-height: calc(100svh - var(--header-h) - 3.5rem);
+		padding-block: 1rem 4rem;
+	}
+	/* Empty but present, so assistive tech announces the first reply; it takes no gap. */
+	.empty [role='log'] {
+		position: absolute;
+	}
+	/* The composer keeps to the bottom, so it stays put while an answer loads. */
+	.ask:not(.empty) {
+		display: flex;
+		flex-direction: column;
+		min-height: calc(100svh - var(--header-h) - 3.5rem);
+	}
+	.ask:not(.empty) .composer {
+		position: sticky;
+		z-index: 10;
+		margin-top: auto;
+		bottom: calc(3.5rem + env(safe-area-inset-bottom));
+		padding-top: 2.5rem;
+		background: linear-gradient(to top, var(--color-canvas) calc(100% - 3.25rem), transparent);
+		pointer-events: none;
+	}
+	/* At the end of the page it rests above the footer: its shade fades out below as well. */
+	.ask:not(.empty) .composer::after {
+		content: '';
+		position: absolute;
+		inset: 100% 0 auto;
+		height: 4rem;
+		background: linear-gradient(to bottom, var(--color-canvas), transparent);
+	}
+	.ask:not(.empty) .composer > div {
+		pointer-events: auto;
+	}
+	@media (min-width: 64rem) {
+		.ask:not(.empty) {
+			min-height: calc(100svh - var(--header-h));
+		}
+		.ask:not(.empty) .composer {
+			bottom: 0;
+		}
+	}
+	/* Tabbing to a card never leaves it behind the composer or the header. */
+	:global(html:has(.composer)) {
+		scroll-padding-bottom: 11rem;
+	}
+	/* MovieLoom's own artwork, film woven on a loom, lit from the middle and gone before the edges. */
+	.loom {
+		position: absolute;
+		inset: calc(var(--header-h) * -1) 0 auto;
+		z-index: -1;
+		height: 100svh;
+		background: url('/loom.svg') 50% 40% / cover no-repeat;
+		opacity: 0.7;
+		mask-image: linear-gradient(to bottom, #000 40%, transparent 96%);
+	}
+	.loom::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(
+			ellipse 62% 58% at 50% 50%,
+			rgb(9 9 11 / 0.92) 20%,
+			rgb(9 9 11 / 0.4) 100%
+		);
+	}
+</style>

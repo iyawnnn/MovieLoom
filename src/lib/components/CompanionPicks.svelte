@@ -14,12 +14,21 @@
 	import type { CompanionPick } from '../../routes/api/companion/types';
 	import { loginHref, postLibrary } from '../library-client';
 	import Icon from '../ui/Icon.svelte';
-	import { genreLabel } from '../genres';
-	import { viewerReason } from '../reason';
-	import ExternalRating from './ExternalRating.svelte';
-	import Poster from './Poster.svelte';
+	import FilmCard from './FilmCard.svelte';
+	import Rail from './Rail.svelte';
+	import Skeleton from './Skeleton.svelte';
 
-	let { picks }: { picks: CompanionPick[] } = $props();
+	let {
+		picks,
+		title,
+		loading = 0
+	}: {
+		picks: CompanionPick[];
+		/** Names the row for assistive tech; the request is already on screen above it. */
+		title: string;
+		/** Placeholder cards at the end of the row while more films are on their way. */
+		loading?: number;
+	} = $props();
 
 	let busy = $state<string | null>(null);
 	let problem = $state<{ id: string; text: string; login?: boolean } | null>(null);
@@ -33,6 +42,7 @@
 
 	async function act(id: string, body: Record<string, unknown>, next: Mark) {
 		if (!page.data.user) return needLogin(id);
+		if (busy) return;
 		busy = id;
 		problem = null;
 		try {
@@ -64,98 +74,61 @@
 	};
 
 	const rows = $derived(picks.map((p) => ({ p, m: mark(p.film.id) })));
-	const runtime = (min?: number | null) =>
-		min
-			? min >= 60
-				? `${Math.floor(min / 60)}h ${min % 60 ? `${min % 60}m` : ''}`.trim()
-				: `${min}m`
-			: '';
-	const facts = (p: CompanionPick) =>
-		[p.film.year, runtime(p.runtime), p.film.genres.slice(0, 3).map(genreLabel).join(', ')]
-			.filter((x) => x != null && x !== '')
-			.join(' · ');
-
-	// One clear action (View details) and two icon buttons: three wide pills made each card two rows tall on a phone.
-	const primary =
-		'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-soft px-5 text-sm font-semibold text-canvas no-underline transition-colors duration-(--duration-fast) hover:bg-ink';
+	// Four or five whole cards across a desktop; on smaller screens the next card shows, so the row reads as one that moves.
+	const card =
+		'w-[42vw] shrink-0 snap-start sm:w-[28vw] lg:w-[calc((100%-2.625rem)/4)] xl:w-[calc((100%-3.5rem)/5)]';
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are plain paths like the rest of the shell -->
-<ul class="mt-4 grid gap-3">
-	{#each rows as { p, m } (p.film.id)}
-		<li
-			class="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-x-4 rounded-lg bg-ink/6 p-3 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-x-5 sm:p-4"
-		>
-			<!-- The title beside it is the same link: once is enough for the keyboard and assistive tech. -->
-			<a
-				href="/film/{p.film.id}"
-				class="block self-start rounded-md"
-				tabindex="-1"
-				aria-hidden="true"
-			>
-				<Poster film={p.film} sizes="8.5rem" />
-			</a>
-			<div class="grid min-w-0 content-start gap-1.5">
-				<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-					<a
-						id="pick-{p.film.id}"
-						href="/film/{p.film.id}"
-						class="text-lg leading-tight font-bold [overflow-wrap:anywhere] text-ink hover:underline"
-					>
-						{p.film.title}
-					</a>
-				</div>
-				<p class="text-sm text-ink-muted">
-					{facts(p) || 'Year unknown'}{#if p.film.titleOriginal}<span class="block">
-							Original title: {p.film.titleOriginal}
-						</span>{/if}
-				</p>
-				<ExternalRating rating={p.film.rating} certification={p.film.certification} />
-				{#if p.overview}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
-						{p.overview}
-					</p>{/if}
-				{#if viewerReason(p.reason)}<p class="max-w-[60ch] text-sm leading-snug text-ink-muted">
-						{viewerReason(p.reason)}
-					</p>{/if}
-				<div class="mt-1.5 flex flex-wrap items-center gap-2">
-					<a href="/film/{p.film.id}" class={primary} aria-label="View details: {p.film.title}">
-						View details
-					</a>
-					<button
-						type="button"
-						class="toggle size-11"
-						data-on={m.saved || undefined}
-						aria-label="{m.saved ? 'Saved' : 'Save'}: {p.film.title}"
-						title={m.saved ? 'Saved to your watchlist' : 'Save to your watchlist'}
-						disabled={busy === p.film.id}
-						onclick={() => save(p.film.id)}
-					>
-						<Icon name="bookmark" size={19} filled={m.saved} />
-					</button>
-					<button
-						type="button"
-						class="toggle size-11"
-						data-on={m.watched || undefined}
-						aria-label="{m.watched ? 'Watched' : 'Mark watched'}: {p.film.title}"
-						title={m.watched ? 'Watched' : 'Mark as watched'}
-						disabled={busy === p.film.id}
-						onclick={() => watched(p.film.id)}
-					>
-						<Icon name="check" size={19} filled={m.watched} />
-					</button>
-				</div>
-				{#if problem?.id === p.film.id}
-					<p role="alert" class="text-sm text-danger">
-						{problem.text}
-						{#if problem.login}<a
-								href={loginHref(page.url.pathname, page.url.search)}
-								class="font-semibold text-ink underline"
-							>
-								Sign in
-							</a>{/if}
-					</p>
-				{/if}
+<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
+<Rail {title} hideTitle>
+	{#each rows as { p, m }, i (p.film.id)}
+		<li id="pick-{p.film.id}" class="{card} flex flex-col">
+			<FilmCard film={p.film} wrap defer={i >= 5} sizes="(min-width: 1024px) 15rem, 42vw" />
+			{#if p.overview}
+				<p class="mt-2 line-clamp-3 px-0.5 text-sm leading-snug text-ink-soft/85">{p.overview}</p>
+			{/if}
+			<div class="mt-auto flex gap-2 px-0.5 pt-3">
+				<button
+					type="button"
+					class="toggle size-11"
+					data-on={m.saved || undefined}
+					aria-label="{m.saved ? 'Saved' : 'Save'}: {p.film.title}"
+					title={m.saved ? 'Saved to your watchlist' : 'Save to your watchlist'}
+					aria-disabled={busy === p.film.id}
+					onclick={() => save(p.film.id)}
+				>
+					<Icon name="bookmark" size={18} filled={m.saved} />
+				</button>
+				<button
+					type="button"
+					class="toggle size-11"
+					data-on={m.watched || undefined}
+					aria-label="{m.watched ? 'Watched' : 'Mark watched'}: {p.film.title}"
+					title={m.watched ? 'Watched' : 'Mark as watched'}
+					aria-disabled={busy === p.film.id}
+					onclick={() => watched(p.film.id)}
+				>
+					<Icon name="check" size={18} filled={m.watched} />
+				</button>
 			</div>
+			{#if problem?.id === p.film.id}
+				<p role="alert" class="mt-2 px-0.5 text-sm text-danger">
+					{problem.text}
+					{#if problem.login}<a
+							href={loginHref(page.url.pathname, page.url.search)}
+							class="font-semibold text-ink underline"
+						>
+							Sign in
+						</a>{/if}
+				</p>
+			{/if}
 		</li>
 	{/each}
-</ul>
+	{#each { length: loading }, i (i)}
+		<li class={card} aria-hidden="true">
+			<Skeleton shape="poster" />
+			<Skeleton shape="line" class="mt-3 w-4/5" />
+			<Skeleton shape="line" class="mt-2 w-1/2" />
+		</li>
+	{/each}
+</Rail>
