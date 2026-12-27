@@ -196,6 +196,12 @@
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9.5rem, 17vw)), 1fr));
 		gap: 1.5rem 0.875rem;
 	}
+	/* Browse shows 25 films: five rows of five. */
+	@media (min-width: 64rem) {
+		.card-grid {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+		}
+	}
 	/* A quiet backdrop for artwork placeholders: no colour, just depth. */
 	.projector-light {
 		background: radial-gradient(

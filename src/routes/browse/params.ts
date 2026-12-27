@@ -1,7 +1,8 @@
 // Browse filters live in the URL so every view is shareable.
 import type { BrowseOptions } from '../../lib/server/catalog';
 
-export const PAGE_SIZE = 24;
+/** Five rows of five on a desktop. */
+export const PAGE_SIZE = 25;
 export const SORTS = [
 	['recent', 'Recently added'],
 	['year-desc', 'Newest first'],

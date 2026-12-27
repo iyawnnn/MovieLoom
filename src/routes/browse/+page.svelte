@@ -127,7 +127,7 @@
 	{:else}
 		<ul class="card-grid">
 			{#each data.films as film, i (film.id)}
-				<li><FilmCard {film} variant="landscape" priority={i < 4} defer={i >= 8} /></li>
+				<li><FilmCard {film} variant="landscape" priority={i < 5} defer={i >= 10} /></li>
 			{/each}
 		</ul>
 		{#if pages > 1}

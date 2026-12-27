@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { browseFilms } from '../../src/lib/server/catalog';
+import { PAGE_SIZE, SORTS } from '../../src/routes/browse/params';
 import { testDb } from '../helpers/db';
 import { addFilm } from './seed';
 
@@ -32,5 +33,18 @@ describe('browseFilms', () => {
 	});
 	it('sorts by year descending on request', async () => {
 		expect(await ids({ sort: 'year-desc' })).toEqual(['Q3', 'Q2', 'Q1']);
+	});
+	it('pages through every film once, in every order, even when the sort values tie', async () => {
+		const all = Array.from({ length: 60 }, (_, i) => `Q${900 + i}`);
+		for (const id of all) await addFilm(db, id, { year: 2001, genres: ['Paging'] });
+		for (const [sort] of SORTS) {
+			const seen: string[] = [];
+			for (let page = 0; page < 3; page++)
+				seen.push(
+					...(await ids({ genre: 'Paging', sort, limit: PAGE_SIZE, offset: page * PAGE_SIZE }))
+				);
+			expect(seen).toHaveLength(60);
+			expect([...seen].sort()).toEqual(all);
+		}
 	});
 });
