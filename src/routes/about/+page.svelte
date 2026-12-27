@@ -45,7 +45,9 @@
 	<section class="grid gap-3" aria-labelledby="data">
 		<h2 id="data" class="text-xl">Where the data comes from</h2>
 		<ul class="list-disc space-y-1 pl-6">
-			<li>Film facts (titles, years, directors, cast, genres): Wikidata, updated on a schedule.</li>
+			<li>
+				Film and TV facts (titles, years, directors, cast, genres): Wikidata, updated on a schedule.
+			</li>
 			<li>
 				Descriptions, genres, keywords, credits, posters and backdrops: TMDB when it is on, with
 				Trakt and Wikimedia Commons as fallbacks.

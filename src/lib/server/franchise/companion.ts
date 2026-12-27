@@ -34,6 +34,8 @@ const NOISE = new Set([
 	'films',
 	'film',
 	'movies',
+	'tv',
+	'shows',
 	'series',
 	'franchise',
 	'franchises',

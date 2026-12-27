@@ -228,6 +228,8 @@ describe('input bounds (security review)', () => {
 	it('keeps the worst-case call, in bytes, inside the default reservation', () => {
 		const emoji = (n: number) => '😀'.repeat(n);
 		const huge = row({
+			kind: 'show',
+			seasons: 100,
 			id: emoji(500),
 			title: emoji(5000),
 			altTitles: Array.from({ length: 9 }, () => emoji(500)),
@@ -249,6 +251,39 @@ describe('input bounds (security review)', () => {
 	});
 });
 
+describe('films and shows by their right name', () => {
+	const show = (id: string) => film(id, 2010, { kind: 'show', seasons: 3 });
+	it('names what the list holds', () => {
+		const said = (list: Candidate[]) => fallback(list, { kind: 'filter', terms: ['crime'] }).reply;
+		expect(said([show('s1'), show('s2')])).toMatch(/^Here are TV shows /);
+		expect(said([film('f1', 1990), show('s2')])).toMatch(/^Here are titles /);
+		expect(said([film('f1', 1990)])).toMatch(/^Here are films /);
+	});
+	it('tells the model which rows are shows', () => {
+		const text = buildMessages({
+			history: [],
+			userText: 'crime',
+			candidates: [film('f1', 1990), show('s1')]
+		})
+			.map((m) => m.content)
+			.join('\n');
+		expect(text).toContain('"type":"show","seasons":3');
+		expect(text.match(/"type":"show","seasons"/g)).toHaveLength(1);
+		expect(text).toContain('"creators":["Dir Example"]');
+	});
+	it('rejects a reply that calls shows films, or films shows', () => {
+		const reply = (r: string, id: string) => ({
+			reply: r,
+			picks: [{ id, reason: '' }],
+			not_found: false
+		});
+		const errs = (r: string, c: Candidate, q: string) => validate(reply(r, c.id), [c], q).join();
+		expect(errs('Three dark films.', show('s1'), 'crime')).toMatch(/is a TV show/);
+		expect(errs('Dark TV shows about loss.', film('f1', 1990), 'crime')).toMatch(/is a film/);
+		expect(errs('Dark stories about loss.', show('s1'), 'crime')).not.toMatch(/is a/);
+	});
+});
+
 describe('fallback wording claims no more than was matched', () => {
 	const two = [film('f1', 1982), film('f2', 2016)];
 	it('says no close match was found when nothing in the request was understood', () => {
@@ -264,7 +299,7 @@ describe('fallback wording claims no more than was matched', () => {
 		expect(fallback([], { kind: 'missing', title: 'X' }).reply).toBe(
 			'I couldn\'t find "X" in the MovieLoom catalog.'
 		);
-		expect(fallback([], { kind: 'filter', terms: ['horror'] }).reply).toMatch(/matching film/);
+		expect(fallback([], { kind: 'filter', terms: ['horror'] }).reply).toMatch(/find a match/);
 	});
 	it('keeps the wording through finalize when a JSON field name leaks', () => {
 		const out = finalize(

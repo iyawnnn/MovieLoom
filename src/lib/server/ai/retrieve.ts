@@ -19,7 +19,7 @@ import {
 	visible
 } from '../catalog/common';
 import { tmdbEnabled } from '../providers';
-import { credits, films, people, related, series, seriesMembers } from '../db/schema';
+import { credits, films, people, related, series, seriesMembers, showDetails } from '../db/schema';
 import { aboutFrom, aboutTable, tmdbHas } from './about';
 import type { Db } from '../db/types';
 import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise/companion';
@@ -27,6 +27,7 @@ import { getForYou } from '../personal/recommend';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
 import { genreStems, MILDER, NEW_TOPIC, parseQuery, type Filter } from '../reco/parse';
+import { readMedium } from '../reco/medium';
 import { readTurn } from '../reco/turn';
 import {
 	CONCEPTS,
@@ -42,7 +43,7 @@ import { evidenceReason } from '../reco/reason';
 import { englishBoost, hiddenGemScore, qualityScore } from '../catalog/quality';
 import { CONCEPT_SCAN, CONCEPT_WORDS, EVIDENCE, extractExclusions } from '../reco/exclusions';
 import { describeLink, genreWords, rankSimilar, type Traits } from '../reco/similar';
-import type { FilmSummary } from '../../types';
+import type { FilmSummary, MediaScope } from '../../types';
 import { MAX_CANDIDATES, type Candidate, type Match } from './companion';
 
 export interface RetrieveOptions {
@@ -128,9 +129,9 @@ const REWATCH =
 	/\b(?:again|re-?watch\w*|watched before|seen before|already seen|ulit|uli(?:tin)?)\b/i;
 /** "Recommend me something": no film, person or genre named, so the viewer's own library is the only thing to go on. */
 const PICK_FOR_ME =
-	/\b(?:recommend\w*|suggest\w*|surprise me|what (?:should|can|to) i (?:watch|see)|something to watch|anything good|any good|i(?:'| a)?m bored|bored|movie (?:for|tonight)|ano (?:ang )?(?:maganda|panoorin)|irekomenda|mungkahi)\b/i;
+	/\b(?:recommend\w*|suggest\w*|surprise me|what (?:should|can|to) i (?:watch|see)|something to watch|anything good|any good|i(?:'| a)?m bored|bored|(?:movie|show|series) (?:for|tonight)|ano (?:ang )?(?:maganda|panoorin)|irekomenda|mungkahi)\b/i;
 const PERSON_FILLER = new Set(
-	'movie movies film films something anything good best some any a an the by with from starring featuring directed stars star show watch see me please pls'.split(
+	'movie movies film films show shows series tv something anything good best some any a an the by with from starring featuring directed stars star show watch see me please pls'.split(
 		' '
 	)
 );
@@ -198,7 +199,7 @@ function topicWords(text: string): string[] {
 }
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const UNUSED_STOP = new Set(
-	`recs pls plz about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
+	`minute minutes language instead ones prefer actually show shows series tv television season seasons episode episodes title titles binge recs pls plz about above after again also another anything around because been before being best between both come could does doing down each ever even every film films find from gave give going good great have having here into just kind know like look looking make many might more most movie movies much need never nothing only other over pelikula please really recommend recommendation same should show some someone something sort still such suggest sure take tell than that their them then there these they thing think this those through today tonight under until very want watch watching well were what when where which while will with without would your yung para mga gusto ngayon naman talaga lang kasi pero kung para ito iyon iyan ang nang may mayroon walang parang katulad`.split(
 		/\s+/
 	)
 );
@@ -292,9 +293,9 @@ const NOTABLE = sql<number>`coalesce((${films.src}->'sitelinks'->>'value')::int,
  * the answer always says which film it took, so a wrong guess shows and can be corrected. Mature and unrated films
  * are found too (the viewer named it); what is recommended is filtered separately.
  */
-async function resolveAnchor(db: Db, variants: string[]) {
+async function resolveAnchor(db: Db, variants: string[], medium?: MediaScope) {
 	for (const v of variants) {
-		const hits = await searchFilms(db, v, { limit: 6 });
+		const hits = await searchFilms(db, v, { limit: 6, kind: 'all' });
 		let best: { s: FilmSummary; like: number } | null = null;
 		for (const s of hits) {
 			const titles = [s.title, s.titleOriginal].filter(
@@ -306,7 +307,9 @@ async function resolveAnchor(db: Db, variants: string[]) {
 			);
 			// A long title can carry two slips ("Shuter Ilend"); a short one cannot without becoming a different word.
 			const need = Math.max(...titles.map((t) => norm(t).length), 0) >= 12 ? 0.75 : SAME_TITLE;
-			if (like >= need && (!best || like > best.like)) best = { s, like };
+			// A film and a show can share a name: the kind asked for wins the tie.
+			const rank = like + (s.kind === medium ? 0.01 : 0);
+			if (like >= need && (!best || rank > best.like)) best = { s, like: rank };
 		}
 		if (best) return { film: best.s, variant: v };
 	}
@@ -362,7 +365,8 @@ const idList = (ids: string[]) =>
 async function loadPool(
 	db: Db,
 	a: Traits,
-	extra: SQL[]
+	extra: SQL[],
+	kind: MediaScope
 ): Promise<Array<{ s: FilmSummary; t: Traits }>> {
 	const words = [...new Set(a.genres.flatMap(genreWords))];
 	// A word on most films ("drama") would pull in the whole catalog and says little: use it only when it is rare enough.
@@ -409,7 +413,7 @@ async function loadPool(
 			>`array(select ${seriesMembers.seriesId} from ${seriesMembers} where ${seriesMembers.filmId} = ${films.id})`
 		})
 		.from(films)
-		.where(and(visible({}), ne(films.id, a.id), anyOf(preds), ...extra))
+		.where(and(visible({ kind }), ne(films.id, a.id), anyOf(preds), ...extra))
 		.orderBy(desc(NOTABLE), asc(films.id))
 		.limit(POOL_LIMIT);
 	return rows.map(({ dirs, cast, ser, ...r }) => ({
@@ -525,6 +529,13 @@ async function namedSeries(
 /** Words for what a filter matched ("horror", "Filipino", "1990s"): nothing the request did not say. */
 function describe(f: Filter): string[] {
 	const terms = [...f.genres, ...(f.themes ?? [])];
+	const [lo, hi] = [f.minSeasons, f.maxSeasons];
+	if (f.mini) terms.push('miniseries');
+	if (lo && lo === hi) terms.push(`${lo} season${lo === 1 ? '' : 's'}`);
+	else if (lo) terms.push(`${lo} or more seasons`);
+	else if (hi) terms.push(`at most ${hi} season${hi === 1 ? '' : 's'}`);
+	if (f.maxEpisodes) terms.push(`at most ${f.maxEpisodes} episodes`);
+	if (f.ended !== undefined) terms.push(f.ended ? 'finished' : 'still running');
 	if (f.origin) terms.push(f.origin === 'PH' ? 'Filipino' : 'international');
 	if (f.after !== null && f.before !== null && f.before - f.after === 11)
 		terms.push(`${f.after + 1}s`);
@@ -539,16 +550,17 @@ function describe(f: Filter): string[] {
 async function shownFacts(db: Db, ids: string[]) {
 	if (!ids.length) return { years: [] as number[], runtimes: [] as number[] };
 	const rows = await db
-		.select({ year: films.year, runtime: films.runtime })
+		.select({ year: films.year, runtime: films.runtime, kind: films.kind })
 		.from(films)
 		.where(inArray(films.id, ids.slice(-12)));
 	return {
 		years: rows.flatMap((r) => (r.year === null ? [] : [r.year])),
-		runtimes: rows.flatMap((r) => (r.runtime === null ? [] : [r.runtime]))
+		// A show's runtime is one episode, which no film should be measured against.
+		runtimes: rows.flatMap((r) => (r.runtime === null || r.kind === 'show' ? [] : [r.runtime]))
 	};
 }
 const OPENERS = new Set(
-	'a an the i im ive id any anything something someone some what which who whats show give find suggest recommend recommended recommendations tell need want looking can could please help let do does how good great best top new old recent latest funny scary slow quiet cozy dark sad happy romantic gritty epic classic nice movies movie films film pelikula pelikulang mga ano gusto may meron pwede paki ayoko yung'.split(
+	'a an the i im ive id any anything something someone some what which who whats show give find suggest recommend recommended recommendations tell need want looking can could please help let do does how good great best top new old recent latest funny scary slow quiet cozy dark sad happy romantic gritty epic classic nice movies movie films film shows tv series pelikula pelikulang mga ano gusto may meron pwede paki ayoko yung'.split(
 		' '
 	)
 );
@@ -672,7 +684,8 @@ export async function retrieveCandidates(
 async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promise<Retrieved> {
 	// Instructions to the assistant ("more", "don't repeat", "five more") and evidence concepts ("plot twist") are read first
 	// and taken out of the words that search the catalog, so they can never become a title, a term to exclude or a topic.
-	const turn = readTurn(rawText);
+	const said = readMedium(rawText);
+	const turn = readTurn(said.text);
 	// "Psychological thrillers like X": with the concept phrase taken out only "like X" is left, which is still a request for films like X.
 	const text =
 		turn.concepts.length && /^(?:like|similar to)\b/i.test(turn.text)
@@ -717,13 +730,35 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	f.obscure = turn.obscure || (!!carry('obscure') && !turn.acclaimed);
 	f.acclaimed = turn.acclaimed || (!!carry('acclaimed') && !turn.obscure);
 	f.release = turn.release ?? carry('release') ?? undefined;
+	// Films, shows or both: said now, else as before in this conversation. A change of kind drops the limits only shows have.
+	const before = NEW_TOPIC.test(rawText) ? undefined : o.intent;
+	f.medium =
+		said.medium ??
+		before?.medium ??
+		(NEW_TOPIC.test(rawText) || !o.previousText ? undefined : readMedium(o.previousText).medium);
+	if (f.medium !== 'film')
+		for (const k of ['minSeasons', 'maxSeasons', 'maxEpisodes', 'mini', 'ended'] as const) {
+			const now = Object.values({ ...said, text: undefined, medium: undefined }).some(
+				(v) => v !== undefined
+			);
+			const v = now ? said[k] : newGenre ? undefined : before?.[k];
+			if (v !== undefined) Object.assign(f, { [k]: v });
+		}
+	// "Under 90 minutes" is a film's length: every show would pass on the length of one episode.
+	const kind: MediaScope =
+		f.medium ??
+		(req.similar ? 'all' : f.maxRuntime && !/\bepisodes?\b/i.test(rawText) ? 'film' : 'all');
 	// "Horror without the supernatural" is a claim about the film, so it is checked against TMDB keywords and plot text.
 	if (turn.more) f.more = true;
 	if (turn.count) f.count = turn.count;
 	// "More" is the same search read further, so what was shown is taken out at the end, not made a condition: as a condition
 	// it changed the search itself (a list cut off before the removal, a rule dropped because few films were left).
 	const further = f.more ? shown.length : 0;
-	const opts = {};
+	const opts: { kind: MediaScope } = { kind };
+	const anySeries =
+		said.medium === 'show' &&
+		/\bseries\b/i.test(rawText) &&
+		!/\b(?:tv|television|shows?|episodes?|seasons?|mini-?series|limited)\b/i.test(rawText);
 	const found = new Map<string, FilmSummary>();
 	const reasons = new Map<string, string>();
 	const notes: Note[] = [];
@@ -731,6 +766,20 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	const where: SQL[] = [];
 	// Required only when listing by genre: a named person's or franchise's films do not need to say the words.
 	const strictWhere: SQL[] = [];
+	if (f.minSeasons || f.maxSeasons || f.maxEpisodes || f.mini || f.ended !== undefined)
+		where.push(
+			sql`exists (select 1 from ${showDetails} d where d.film_id = ${films.id} and ${sql.join(
+				[
+					sql`true`,
+					...(f.minSeasons ? [sql`d.seasons >= ${f.minSeasons}`] : []),
+					...(f.maxSeasons ? [sql`d.seasons between 1 and ${f.maxSeasons}`] : []),
+					...(f.maxEpisodes ? [sql`d.episodes between 1 and ${f.maxEpisodes}`] : []),
+					...(f.mini ? [sql`d.mini`] : []),
+					...(f.ended !== undefined ? [sql`d.ended = ${f.ended}`] : [])
+				],
+				sql` and `
+			)})`
+		);
 	if (f.origin === 'PH') where.push(sql`'Philippines' = any(${films.countries})`);
 	if (f.origin === 'INTL') where.push(sql`not ('Philippines' = any(${films.countries}))`);
 	if (f.after !== null) where.push(sql`${films.year} > ${f.after}`);
@@ -827,8 +876,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// ---- 1. "like X"
 	let anchor: Awaited<ReturnType<typeof resolveAnchor>> = null;
 	if (req.similar) {
-		anchor = await resolveAnchor(db, req.variants);
-		if (!anchor && o.lookup) {
+		anchor = await resolveAnchor(db, req.variants, f.medium);
+		if (!anchor && o.lookup && kind !== 'show') {
 			const r = await o.lookup(req.query);
 			if (r.status === 'imported') {
 				anchor = await resolveAnchor(db, req.variants);
@@ -840,6 +889,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	let match: Match | null = null;
 	let structured = false;
 	if (anchor) {
+		// "Like X" with no word about the kind means more of what X is.
+		if (!f.medium) opts.kind = anchor.film.kind;
 		const a = await loadTraits(db, anchor.film.id);
 		const anchorTitle = a.title;
 		if (
@@ -855,7 +906,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			else if (/\b(?:older|earlier|classic|vintage)\b/i.test(text))
 				where.push(sql`${films.year} < ${a.year}`);
 		}
-		const pool = await loadPool(db, a, where);
+		const pool = await loadPool(db, a, where, opts.kind);
 		// Edges from other providers nudge the ranking: Trakt's a little, TMDB's (while it is on) a bit more.
 		const edges = await db
 			.select({ id: related.relatedId, source: related.source })
@@ -989,9 +1040,15 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// ---- 2. franchise: the loaded franchise data first (sourced orders), then the plain series links
 	if (!match && !req.similar) {
 		const nf = await namedFranchise(db, text, req.query);
-		const fp = nf
-			? await franchisePicks(db, nf.slug, text, opts, { userId: o.userId }, nf.continuity, further)
-			: null;
+		const picks = (kind?: MediaScope) =>
+			nf &&
+			franchisePicks(db, nf.slug, text, opts, { userId: o.userId }, nf.continuity, further, kind);
+		let fp = await picks(f.medium);
+		// "The X series" is also how people say a run of films: with no show in it, the films are what was meant.
+		if (anySeries && !fp?.films.length) {
+			fp = await picks();
+			if (fp?.films.length) opts.kind = 'all';
+		}
 		if (fp?.films.length) {
 			for (const x of fp.films) {
 				found.set(x.film.id, x.film);
@@ -1010,7 +1067,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				.from(films)
 				.where(
 					and(
-						visible(opts),
+						visible(anySeries ? { kind: 'all' } : opts),
 						sql`exists (select 1 from ${seriesMembers} where ${seriesMembers.filmId} = ${films.id} and ${seriesMembers.seriesId} in (${idList(named.map((n) => n.id))}))`,
 						...where
 					)
@@ -1025,6 +1082,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 					found.set(r.id, toSummary(r));
 					reasons.set(r.id, `Part of ${name}`);
 				}
+				if (anySeries) opts.kind = 'all';
 				match = { kind: 'franchise', name };
 				structured = true;
 			}
@@ -1035,7 +1093,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	if (!match && !req.similar && !bare) {
 		const who = await namedPerson(db, text);
 		if (who) {
-			const credited = sql`exists (select 1 from ${credits} where ${credits.filmId} = ${films.id} and ${credits.personId} = ${who.id} and ${credits.role} in ('director', 'cast'))`;
+			const credited = sql`exists (select 1 from ${credits} where ${credits.filmId} = ${films.id} and ${credits.personId} = ${who.id} and (${credits.role} in ('director', 'cast') or (${credits.role} = 'writer' and ${films.kind} = 'show')))`;
 			// A name must not be read as genre words ("Maria" is one typo from "mafia"): genres come from the rest of the text.
 			const rest = text.replace(new RegExp(escapeRe(who.name), 'i'), ' ');
 			const parsed = parseQuery(rest).genres;
@@ -1079,8 +1137,20 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		where.push(...strictWhere);
 		if (f.genres.length) where.unshift(anyOf(genrePreds));
 		else if (themePreds.length) where.unshift(anyOf(themePreds)); // "coming-of-age films": a theme alone is still a filter
-		// The watched filter alone is not a request for anything: only the viewer's own words make this a listing.
-		if (where.length > (skipWatched ? 1 : 0)) {
+		// The watched filter alone is not a request for anything: only the viewer's own words make this a listing. "Good TV shows"
+		// is one too, unless it is a title ("The Morning Show").
+		const sameTitle = (s: FilmSummary) =>
+			[s.title, s.titleOriginal].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
+		const onlyKind = where.length <= (skipWatched ? 1 : 0) && kind === 'show' && !bare;
+		const isTitle =
+			onlyKind &&
+			(await searchFilms(db, rawText, { kind: 'all', limit: 5 })).some(
+				(s) => sameTitle(s) || likeness(rawText, s.title) >= SAME_TITLE
+			);
+		if (isTitle) opts.kind = 'all';
+		const named =
+			onlyKind && (isTitle || namesSomething(text.replace(/\b(?:TV|Shows?|Series)\b/g, '')));
+		if (where.length > (skipWatched ? 1 : 0) || (onlyKind && !named)) {
 			const rank = sql`(${sql.join(
 				[...genrePreds, ...themePreds].map((p) => sql`(case when ${p} then 1 else 0 end)`),
 				sql` + `
@@ -1195,15 +1265,14 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				forRecommendation: true,
 				limit: MAX_CANDIDATES + further
 			});
-			const known = (s: FilmSummary) =>
-				[s.title, s.titleOriginal].some((t) => t && likeness(req.query, t) >= SAME_TITLE);
+			const known = sameTitle;
 			// Chat is not a title: only a short, question-free text is worth a lookup, which costs a daily quota unit.
 			const titleLike =
 				req.query.length >= 2 &&
 				req.query.length <= 60 &&
 				req.query.split(/\s+/).length <= 5 &&
 				!/[?!]/.test(text);
-			if (!hits.some(known) && o.lookup && titleLike) {
+			if (!hits.some(known) && o.lookup && titleLike && opts.kind !== 'show') {
 				const r = await o.lookup(req.query);
 				if (r.status === 'imported') {
 					hits = await searchFilms(db, req.query, {
@@ -1246,7 +1315,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	let personal: Retrieved['personal'];
 	if (bare && !structured) {
 		const mine = o.userId
-			? (await getForYou(db, o.userId, { limit: NEEDED + shown.length })).filter(
+			? (await getForYou(db, o.userId, { limit: NEEDED + shown.length, kind })).filter(
 					(i) => f.more || !shown.includes(i.film.id)
 				)
 			: [];
@@ -1295,12 +1364,15 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	const dirs = new Map<string, string[]>();
 	if (ids.length) {
 		const rows = await db
-			.select({ filmId: credits.filmId, name: people.name })
+			.select({ filmId: credits.filmId, name: people.name, role: credits.role })
 			.from(credits)
 			.innerJoin(people, eq(people.id, credits.personId))
-			.where(and(inArray(credits.filmId, ids), eq(credits.role, 'director')))
+			.where(and(inArray(credits.filmId, ids), inArray(credits.role, ['director', 'writer'])))
 			.orderBy(asc(credits.filmId), asc(people.name));
-		for (const r of rows) dirs.set(r.filmId, [...(dirs.get(r.filmId) ?? []), r.name]);
+		// A film is by its directors, a show by its creators (stored as writers).
+		for (const r of rows)
+			if ((r.role === 'writer') === (found.get(r.filmId)?.kind === 'show'))
+				dirs.set(r.filmId, [...(dirs.get(r.filmId) ?? []), r.name]);
 	}
 	const about = new Map<string, string>();
 	if (ids.length) {
@@ -1325,6 +1397,9 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	}
 	let candidates = [...found.values()].map((s): Candidate => ({
 		id: s.id,
+		kind: s.kind,
+		...(s.seasons ? { seasons: s.seasons } : {}),
+		...(s.mini ? { mini: true } : {}),
 		title: s.title,
 		altTitles: s.titleOriginal ? [s.titleOriginal] : [],
 		year: s.year,

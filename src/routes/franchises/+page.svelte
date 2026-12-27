@@ -169,12 +169,10 @@
 			{:else if data.q}
 				<EmptyState
 					title="No collection by that name"
-					description="Try one word of the title, or search for the film itself."
+					description="Try one word of the title, or search for the title itself."
 				>
 					{#snippet actions()}
-						<Button variant="primary" href="/search?q={encodeURIComponent(data.q)}">
-							Search films
-						</Button>
+						<Button variant="primary" href="/search?q={encodeURIComponent(data.q)}">Search</Button>
 					{/snippet}
 				</EmptyState>
 			{:else}

@@ -11,9 +11,11 @@
 	import IconButton from '#lib/components/IconButton.svelte';
 	import LookupOffer from '#lib/components/LookupOffer.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import ScopeTabs from '#lib/components/ScopeTabs.svelte';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { genreLabel } from '#lib/genres.ts';
+	import { countOf, holdings, runLabel, SCOPES, titleHref, TYPE_PARAM } from '#lib/media.ts';
 	import { addRecent, loadRecent, removeRecent } from '#lib/recent-searches.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { centerCurrent } from '#lib/center-current.ts';
@@ -120,6 +122,7 @@
 	function link(patch: Record<string, string | number | null>, q = data.q) {
 		const next: Record<string, string | number | null | undefined> = {
 			q,
+			type: TYPE_PARAM[data.kind],
 			decade: data.decade,
 			genre: data.genre,
 			sort: data.sort === 'relevance' ? null : data.sort,
@@ -164,7 +167,7 @@
 <!-- Preloading on hover would start a second search and cancel the one being typed. -->
 <div class="page-x pt-6 pb-10 md:pt-10" data-sveltekit-preload-data="off">
 	<div class="mx-auto max-w-[42rem] text-center">
-		<h1 class="text-3xl">Find your next movie</h1>
+		<h1 class="text-3xl">Find something to watch</h1>
 		<form
 			action="/search"
 			method="GET"
@@ -177,7 +180,7 @@
 				if (!matchMedia('(pointer: fine)').matches) input?.blur(); // the on-screen keyboard covers the results
 			}}
 		>
-			<label for="search-q" class="sr-only">Search movies, people, and franchises</label>
+			<label for="search-q" class="sr-only">Search movies, TV shows, people, and franchises</label>
 			<span
 				class="pointer-events-none absolute inset-y-0 left-5 grid place-items-center text-ink-muted transition-colors duration-(--duration-fast) group-focus-within:text-accent-strong"
 			>
@@ -190,7 +193,7 @@
 				name="q"
 				type="search"
 				oninput={onInput}
-				placeholder="Search movies, people, and franchises..."
+				placeholder="Movies, TV shows, people, franchises..."
 				autocomplete="off"
 				autocapitalize="off"
 				spellcheck="false"
@@ -245,8 +248,9 @@
 		{/if}
 	</div>
 
-	{#if !start && !loading && (data.films.length || filtering)}
+	{#if !start && !loading && (data.films.length || filtering || data.kind !== 'all')}
 		<div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
+			<ScopeTabs scope={data.kind} href={(s) => link({ type: TYPE_PARAM[s] })} stay />
 			<nav aria-label="Sort" class="flex w-fit rounded-full bg-ink/8 sm:p-1">
 				{#each SORTS as [id, label] (id)}
 					<a
@@ -316,7 +320,7 @@
 	<p class="sr-only" role="status">
 		{#if start || data.failed}{:else if loading}Searching{:else if nothing}Nothing found for {data.q}{:else}{data
 				.films.length}{data.hasMore ? ' or more' : ''}
-			{data.films.length === 1 && !data.hasMore ? 'film' : 'films'} found for {data.q}{/if}
+			{data.films.length === 1 && !data.hasMore ? 'title' : 'titles'} found for {data.q}{/if}
 	</p>
 
 	<!-- Dimmed only when an update is slow (the delay), so quick ones swap without a flicker. -->
@@ -360,10 +364,10 @@
 					</Button>
 				{/snippet}
 			</ErrorState>
-		{:else if nothing && !filtering}
+		{:else if nothing && !filtering && data.kind === 'all'}
 			<EmptyState
 				title="No matches for “{data.q}”"
-				description="Try fewer words, the original title, or a director or actor. Or describe the kind of film you want and Ask MovieLoom will suggest some."
+				description="Try fewer words, the original title, or a director or actor. Or describe what you want and Ask MovieLoom will suggest some."
 			>
 				{#snippet actions()}
 					<Button href="/ask" variant="primary">Ask MovieLoom</Button>
@@ -387,8 +391,7 @@
 											<Icon name="layers" size={16} />
 											{f.name}
 											<span class="font-medium text-ink-muted">
-												{f.films}
-												{f.films === 1 ? 'film' : 'films'}
+												{holdings(f)}
 											</span>
 										</a>
 									</li>
@@ -419,7 +422,7 @@
 											{person.name}
 											<span class="font-medium text-ink-muted">
 												{person.films}
-												{person.films === 1 ? 'film' : 'films'}
+												{person.films === 1 ? 'title' : 'titles'}
 											</span>
 										</a>
 									</li>
@@ -431,7 +434,7 @@
 			{/if}
 
 			<!-- A franchise can match by a name no film carries: then its link is the whole answer. -->
-			{#if data.films.length || filtering}
+			{#if data.films.length || filtering || data.kind !== 'all'}
 				<section aria-labelledby="search-films">
 					<h2
 						id="search-films"
@@ -439,7 +442,9 @@
 							? 'mb-3 text-base'
 							: 'sr-only'}
 					>
-						Films
+						{SCOPES.find((s) => s.scope === data.kind)?.scope === 'all'
+							? 'Titles'
+							: SCOPES.find((s) => s.scope === data.kind)?.label}
 					</h2>
 					{#if data.films.length}
 						<ul class="posters" {@attach rememberOnUse}>
@@ -459,7 +464,7 @@
 									<div class="hero-scrim absolute inset-0 -z-10"></div>
 									<div class="mt-auto grid gap-2.5 p-5 md:p-7 xl:p-9">
 										<h3 class="text-3xl [overflow-wrap:anywhere] xl:text-4xl">
-											<a href="/film/{best.id}" class="no-underline hover:underline">
+											<a href={titleHref(best)} class="no-underline hover:underline">
 												{best.title}
 											</a>
 										</h3>
@@ -473,6 +478,7 @@
 												</span>
 											{/if}
 											{#if best.year}<span>{best.year}</span>{/if}
+											{#if best.kind === 'show'}<span>{runLabel(best) ?? 'TV show'}</span>{/if}
 											{#each best.genres.slice(0, 2) as g (g)}<span>{genreLabel(g)}</span>{/each}
 										</p>
 										{#if data.best.overview}
@@ -482,14 +488,14 @@
 										{/if}
 										<div class="mt-1.5 flex flex-wrap gap-2.5">
 											{#if data.best.hasTrailer}
-												<Button variant="primary" href="/film/{best.id}#trailer">
+												<Button variant="primary" href="{titleHref(best)}#trailer">
 													<Icon name="play" size={16} filled /> Watch trailer
 												</Button>
 											{/if}
 											<Button
 												variant={data.best.hasTrailer ? 'secondary' : 'primary'}
 												class={data.best.hasTrailer ? 'backdrop-blur-md' : ''}
-												href="/film/{best.id}"
+												href={titleHref(best)}
 											>
 												<Icon name="info" size={16} /> View details
 											</Button>
@@ -505,12 +511,12 @@
 						</ul>
 					{:else}
 						<p class="text-ink-muted">
-							No films match these filters.
+							No {countOf(2, data.kind).slice(2)} match.
 							<a
-								href={link({ decade: null, genre: null })}
+								href={link({ type: null, decade: null, genre: null })}
 								class="font-semibold text-ink underline"
 							>
-								Clear filters
+								Show all results
 							</a>
 						</p>
 					{/if}
@@ -526,7 +532,7 @@
 					{/if}
 				</nav>
 			{/if}
-			{#if !data.strong && data.films.length && data.page === 1 && !filtering}<LookupOffer
+			{#if !data.strong && data.films.length && data.page === 1 && !filtering && data.kind !== 'show'}<LookupOffer
 					title={data.q}
 				/>{/if}
 		{/if}

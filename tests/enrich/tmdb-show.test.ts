@@ -1,7 +1,7 @@
 // Television beside films: a show and a film that share a TMDB number stay two titles, a show never turns up where films were
 // asked for, and TMDB's TV record is read into the shape the rest of the import stores.
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { importOne } from '../../src/lib/server/enrich/tmdb-discover';
 import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
@@ -15,7 +15,7 @@ import {
 	type TmdbShow
 } from '../../src/lib/server/enrich/tmdb-show';
 import { browseFilms, searchFilms } from '../../src/lib/server/catalog';
-import { isBroadcast } from '../../src/lib/server/enrich/tiers';
+import { isBroadcast, usableCert } from '../../src/lib/server/enrich/tiers';
 import { classifyFilm } from '../../src/lib/server/policy/tier';
 import { testDb } from '../helpers/db';
 import { addFilm } from '../catalog/seed';
@@ -120,7 +120,7 @@ describe('reading a TMDB show', () => {
 			gapMs: 0,
 			sleep: () => Promise.resolve(),
 			now: () => 0,
-			fetch: (u) => {
+			fetch: (u: unknown) => {
 				urls.push(decodeURIComponent(String(u)));
 				const seasons = Array.from({ length: 35 }, (_, i) => ({ season_number: i + 1 }));
 				return Promise.resolve(
@@ -171,7 +171,7 @@ describe('identity', () => {
 				show(601, {
 					external_ids: { imdb_id: null },
 					recommendations: { results: [{ id: 600 }] }
-				} as Partial<TmdbShow>)
+				})
 			),
 			601
 		);
@@ -207,14 +207,7 @@ describe('films by default', () => {
 		const t = await db.select({ v: s.trailers.videoId, o: s.trailers.origin }).from(s.trailers);
 		expect(t).toHaveLength(2);
 		expect(t.every((x) => x.o === 'tmdb')).toBe(true);
-		const [{ n }] = (
-			(await db.execute(
-				sql`select count(*)::int n from credits where role = 'writer'`
-			)) as unknown as {
-				rows: { n: number }[];
-			}
-		).rows;
-		expect(n).toBe(1);
+		expect(await db.$count(s.credits, eq(s.credits.role, 'writer'))).toBe(1);
 	});
 });
 
@@ -227,6 +220,14 @@ describe('tier of a show', () => {
 		expect(showCertification(show(1, { content_ratings: { results: both } }))).toBe('R-18');
 		expect(isBroadcast(['TV5'], ['France'])).toBe(false);
 		expect(isBroadcast(['TV5'], ['Philippines'])).toBe(true);
+	});
+	it('lets no mild rating vouch for an adult service, and keeps every restrictive one', () => {
+		expect(usableCert('SPG', ['Vivamax'])).toBeNull();
+		expect(usableCert('SPG', ['GMA Network'])).toBe('SPG');
+		for (const c of ['R-18', 'NC-17', 'TV-MA', 'ZZ']) expect(usableCert(c, ['Vivamax'])).toBe(c);
+		expect(
+			classifyFilm({ ...base, cert: usableCert('R-18', ['Vivamax']), tmdb: tmdb(9000) }, ctx).tier
+		).toBe('C');
 	});
 	const ctx = { canon: new Map(), distributors: new Set<string>() };
 	const base = { id: 'TV1', genres: [], awards: 0, distributors: [], show: true };

@@ -17,12 +17,12 @@
 	<ErrorState
 		title={notFound ? 'We could not find that page' : 'Something went wrong'}
 		description={notFound
-			? 'The film or page may have been removed, or the link is mistyped.'
+			? 'The title or page may have been removed, or the link is mistyped.'
 			: 'The problem is on our side. Try again in a moment.'}
 	>
 		{#snippet actions()}
 			<Button href="/" variant="primary">Back to home</Button>
-			<Button href="/search">Search films</Button>
+			<Button href="/search">Search</Button>
 		{/snippet}
 	</ErrorState>
 </div>

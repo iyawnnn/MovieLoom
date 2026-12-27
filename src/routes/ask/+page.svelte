@@ -7,7 +7,7 @@
 	<title>Ask MovieLoom</title>
 	<meta
 		name="description"
-		content="Ask for a movie in your own words. Answers come only from the MovieLoom catalog."
+		content="Ask for a movie or TV show in your own words. Answers come only from the MovieLoom catalog."
 	/>
 </svelte:head>
 

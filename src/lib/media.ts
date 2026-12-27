@@ -34,3 +34,12 @@ export function runLabel(t: Pick<FilmSummary, 'kind' | 'seasons' | 'mini'>): str
 	if (t.mini) return 'Miniseries';
 	return t.seasons ? `${t.seasons} ${t.seasons === 1 ? 'season' : 'seasons'}` : null;
 }
+
+/** What a collection holds: "39 films, 42 TV shows". */
+export const holdings = (c: { films: number; shows: number }) =>
+	[
+		c.films ? `${c.films} ${c.films === 1 ? 'film' : 'films'}` : '',
+		c.shows ? `${c.shows} TV ${c.shows === 1 ? 'show' : 'shows'}` : ''
+	]
+		.filter(Boolean)
+		.join(', ');

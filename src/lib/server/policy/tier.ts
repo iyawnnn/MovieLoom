@@ -78,6 +78,12 @@ export const isAdultCert = (cert: string | null | undefined): boolean => {
 	return c !== null && ADULT_CERT.has(c);
 };
 
+/** A recognised rating that says a title is not explicit. */
+export const isAllowedCert = (cert: string | null | undefined): boolean => {
+	const c = canonCert(cert);
+	return c !== null && ALLOWED_CERT.has(c);
+};
+
 /** Trim, upper-case and unify spellings: "r18", "R 18" and "R-18" are one rating. */
 export function canonCert(cert: string | null | undefined): string | null {
 	if (typeof cert !== 'string') return null;

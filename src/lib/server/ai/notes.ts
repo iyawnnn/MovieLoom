@@ -6,12 +6,12 @@ const TEXT = {
 		'I can only leave out what you have watched when you are signed in, because that list is yours.',
 	few: (n: number, w: string) =>
 		n
-			? `Only ${n} ${n === 1 ? 'film' : 'films'} in the catalog can be shown without ${w}. Its data does not describe every plot, so a film that cannot be checked is left out rather than guessed.`
-			: `No film in the catalog can be shown without ${w}. Its data does not describe every plot, so I would rather say so than guess.`,
+			? `Only ${n} ${n === 1 ? 'title' : 'titles'} in the catalog can be shown without ${w}. Its data does not describe every plot, so one that cannot be checked is left out rather than guessed.`
+			: `Nothing in the catalog can be shown without ${w}. Its data does not describe every plot, so I would rather say so than guess.`,
 	unmatched: (w: string) => `I could not check "${w}", so these picks may not reflect it.`,
 	// "Less violent" is only ever said about what the data proves: an age rating and the absence of violence tags.
 	milderUnverified:
-		'I could not confirm "less violent" for enough films (it needs a US age rating and no violence tags), so these are the closest matches, not verified milder ones.',
+		'I could not confirm "less violent" for enough titles (it needs a US age rating and no violence tags), so these are the closest matches, not verified milder ones.',
 	imported: (t: string) => `I added "${t}" to the catalog just now from Wikidata.`,
 	corrected: (from: string, to: string) => `I read "${from}" as "${to}".`,
 	limited:
@@ -19,11 +19,11 @@ const TEXT = {
 	noStory: 'I have no sourced story order for this one, so these are in release order instead.',
 	signIn:
 		'I can not see what you have watched, so this starts from the beginning. Sign in to have it pick up where you left off.',
-	done: 'You have watched every film of this one that the catalog holds, so here is the whole list.',
+	done: 'You have watched everything of this one that the catalog holds, so here is the whole list.',
 	general: (signedIn: boolean) =>
 		signedIn
-			? 'I do not know your taste yet (favorite, save or mark at least 3 films as watched), so these are general picks, not personal ones.'
-			: 'These are general picks, not personal ones. Sign in and add films to your library to get picks that fit your taste.'
+			? 'I do not know your taste yet (favorite, save or mark at least 3 titles as watched), so these are general picks, not personal ones.'
+			: 'These are general picks, not personal ones. Sign in and add titles to your library to get picks that fit your taste.'
 };
 
 /** Footnotes to append to a reply. Titles come from the catalog or the viewer's own words, clipped. */

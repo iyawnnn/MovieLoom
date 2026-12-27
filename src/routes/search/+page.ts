@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { TYPE_PARAM } from '#lib/media.ts';
 import { cacheControl } from '#lib/seo.ts';
 import type {
 	HeroDetail,
@@ -58,6 +59,7 @@ export const load: PageLoad = async ({ url, fetch, parent, setHeaders, depends }
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
 	const view = { q, ...parseSearch(url.searchParams) };
 	const params = new URLSearchParams({ q: q.toLowerCase() });
+	if (view.kind !== 'all') params.set('type', TYPE_PARAM[view.kind]!);
 	if (view.decade !== undefined) params.set('decade', String(view.decade));
 	if (view.genre) params.set('genre', view.genre);
 	if (view.sort !== 'relevance') params.set('sort', view.sort);

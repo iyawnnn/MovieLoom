@@ -5,9 +5,11 @@ import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';
 import { sql } from 'drizzle-orm';
 import * as schema from '../../src/lib/server/db/schema.ts';
+import { configureProviders } from '../../src/lib/server/providers.ts';
 import { searchFilms } from '../../src/lib/server/catalog/search.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set');
+configureProviders({ tmdb: process.env.TMDB_ENABLED === 'true' });
 const db = drizzle(neon(process.env.DATABASE_URL), { schema });
 const bench = JSON.parse(readFileSync('data/bench/search.json', 'utf8')) as {
 	cases: { c: string; q: string; e: [string, number][]; any?: boolean; loose?: boolean }[];
