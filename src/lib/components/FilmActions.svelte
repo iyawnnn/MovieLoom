@@ -5,7 +5,7 @@
 	import WatchActions from './WatchActions.svelte';
 	import Rating from './Rating.svelte';
 	import UndoToast from './UndoToast.svelte';
-	import Button from './Button.svelte';
+	import Icon from '../ui/Icon.svelte';
 	import {
 		applyOptimistic,
 		loginHref,
@@ -20,13 +20,11 @@
 		filmId,
 		signedIn,
 		initial,
-		compact = false,
 		lead
 	}: {
 		filmId: string;
 		signedIn: boolean;
 		initial: FilmState;
-		compact?: boolean;
 		lead?: Snippet;
 	} = $props();
 
@@ -99,66 +97,46 @@
 		await run({ action: 'reaction', reaction }, { action: 'reaction', reaction });
 	}
 
+	const reactions = [
+		{ id: 'like', icon: 'thumb-up', label: 'More like this' },
+		{ id: 'dislike', icon: 'thumb-down', label: 'Not for me' }
+	] as const;
+
 	async function rate(rating: number | null) {
 		if (!signedIn) return needLogin();
 		await run({ action: 'rating', rating }, { action: 'rating', rating });
 	}
 </script>
 
-<div class="grid gap-2.5">
+<div class="grid gap-3">
 	<WatchActions
 		watchlist={film.watchlist}
 		watched={film.watched}
 		favorite={film.favorite}
 		{pending}
-		{compact}
 		{lead}
 		onwatchlist={(on: boolean) => toggle('watchlist', on)}
 		onwatched={watched}
 		onfavorite={(on: boolean) => toggle('favorite', on)}
 	/>
-	<!-- A personal rating is optional and only feeds "For you": it stays out of the way until asked for (and open when one exists). -->
+	<!-- Optional, and private to the viewer: these only feed "For you". -->
 	{#if signedIn}
-		<details class="text-sm" open={film.rating !== null}>
-			<summary
-				class="inline-flex min-h-11 cursor-pointer items-center text-ink-muted hover:text-ink"
-			>
-				{film.rating !== null ? 'Your rating' : 'Add your own rating (optional)'}
-			</summary>
-			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 pb-2">
-				<Rating value={film.rating} onchange={rate} />
-				{#if film.rating !== null}
-					<Button variant="ghost" disabled={pending} onclick={() => rate(null)}>
-						Clear rating
-					</Button>
-				{/if}
+		<div class="flex flex-wrap items-center gap-2.5">
+			<Rating value={film.rating} disabled={pending} onchange={rate} />
+			<div class="flex flex-wrap gap-2.5" role="group" aria-label="Tune your recommendations">
+				{#each reactions as r (r.id)}
+					<button
+						type="button"
+						aria-pressed={film.reaction === r.id}
+						aria-disabled={pending}
+						onclick={() => !pending && react(r.id)}
+						class="toggle min-h-11 gap-2 px-4.5 text-sm font-semibold"
+					>
+						<Icon name={r.icon} size={17} />
+						{r.label}
+					</button>
+				{/each}
 			</div>
-		</details>
-	{/if}
-	{#if signedIn}
-		<div
-			class="flex flex-wrap items-center gap-2"
-			role="group"
-			aria-label="Tune your recommendations"
-		>
-			<Button
-				variant="ghost"
-				class="aria-pressed:bg-ink aria-pressed:text-canvas"
-				aria-pressed={film.reaction === 'like'}
-				disabled={pending}
-				onclick={() => react('like')}
-			>
-				More like this
-			</Button>
-			<Button
-				variant="ghost"
-				class="aria-pressed:bg-ink aria-pressed:text-canvas"
-				aria-pressed={film.reaction === 'dislike'}
-				disabled={pending}
-				onclick={() => react('dislike')}
-			>
-				Not for me
-			</Button>
 		</div>
 	{/if}
 	{#if !signedIn}

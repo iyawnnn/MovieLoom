@@ -3,6 +3,7 @@
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import Ambient from '#lib/components/Ambient.svelte';
 	import ArtBackdrop from '#lib/components/ArtBackdrop.svelte';
+	import FranchiseCard from '#lib/components/FranchiseCard.svelte';
 	import FranchiseTimeline from '#lib/components/FranchiseTimeline.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import SeoHead from '#lib/components/SeoHead.svelte';
@@ -39,12 +40,34 @@
 	);
 	const current = $derived(f.continuities.find((c) => c.key === continuity) ?? null);
 
-	// Banner artwork and facts come from the member films themselves.
-	const filmEntries = $derived(f.entries.filter((e) => e.film));
-	const banner = $derived(filmEntries.find((e) => e.film?.backdropUrl)?.film?.backdropUrl ?? null);
+	// The collection's own artwork, else that of its most widely seen film.
+	const known = $derived(
+		f.entries
+			.flatMap((e) => (e.film ? [e.film] : []))
+			.sort(
+				(a, b) =>
+					Number(b.title.includes(f.name)) - Number(a.title.includes(f.name)) ||
+					(b.rating?.votes ?? 0) - (a.rating?.votes ?? 0)
+			)
+	);
+	const banner = $derived(f.backdropUrl ?? known.find((x) => x.backdropUrl)?.backdropUrl ?? null);
+	// Another film than the banner's where there is one: its poster is often the same picture.
+	const poster = $derived(
+		f.posterUrl ??
+			known.find((x) => x.posterUrl && x.backdropUrl !== banner)?.posterUrl ??
+			known.find((x) => x.posterUrl)?.posterUrl ??
+			null
+	);
 	const years = $derived(f.entries.flatMap((e) => (e.year === null ? [] : [e.year])));
-	const span = $derived(years.length ? `${Math.min(...years)}–${Math.max(...years)}` : null);
+	const span = $derived.by(() => {
+		if (!years.length) return null;
+		const [a, b] = [Math.min(...years), Math.max(...years)];
+		return a === b ? String(a) : `${a}–${b}`;
+	});
 	const filmCount = $derived(f.entries.filter((e) => e.type === 'film').length);
+	const upcoming = $derived(f.entries.filter((e) => e.type === 'upcoming').length);
+	const extras = $derived(f.entries.length - filmCount - upcoming);
+	const parents = $derived(f.related.filter((x) => x.direction === 'parent'));
 
 	const link = (patch: Record<string, string | null>) => {
 		const u = new SvelteURLSearchParams(page.url.searchParams.toString());
@@ -62,8 +85,9 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured; links are same-page query changes -->
 <SeoHead
 	title={f.name}
-	description={f.description}
+	description={f.description || `The ${f.name} films in release order.`}
 	url={page.url.origin + '/franchises/' + encodeURIComponent(f.slug)}
+	image={poster}
 />
 
 <Ambient src={banner} />
@@ -73,95 +97,123 @@
 		<ArtBackdrop src={banner} seed={f.slug} sizes="(min-width: 640px) 92vw, 180vw" class="-z-20!" />
 		<div class="hero-scrim absolute inset-0 -z-10"></div>
 		<div
-			class="grid min-h-80 content-end gap-2.5 px-5 pt-6 pb-6 sm:px-[3.4%] md:min-h-[clamp(24rem,32vw,36rem)] md:pb-9"
+			class="grid min-h-80 items-end gap-9 px-5 pt-6 pb-6 sm:px-[3.4%] md:min-h-[clamp(24rem,32vw,36rem)] md:pb-9 {poster
+				? 'md:grid-cols-[clamp(10rem,14vw,15rem)_minmax(0,1fr)]'
+				: ''}"
 		>
-			<a
-				href="/franchises"
-				class="inline-flex min-h-11 w-fit items-center text-sm text-ink/80 no-underline hover:text-ink"
-			>
-				‹ All franchises
-			</a>
-			<h1 class="text-display leading-[1.02] [overflow-wrap:anywhere]">
-				{f.name}
-			</h1>
-			<p class="max-w-[62ch] text-base text-ink-soft/90">{f.description}</p>
-			<p class="flex flex-wrap gap-x-5 text-sm font-semibold text-ink">
-				<span>
-					{filmCount}
-					{filmCount === 1 ? 'film' : 'films'}{#if f.entries.length > filmCount}, {f.entries
-							.length - filmCount} more entries{/if}
-				</span>
-				{#if span}<span>{span}</span>{/if}
-			</p>
-			{#if f.related.length}
-				<p class="flex flex-wrap items-center gap-x-4 text-sm text-ink/80">
-					Related:
-					{#each f.related as r (r.slug)}<a
-							href="/franchises/{r.slug}"
-							class="inline-flex min-h-11 items-center text-ink underline"
-						>
-							{r.name}
-						</a>{/each}
-				</p>
+			{#if poster}
+				<div class="hidden md:block">
+					<Poster
+						film={{ title: f.name, year: null, posterUrl: poster }}
+						decorative
+						sizes="15rem"
+						class="shadow-pop"
+					/>
+				</div>
 			{/if}
+			<div class="grid gap-2.5">
+				<a
+					href="/franchises"
+					class="inline-flex min-h-11 w-fit items-center text-sm text-ink/80 no-underline hover:text-ink"
+				>
+					‹ All franchises
+				</a>
+				<h1 class="text-display leading-[1.02] [overflow-wrap:anywhere]">
+					{f.name}
+				</h1>
+				{#if f.description}
+					<p class="line-clamp-5 max-w-[62ch] text-base text-ink-soft/90">{f.description}</p>
+				{/if}
+				<p class="flex flex-wrap gap-x-5 text-sm font-semibold text-ink">
+					<span>
+						{filmCount}
+						{filmCount === 1 ? 'film' : 'films'}{#if upcoming}, {upcoming} upcoming{/if}{#if extras},
+							{extras} series, specials and shorts{/if}
+					</span>
+					{#if span}<span>{span}</span>{/if}
+				</p>
+				{#if parents.length}
+					<p class="flex flex-wrap items-center gap-x-4 text-sm text-ink/80">
+						Part of
+						{#each parents as r (r.slug)}<a
+								href="/franchises/{r.slug}"
+								class="inline-flex min-h-11 items-center font-semibold text-ink underline"
+							>
+								{r.name}
+							</a>{/each}
+					</p>
+				{/if}
+			</div>
 		</div>
 	</div>
 </header>
 
 <div class="page-x grid gap-6 py-6 md:py-8">
-	<section aria-label="Viewing options" class="grid gap-4" data-sveltekit-reset="false">
-		<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-			<nav aria-label="Viewing order" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
-				<a
-					href={link({ order: null })}
-					aria-current={order === 'release' ? 'true' : undefined}
-					class={seg}
-				>
-					Release order
-				</a>
+	{#if hasStory || extras}
+		<section aria-label="Viewing options" class="grid gap-4" data-sveltekit-reset="false">
+			<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
 				{#if hasStory}
-					<a
-						href={link({ order: 'story' })}
-						aria-current={order === 'story' ? 'true' : undefined}
-						class={seg}
-					>
-						Story order
-					</a>
-				{/if}
-			</nav>
-			<nav aria-label="What to show" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
-				<a href={link({ movies: null })} aria-current={moviesOnly ? undefined : 'true'} class={seg}>
-					Complete timeline
-				</a>
-				<a href={link({ movies: '1' })} aria-current={moviesOnly ? 'true' : undefined} class={seg}>
-					Movies only
-				</a>
-			</nav>
-		</div>
-
-		{#if order === 'story' && storyConts.length > 1}
-			<div class="grid max-w-3xl gap-3">
-				<nav aria-label="Timeline" class="flex flex-wrap items-center gap-2">
-					<span class="text-sm font-semibold text-ink-muted">Timeline</span>
-					{#each storyConts as c (c.key)}
+					<nav aria-label="Viewing order" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
 						<a
-							href={link({ continuity: c.key })}
-							aria-current={continuity === c.key ? 'true' : undefined}
+							href={link({ order: null })}
+							aria-current={order === 'release' ? 'true' : undefined}
 							class={seg}
 						>
-							{c.name}
+							Release order
 						</a>
-					{/each}
-				</nav>
-				{#if current}
-					<p class="rounded-md bg-ink/6 px-3.5 py-2.5 text-sm text-ink-soft">
-						{current.explanation}
-						{#if !current.canon}Not part of the main canon.{/if}
-					</p>
+						<a
+							href={link({ order: 'story' })}
+							aria-current={order === 'story' ? 'true' : undefined}
+							class={seg}
+						>
+							Story order
+						</a>
+					</nav>
+				{/if}
+				{#if extras}
+					<nav aria-label="What to show" class="flex w-fit gap-0.5 rounded-full bg-ink/8 p-1">
+						<a
+							href={link({ movies: null })}
+							aria-current={moviesOnly ? undefined : 'true'}
+							class={seg}
+						>
+							Complete timeline
+						</a>
+						<a
+							href={link({ movies: '1' })}
+							aria-current={moviesOnly ? 'true' : undefined}
+							class={seg}
+						>
+							Movies only
+						</a>
+					</nav>
 				{/if}
 			</div>
-		{/if}
-	</section>
+
+			{#if order === 'story' && storyConts.length > 1}
+				<div class="grid max-w-3xl gap-3">
+					<nav aria-label="Timeline" class="flex flex-wrap items-center gap-2">
+						<span class="text-sm font-semibold text-ink-muted">Timeline</span>
+						{#each storyConts as c (c.key)}
+							<a
+								href={link({ continuity: c.key })}
+								aria-current={continuity === c.key ? 'true' : undefined}
+								class={seg}
+							>
+								{c.name}
+							</a>
+						{/each}
+					</nav>
+					{#if current}
+						<p class="rounded-md bg-ink/6 px-3.5 py-2.5 text-sm text-ink-soft">
+							{current.explanation}
+							{#if !current.canon}Not part of the main canon.{/if}
+						</p>
+					{/if}
+				</div>
+			{/if}
+		</section>
+	{/if}
 
 	{#if f.personal && done}
 		<section
@@ -217,6 +269,7 @@
 		</p>
 	{/if}
 	<div class="min-w-0">
+		{#if !hasStory}<h2 class="mb-4 text-xl">In release order</h2>{/if}
 		{#if view.items.length === 0}
 			<p class="text-ink-muted">Nothing in this view.</p>
 		{:else}
@@ -242,6 +295,27 @@
 			/>
 		{/if}
 	</div>
+
+	{#if data.parts.length}
+		<section aria-labelledby="parts-h">
+			<h2 id="parts-h" class="mb-4 text-xl">Collections inside {f.name}</h2>
+			<ul
+				class="grid grid-cols-2 gap-x-3.5 gap-y-7 min-[30rem]:grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8"
+			>
+				{#each data.parts as p (p.slug)}
+					<li class="min-w-0">
+						<FranchiseCard
+							franchise={p}
+							variant="poster"
+							level="h3"
+							defer
+							sizes="(min-width: 1024px) 15vw, (min-width: 640px) 23vw, 46vw"
+						/>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	<details class="max-w-3xl pt-2">
 		<summary class="flex min-h-11 items-center text-lg"> How these orders are built </summary>

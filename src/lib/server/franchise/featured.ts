@@ -36,3 +36,18 @@ export const FEATURED_SERIES = [
 	'Q1102217',
 	'Q2073466'
 ];
+
+/** Headings for files whose full name is written to be exact (the assistant matches on it) rather than to be read on a card. */
+const TITLES: Record<string, string> = {
+	'harry-potter': 'Wizarding World',
+	'lord-of-the-rings': 'Middle-earth',
+	'x-men': 'X-Men',
+	'dc-films': 'DC films',
+	'spider-man': 'Spider-Man',
+	'fantastic-four': 'Fantastic Four',
+	'james-bond': 'James Bond',
+	'fast-and-furious': 'Fast & Furious',
+	avengers: 'Avengers',
+	deadpool: 'Deadpool'
+};
+export const franchiseTitle = (f: { slug: string; name: string }) => TITLES[f.slug] ?? f.name;

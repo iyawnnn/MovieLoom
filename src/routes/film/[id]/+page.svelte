@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import SeoHead from '#lib/components/SeoHead.svelte';
-	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import CastRail from '#lib/components/CastRail.svelte';
 	import ExternalRating from '#lib/components/ExternalRating.svelte';
@@ -13,6 +12,7 @@
 	import Rail from '#lib/components/Rail.svelte';
 	import Shelf from '#lib/components/Shelf.svelte';
 	import SourcesList from '#lib/components/SourcesList.svelte';
+	import WatchedMark from '#lib/components/WatchedMark.svelte';
 	import TrailerEmbed from '#lib/components/TrailerEmbed.svelte';
 	import { genreLabel } from '#lib/genres.ts';
 	import { clip } from '#lib/seo.ts';
@@ -141,7 +141,6 @@
 			{#if f.year}<span>{f.year}</span>{/if}
 			{#if runtime}<span>{runtime}</span>{/if}
 			<ExternalRating rating={f.rating} certification={f.certification} />
-			{#if f.tier === 'B'}<Badge kind="not-rated" />{/if}
 		</div>
 
 		{#if directors.length}
@@ -170,7 +169,7 @@
 			</div>
 		{/if}
 
-		<FilmActions filmId={f.id} signedIn={data.signedIn} initial={data.state} compact>
+		<FilmActions filmId={f.id} signedIn={data.signedIn} initial={data.state}>
 			{#snippet lead()}
 				{#if f.trailers.length}
 					<Button variant="primary" size="lg" onclick={() => play(f.trailers[0].videoId)}>
@@ -249,11 +248,7 @@
 				<li class="relative w-[clamp(8.5rem,14.5vw,16rem)] shrink-0 snap-start">
 					<FilmCard {film} defer={i >= 4} sizes="(min-width: 1024px) 14.5vw, 38vw" />
 					{#if watched.has(film.id)}
-						<span
-							class="pointer-events-none absolute top-2 right-2 grid size-7 place-items-center rounded-full bg-ink text-canvas"
-						>
-							<Icon name="check" size={15} /><span class="sr-only">Watched</span>
-						</span>
+						<WatchedMark />
 					{/if}
 				</li>
 			{/each}

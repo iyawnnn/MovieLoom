@@ -4,6 +4,7 @@
 // Categories are evidence queries (a TMDB list, a keyword NAME, genres, a date range, a vote floor), never title lists.
 import { discoverTmdb, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
 import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
+import { syncCollections } from '../../src/lib/server/enrich/collections-run';
 import { createTmdb } from '../../src/lib/server/enrich/tmdb';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
 import { recordRun } from './lib';
@@ -122,6 +123,11 @@ const plans: Plan[] = [
 
 const stats = await discoverTmdb(db, { tmdb, now: () => new Date() }, plans, { maxNew });
 const relatedEdges = stats.stoppedBy === 'rate_limited' ? null : await buildTmdbRelated(db);
+// The films just imported can name a collection we do not hold yet.
+const collections =
+	stats.stoppedBy === 'rate_limited'
+		? null
+		: await syncCollections(db, { tmdb, now: () => new Date() }, { max: 200, maxImports: 0 });
 await recordRun(
 	db,
 	'enrich:discover',
@@ -129,6 +135,7 @@ await recordRun(
 	{
 		...stats,
 		relatedEdges,
+		collections,
 		failures: stats.failures.slice(0, 50)
 	}
 );
@@ -136,6 +143,7 @@ console.log(
 	JSON.stringify({
 		...stats,
 		relatedEdges,
+		collections,
 		failures: stats.failures.slice(0, 20),
 		requests: l.stats.requests,
 		peakPerMinute: peakPerMinute(l.stats.stamps)

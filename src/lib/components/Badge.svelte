@@ -4,8 +4,7 @@
 	import type { Tier } from '../types';
 
 	// Status is a shape plus words, never colour alone.
-	let { kind, tier }: { kind: 'mature' | 'tier' | 'official-trailer' | 'not-rated'; tier?: Tier } =
-		$props();
+	let { kind, tier }: { kind: 'mature' | 'tier' | 'official-trailer'; tier?: Tier } = $props();
 
 	const spec = $derived.by((): { icon: IconName; text: string } => {
 		switch (kind) {
@@ -13,10 +12,8 @@
 				return { icon: 'warning', text: 'Mature' };
 			case 'tier':
 				return { icon: 'tier', text: `Tier ${tier ?? 'C'}` };
-			case 'official-trailer':
-				return { icon: 'play', text: 'Official trailer' };
 			default:
-				return { icon: 'star', text: 'Not yet rated' };
+				return { icon: 'play', text: 'Official trailer' };
 		}
 	});
 </script>

@@ -5,6 +5,7 @@
 	import { openQuickView } from '../quickview.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import { genreLabel } from '../genres';
+	import { viewerReason } from '../reason';
 	import ExternalRating from './ExternalRating.svelte';
 	import Poster from './Poster.svelte';
 
@@ -72,8 +73,6 @@
 	// One clear action (Quick view) and two icon buttons: three wide pills made each card two rows tall on a phone.
 	const primary =
 		'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ink-soft px-5 text-sm font-semibold text-canvas no-underline transition-colors duration-(--duration-fast) hover:bg-ink';
-	const icon =
-		'inline-flex size-11 items-center justify-center rounded-full bg-ink/12 text-ink transition-colors duration-(--duration-fast) hover:bg-ink/20 data-on:bg-ink data-on:text-canvas disabled:opacity-60';
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- film routes are plain paths like the rest of the shell -->
@@ -109,8 +108,8 @@
 				{#if p.overview}<p class="max-w-[60ch] text-[0.95rem] leading-snug text-ink">
 						{p.overview}
 					</p>{/if}
-				{#if p.reason}<p class="max-w-[60ch] text-sm leading-snug text-ink-muted">
-						{p.reason}
+				{#if viewerReason(p.reason)}<p class="max-w-[60ch] text-sm leading-snug text-ink-muted">
+						{viewerReason(p.reason)}
 					</p>{/if}
 				<div class="mt-1.5 flex flex-wrap items-center gap-2">
 					<button
@@ -123,25 +122,25 @@
 					</button>
 					<button
 						type="button"
-						class={icon}
+						class="toggle size-11"
 						data-on={m.saved || undefined}
 						aria-label="{m.saved ? 'Saved' : 'Save'}: {p.film.title}"
 						title={m.saved ? 'Saved to your watchlist' : 'Save to your watchlist'}
 						disabled={busy === p.film.id}
 						onclick={() => save(p.film.id)}
 					>
-						<Icon name="bookmark" size={18} filled={m.saved} />
+						<Icon name="bookmark" size={19} filled={m.saved} />
 					</button>
 					<button
 						type="button"
-						class={icon}
+						class="toggle size-11"
 						data-on={m.watched || undefined}
 						aria-label="{m.watched ? 'Watched' : 'Mark watched'}: {p.film.title}"
 						title={m.watched ? 'Watched' : 'Mark as watched'}
 						disabled={busy === p.film.id}
 						onclick={() => watched(p.film.id)}
 					>
-						<Icon name="check" size={18} />
+						<Icon name="check" size={19} filled={m.watched} />
 					</button>
 				</div>
 				{#if problem?.id === p.film.id}

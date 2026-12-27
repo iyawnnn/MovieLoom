@@ -19,4 +19,7 @@ export type IconName =
 	| 'grid'
 	| 'layers'
 	| 'chat'
-	| 'pause';
+	| 'pause'
+	| 'thumb-up'
+	| 'thumb-down'
+	| 'arrow-up';

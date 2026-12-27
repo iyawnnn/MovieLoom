@@ -146,14 +146,13 @@
 			<Badge kind="tier" tier="A" />
 			<Badge kind="tier" tier="B" />
 			<Badge kind="official-trailer" />
-			<Badge kind="not-rated" />
 		</div>
 	</section>
 
 	<section aria-labelledby="sg-rating" class="grid gap-3">
 		<h2 id="sg-rating" class="text-xl">Rating and actions</h2>
-		<Rating value={rating} onchange={(v: number) => (rating = v)} />
-		<Rating value={null} />
+		<Rating value={rating} onchange={(v: number | null) => (rating = v)} />
+		<Rating value={null} onchange={() => {}} />
 		<WatchActions
 			{watchlist}
 			{watched}

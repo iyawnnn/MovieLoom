@@ -5,6 +5,9 @@
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Button from '#lib/components/Button.svelte';
+	import Rating from '#lib/components/Rating.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import type { IconName } from '#lib/ui/icons.ts';
 	import type { FilmSummary } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
@@ -20,12 +23,41 @@
 		rating?: number | null;
 		posterUrl: string | null;
 	};
-	const tabs = [
-		{ id: 'watchlist', label: 'Watchlist', empty: 'Nothing on your watchlist yet.' },
-		{ id: 'watched', label: 'Watched', empty: 'You have not marked any film as watched.' },
-		{ id: 'favorites', label: 'Favorites', empty: 'No favorites yet.' },
-		{ id: 'rated', label: 'Rated', empty: 'You have not rated any film.' }
-	] as const;
+	// `off` and `body`: how a film leaves the list, as a button on its poster. Ratings have their own control.
+	const tabs: {
+		id: 'watchlist' | 'watched' | 'favorites' | 'rated';
+		label: string;
+		empty: string;
+		icon: IconName;
+		off?: string;
+		body?: Record<string, unknown>;
+	}[] = [
+		{
+			id: 'watchlist',
+			label: 'Watchlist',
+			empty: 'Nothing on your watchlist yet.',
+			icon: 'bookmark',
+			off: 'Remove from watchlist',
+			body: { action: 'watchlist', on: false }
+		},
+		{
+			id: 'watched',
+			label: 'Watched',
+			empty: 'You have not marked any film as watched.',
+			icon: 'check',
+			off: 'Unmark watched',
+			body: { action: 'unwatch' }
+		},
+		{
+			id: 'favorites',
+			label: 'Favorites',
+			empty: 'No favorites yet.',
+			icon: 'heart',
+			off: 'Remove from favorites',
+			body: { action: 'favorite', on: false }
+		},
+		{ id: 'rated', label: 'Rated', empty: 'You have not rated any film.', icon: 'star' }
+	];
 	type TabId = (typeof tabs)[number]['id'];
 
 	let tab = $state<TabId>('watchlist');
@@ -123,22 +155,30 @@
 		>
 			{#each shown as r (r.id)}
 				<li class="grid content-start gap-2">
-					<FilmCard film={toFilm(r)} sizes="(min-width: 1024px) 15vw, 38vw" />
+					<div class="relative">
+						<FilmCard film={toFilm(r)} sizes="(min-width: 1024px) 15vw, 38vw" />
+						{#if active.off}
+							<!-- Lit because the film is in this list; pressing it takes the film out. -->
+							<button
+								type="button"
+								data-on
+								title={active.off}
+								disabled={busy === r.id}
+								onclick={() => undo({ ...active.body, filmId: r.id }, r.id)}
+								class="toggle absolute top-1.5 right-1.5 size-11"
+							>
+								<Icon name={active.icon} size={19} filled />
+								<span class="sr-only">{active.off} for {r.title}</span>
+							</button>
+						{/if}
+					</div>
 					{#if tab === 'rated' && r.rating}
-						<p class="text-sm text-ink-muted">Your rating: {r.rating}/10</p>
-						<Button
+						<Rating
+							value={r.rating}
+							film={r.title}
 							disabled={busy === r.id}
-							onclick={() => undo({ action: 'rating', filmId: r.id, rating: null }, r.id)}
-						>
-							Clear rating<span class="sr-only"> for {r.title}</span>
-						</Button>
-					{:else if tab === 'watched'}
-						<Button
-							disabled={busy === r.id}
-							onclick={() => undo({ action: 'unwatch', filmId: r.id }, r.id)}
-						>
-							Unmark watched<span class="sr-only"> for {r.title}</span>
-						</Button>
+							onchange={(rating) => undo({ action: 'rating', filmId: r.id, rating }, r.id)}
+						/>
 					{/if}
 				</li>
 			{/each}

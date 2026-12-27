@@ -591,3 +591,14 @@ Branch `v2`. Details: `DESIGN.md`.
 - Migration `0014_film_page_extras` applied to the dev branch only. `enrich:tmdb --backfill` refreshed 5,478 of 5,478 films, no errors.
 - Browse, franchise pages, Ask, Library, Account, sign-in and the information pages got lighter touches.
 - Looked at in Chromium on the dev database, signed out only. Signed-in Library, Account and watched progress were not seen by eye.
+
+## Polish and the collection system (2026-12-27)
+
+Branch `v2`. Details: `DESIGN.md`, `docs/FRANCHISE-DATA.md` (Collections from TMDB).
+
+- **Collections.** Migration `0015_collections` applied to the dev branch only. 5,502 film records refreshed for their collection id, 703
+  collections synced, 400 missing films imported (they have no embeddings yet: run `scripts/ingest/film-embed.ts` when the AI budget
+  allows). 480 collections rank on `/franchises` beside six sourced universes.
+- **Malformed check:** `Icon filled` filled the open check path into a wedge. Open strokes are never filled now, with a test.
+- Quick View, footer, Top 10 cards, personal rating and `/franchises` redesigned; `favicon.svg` is the header logo.
+- Looked at in Chromium on the dev database at 1440 and 390 px, signed out; the signed-in Quick View with a stand-in account state.

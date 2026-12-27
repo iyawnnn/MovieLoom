@@ -8,7 +8,9 @@ import {
 	type SearchFacets,
 	type HeroDetail
 } from '#lib/server/catalog/index.ts';
-import { findFranchises, type FranchiseHit } from '#lib/server/franchise/queries.ts';
+import { findCollections } from '#lib/server/franchise/collections.ts';
+import { franchiseTitle } from '#lib/server/franchise/featured.ts';
+import { findFranchises } from '#lib/server/franchise/queries.ts';
 import { allow } from '#lib/server/ratelimit.ts';
 import { errorLabel } from '#lib/server/security.ts';
 import { PAGE, parseSearch } from '../../search/params.ts';
@@ -27,7 +29,14 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 		const [result, franchises, facets] = await Promise.all([
 			searchAll(db, q, { ...filters, limit: PAGE + 1, offset: (page - 1) * PAGE }),
 			// Collections and filters are a bonus: a failure there must not fail the search.
-			page === 1 ? findFranchises(db, q, 4).catch((): FranchiseHit[] => []) : [],
+			page === 1
+				? Promise.all([
+						findFranchises(db, q, 4)
+							.then((hits) => hits.map((f) => ({ ...f, name: franchiseTitle(f) })))
+							.catch(() => []),
+						findCollections(db, q).catch(() => [])
+					]).then((x) => x.flat())
+				: [],
 			searchFacets(db, q, filters).catch((): SearchFacets => ({ decades: [], genres: [] }))
 		]);
 		// The first film gets the large card only when its title really matches, on an unfiltered first page.
@@ -50,8 +59,13 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 				hasMore: result.films.length > PAGE,
 				best,
 				people: result.people,
-				// A series that is the same franchise (same Wikidata id) is already listed as the franchise.
-				series: result.series.filter((s) => !franchises.some((f) => f.wikidata === s.id)),
+				// A series that is the same franchise (same Wikidata id, or the same name) is already listed as the franchise.
+				series: result.series.filter(
+					(s) =>
+						!franchises.some(
+							(f) => f.wikidata === s.id || f.name.toLowerCase() === s.name.toLowerCase()
+						)
+				),
 				franchises,
 				facets,
 				strong: result.strong

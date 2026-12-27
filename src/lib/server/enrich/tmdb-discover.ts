@@ -249,7 +249,7 @@ export async function discoverTmdb(
 }
 
 /** Films we hold that TMDB flags adult: marked in film_tmdb, TMDB artwork removed, tier C (the same as saveTmdbRecord). */
-async function hideAdult(db: Db, tmdbIds: number[]) {
+export async function hideAdult(db: Db, tmdbIds: number[]) {
 	const held = await db
 		.select({ id: s.films.id })
 		.from(s.films)
@@ -269,9 +269,9 @@ type Imported =
 	| { kind: 'rate_limited' }
 	| { kind: 'error'; why: string };
 
-async function importOne(
+export async function importOne(
 	db: Db,
-	deps: { tmdb: Net; now(): Date },
+	deps: { tmdb: Pick<Net, 'details'>; now(): Date },
 	tmdbId: number
 ): Promise<Imported> {
 	const det = await deps.tmdb.details(tmdbId);

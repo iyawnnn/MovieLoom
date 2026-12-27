@@ -59,6 +59,13 @@ test.beforeAll(async () => {
 			[id, `E2E ${id.slice(-8)}`, [GENRE], `e2e ${id}`]
 		);
 	}
+	// For You picks among well-known films, so the one it should offer needs an audience: Wikipedia reach with TMDB off, votes
+	// with it on. The id is one TMDB never uses.
+	await q(`update films set src = '{"sitelinks":{"value":500}}'::jsonb where id = $1`, [CANDIDATE]);
+	await q(
+		`insert into film_tmdb (film_id, tmdb_id, vote_average, vote_count, popularity) values ($1, $2, 9.5, 30000, 90)`,
+		[CANDIDATE, -Math.floor(Math.random() * 1e9) - 1]
+	);
 });
 
 test.afterAll(async () => {
@@ -108,12 +115,18 @@ test('watchlist, watched with undo, and rating work on the film page and persist
 	await expect(watched).toHaveAttribute('aria-pressed', 'false');
 	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
 
-	await page.getByLabel('Your rating, 1 to 10').fill('8');
-	await expect(page.getByRole('img', { name: 'Rated 8 out of 10' })).toBeVisible();
+	// With the pointer one click saves; with the keyboard the arrows choose and Enter saves.
+	await page.getByRole('button', { name: 'Rate movie' }).click();
+	await page.locator('label', { has: page.getByRole('radio', { name: '8 out of 10' }) }).click();
+	await expect(page.getByRole('button', { name: 'Your rating 8/10' })).toBeFocused();
 	await page.reload();
-	await expect(page.getByRole('img', { name: 'Rated 8 out of 10' })).toBeVisible();
-	await page.getByRole('button', { name: 'Clear rating' }).click();
-	await expect(page.getByRole('img', { name: 'Not yet rated' })).toBeVisible();
+	await page.getByRole('button', { name: 'Your rating 8/10' }).click();
+	await expect(page.getByRole('radio', { name: '8 out of 10' })).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Enter');
+	await page.getByRole('button', { name: 'Your rating 9/10' }).click();
+	await page.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByRole('button', { name: 'Rate movie' })).toBeVisible();
 
 	await watchlist.click();
 	await expect(watchlist).toHaveAttribute('aria-pressed', 'false');
@@ -189,8 +202,8 @@ test('library unmarks watched and clears a rating', async ({ page, context }) =>
 	await page.getByRole('button', { name: /Unmark watched/ }).click();
 	await expect(page.getByText('You have not marked any film as watched.')).toBeVisible();
 	await page.getByRole('button', { name: /^Rated/ }).click();
-	await expect(page.getByText('Your rating: 6/10')).toBeVisible();
-	await page.getByRole('button', { name: /Clear rating/ }).click();
+	await page.getByRole('button', { name: /Your rating 6\/10/ }).click();
+	await page.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByText('You have not rated any film.')).toBeVisible();
 });
 

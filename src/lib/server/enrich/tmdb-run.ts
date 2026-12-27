@@ -79,6 +79,7 @@ export function toRecord(d: TmdbDetails) {
 		extras: {
 			releaseDate: /^\d{4}-\d\d-\d\d$/.test(d.release_date ?? '') ? d.release_date! : null,
 			companies: names(d.production_companies, 4),
+			collectionId: d.belongs_to_collection?.id ?? null,
 			cast: (d.credits?.cast ?? [])
 				.filter((c) => c.name?.trim())
 				.slice(0, 20)

@@ -3,7 +3,7 @@
 //   pnpm enrich:tmdb [--limit N]   films this run (default 6000, ceiling 8000). Rerun to resume: done films are skipped.
 //   pnpm enrich:tmdb --related     rebuild the TMDB related edges from what is stored (no TMDB calls)
 //   pnpm enrich:tmdb --images      artwork only: English/wordless posters, stills and title logos for films already held
-//   pnpm enrich:tmdb --backfill    refetch held films whose record has no film-page extras yet (uses the stored TMDB id, no IMDb lookup)
+//   pnpm enrich:tmdb --backfill    refetch held films whose record lacks the film-page extras or the collection id (uses the stored TMDB id, no IMDb lookup)
 // Refresh: a record older than REFRESH_DAYS is fetched again, so nothing outlives TMDB's 6-month cache limit.
 import { isNotNull, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
@@ -15,6 +15,7 @@ import {
 } from '../../src/lib/server/enrich/tmdb-run';
 import { TMDB_MAX_CACHE_DAYS, TmdbAuthError, createTmdb } from '../../src/lib/server/enrich/tmdb';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
+import { syncCollections } from '../../src/lib/server/enrich/collections-run';
 import { priority, recordRun } from './lib';
 
 const REFRESH_DAYS = TMDB_MAX_CACHE_DAYS - 30;
@@ -88,7 +89,7 @@ const rows = backfill
 			.from(s.films)
 			.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
 			.where(
-				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and ${s.filmTmdb.extras} is null`
+				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and not coalesce(jsonb_exists(${s.filmTmdb.extras}, 'collectionId'), false)`
 			)
 	: await db
 			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: sql<number | null>`null` })
@@ -111,9 +112,9 @@ const targets = (
 	.map((id) => byId.get(id)!);
 console.log(`targets: ${targets.length} of ${rows.length} eligible`);
 
-const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 100 });
+const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 50 });
 // Several slices share one paced client: the database round trips overlap, the request rate to TMDB does not rise.
-const WORKERS = 6;
+const WORKERS = 12;
 const parts = await Promise.all(
 	Array.from({ length: WORKERS }, (_, w) =>
 		enrichTmdbFilms(
@@ -143,15 +144,21 @@ await db.execute(
 	sql`update films set tier = 'C', mature = false where tier <> 'C' and id in (select film_id from film_tmdb where adult)`
 );
 const relatedEdges = stats.stoppedBy ? null : await buildTmdbRelated(db);
+// Films just added or refreshed can name a collection we do not hold yet.
+const collections = stats.stoppedBy
+	? null
+	: await syncCollections(db, { tmdb, now: () => new Date() }, { max: 200, maxImports: 0 });
 await recordRun(db, 'enrich:tmdb', stats.stoppedBy ? 'failed' : 'succeeded', {
 	...stats,
 	relatedEdges,
+	collections,
 	failures: stats.failures.slice(0, 50)
 });
 console.log(
 	JSON.stringify({
 		...stats,
 		relatedEdges,
+		collections,
 		failures: stats.failures.slice(0, 20),
 		httpByStatus: l.stats.byStatus,
 		requests: l.stats.requests,

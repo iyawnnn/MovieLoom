@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { TYPE_LABEL, type TimelineEntry } from '../franchise';
 	import Poster from './Poster.svelte';
+	import WatchedMark from './WatchedMark.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import { quickViewClick } from '../quickview.svelte.ts';
 
@@ -78,6 +79,8 @@
 	};
 	// A bare Wikidata id is not a title: show nothing in its place.
 	const named = (t: string) => t.trim() !== '' && !/^Q\d+$/i.test(t.trim());
+	const day = (iso: string) =>
+		new Date(iso).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 	const badge =
 		'absolute grid min-w-6 place-items-center rounded-sm bg-canvas/80 px-1.5 text-xs font-bold text-ink ring-1 ring-ink/20 backdrop-blur-sm';
 </script>
@@ -113,17 +116,15 @@
 						<span class="text-xs text-ink-muted">
 							{e.type === 'film'
 								? 'Not in the catalog'
-								: `${TYPE_LABEL[e.type]}, not in the catalog`}
+								: e.type === 'upcoming'
+									? 'Coming soon'
+									: `${TYPE_LABEL[e.type]}, not in the catalog`}
 						</span>
 					</span>
 				</div>
 			{/if}
 			{#if e.watched}
-				<span
-					class="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-ink text-canvas"
-				>
-					<Icon name="check" size={14} /><span class="sr-only">Watched</span>
-				</span>
+				<WatchedMark />
 			{/if}
 			{#if e.type !== 'film' && e.film}
 				<span class="{badge} bottom-1.5 left-1.5 h-6 text-ink-muted">{TYPE_LABEL[e.type]}</span>
@@ -142,7 +143,7 @@
 				</p>
 			{/if}
 			<p class="text-xs text-ink-muted">
-				{e.year ?? 'Year unknown'}
+				{e.type === 'upcoming' && e.releaseDate ? day(e.releaseDate) : (e.year ?? 'Year unknown')}
 			</p>
 			{#if e.continuity && alternates.includes(e.continuity)}
 				<p class="mt-1 w-fit rounded-sm bg-ink/10 px-1.5 text-xs font-semibold text-ink">

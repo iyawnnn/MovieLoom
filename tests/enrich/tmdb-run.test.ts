@@ -94,6 +94,7 @@ it('keeps the film page extras, and only well-formed portrait paths', () => {
 	expect(extras).toEqual({
 		releaseDate: '1999-03-31',
 		companies: ['Studio'],
+		collectionId: null,
 		cast: [
 			{ name: 'A', character: 'Hero', profile: '/a.jpg' },
 			{ name: 'B', character: null, profile: null }

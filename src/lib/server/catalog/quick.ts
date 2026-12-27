@@ -6,7 +6,8 @@ import { getReaction } from '../personal/store';
 import type { FilmRating } from '../../types';
 import { credits, filmText, films, library, people, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
-import { summaryCols, toSummary } from './common';
+import { imageKey, summaryCols, toSummary } from './common';
+import { imageUrl } from './images';
 import { trailerQuery } from './film';
 import { tmdbInfo } from './tmdb';
 
@@ -34,7 +35,12 @@ export interface QuickView {
 		license?: string;
 	} | null;
 	directors: string[];
-	cast: string[];
+	/** Billing order, with a portrait where TMDB has one. */
+	cast: { name: string; photoUrl: string | null }[];
+	/** English title artwork; null when there is none. */
+	logoUrl: string | null;
+	/** A verified trailer is on file, so the button can be offered. */
+	hasTrailer: boolean;
 }
 
 const clipLead = (text: string) => {
@@ -50,7 +56,8 @@ export async function getQuickView(db: Db, id: string): Promise<QuickView | null
 		.select({
 			...summaryCols,
 			synopsis: films.synopsis,
-			runtime: films.runtime
+			runtime: films.runtime,
+			logo: imageKey('logo')
 		})
 		.from(films)
 		.where(eq(films.id, id));
@@ -66,8 +73,8 @@ export async function getQuickView(db: Db, id: string): Promise<QuickView | null
 		.innerJoin(people, eq(people.id, credits.personId))
 		.where(and(eq(credits.filmId, id), inArray(credits.role, ['director', 'cast'])))
 		.orderBy(sql`${credits.billing} asc nulls last`, asc(people.name), asc(people.id));
-	const tmdb = await tmdbInfo(db, id);
-	const { synopsis, runtime, ...rest } = row;
+	const [tmdb, playable] = await Promise.all([tmdbInfo(db, id), trailerQuery(db, id)]);
+	const { synopsis, runtime, logo, ...rest } = row;
 	const s = toSummary(rest);
 	const text = lead?.lead.trim();
 	return {
@@ -92,12 +99,15 @@ export async function getQuickView(db: Db, id: string): Promise<QuickView | null
 		directors: people_.some((p) => p.role === 'director')
 			? people_.filter((p) => p.role === 'director').map((p) => p.name)
 			: (tmdb?.directors ?? []),
-		cast: people_.some((p) => p.role === 'cast')
-			? people_
+		cast: tmdb?.billed.length
+			? tmdb.billed.slice(0, CAST_SHOWN).map(({ name, photoUrl }) => ({ name, photoUrl }))
+			: people_
 					.filter((p) => p.role === 'cast')
 					.slice(0, CAST_SHOWN)
-					.map((p) => p.name)
-			: (tmdb?.cast.slice(0, CAST_SHOWN) ?? [])
+					.map((p) => ({ name: p.name, photoUrl: null })),
+		// Logos exist only on TMDB's CDN, so the kind passed here is never used for a path of ours.
+		logoUrl: imageUrl(s.id, 'poster', logo),
+		hasTrailer: playable.length > 0
 	};
 }
 

@@ -1,7 +1,7 @@
 {
 	"slug": "dc-films",
 	"name": "DC live-action films (separate continuities)",
-	"kind": "franchise",
+	"kind": "universe",
 	"wikidata": "Q2111133",
 	"description": "DC Comics live-action films, kept in separate continuities on purpose: the current DC Universe, the earlier DC Extended Universe, the Batman series by Burton, Nolan and Reeves, the Joker films, and the Superman films from the 1970s and 2006.",
 	"orderNote": "releaseOrder restarts inside each group (continuity) and follows Wikidata's earliest release date (s3). There is no storyOrder anywhere in this file: no source states one and the continuities must not be merged into a single line. 'canon' means 'part of the current DC Studios DC Universe': only the DCU is true; Wikipedia (s1) says DCEU moments count only when a DCU project refers to them. Television projects such as Creature Commandos, Peacemaker and Lanterns are left out on purpose. No page from Warner Bros. or DC Studios was retrievable, so confidence is at most 'reviewed'.",

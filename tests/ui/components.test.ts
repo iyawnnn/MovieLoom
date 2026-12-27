@@ -7,6 +7,7 @@ import Poster from '../../src/lib/components/Poster.svelte';
 import FilmCard from '../../src/lib/components/FilmCard.svelte';
 import Shelf from '../../src/lib/components/Shelf.svelte';
 import Badge from '../../src/lib/components/Badge.svelte';
+import Icon from '../../src/lib/ui/Icon.svelte';
 import Rating from '../../src/lib/components/Rating.svelte';
 import WatchActions from '../../src/lib/components/WatchActions.svelte';
 import SiteHeader from '../../src/lib/components/SiteHeader.svelte';
@@ -104,15 +105,18 @@ describe('Badge', () => {
 });
 
 describe('Rating', () => {
-	it('exposes the 1-10 value as 5 stars with half steps', () => {
-		const out = html(Rating, { value: 7 });
-		expect(out).toContain('role="img"');
-		expect(out).toContain('aria-label="Rated 7 out of 10"');
-		expect((out.match(/data-star/g) ?? []).length).toBe(5);
-		expect(out).toContain('data-fill="half"');
+	const onchange = () => {};
+	it('shows the saved rating as one lit control', () => {
+		const out = html(Rating, { value: 7, onchange });
+		expect(out).toContain('7/10');
+		expect(out).toContain('data-on');
+		expect((out.match(/<button/g) ?? []).length).toBe(1);
 	});
-	it('says Not yet rated when empty', () => {
-		expect(html(Rating, { value: null })).toContain('Not yet rated');
+	it('offers to rate, without a default value, when there is none', () => {
+		const out = html(Rating, { value: null, onchange });
+		expect(out).toContain('Rate movie');
+		expect(out).not.toContain('/10');
+		expect(out).not.toContain('data-on');
 	});
 });
 
@@ -160,5 +164,12 @@ describe('states', () => {
 	});
 	it('error state is announced', () => {
 		expect(html(ErrorState, { title: 'Broke' })).toContain('role="alert"');
+	});
+});
+
+describe('Icon', () => {
+	it('never fills an open stroke such as the check, which would draw a wedge', () => {
+		expect(html(Icon, { name: 'check', filled: true })).toContain('fill="none"');
+		expect(html(Icon, { name: 'heart', filled: true })).toContain('fill="currentColor"');
 	});
 });

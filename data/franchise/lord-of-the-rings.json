@@ -1,7 +1,7 @@
 {
 	"slug": "lord-of-the-rings",
 	"name": "Middle-earth films (The Lord of the Rings and The Hobbit)",
-	"kind": "franchise",
+	"kind": "universe",
 	"wikidata": "Q190214",
 	"description": "Film adaptations set in Tolkien's Middle-earth: Peter Jackson's two trilogies, the later animated prequel, an announced new film, and a separate 1970s animated film.",
 	"orderNote": "releaseOrder runs over every film in this file by earliest release date on Wikidata (s2), including the separate 1978 film. storyOrder (main continuity only) comes from Wikipedia statements (s1): the animated War of the Rohirrim is set about 200 years before Bilbo finds the Ring, The Hobbit films about sixty years before The Lord of the Rings. The Hunt for Gollum is set during the gap and overlaps the first Lord of the Rings film, so it gets no single position. Wikipedia is the only story-order source; Warner Bros. pages were not checked, hence 'reviewed'.",

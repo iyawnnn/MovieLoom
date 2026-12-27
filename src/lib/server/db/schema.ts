@@ -398,6 +398,8 @@ export interface TmdbExtras {
 	companies: string[];
 	/** Billing order. `profile` is a path on TMDB's image CDN. */
 	cast: { name: string; character: string | null; profile: string | null }[];
+	/** The TMDB collection the film belongs to, null when it has none. Missing: fetched before collections were kept. */
+	collectionId?: number | null;
 }
 
 export const filmTmdb = pgTable('film_tmdb', {
@@ -443,7 +445,7 @@ export const filmTmdb = pgTable('film_tmdb', {
 	certification: text('certification'),
 	/** Released, Post Production, In Production, Planned ... */
 	status: text('status'),
-	/** Shown on the film page only: nothing searches or ranks by it. Null until the record is next fetched. */
+	/** Film page details and the collection id (which feeds `collections`). Null until the record is next fetched. */
 	extras: jsonb('extras').$type<TmdbExtras>(),
 	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 });
@@ -463,6 +465,41 @@ export const discoverList = pgTable(
 		fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
 	},
 	(t) => [primaryKey({ columns: [t.list, t.filmId] })]
+);
+
+/**
+ * TMDB movie collections (John Wick, Toy Story ...), found through the films we hold and kept current by enrich:collections.
+ * Keyed by TMDB's own id. The sourced files in `franchises` are separate and win wherever both cover the same films.
+ * Same terms as film_tmdb: read only while TMDB is on, refreshed well inside 150 days.
+ */
+export const collections = pgTable('collections', {
+	id: integer('id').primaryKey(),
+	name: text('name').notNull(),
+	overview: text('overview'),
+	/** Paths on TMDB's image CDN. */
+	posterPath: text('poster_path'),
+	backdropPath: text('backdrop_path'),
+	fetchedAt: timestamp('fetched_at', { withTimezone: true }).defaultNow().notNull()
+});
+
+/** Every film TMDB lists in a collection, held or not: a member is ours when `films.tmdb_id` matches. Never adult films. */
+export const collectionMembers = pgTable(
+	'collection_members',
+	{
+		collectionId: integer('collection_id')
+			.notNull()
+			.references(() => collections.id, { onDelete: 'cascade' }),
+		tmdbId: integer('tmdb_id').notNull(),
+		title: text('title').notNull(),
+		releaseDate: date('release_date'),
+		/** What decides whether a member we do not hold is worth importing. */
+		votes: integer('votes').notNull().default(0),
+		popularity: real('popularity').notNull().default(0)
+	},
+	(t) => [
+		primaryKey({ columns: [t.collectionId, t.tmdbId] }),
+		index('collection_members_tmdb_idx').on(t.tmdbId)
+	]
 );
 
 /** Read-only view (migration 0010): the Wikipedia lead and TMDB's text as separate rows. Use via ai/about.ts. */

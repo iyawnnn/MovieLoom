@@ -19,7 +19,9 @@ const payload = {
 			license: 'CC BY-SA 4.0'
 		},
 		directors: ['Sam Director'],
-		cast: ['Ana Actor']
+		cast: [{ name: 'Ana Actor', photoUrl: null }],
+		logoUrl: null,
+		hasTrailer: true
 	},
 	state: null,
 	signedIn: false
@@ -44,6 +46,7 @@ test('a plain click opens the quick view, Escape closes it and focus returns to 
 	await expect(dialog).toBeVisible();
 	await expect(dialog).toContainText('A synthetic synopsis.');
 	await expect(dialog).toContainText('Sam Director');
+	await expect(dialog.getByRole('button', { name: 'Watch trailer' })).toBeVisible();
 	await expect(dialog.getByRole('link', { name: 'Sign in' })).toBeVisible();
 	await expect(dialog.getByRole('link', { name: 'Full details' })).toHaveAttribute(
 		'href',
@@ -102,4 +105,25 @@ test('on a phone it is a bottom sheet within 90% of the height', async ({ page }
 	expect(box!.y + box!.height).toBeGreaterThanOrEqual(843);
 	expect(box!.height).toBeLessThanOrEqual(844 * 0.9 + 1);
 	expect(box!.width).toBeGreaterThanOrEqual(370);
+});
+
+test('the rating control opens, takes one click, and Escape closes only it', async ({ page }) => {
+	await page.goto('/styleguide');
+	const rate = page.getByRole('button', { name: 'Your rating 7/10' });
+	await rate.click();
+	await expect(page.getByRole('radio', { name: '7 out of 10', exact: true })).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Escape');
+	await expect(rate).toBeFocused();
+	await rate.click();
+	await page
+		.locator('label', { has: page.getByRole('radio', { name: '9 out of 10', exact: true }) })
+		.click();
+	const nine = page.getByRole('button', { name: 'Your rating 9/10' });
+	await expect(nine).toBeFocused();
+	await nine.press('Enter');
+	await expect(page.getByRole('radio', { name: '9 out of 10', exact: true })).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Your rating 10/10' })).toBeFocused();
 });

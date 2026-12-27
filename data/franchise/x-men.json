@@ -1,7 +1,7 @@
 {
 	"slug": "x-men",
 	"name": "X-Men film series (20th Century Fox)",
-	"kind": "franchise",
+	"kind": "universe",
 	"wikidata": "Q2006869",
 	"description": "The Fox-era X-Men films and their spin-offs (Wolverine, Deadpool, The New Mutants), split into the original timeline and the one that follows Days of Future Past.",
 	"orderNote": "releaseOrder restarts per continuity. storyOrder is only given for the revised timeline, where the source states the settings (1983 and 1992). The original timeline is not given a story order because the source lists its films in a loose sequence while the settings jump around (1845-1979, 1962, and so on). Deadpool & Wolverine (2024) is an MCU film; its position is in mcu.json.",

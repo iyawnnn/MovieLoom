@@ -29,21 +29,39 @@
 		grid: 'M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z',
 		layers: 'm12 3 9 5-9 5-9-5 9-5Zm-9 9.5 9 5 9-5M3 16.5l9 5 9-5',
 		chat: 'M4 4.5h16v11.5h-9L6.5 20v-4H4V4.5Z',
-		pause: 'M8 5v14M16 5v14'
+		pause: 'M8 5v14M16 5v14',
+		'thumb-up':
+			'M7 10.5v10M14.5 5.9 13.6 10h5.6a1.9 1.9 0 0 1 1.8 2.4l-2.1 7a1.9 1.9 0 0 1-1.8 1.4H5a2 2 0 0 1-2-2v-6.3a2 2 0 0 1 2-2h2.3a1.9 1.9 0 0 0 1.7-1L12 3.2a2.7 2.7 0 0 1 2.5 2.7Z',
+		'thumb-down':
+			'M17 13.5v-10M9.5 18.1l.9-4.1H4.8A1.9 1.9 0 0 1 3 11.6l2.1-7a1.9 1.9 0 0 1 1.8-1.4H19a2 2 0 0 1 2 2v6.3a2 2 0 0 1-2 2h-2.3a1.9 1.9 0 0 0-1.7 1l-3 6.3a2.7 2.7 0 0 1-2.5-2.7Z',
+		'arrow-up': 'M12 20V4m-7 7 7-7 7 7'
 	};
+	// Open strokes have no inside: filling one draws a wedge across it. "Filled" makes them bolder instead.
+	const OPEN = new Set<IconName>([
+		'check',
+		'close',
+		'plus',
+		'pause',
+		'search',
+		'chevron-left',
+		'chevron-right',
+		'arrow-up'
+	]);
+	const solid = $derived(filled && !OPEN.has(name));
 </script>
 
 <svg
 	width={size}
 	height={size}
 	viewBox="0 0 24 24"
-	fill={filled ? 'currentColor' : 'none'}
+	fill={solid ? 'currentColor' : 'none'}
 	stroke="currentColor"
-	stroke-width="1.8"
+	stroke-width={filled && !solid ? 2.6 : 1.8}
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	aria-hidden="true"
 	focusable="false"
+	class="shrink-0"
 >
 	<path d={paths[name]} />
 </svg>

@@ -6,14 +6,22 @@
 		videoId,
 		title,
 		official = false,
-		autoplay = false
-	}: { videoId: string; title: string; official?: boolean; autoplay?: boolean } = $props();
+		autoplay = false,
+		bare = false
+	}: {
+		videoId: string;
+		title: string;
+		official?: boolean;
+		autoplay?: boolean;
+		/** Edge to edge, without the outside link (the player has its own). */
+		bare?: boolean;
+	} = $props();
 	// `autoplay`: the viewer already pressed a "Watch trailer" button, so the facade would be a second click.
 	// svelte-ignore state_referenced_locally
 	let open = $state(autoplay);
 </script>
 
-<div class="relative aspect-video w-full overflow-hidden rounded-lg bg-raised">
+<div class="relative aspect-video w-full overflow-hidden bg-raised {bare ? '' : 'rounded-lg'}">
 	{#if open}
 		<iframe
 			src="https://www.youtube-nocookie.com/embed/{encodeURIComponent(videoId)}?autoplay=1&rel=0"
@@ -38,12 +46,14 @@
 		</button>
 	{/if}
 </div>
-<p class="mt-1 text-sm text-ink-muted">
-	<a
-		href="https://www.youtube.com/watch?v={encodeURIComponent(videoId)}"
-		rel="noopener noreferrer"
-		class="inline-flex min-h-11 items-center underline"
-	>
-		Watch on YouTube
-	</a>
-</p>
+{#if !bare}
+	<p class="mt-1 text-sm text-ink-muted">
+		<a
+			href="https://www.youtube.com/watch?v={encodeURIComponent(videoId)}"
+			rel="noopener noreferrer"
+			class="inline-flex min-h-11 items-center underline"
+		>
+			Watch on YouTube
+		</a>
+	</p>
+{/if}

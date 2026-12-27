@@ -49,6 +49,7 @@ export type TmdbDetails = {
 	spoken_languages?: { iso_639_1: string; english_name: string }[];
 	poster_path?: string | null;
 	backdrop_path?: string | null;
+	belongs_to_collection?: { id: number; name?: string } | null;
 	credits?: {
 		cast?: { id?: number; name: string; character?: string; profile_path?: string | null }[];
 		crew?: { id?: number; name: string; job?: string }[];
@@ -60,6 +61,16 @@ export type TmdbDetails = {
 	keywords?: { keywords?: { id: number; name: string }[] };
 	recommendations?: { results?: { id: number; title?: string }[] };
 	similar?: { results?: { id: number; title?: string }[] };
+};
+
+/** A movie collection and its parts (`/collection/{id}`). */
+export type TmdbCollection = {
+	id: number;
+	name?: string;
+	overview?: string;
+	poster_path?: string | null;
+	backdrop_path?: string | null;
+	parts?: TmdbListItem[];
 };
 
 export type TmdbLookup =
@@ -192,6 +203,33 @@ export function createTmdb(o: Deps & { token: string }) {
 			return { kind: 'error', why: `network: ${(e as Error).name}` };
 		}
 	}
+	/** One collection with its films, in English. */
+	async function collection(
+		id: number
+	): Promise<
+		| { kind: 'found'; collection: TmdbCollection }
+		| { kind: 'not_found' | 'rate_limited' }
+		| { kind: 'error'; why: string }
+	> {
+		if (!Number.isInteger(id) || id <= 0) return { kind: 'error', why: 'invalid collection id' };
+		await pace();
+		try {
+			const res = await o.fetch(`https://api.themoviedb.org/3/collection/${id}?language=en-US`, {
+				headers: { accept: 'application/json', authorization: `Bearer ${o.token}` }
+			});
+			if (res.status === 401 || res.status === 403) throw new TmdbAuthError(`HTTP ${res.status}`);
+			if (res.status === 404) return { kind: 'not_found' };
+			if (res.status === 429) return { kind: 'rate_limited' };
+			if (!res.ok) return { kind: 'error', why: `HTTP ${res.status}` };
+			const body = (await res.json()) as TmdbCollection | null;
+			return body?.id === id && Array.isArray(body.parts)
+				? { kind: 'found', collection: body }
+				: { kind: 'error', why: 'unexpected response shape' };
+		} catch (e) {
+			if (e instanceof TmdbAuthError) throw e;
+			return { kind: 'error', why: `network: ${(e as Error).name}` };
+		}
+	}
 	/**
 	 * One page of a TMDB list or discover query, e.g. list('trending/movie/week') or list('discover/movie', {...}).
 	 * Region and language are fixed here so every caller reads the same English/US view.
@@ -253,7 +291,7 @@ export function createTmdb(o: Deps & { token: string }) {
 			.filter((k) => k.name?.toLowerCase() === name.toLowerCase())
 			.map((k) => k.id);
 	}
-	return { byImdb, details, images, list, keywordIds };
+	return { byImdb, details, images, collection, list, keywordIds };
 }
 
 /** FR-C2/C3: /find does not echo an IMDb id, so the query id is no evidence; judge on title and year only. */

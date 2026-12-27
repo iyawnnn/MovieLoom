@@ -33,12 +33,13 @@
 	>
 		{#each shelf.films as film, i (film.id)}
 			{#if variant === 'ranked'}
-				<!-- Sizes hang off the poster's width, so number and poster keep their proportions on every screen. -->
-				<li
-					class="flex shrink-0 snap-start items-end gap-2 [--w:clamp(8.5rem,14.5vw,16rem)] sm:gap-2.5"
-				>
-					<span class="flex h-[calc(var(--w)*0.92)]"><RankNumeral n={i + 1} /></span>
-					<div class="w-(--w)">
+				<!-- One card: the poster stands on the number's right edge. Sizes hang off the poster's width, so the two keep
+				     their proportions on every screen. -->
+				<li class="flex shrink-0 snap-start items-end [--w:clamp(8.5rem,14vw,15.5rem)]">
+					<span class="-mr-[calc(var(--w)*0.13)] flex h-[calc(var(--w)*0.94)]">
+						<RankNumeral n={i + 1} />
+					</span>
+					<div class="relative w-(--w)">
 						<FilmCard
 							{film}
 							defer={i >= DEFER_FROM}

@@ -1,7 +1,7 @@
 {
 	"slug": "star-wars",
 	"name": "Star Wars",
-	"kind": "franchise",
+	"kind": "universe",
 	"wikidata": "Q462",
 	"description": "Lucasfilm's space-fantasy saga: the nine Skywalker Saga films plus the standalone films and the Disney-era animated and live-action series. This file covers the canon only; the pre-2014 Legends material is a separate thing and is not listed.",
 	"orderNote": "releaseOrder is the position in the official starwars.com release-order list (1 to 28), covering films and series together. storyOrder is the position in the official starwars.com chronological list (1 to 28). Both orders are over the whole file. releaseDate comes from Wikidata (source s2): the earliest date it records for any country, so it can fall a few days before the main premiere. releaseSource names the source of the order position, not of the date.",

@@ -1,7 +1,7 @@
 {
 	"slug": "harry-potter",
 	"name": "Harry Potter and Fantastic Beasts films",
-	"kind": "franchise",
+	"kind": "universe",
 	"wikidata": "Q216930",
 	"description": "Warner Bros.' Wizarding World films: the eight Harry Potter films and the three Fantastic Beasts prequel films, kept as two groups in one shared timeline.",
 	"orderNote": "releaseOrder runs over all eleven films by earliest release date on Wikidata (s2). storyOrder puts the three Fantastic Beasts films first because Wikipedia (s1, s3) calls them a prequel series set in 1926 and later, then the eight Harry Potter films, which follow Harry's school years in order. Wikipedia gives no exact year for The Crimes of Grindelwald, only 'several months after' the first film; its position between the first and third film is still clear. Warner Bros. pages were not retrievable, so confidence is 'reviewed', not 'official'.",

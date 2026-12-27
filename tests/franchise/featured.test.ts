@@ -1,7 +1,8 @@
 // The promoted collections: a curated list of identifiers, members and order from the data, other franchises left out.
 import { afterAll, describe, expect, it } from 'vitest';
 import { franchiseEntries, franchises } from '../../src/lib/server/db/schema';
-import { listFeatured, listFranchises } from '../../src/lib/server/franchise/queries';
+import { listFeatured } from '../../src/lib/server/franchise/collections';
+import { listFranchises } from '../../src/lib/server/franchise/queries';
 import { FEATURED_FRANCHISES, FEATURED_SERIES } from '../../src/lib/server/franchise/featured';
 import { addFilm, addSeries } from '../catalog/seed';
 import { testDb } from '../helpers/db';

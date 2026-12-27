@@ -1,5 +1,7 @@
 // The quick view is mounted once in the root layout; anything can open it with a film id.
 // Opener focus is remembered here so the dialog can hand focus back on close.
+import { viewerReason } from './reason';
+
 interface QuickViewState {
 	filmId: string | null;
 	reason: string | null;
@@ -18,7 +20,7 @@ export const quickView: QuickViewState = $state({
 export function openQuickView(filmId: string, opts: { reason?: string; trailer?: boolean } = {}) {
 	const a = document.activeElement;
 	quickView.opener = a instanceof HTMLElement && a !== document.body ? a : null;
-	quickView.reason = opts.reason?.slice(0, 300) || null;
+	quickView.reason = viewerReason(opts.reason).slice(0, 300) || null;
 	quickView.trailer = opts.trailer ?? false;
 	quickView.filmId = filmId;
 }

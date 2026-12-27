@@ -10,6 +10,7 @@
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import FranchiseCard from '#lib/components/FranchiseCard.svelte';
 	import ErrorState from '#lib/components/ErrorState.svelte';
+	import { viewerReason } from '#lib/reason.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -71,9 +72,9 @@
 						class="w-[70vw] max-w-[27rem] shrink-0 snap-start sm:w-[38vw] lg:w-[25.5vw] xl:w-[21.5vw]"
 					>
 						<FilmCard film={item.film} variant="landscape" defer={i >= 4} reason={item.reason} />
-						{#if data.forYou.mode === 'personal'}
+						{#if viewerReason(item.reason)}
 							<p class="mt-0.5 truncate px-0.5 text-xs text-ink-muted" title={item.reason}>
-								{item.reason}
+								{viewerReason(item.reason)}
 							</p>
 						{/if}
 					</li>

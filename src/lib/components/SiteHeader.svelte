@@ -43,8 +43,12 @@
 		: ''}"
 >
 	<div class="page-x flex h-(--header-h) items-center gap-3 lg:gap-7">
-		<a href="/" class="inline-flex min-h-11 shrink-0 items-center" aria-label="MovieLoom, home">
-			<img src="/LOGO.svg" alt="" width="144" height="40" class="h-8 w-auto" />
+		<a
+			href="/"
+			class="inline-flex min-h-11 min-w-11 shrink-0 items-center"
+			aria-label="MovieLoom, home"
+		>
+			<img src="/favicon.svg" alt="" width="37" height="40" class="h-10 w-auto" />
 		</a>
 
 		<nav aria-label="Primary" class="hidden items-center gap-1 lg:flex">

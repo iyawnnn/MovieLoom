@@ -1,7 +1,9 @@
-// The collection a film page shows: the franchise the film belongs to, or its Wikidata series, with the viewer's progress.
+// The collection a film page shows: the franchise the film belongs to, its TMDB collection, or its Wikidata series, with the viewer's progress.
+import { franchiseTitle } from './featured';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
 import { filmsByIds } from '../catalog/by-ids';
+import { collectionOfFilm } from './collections';
 import { franchiseEntries, franchises, watchEvents } from '../db/schema';
 import type { Db } from '../db/types';
 
@@ -29,6 +31,8 @@ export async function filmCollection(
 		.where(eq(franchiseEntries.filmId, filmId))
 		.orderBy(size, asc(franchises.slug))
 		.limit(1);
+	const own = f ? null : await collectionOfFilm(db, filmId);
+	const found = own && own.films.length >= 2 ? own : null;
 	const ids = f
 		? (
 				await db
@@ -38,7 +42,7 @@ export async function filmCollection(
 					.orderBy(asc(franchiseEntries.position))
 			).flatMap((r) => (r.id ? [r.id] : []))
 		: (series?.members.map((m) => m.id) ?? []);
-	const films = await filmsByIds(db, [...new Set(ids)]);
+	const films = found?.films ?? (await filmsByIds(db, [...new Set(ids)]));
 	if (films.length < 2) return null;
 	const shown = films.map((x) => x.id);
 	const watched = userId
@@ -50,10 +54,10 @@ export async function filmCollection(
 			).map((r) => r.id)
 		: null;
 	return {
-		name: f?.name ?? series!.name,
+		name: (f && franchiseTitle(f)) ?? found?.name ?? series!.name,
 		href: f
 			? `/franchises/${encodeURIComponent(f.slug)}`
-			: `/series/${encodeURIComponent(series!.id)}`,
+			: (found?.href ?? `/series/${encodeURIComponent(series!.id)}`),
 		films,
 		watched
 	};

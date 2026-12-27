@@ -86,3 +86,16 @@ Franchise knowledge is **data with sources**, not code. One JSON file per top-le
 ## Importer behaviour (CP4)
 
 Entries are matched to catalog films by `qid`, else by normalised title and year. Unmatched film entries are listed in an import report; a bounded on-demand import may fetch them from Wikidata (never from Trakt). Non-film entries (`tv`, `special`, `short`, `upcoming`) live in their own table and never appear as catalog films. Last-verified dates are shown to users.
+
+## Collections from TMDB
+
+The files above cover what needs sources: universes, continuities, story order. Ordinary series come from TMDB's collections and need no file.
+
+- **Discovery.** Each film record names its collection (`belongs_to_collection`, kept as `film_tmdb.extras.collectionId`). `syncCollections` (`src/lib/server/enrich/collections-run.ts`) fetches the collections our films name and nothing else, so TMDB is never copied as a whole.
+- **Refresh.** After 45 days, or 7 while a part is new or upcoming. Members are replaced as a set; a collection TMDB removed is removed here. Missing parts with an audience are imported as films, up to a limit per run. It stops on a 429.
+- **When.** After `pnpm enrich:tmdb` and `pnpm enrich:discover`, or alone: `pnpm enrich:collections [--max N] [--max-new N] [--search "name"]`. `--search` adds collections found by name. There is no scheduled job: these are run by hand, and the site itself never calls TMDB.
+- **Identity.** The key is TMDB's id, also at the end of the address (`/franchises/<name>-<id>`), so a rename breaks no link and two series with one name stay apart.
+- **Files win.** A collection whose films all sit in a file is part of that file: hidden if it is the same thing, shown under "Collections inside ..." if it is a part. Reboots stay separate because TMDB keeps them separate; nothing merges continuities.
+- **Ranking** (`loadHub`): mostly the votes of the member films, a little current popularity. Files of kind `universe` come first in the order of `featured.ts`. A collection needs two films we may show. Filipino franchises are found by search and are not promoted.
+- **Order.** Release order only, from TMDB's dates. An undated future part is left out. No story order: TMDB gives none.
+- **Safeguards.** Adult parts are dropped and tier C films never count or show. With `TMDB_ENABLED` off, all of it disappears and the Wikidata series stand in.
