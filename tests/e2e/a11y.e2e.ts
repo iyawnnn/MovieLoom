@@ -162,15 +162,20 @@ test('back to top appears halfway down, returns to the top and hands focus to th
 	const nav = page.getByRole('navigation', { name: 'Primary, mobile' });
 	for (const width of [320, 390, 820, 1024, 1440]) {
 		await page.setViewportSize({ width, height: 700 });
-		await to(1);
-		await expect(button).toBeVisible();
-		const box = (await button.boundingBox())!;
-		if (width < 1024) expect(box.y + box.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
-		for (const a of await page.locator('footer a').all()) {
-			const b = (await a.boundingBox())!;
-			const apart = b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height;
-			expect(apart, `${await a.innerText()} at ${width}`).toBe(true);
-		}
+		// The page's length settles a moment after a resize, so scroll and measure again until it has. A real overlap stays.
+		await expect(async () => {
+			await to(1);
+			await expect(button).toBeVisible({ timeout: 1000 });
+			const box = (await button.boundingBox())!;
+			if (width < 1024)
+				expect(box.y + box.height).toBeLessThanOrEqual((await nav.boundingBox())!.y);
+			for (const a of await page.locator('footer a').all()) {
+				const b = (await a.boundingBox())!;
+				const apart =
+					b.x + b.width <= box.x || b.y + b.height <= box.y || b.y >= box.y + box.height;
+				expect(apart, `${await a.innerText()} at ${width}`).toBe(true);
+			}
+		}).toPass({ timeout: 5000 });
 	}
 	await button.focus();
 	await page.keyboard.press('Enter');
