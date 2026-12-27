@@ -1,4 +1,4 @@
-// CP-06: apply classifyFilm to every film from stored evidence: canon rows, Wikidata genres, the Trakt certification pointer
+// Apply classifyFilm to every film from stored evidence: canon rows, Wikidata genres, the Trakt certification pointer
 // (films.src.cert), Wikidata evidence and reviewed adult ratings (docs/TIERS.md). Curated tiers are kept unless an
 // explicit reviewed adult rating requires a hold.
 import { eq, inArray, sql } from 'drizzle-orm';
@@ -25,7 +25,7 @@ export type TierReport = {
 	distribution: Record<Tier, number>;
 	changed: number;
 	skippedCurated: number;
-	/** FR-D5: a downgrade from A to C needs an admin alert. */
+	/** A downgrade from A to C needs an admin alert. */
 	aToC: string[];
 	/** Not an alert, but worth a look: a film lost A because a rating or evidence now conflicts. */
 	aToB: string[];
@@ -48,7 +48,7 @@ export async function assignTiers(
 		reviewedAdultRatings?: ReadonlyMap<string, string>;
 		/** Classify only these films (a film just imported on demand). Everything else is left exactly as it is. */
 		only?: string[];
-		/** Let a neutral unrated film into the opt-in Mature pool when its Wikipedia lead clears it (docs/TIERS.md section 8). */
+		/** Let a neutral unrated film into the opt-in Mature pool when its Wikipedia lead clears it (docs/TIERS.md section 4). */
 		useLead?: boolean;
 	}
 ): Promise<TierReport> {

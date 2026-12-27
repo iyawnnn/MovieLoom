@@ -1,4 +1,4 @@
-// Pure identity matching (SPEC FR-C2/C3), ported from the lab's decide() and verify-crew director check.
+// Pure identity matching.
 // Auto-accept only on a cross-ID agreement, or title/alt-title equality + year within 1 + director agreement.
 // Everything weaker is a review decision; nothing is ever accepted on title alone.
 

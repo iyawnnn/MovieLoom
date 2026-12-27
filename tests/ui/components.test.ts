@@ -6,7 +6,6 @@ import type { FilmSummary, Shelf as ShelfData } from '../../src/lib/types';
 import Poster from '../../src/lib/components/Poster.svelte';
 import FilmCard from '../../src/lib/components/FilmCard.svelte';
 import Shelf from '../../src/lib/components/Shelf.svelte';
-import Badge from '../../src/lib/components/Badge.svelte';
 import Icon from '../../src/lib/ui/Icon.svelte';
 import Rating from '../../src/lib/components/Rating.svelte';
 import WatchActions from '../../src/lib/components/WatchActions.svelte';
@@ -92,17 +91,6 @@ describe('Shelf', () => {
 	});
 	it('renders nothing for an empty shelf', () => {
 		expect(html(Shelf, { shelf: { ...shelf, films: [] } })).not.toContain('Sample Shelf');
-	});
-});
-
-describe('Badge', () => {
-	it('pairs an icon shape with text', () => {
-		const out = html(Badge, { kind: 'official-trailer' });
-		expect(out).toContain('Official trailer');
-		expect(out).toContain('<svg');
-	});
-	it('labels tiers', () => {
-		expect(html(Badge, { kind: 'tier', tier: 'B' })).toContain('Tier B');
 	});
 });
 

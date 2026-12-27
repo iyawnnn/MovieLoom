@@ -60,7 +60,7 @@ export interface TierContext {
 // A bare 'R' or 'NR' is deliberately absent: it is not evidence of a non-adult rating.
 const ALLOWED_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 const ADULT_CERT = new Set(['NC-17', 'R-18', 'X', 'XXX']);
-// Bare ratings and "unrated" spellings: not evidence either way (kept as in the lab).
+// Bare ratings and "unrated" spellings: not evidence either way.
 const BARE_CERT = new Set(['R', 'NR', 'NA', 'N/A', 'UNRATED', 'NOT-RATED']);
 
 /** True for NC-17, R-18, X and XXX (after spelling is unified). */
@@ -104,7 +104,7 @@ export function isAdult(film: Pick<TierInput, 'cert' | 'genres' | 'adultSignals'
 }
 
 /**
- * Discovery tier (feasibility 7.7, lab tierV2). Adult is checked first, so it beats
+ * Discovery tier (docs/TIERS.md). Adult is checked first, so it beats
  * canon, awards, ratings and distributors alike.
  */
 export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; mature: boolean } {
@@ -131,7 +131,7 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 		// got in without canon (an award, a bare R/NR, no rating at all) is hidden from default shelves.
 		return { tier: 'A', mature: !(cert !== null && ALLOWED_CERT.has(cert)) };
 	}
-	// Opt-in (docs/TIERS.md section 8): an unrated film whose own lead describes an ordinary genre film with nothing
+	// Opt-in (docs/TIERS.md section 4): an unrated film whose own lead describes an ordinary genre film with nothing
 	// sexual in it joins the Mature opt-in pool. Unrecognised ratings returned above; adult signals returned first.
 	if (leadClears(film.lead)) return { tier: 'A', mature: true };
 	return { tier: 'B', mature: false };

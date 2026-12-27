@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { FilmSummary } from '../types';
 
-	// FR-F1..F3: numbers appear only on source-verified steps; everything else is listed by year, unnumbered.
+	// Numbers appear only on source-verified steps; everything else is listed by year, unnumbered.
 	let {
 		members,
 		currentId,

@@ -1,7 +1,7 @@
-// CP-02 acceptance: migrations apply cleanly to an empty database and are re-runnable, constraints hold,
+// Migrations apply cleanly to an empty database and are re-runnable, constraints hold,
 // deleting a user or a film cascades, and trigram + unaccent search ranks the right film first.
 // Runs on PGlite (in-process Postgres with the same extensions). It is a stand-in until a Neon `dev` branch exists;
-// the same migrations must be re-run there (PROGRESS.md CP-02).
+// the same migrations must be re-run there.
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { fuzzystrmatch } from '@electric-sql/pglite/contrib/fuzzystrmatch';

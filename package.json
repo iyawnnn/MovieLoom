@@ -8,7 +8,6 @@
 	},
 	"type": "module",
 	"imports": {
-		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
@@ -23,7 +22,6 @@
 		"test:unit": "vitest",
 		"test": "pnpm run test:unit --run && pnpm run test:e2e",
 		"test:e2e": "playwright install && playwright test",
-		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
 		"db:migrate": "drizzle-kit migrate",
 		"db:studio": "drizzle-kit studio",
@@ -35,6 +33,9 @@
 		"ingest:wikidata": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/wikidata.ts",
 		"ingest:evidence": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/evidence.ts",
 		"ingest:canon": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/canon.ts",
+		"ingest:text": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-text.ts",
+		"ingest:embeddings": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-embed.ts",
+		"ingest:franchises": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/franchise/import.ts",
 		"ingest:series-orders": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/series-orders.ts",
 		"enrich:tmdb": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tmdb.ts",
 		"enrich:discover": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tmdb-discover.ts",
@@ -42,6 +43,7 @@
 		"enrich:trakt": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trakt.ts",
 		"enrich:trailers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trailers.ts",
 		"enrich:tiers": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tiers.ts",
+		"script": "node --env-file=.env node_modules/tsx/dist/cli.mjs",
 		"ops": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/ops.ts",
 		"maintain:prune": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/prune.ts",
 		"enrich:related": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/related.ts",

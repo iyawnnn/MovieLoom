@@ -5,8 +5,6 @@ export type IconName =
 	| 'heart'
 	| 'play'
 	| 'alert'
-	| 'warning'
-	| 'tier'
 	| 'chevron-left'
 	| 'chevron-right'
 	| 'star'

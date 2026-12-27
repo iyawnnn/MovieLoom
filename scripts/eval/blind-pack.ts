@@ -1,7 +1,7 @@
 // Turns two `ask.ts` outputs (system A "base", system B "new") into one blinded file for a judge, and the key.
 // Judges see only each prompt and, per answer, the films (English display title, year, genres): no reply text, rating, reason or id.
 // The X/Y assignment is a seeded shuffle. Usage:
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/blind-pack.ts raw-base.md raw-new.md out-dir
+//   pnpm script scripts/eval/blind-pack.ts raw-base.md raw-new.md out-dir
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
 

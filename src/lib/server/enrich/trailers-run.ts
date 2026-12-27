@@ -1,4 +1,4 @@
-// CP-05: validate the trailer pointers Trakt gave us and, within a small search cap, look for an official one.
+// Validate the trailer pointers Trakt gave us and, within a small search cap, look for an official one.
 // Only the video id, channel id, status and validation time are stored (YouTube policy: revalidate within 30 days).
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';

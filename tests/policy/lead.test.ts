@@ -106,7 +106,7 @@ describe('classifyFilm with a lead', () => {
 		).toBe('C');
 		expect(classifyFilm({ ...base, lead: horror, cert: 'R-18' }, ctx).tier).toBe('C');
 	});
-	it('a bare R rating is promoted the same way awards and notability already promote it (documented in TIERS.md section 8)', () => {
+	it('a bare R rating is promoted the same way awards and notability already promote it (documented in TIERS.md section 4)', () => {
 		expect(classifyFilm({ ...base, lead: horror, cert: 'R' }, ctx)).toEqual({
 			tier: 'A',
 			mature: true

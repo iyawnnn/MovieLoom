@@ -38,8 +38,8 @@ function setup(over: Partial<BudgetLimits> = {}, start = '2026-12-24T10:00:00Z')
 }
 const anon = { ipHash: 'h1' };
 
-describe('defaults (SAFEGUARDS section 3)', () => {
-	it('are the conservative values, not the handoff numbers', () => {
+describe('defaults (docs/PROVIDERS.md)', () => {
+	it('are the conservative values', () => {
 		expect(DEFAULT_LIMITS).toEqual({
 			enabled: true,
 			dailyNeuronBudget: 5000,

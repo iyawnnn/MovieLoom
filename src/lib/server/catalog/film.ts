@@ -1,4 +1,4 @@
-// Film detail page data (SPEC film page, FR-C5 provenance, FR-F1 verified series order, trailer 30-day rule).
+// Film detail page data (field provenance, verified series order, 30-day trailer rule).
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
 import {
@@ -72,15 +72,6 @@ export const freshTrailer = () =>
 		inArray(trailers.status, ['official', 'filmmaker']),
 		sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
 	);
-
-/** The newest validated official or filmmaker trailer (at most 30 days old), as a one-row query. */
-export const trailerQuery = (db: Db, id: string) =>
-	db
-		.select({ videoId: trailers.videoId, status: trailers.status })
-		.from(trailers)
-		.where(and(eq(trailers.filmId, id), freshTrailer()))
-		.orderBy(desc(trailers.validatedAt), asc(trailers.videoId))
-		.limit(1);
 
 export async function getFilm(
 	db: Db,

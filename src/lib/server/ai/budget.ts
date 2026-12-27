@@ -1,4 +1,4 @@
-// Pure budget logic for Workers AI (SAFEGUARDS section 3). All limits are parameters; time and storage are injected.
+// Pure budget logic for Workers AI (docs/PROVIDERS.md). All limits are parameters; time and storage are injected.
 
 /** `increment` must be atomic and return the new value. Keys are UTC day (YYYY-MM-DD) or UTC minute. */
 export interface UsageStore {

@@ -1,0 +1,69 @@
+# Development
+
+## Workflow
+
+1. Branch from `main`.
+2. Make the change with its test. Local work uses the Neon `dev` branch: it holds real accounts, so treat it as shared.
+3. Run the checks for what you touched (below), then open a pull request. CI runs everything and Vercel builds a preview.
+4. Merge to `main`. That deploys to production ([DEPLOYMENT.md](DEPLOYMENT.md)).
+
+A pre-commit hook scans staged files for secrets; `pnpm install` sets it up.
+
+## Checks
+
+| Changed                        | Run                                                              |
+| ------------------------------ | ---------------------------------------------------------------- |
+| Anything                       | `pnpm check`, `pnpm lint`                                        |
+| Server logic, queries, scripts | `pnpm exec vitest run tests/<area>`, then `pnpm test:unit --run` |
+| Pages, components, headers     | `pnpm exec playwright test`                                      |
+| Library, ratings, sign-in      | also the signed-in browser tests (below)                         |
+| `vercel.json`, environment     | `pnpm check:vercel-ignore`, `pnpm build`, `pnpm check:bundle`    |
+
+- **Unit and integration tests** run on PGlite, an in-process Postgres with the real migrations. No network, no `.env`. The full run takes a few minutes; `--shard=1/2` and `--shard=2/2` in two terminals halve it.
+- **Browser tests** build the app and serve it on port 4173 with placeholder values. Pages that need a database are stubbed or skipped. They need `DATABASE_URL`, `ORIGIN=http://localhost:4173` and `BETTER_AUTH_SECRET` set; copy the dummy values from `.github/workflows/ci.yml`. Stop `pnpm dev` first.
+- **Signed-in browser tests** use the dev database and create and delete their own accounts:
+  `E2E_DB=1 ORIGIN=http://localhost:4173 node --env-file=.env node_modules/@playwright/test/cli.js test library.e2e`
+- Not covered by CI: a real Google sign-in, a real email, a live model reply and artwork from the providers. Check those by hand after a change that touches them.
+
+## Database changes
+
+1. Edit `src/lib/server/db/schema.ts`, then `pnpm db:generate`. Read the SQL.
+2. Add to a table, do not reshape it: production runs the old code while the new one deploys.
+3. `pnpm db:migrate` applies it to the database in `.env` (`dev`). Production is a separate step in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+Never edit a migration that has been applied, and do not use `drizzle-kit push`: it skips the migration history.
+
+## Catalog jobs
+
+Run by hand from a machine with the provider keys in `.env`. Nothing is scheduled. Each job is bounded, can be rerun, and records itself in `job_runs`. They write to the database in `.env`; production has its own data since the cutover, so a refresh must be run against each database that needs it.
+
+| Command                                     | Does                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------- |
+| `pnpm ingest:wikidata --mode intl`          | Films by notability; also `ph`, `refresh`, `benchmark`              |
+| `pnpm ingest:evidence`                      | Awards, ratings and adult classes behind the tiers                  |
+| `pnpm ingest:text`, `ingest:embeddings`     | Wikipedia leads; vectors for similarity (spends Workers AI neurons) |
+| `pnpm ingest:canon`, `ingest:series-orders` | Reviewed files in `data/`                                           |
+| `pnpm ingest:franchises --dry`              | Checks `data/franchise/*.json`; without `--dry` it loads them       |
+| `pnpm enrich:tmdb`                          | TMDB details and artwork references                                 |
+| `pnpm enrich:discover`                      | Trending, new and upcoming lists, and films new to the catalog      |
+| `pnpm enrich:collections`                   | TMDB collections                                                    |
+| `pnpm enrich:trailers`                      | Finds and revalidates trailers within the YouTube budget            |
+| `pnpm enrich:tiers --lead --dry-run`        | Shows what the tier rules would change; drop `--dry-run` to apply   |
+| `pnpm enrich:trakt`, `enrich:related`       | Trakt ids and images; related-film edges                            |
+| `pnpm maintain:prune`                       | Deletes old per-visitor counters                                    |
+| `pnpm script scripts/<file>.ts`             | Any other script with `.env` loaded                                 |
+
+**Keep `--lead`** when applying tiers: a run without it moves lead-reviewed films back out of the catalog ([TIERS.md](TIERS.md)).
+
+What goes stale without them:
+
+| Job                                 | How often      | Otherwise                                                              |
+| ----------------------------------- | -------------- | ---------------------------------------------------------------------- |
+| `enrich:discover`                   | weekly         | Trending, New Releases and Coming Soon age                             |
+| `enrich:trailers`                   | every 30 days  | Trailers disappear: only those validated in the last 30 days are shown |
+| `enrich:tmdb`, `enrich:collections` | every 4 months | TMDB data must not be kept past 6 months                               |
+| `maintain:prune`                    | monthly        | The `usage` table grows                                                |
+
+## Evaluation
+
+`scripts/eval` measures search and recommendations; it is not part of CI. `search-bench.ts`, `companion-bench.ts` and `benchmark.ts` are free and read-only. Anything with `--ai`, `EVAL_AI=1`, `e2e.ts` or `model-compare.ts` spends the shared daily neurons. Results and their limits are in [eval](eval); raw output is ignored by Git.

@@ -1,5 +1,5 @@
 // Tier evidence from Wikidata for films already in the database (docs/TIERS.md). Run:
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/evidence.ts [--batch 80] [--max-queries 25] [--stale-days N]
+//   pnpm ingest:evidence [--batch 80] [--max-queries 25] [--stale-days N]
 // Serial, contact User-Agent, 150/min cap from runSparql, hard ceiling of --max-queries SPARQL queries per run.
 import { fetchEvidence } from '../../src/lib/server/ingest/evidence';
 import { recordRun } from '../enrich/lib';

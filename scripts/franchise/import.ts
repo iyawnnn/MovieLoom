@@ -1,5 +1,5 @@
 // Validates and loads data/franchise/*.json. `--dry` validates and reports matches without writing.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/franchise/import.ts [--dry]
+//   pnpm ingest:franchises [--dry]
 import { readdirSync, readFileSync } from 'node:fs';
 import {
 	loadFranchise,

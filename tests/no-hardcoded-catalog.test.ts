@@ -1,4 +1,4 @@
-// Guard (SAFEGUARDS section 5): film facts come from the database with provenance, never from frontend code.
+// Guard (docs/ARCHITECTURE.md): film facts come from the database with provenance, never from frontend code.
 // Fails if UI source contains a Wikidata QID, a local film slug, or a title from the benchmark list.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';

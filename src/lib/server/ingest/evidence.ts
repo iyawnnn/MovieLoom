@@ -1,4 +1,4 @@
-// Tier evidence from Wikidata (CP-06 follow-up, docs/TIERS.md). Existing films only, looked up by QID in small VALUES batches.
+// Tier evidence from Wikidata (docs/TIERS.md). Existing films only, looked up by QID in small VALUES batches.
 // Everything with side effects is injected, like wikidata.ts. Untrusted upstream text is validated before it is stored.
 import { and, asc, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import * as s from '../db/schema';

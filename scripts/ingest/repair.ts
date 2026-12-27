@@ -1,7 +1,7 @@
 // Bounded catalog repairs from Wikidata, both resumable and idempotent.
 //   top-up:   films with at least --min-links editions that the catalog lacks (3 per import, as the on-demand path does)
 //   directors: films with no director credit, filled from the entity's P57 claims (the SPARQL path misses some films)
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/repair.ts top-up|directors [--min-links 30] [--limit 200]
+//   pnpm script scripts/ingest/repair.ts top-up|directors [--min-links 30] [--limit 200]
 import { sql } from 'drizzle-orm';
 import { credits, people } from '../../src/lib/server/db/schema';
 import { importFilms } from '../../src/lib/server/ingest/ondemand';

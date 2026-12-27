@@ -31,7 +31,7 @@ export function setSecurityHeaders(headers: Headers, https: boolean): void {
 	if (https) headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
 }
 
-/** While `noindex` is true (private beta) crawlers are told to stay away and the sitemap is empty. */
+/** While `noindex` is true crawlers are told to stay away and the sitemap is empty. */
 export function robotsTxt(noindex: boolean, origin: string): string {
 	return noindex
 		? 'User-agent: *\nDisallow: /\n'

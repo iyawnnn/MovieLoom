@@ -1,4 +1,4 @@
-// CP-09: build related-film edges from stored facts. node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/related.ts
+// Build related-film edges from stored facts. pnpm enrich:related
 import { refreshRelated } from '../../src/lib/server/reco/related-run';
 import { connect } from '../ingest/lib';
 import { recordRun } from './lib';

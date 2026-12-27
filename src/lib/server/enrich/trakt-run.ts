@@ -1,4 +1,4 @@
-// CP-04: attach Trakt ids and artwork references to films that already carry an IMDb id. Trakt text is never stored
+// Attach Trakt ids and artwork references to films that already carry an IMDb id. Trakt text is never stored
 // (only ids, a certification pointer for tiering, a trailer video id and the image URL). Image bytes are NOT downloaded
 // or uploaded here: the /art route fetches them on demand and the CDN caches them (docs/ARTWORK.md).
 import { and, eq, ne, sql } from 'drizzle-orm';

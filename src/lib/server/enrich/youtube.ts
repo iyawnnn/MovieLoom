@@ -1,4 +1,4 @@
-// YouTube Data API client for CP-05. Every call is paid for in the ledger first; the key never appears in an error.
+// YouTube Data API client. Every call is paid for in the ledger first; the key never appears in an error.
 import type { Video } from '../ingest/trailers';
 import type { Ledger } from './ledger';
 

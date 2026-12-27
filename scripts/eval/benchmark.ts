@@ -2,7 +2,7 @@
 // the companion, scored by deterministic checks against the films' own data (labels, runtime, country, credits, series,
 // Wikipedia lead). No AI call is made, so it is free and repeatable; a model can only re-order or drop what retrieval
 // offers, so a film that fails here is one the model could be handed.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/benchmark.ts <label> [--print]
+//   pnpm script scripts/eval/benchmark.ts <label> [--print]
 // Writes docs/eval/benchmark-<label>.json. Read-only against the dev database.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { sql } from 'drizzle-orm';

@@ -1,5 +1,5 @@
-// Domain schema (ARCHITECTURE section 3). Better Auth tables live in auth.schema.ts (generated: pnpm auth:schema).
-// Every film fact records where it came from in `src` (field -> source + date), per SPEC FR-C5.
+// Domain schema. Better Auth tables live in auth.schema.ts (generated: pnpm auth:schema).
+// Every film fact records where it came from in `src` (field -> source + date).
 import { sql } from 'drizzle-orm';
 import {
 	boolean,
@@ -136,7 +136,7 @@ export const series = pgTable('series', {
 	name: text('name').notNull()
 });
 
-/** FR-F1: `verified` rows have an ordinal and a source_url; unverified members are listed by year only. */
+/** `verified` rows have an ordinal and a source_url; unverified members are listed by year only. */
 export const seriesMembers = pgTable(
 	'series_members',
 	{
@@ -623,8 +623,8 @@ export const userTaste = pgTable('user_taste', {
 });
 
 /**
- * Budget counters (docs/SAFEGUARDS.md section 3). scope is 'global', 'user:<id>' or 'ip:<hash>'; day is the UTC day.
- * Not a foreign key because IP scopes have no user. Account deletion must also delete 'user:<id>' rows (CP-08).
+ * Budget counters (docs/PROVIDERS.md). scope is 'global', 'user:<id>' or 'ip:<hash>'; day is the UTC day.
+ * Not a foreign key because IP scopes have no user. Account deletion must also delete 'user:<id>' rows.
  */
 export const usage = pgTable(
 	'usage',
@@ -653,7 +653,7 @@ export const jobRuns = pgTable(
 	(t) => [index('job_runs_job_started_idx').on(t.job, t.startedAt)]
 );
 
-// ---- Ask MovieLoom conversations (signed-in users only; anonymous chats stay in the visitor's own tab) -------------------
+// ---- Legacy: assistant chats saved before 2026-12-27. Chats now live in the visitor's tab; nothing writes here (docs/PERSONALIZATION.md).
 /**
  * One saved chat. `state` holds what the next turn needs and nothing else: the resolved intent and the film ids already
  * shown. Every read and write is keyed by `user_id`, so another account's id is simply not found.

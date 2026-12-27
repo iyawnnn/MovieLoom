@@ -2,7 +2,7 @@
 // message or an array of messages (a conversation: each turn carries history, shown films and intent like the page does).
 // Catalog only by default (no AI turn spent). EVAL_AI=1 adds the model (spends neurons, capped at EVAL_NEURONS, default 3000).
 // TMDB_ENABLED=true reads TMDB data exactly as the app does with the switch on.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/ask.ts queries.json out.md
+//   pnpm script scripts/eval/ask.ts queries.json out.md
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';

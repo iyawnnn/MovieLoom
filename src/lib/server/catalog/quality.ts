@@ -14,7 +14,6 @@ export const ratingScoreCol = tmdb<number>('vote_average');
 export const ratingVotesCol = tmdb<number>('vote_count');
 export const popularityCol = tmdb<number>('popularity');
 export const certificationCol = tmdb<string>('certification');
-export const statusCol = tmdb<string>('status');
 
 /** Wikipedia language editions, the older popularity proxy (0 when unknown). */
 const sitelinks = sql`coalesce((films.src->'sitelinks'->>'value')::int, 0)`;

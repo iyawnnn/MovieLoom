@@ -1,4 +1,4 @@
-// Evidence for CP-04/05/06 from the live dev database: coverage counts and the benchmark tier check. Prints no secrets.
+// Evidence/05/06 from the live dev database: coverage counts and the benchmark tier check. Prints no secrets.
 import { readFileSync } from 'node:fs';
 import { connect } from '../ingest/lib';
 

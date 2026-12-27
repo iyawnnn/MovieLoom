@@ -74,8 +74,3 @@ DROP TABLE conversations;
 
 then delete `legacy-chats.ts`, the export lines in `library/index.ts`, and the two tables from `schema.ts`. A softer option is
 to delete rows only: `DELETE FROM conversations;` (messages cascade).
-
-## Migration
-
-`drizzle/0012_personalization.sql` adds `user_signal`, `user_interest`, `user_taste`. Applied to the dev Neon branch with
-`pnpm db:migrate`.

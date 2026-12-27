@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getForYou, getForYouShelf } from '../../src/lib/server/library/for-you';
+import { getForYou, getForYouShelf } from '../../src/lib/server/personal/recommend';
 import { FOR_YOU_SHOWN, refreshForYou } from '../../src/lib/server/personal/recommend';
 import { markWatched, setFavorite, setRating, setWatchlist } from '../../src/lib/server/library';
 import {

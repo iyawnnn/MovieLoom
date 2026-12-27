@@ -1,7 +1,7 @@
 // Concurrency check of the app-level budgets against the REAL Neon dev database (many serverless instances = many
 // callers sharing one database). No provider is contacted: fetch and lookup are fakes. Rows are written under the
 // day 2099-01-01 and removed afterwards, so real counters are untouched.
-//   pnpm exec node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/verify-budgets.ts
+//   pnpm script scripts/enrich/verify-budgets.ts
 import { eq } from 'drizzle-orm';
 import { createBudget, DEFAULT_LIMITS } from '../../src/lib/server/ai/budget';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';

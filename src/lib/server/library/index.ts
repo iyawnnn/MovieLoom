@@ -1,4 +1,4 @@
-// User library logic (CP-08). userId always comes from the server session, never from client input.
+// User library logic. userId always comes from the server session, never from client input.
 // No db.transaction: neon-http has none, so every write is one upsert/statement or a re-runnable sequence.
 import { exportConversations } from '../companion/legacy-chats';
 import { and, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';

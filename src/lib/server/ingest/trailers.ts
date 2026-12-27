@@ -1,4 +1,4 @@
-// Pure trailer helpers ported from the lab's trailers2.mjs. No I/O: the channel allowlist is an argument.
+// Pure trailer helpers. No I/O: the channel allowlist is an argument.
 
 export type Allowlist = { official: Record<string, string> };
 

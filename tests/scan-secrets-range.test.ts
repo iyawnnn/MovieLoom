@@ -1,5 +1,5 @@
 // Regression: `scan-secrets --range` must see a secret that exists only in a merge commit
-// (the v2 -> main cutover is a merge).
+// (merges into main are how releases happen).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

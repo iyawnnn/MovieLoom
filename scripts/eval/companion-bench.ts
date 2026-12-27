@@ -1,7 +1,7 @@
 // Companion benchmark runner (data/bench/companion.json). Runs each case through handleCompanion against the database
 // in .env, replays multi-turn conversations, and checks PROPERTIES of the answer (grounded, constraint-respecting, no
 // repeats, honest about unknown films). It stores and recommends nothing.
-// Usage: node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/companion-bench.ts [--ai] [--max-ai N] [--lookup]
+// Usage: pnpm script scripts/eval/companion-bench.ts [--ai] [--max-ai N] [--lookup]
 //        [--only id,id] [--label name] [--out file.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';

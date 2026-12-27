@@ -1,7 +1,7 @@
 // End-to-end evaluation: runs the real companion turn (retrieval, semantic query embedding, Workers AI, validation) for
 // every case, carrying history, shown films and intent between turns like the browser does. Free-tier safe: an in-memory
 // usage store (the shared ledger is not touched), a hard cap on model calls and a neuron meter from each response.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/e2e.ts <cases.json> <out.json> [--max-calls N] [--only H01,H02] [--mature=0] [--model <cf model id>]
+//   pnpm script scripts/eval/e2e.ts <cases.json> <out.json> [--max-calls N] [--only H01,H02] [--mature=0] [--model <cf model id>]
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { inArray, sql } from 'drizzle-orm';

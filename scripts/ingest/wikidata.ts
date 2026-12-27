@@ -1,7 +1,7 @@
 // Live Wikidata ingest. Run: pnpm ingest:wikidata -- --mode benchmark|ph|intl|refresh [--batch 40] [--max-batches N] [--limit 1500] [--min-links 40]
 // intl: films covered by at least --min-links Wikipedia editions (a measured notability bar, no title list).
 // refresh: every film already in the catalog, to backfill fields added to the query later (e.g. sitelinks).
-// benchmark: the QIDs in data/benchmark-qids.csv (the lab's verified identity set). ph: Philippine films modified
+// benchmark: the QIDs in data/benchmark-qids.csv (a verified identity set). ph: Philippine films modified
 // since the cursor that have an IMDb id or an English Wikipedia article, capped at --limit films.
 import { readFileSync } from 'node:fs';
 import { desc, eq, sql } from 'drizzle-orm';

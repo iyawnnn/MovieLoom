@@ -1,5 +1,5 @@
 // Compares label retrieval, pure embedding search and a hybrid on descriptive requests (data/bench/semantic.json).
-//   prepare: node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/semantic-eval.ts prepare
+//   prepare: pnpm script scripts/eval/semantic-eval.ts prepare
 //     writes data/bench/results/semantic-blind.json (shuffled films per query, no strategy names) and semantic-key.json
 //   score:   ... semantic-eval.ts score data/bench/results/semantic-judged.json
 //     judged file: [{ q: number, film: string, rel: 0|1|2 }]

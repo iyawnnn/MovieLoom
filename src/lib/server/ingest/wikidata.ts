@@ -1,5 +1,5 @@
-// Wikidata ingest core (CP-03). Everything with side effects is injected: fetch, sleep, now. No env, no globals.
-// WDQS rules (ARCHITECTURE section 5): serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503; 502/504 are transient.
+// Wikidata ingest core. Everything with side effects is injected: fetch, sleep, now. No env, no globals.
+// WDQS rules: serial, contact User-Agent, <= 150 req/min, honour Retry-After on 429/503; 502/504 are transient.
 import { desc, eq, inArray, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import * as s from '../db/schema';

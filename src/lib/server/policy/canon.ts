@@ -1,4 +1,4 @@
-// Canon import (CP-06, FR-D4). Canon is data, never code: rows come from data/canon.csv and are accepted only with a
+// Canon import. Canon is data, never code: rows come from data/canon.csv and are accepted only with a
 // reason and an https source on an allowed reference host. Anything else is rejected, not guessed.
 import { inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';

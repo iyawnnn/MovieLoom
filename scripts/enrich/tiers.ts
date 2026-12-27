@@ -1,5 +1,5 @@
-// CP-06 live run: apply classifyFilm to every film from stored evidence, then check the benchmark.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tiers.ts
+// Apply classifyFilm to every film from stored evidence, then check the benchmark.
+//   pnpm enrich:tiers
 import { readFileSync } from 'node:fs';
 import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { isAdultCert } from '../../src/lib/server/policy/tier';
@@ -34,4 +34,4 @@ if (r.heldC.length)
 	console.log(
 		`ALERT: ${r.heldC.length} tier C film(s) would now qualify and were held in C for review`
 	);
-if (r.aToC.length) console.log(`ALERT (FR-D5): ${r.aToC.length} film(s) moved from A to C`);
+if (r.aToC.length) console.log(`ALERT: ${r.aToC.length} film(s) moved from A to C`);

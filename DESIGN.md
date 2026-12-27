@@ -8,7 +8,7 @@ Direction: **a dark room lit by the film on screen**. A charcoal page takes its 
 2. **Compact.** Body 15px, card text 13 to 14px, row titles 18 to 22px, hero title up to 60px (or the title artwork).
 3. **English title first.** `FilmSummary.title` is the English title; the original is secondary text.
 4. **White acts, red marks.** Primary buttons are white with black text. Red is the logo, franchise progress and red text links. Gold is for ratings only.
-5. **Status by shape and text.** Badges pair an icon with words; toggles use `aria-pressed`; selected links use `aria-current`; an uncertain franchise order has a dashed outline and the words "Order uncertain".
+5. **Status by shape and text.** Messages pair an icon with words; toggles use `aria-pressed`; selected links use `aria-current`; an uncertain franchise order has a dashed outline and the words "Order uncertain".
 6. **Radius by role.** sm for small art, md for artwork, lg for panels, xl for the hero frame and dialogs. Buttons, nav items and filters are pills.
 7. **Motion answers an action.** The exceptions are the hero cross-fade with its countdown bar and the ambient fade. `prefers-reduced-motion` stops all of them.
 8. **Light on JS.** Carousel, shelf scroll buttons, progressive shelf loading and library actions need JavaScript; every card is also a real link, search filters are plain links, and the first shelves are server-rendered.
@@ -73,12 +73,8 @@ accent-ink on accent-deep 6.00; accent on canvas 4.15 (non-text, needs 3). Text 
 - **Toast (`UndoToast`):** a compact `raised` panel with a green check, the confirmation, an optional quieter second line, a plain text action and a dismiss cross. Phones and tablets: under the header and Back button, clear of the action buttons. Desktop: bottom right, beside Back to top. Ten seconds, held by hover or focus.
 - **SiteFooter:** compact and centred. The logo and wordmark stand on the horizon of a small drive-in at dusk (inline SVG: far hills, pines, a screen, one car) that fades out at both ends. Below it About, Sources & Credits, Privacy, Terms and the copyright, nothing else: provider logos and notices live on `/legal`. The links stay clear of **BackToTop**, a floating button that appears from halfway down.
 - Sign-in pages (`src/routes/(auth)`): their own frame, without the site header or footer. From 1024px the left side is `static/loom.svg`, original artwork of film woven on a loom; phones never download it. Field (label, error, show-password), SubmitButton (the one red button), GoogleButton (Google's dark colours and mark), Notice, CheckEmail. Field and Notice are reused on Account.
-- Others: Badge, WatchedMark, EmptyState, ErrorState, Skeleton (poster, landscape, line, block), SiteHeader (logo from `favicon.svg`, nav, link to search, sign-in; fixed bottom nav under 1024px), AccountMenu.
+- Others: WatchedMark, EmptyState, ErrorState, Skeleton (poster, landscape, line, block), SiteHeader (logo from `favicon.svg`, nav, link to search, sign-in; fixed bottom nav under 1024px), AccountMenu.
 
 ## Accessibility rules
 
 WCAG 2.2 AA. Skip link first, one `<main id="main" tabindex=-1>`, labelled landmarks. `:focus-visible` is a 3px light outline with a canvas gap so it reads on any image; forced-colors uses `Highlight`. Icons are `aria-hidden`; icon-only controls need a label. No information on hover only. Reduced motion handled globally in `app.css` and by the carousel.
-
-## Status of verification
-
-See PROGRESS.md (CP6) for what was checked in a real browser and what was not.

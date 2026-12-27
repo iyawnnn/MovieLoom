@@ -1,4 +1,4 @@
-// Channel allowlist import (CP-05). Data lives in data/channels.csv, never in code. Only class `official` counts.
+// Channel allowlist import. Data lives in data/channels.csv, never in code. Only class `official` counts.
 import { sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';

@@ -48,10 +48,6 @@ export const variables = defineEnvVars({
 			'A contact URL (never a personal email) put in the User-Agent of Wikidata lookups, per their policy.',
 		schema: optional
 	},
-	ADMIN_USER_IDS: {
-		description: 'Comma-separated user ids allowed into /admin.',
-		schema: optional
-	},
 
 	CF_ACCOUNT_ID: { schema: optional },
 	CF_API_TOKEN: { description: 'Workers AI scope only.', schema: optional },
@@ -62,10 +58,10 @@ export const variables = defineEnvVars({
 	// Only the ingest job needs TMDB_READ_TOKEN, so it is deliberately not declared here and never set on Vercel.
 	TMDB_ENABLED: { schema: flag(false) },
 
-	// Application-level limits. Conservative defaults; see docs/SAFEGUARDS.md section 3.
+	// Application-level limits. Conservative defaults; see docs/PROVIDERS.md.
 	AI_ENABLED: { schema: flag(true) },
 	AI_DAILY_NEURON_BUDGET: { schema: count('AI_DAILY_NEURON_BUDGET', 5000) },
 	AI_USER_TURNS_PER_DAY: { schema: count('AI_USER_TURNS_PER_DAY', 10) },
 	AI_IP_TURNS_PER_DAY: { schema: count('AI_IP_TURNS_PER_DAY', 3) }
-	// TRAKT_CLIENT_ID, YOUTUBE_API_KEY and the YT_* budgets are ingest-only (GitHub Actions), never read by the app.
+	// TRAKT_CLIENT_ID and YOUTUBE_API_KEY belong to the catalog jobs in scripts/. The app never reads them.
 });

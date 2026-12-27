@@ -4,7 +4,6 @@
 	import Poster from '#lib/components/Poster.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import Shelf from '#lib/components/Shelf.svelte';
-	import Badge from '#lib/components/Badge.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
@@ -134,15 +133,6 @@
 			<IconButton icon="search" label="Search" />
 			<IconButton icon="heart" label="Favorite" filled />
 			<IconButton icon="close" label="Close" />
-		</div>
-	</section>
-
-	<section aria-labelledby="sg-badges" class="grid gap-3">
-		<h2 id="sg-badges" class="text-xl">Badges</h2>
-		<div class="flex flex-wrap items-center gap-2">
-			<Badge kind="tier" tier="A" />
-			<Badge kind="tier" tier="B" />
-			<Badge kind="official-trailer" />
 		</div>
 	</section>
 

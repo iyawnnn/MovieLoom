@@ -1,10 +1,10 @@
 // Pure companion logic: prompt, schema, validation, deterministic fallback. English only: films from any country are
 // searched and recommended in English, whatever language the viewer writes in.
-// Ported from the lab's companion.mjs. No I/O here.
+// No I/O here.
 
-/** Wikidata-sourced fields only. Trakt and YouTube data must never reach a prompt (SPEC FR-AI2). */
 import { claimErrors, type Verified } from './claims';
 
+/** What the model sees of a film: Wikidata facts, the Wikipedia lead and, while TMDB is on, its score. Never Trakt or YouTube data. */
 export interface Candidate {
 	id: string;
 	title: string;

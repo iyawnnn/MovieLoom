@@ -1,4 +1,4 @@
-// CP-04 live run: Trakt ids + artwork REFERENCES (URLs in Postgres). No image is downloaded or stored: the /art route
+// Trakt ids + artwork REFERENCES (URLs in Postgres). No image is downloaded or stored: the /art route
 // fetches on demand and the CDN caches (docs/ARTWORK.md). Needs DATABASE_URL, TRAKT_CLIENT_ID, UA_CONTACT in .env.
 //   pnpm enrich:trakt [--limit N]      (default 300 films per run, at most 1000)
 import { and, isNotNull, sql } from 'drizzle-orm';

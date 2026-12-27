@@ -1,6 +1,6 @@
 // Spot-checks the ratings the app would display against TMDB's live API: a random sample of stored scores and vote counts.
 // A score may drift a little between the day it was stored and today; a large gap, or a missing film, is a failure.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/verify-ratings.ts [sample size]
+//   pnpm script scripts/eval/verify-ratings.ts [sample size]
 import { neon } from '@neondatabase/serverless';
 
 const { DATABASE_URL, TMDB_READ_TOKEN } = process.env;

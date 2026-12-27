@@ -1,7 +1,6 @@
-// TMDB client. Off unless TMDB_ENABLED=true and a read token is set (loadTmdb). Only ingest jobs use it; request-path code
+// TMDB client. Only ingest jobs use it, with TMDB_READ_TOKEN (TMDB's v4 token, sent as a header, never in a URL); request-path code
 // never imports it (a test enforces this). TMDB has NOT granted permission for this use: docs/PROVIDERS.md, docs/LICENSING.md.
 // Offline-testable: fetch, sleep and clock are arguments.
-import { decide, type Decision } from '../ingest/match';
 
 export type TmdbMovie = { id: number; title?: string; release_date?: string };
 
@@ -94,15 +93,6 @@ type Deps = {
 	/** TMDB allows about 50 requests a second; 250 ms stays far under it for a bounded enrichment run. */
 	gapMs?: number;
 };
-
-/**
- * The single gate. Returns null (so no caller can reach the network) unless the owner set TMDB_ENABLED=true AND
- * a read token. TMDB_READ_TOKEN is TMDB's v4 "API Read Access Token", sent as a header so it never lands in a URL.
- */
-export function loadTmdb(env: Record<string, string | undefined>, deps: Deps) {
-	const token = env.TMDB_READ_TOKEN?.trim();
-	return env.TMDB_ENABLED === 'true' && token ? createTmdb({ ...deps, token }) : null;
-}
 
 export function createTmdb(o: Deps & { token: string }) {
 	const gap = o.gapMs ?? 250;
@@ -292,19 +282,4 @@ export function createTmdb(o: Deps & { token: string }) {
 			.map((k) => k.id);
 	}
 	return { byImdb, details, images, collection, list, keywordIds };
-}
-
-/** FR-C2/C3: /find does not echo an IMDb id, so the query id is no evidence; judge on title and year only. */
-export function verifyTmdbMovie(
-	film: { imdb: string; title: string; year: number | null },
-	movie: TmdbMovie
-): Decision {
-	const year = Number(movie.release_date?.slice(0, 4));
-	return decide({ title: film.title, year: film.year ?? NaN }, [
-		{
-			id: String(movie.id),
-			titles: movie.title ? [movie.title] : [],
-			year: Number.isFinite(year) ? year : null
-		}
-	]);
 }

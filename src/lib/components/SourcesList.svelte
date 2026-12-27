@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Provenance (FR-C5): films.src maps field -> { source, at }. Canon reason and link are shown when present.
+	// Provenance: films.src maps field -> { source, at }. Canon reason and link are shown when present.
 	let {
 		sources,
 		canon

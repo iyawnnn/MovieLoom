@@ -1,4 +1,4 @@
-// Trakt client for CP-04. Used for ids, artwork and the trailer/certification pointers only: Trakt text never feeds
+// Trakt client. Used for ids, artwork and the trailer/certification pointers only: Trakt text never feeds
 // synopsis or AI prompts (docs/LICENSING.md). Offline-testable: fetch, sleep and clock are arguments.
 import { decide, type Decision } from '../ingest/match';
 
@@ -97,7 +97,7 @@ export function createTrakt(o: {
 	return { byImdb };
 }
 
-/** FR-C2/C3 through match.ts: an IMDb or Trakt id must agree; a conflicting id is review, never an attach. */
+/** Through match.ts: an IMDb or Trakt id must agree; a conflicting id is review, never an attach. */
 export function verifyTraktMovie(
 	film: { imdb: string; title: string; year: number | null; traktId?: number | null },
 	movie: TraktMovie

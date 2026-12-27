@@ -1,12 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-	TmdbAuthError,
-	createTmdb,
-	loadTmdb,
-	verifyTmdbMovie
-} from '../../src/lib/server/enrich/tmdb';
+import { TmdbAuthError, createTmdb } from '../../src/lib/server/enrich/tmdb';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -24,21 +19,7 @@ function rig(res: () => Response | Promise<Response>) {
 	return { deps, calls };
 }
 
-describe('TMDB provider is disabled unless explicitly switched on', () => {
-	const { deps, calls } = rig(() => json({}));
-	it.each([
-		['nothing set', {}],
-		['flag only', { TMDB_ENABLED: 'true' }],
-		['token only', { TMDB_READ_TOKEN: 't' }],
-		['flag false', { TMDB_ENABLED: 'false', TMDB_READ_TOKEN: 't' }],
-		['blank token', { TMDB_ENABLED: 'true', TMDB_READ_TOKEN: '  ' }]
-	])('returns null and makes no request: %s', (_n, env) => {
-		expect(loadTmdb(env, deps)).toBeNull();
-		expect(calls).toHaveLength(0);
-	});
-	it('builds a client only with the flag and a token', () => {
-		expect(loadTmdb({ TMDB_ENABLED: 'true', TMDB_READ_TOKEN: 't' }, deps)).not.toBeNull();
-	});
+describe('TMDB client', () => {
 	it('is imported only by the ingest job, never by a page, route, hook or the request path', () => {
 		const walk = (d: string): string[] =>
 			readdirSync(d).flatMap((n) =>
@@ -136,19 +117,5 @@ describe('createTmdb.details', () => {
 			kind: 'error',
 			why: 'unexpected response shape'
 		});
-	});
-});
-
-describe('verifyTmdbMovie', () => {
-	const film = { imdb: 'tt0083001', title: 'Himala', year: 1982 };
-	it('never auto-accepts on title and year alone (no second source)', () => {
-		expect(
-			verifyTmdbMovie(film, { id: 9, title: 'Himala', release_date: '1982-12-25' }).verdict
-		).toBe('review');
-	});
-	it('rejects a different film', () => {
-		expect(
-			verifyTmdbMovie(film, { id: 9, title: 'Another Film', release_date: '2001-01-01' }).verdict
-		).toBe('reject');
 	});
 });

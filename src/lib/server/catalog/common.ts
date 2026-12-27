@@ -1,4 +1,4 @@
-// Shared building blocks: visibility rules (SPEC FR-D1..D4), the FilmSummary projection and the image lookups.
+// Shared building blocks: visibility rules, the FilmSummary projection and the image lookups.
 import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { FilmSummary } from '../../types';
 import { films, related } from '../db/schema';

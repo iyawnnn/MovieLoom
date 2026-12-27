@@ -1,59 +1,66 @@
-# MovieLoom v2: licensing, development permission vs public launch permission
+# Permissions and the public launch gate
 
-Read on 2026-12-23. This is a working summary of provider terms, **not legal advice**. Evidence detail lives in the Lab's `docs/01-provider-terms.md` (PT) and `docs/03-feasibility-report.md` (FR).
+A working summary of provider terms, read between 2026-12-23 and 2026-12-27. **Not legal advice.** Running privately and being allowed to open the site to the public are separate questions, and the second is **not settled**.
 
-**Two separate questions per provider.**
+## Open: TMDB
 
-- **Development permission:** may we build, test and show the app to a few invited testers (no public launch) using this provider?
-- **Public launch permission:** may we serve it to the general public?
+**TMDB has not given permission for this use.** The owner accepted that risk for a private, non-commercial site.
 
-Nothing here authorizes a public release. Only the owner's explicit approval does (see launch gate, section 3).
+- The API terms allow free non-commercial use with attribution, but list use with a chatbot or language model as commercial, which needs a written agreement. MovieLoom's assistant is one, and it reads TMDB text and scores.
+- The terms were read as a summary, because the page refuses direct download. The general Terms of Use they incorporate were not read. The owner should read both.
+- What we do meanwhile: attribution and notice lead `/legal`, data is refreshed within 6 months, nothing trains a model, and `TMDB_ENABLED=false` removes it all ([PROVIDERS.md](PROVIDERS.md)).
 
-## 1. Matrix
+## Open: Trakt
 
-| Provider                                                   | Development permission                                                                                                                           | Public launch permission                                                                                                                                                                                                                                                             | Status                                                                       |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| **Wikidata** (CC0 data)                                    | **Granted.** Needs a contact User-Agent. Serial requests, honour `Retry-After`                                                                   | **Granted.** CC0, courtesy credit only                                                                                                                                                                                                                                               | Clear                                                                        |
-| **Wikimedia Commons** (files)                              | **Granted** per file licence                                                                                                                     | **Granted per file**: author, licence name and link shown for every image. PD needs no credit                                                                                                                                                                                        | Clear (per-file check in CP-04)                                              |
-| **Trakt**                                                  | **Granted.** Own Development app, you plus up to 16 invited users. Free for non-commercial and commercial. No approval needed for permitted uses | **Open: Production access not yet requested.** Needs app link, privacy policy URL, the "uses Trakt but is not endorsed or certified by Trakt" page, expected users. Read-only apps get read-only Production access                                                                   | **Launch blocker L1**                                                        |
-| **YouTube Data API + embedded player**                     | **Granted** under the API ToS with default quota                                                                                                 | **Granted conditionally:** our privacy policy must say we use YouTube API Services and link Google's privacy policy; link the YouTube ToS; follow the player rules; revalidate stored IDs within 30 days; no billing account                                                         | Conditions owned by CP-12                                                    |
-| **Cloudflare Workers AI** (Free plan)                      | **Granted** on Workers Free (10,000 neurons/day, errors not charges)                                                                             | **No explicit public-use prohibition found**; general Self-Serve terms apply. Cloudflare may end a Free service at its discretion. Prompt/output retention **not found**: do not claim "no retention" in our policy until read on the Workers AI data page                           | Launch condition L4                                                          |
-| **Mistral Small 3.1** (assistant), **BGE-M3** (embeddings) | Granted: Apache 2.0 and MIT                                                                                                                      | Granted. No notice is required on the site; both are credited on /legal. Llama 3.3 is no longer used, so its notice and use policy no longer apply                                                                                                                                   | Clear                                                                        |
-| **Vercel Hobby**                                           | Granted (personal, non-commercial)                                                                                                               | Granted **only while** the site has no ads, no donations, no paid features                                                                                                                                                                                                           | Standing constraint                                                          |
-| **Neon Free**, **GitHub (public repo + Actions)**          | Granted                                                                                                                                          | Granted                                                                                                                                                                                                                                                                              | Clear                                                                        |
-| **Google OAuth**                                           | Granted for the owner and testers                                                                                                                | Consent-screen verification rules for basic scopes (openid, email, profile) are **not yet checked**; read Google's current rules at CP-00                                                                                                                                            | Launch condition L6                                                          |
-| **TMDB**                                                   | Used on the v2 preview since 2026-12-26 (owner accepted the risk; TMDB has not given permission)                                                 | Text, genres, keywords, artwork references and recommendations; also read by the film assistant (its AI clause is the unresolved concern, FR I-12). Logo and notice lead /legal (Sources & Credits), as TMDB's FAQ asks. Refresh within 150 days; switch off with TMDB_ENABLED=false | Its AI clause is why (FR I-12). v1 keeps its key until 30 days after cutover |
+Development use is allowed: our own app and up to 16 invited people. **Production access has not been requested.** Trakt requires images to be cached and not loaded from its servers. We cache them at the CDN, and Trakt has not confirmed that this counts, nor who holds the rights to the images. If the answer is no: `delete from images where provider = 'trakt'`, then purge the `art` cache tag. 37 films have no other image.
 
-## 2. What the latest reading changed
+## Settled or conditional
 
-- **Trakt privacy policy (read today at `app.trakt.tv/privacy`, last updated 2026-10-27):** it says Trakt does not sell personal data and does not use automated decision-making. It does **not** mention third-party API apps or AI. `trakt.tv/privacy` returned 403. Nothing found conflicts with a read-only, no-login use. The earlier "privacy policy unread" gap is closed; the owner should still read it before Production access is requested (handoff CP-13).
-- **Trakt images:** upstream provenance is still not stated ("API access does not grant ownership of images"). Accepted as a documented risk with a mitigation: the `purge-trakt` job and Commons/title-card fallback (CP-04). Asking Trakt in writing is recommended, not blocking. Since 2026-12-24 images are not stored at all: the server fetches on demand and the CDN caches (`docs/ARTWORK.md`). Open question for Trakt: does a CDN edge cache count as "cached in your app or server"? The purge is now `DELETE FROM images WHERE provider = 'trakt'` plus purging the `art` cache tag.
-- **Trakt data in AI prompts:** never. Only Wikidata (CC0) rows reach the model, so the "supplying data to other services" question does not arise.
-- **Cloudflare:** the agreement bars opening extra accounts to multiply free quota (see `docs/SAFEGUARDS.md` section 3).
+| Provider                  | Position                                                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Wikidata                  | CC0. Needs a contact User-Agent                                                                                                                     |
+| Wikipedia                 | CC BY-SA 4.0. Source and licence are shown with the text                                                                                            |
+| YouTube                   | Allowed under the API terms: the privacy policy names YouTube and links Google's; stored ids are revalidated within 30 days; no billing account     |
+| Cloudflare Workers AI     | No ban on public use found. Prompts are not kept or used for training, according to its data page. A new agreement applies from 2027-01-15: read it |
+| Mistral Small 3.1, BGE-M3 | Apache 2.0 and MIT. Credited on `/legal`                                                                                                            |
+| Vercel Hobby              | Personal, non-commercial use only: no ads, donations or paid features                                                                               |
+| Neon Free, GitHub, Resend | No restriction found that affects this use                                                                                                          |
+| Google sign-in            | Works in Testing with basic scopes. Rules for publishing the consent screen are not yet checked                                                     |
 
-## 3. Launch gate (all must be true, plus the owner's explicit approval)
+## Launch gate
 
-| ID  | Condition                                                                                                                                           | Status                                                                                                                                                                                             |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| L1  | Trakt Production (read-only) access granted. Owner has read Trakt's terms and privacy policy                                                        | Open, not started. Alternative: launch without Trakt artwork (37 films have no other source)                                                                                                       |
-| L2  | MovieLoom privacy policy and terms published (covers OAuth data, AI processing by Cloudflare, YouTube API Services statement + Google privacy link) | Published 2026-12-27; owner to read                                                                                                                                                                |
-| L3  | Attribution page complete: Wikidata, Commons per file, Trakt notice, YouTube ToS link, TMDB logo and notice, AI models                              | Published 2026-12-27; owner to read                                                                                                                                                                |
-| L4  | Cloudflare Workers AI data retention read and the privacy policy matches; Self-Serve agreement update (effective 2027-01-15) re-read                | Data usage page read 2026-12-27 (search summary): prompts are not kept after a standard request and not used for training; our policy claims less, so it holds. 2027-01-15 agreement still to read |
-| L5  | Trailer-channel allowlist reviewed by the owner (SPEC D2)                                                                                           | Open, owner                                                                                                                                                                                        |
-| L6  | Google OAuth consent-screen state checked; works for the intended audience                                                                          | Open, owner. The production domain is **not** a registered redirect address (tested 2026-12-27)                                                                                                    |
-| L7  | Discovery policy and canon verified (0 adult titles in a 100-item default-shelf spot check)                                                         | Met 2026-12-27: 0 of the 100 most popular default films, and 0 films in the catalog, are flagged adult by TMDB                                                                                     |
-| L8  | Owner explicitly approves the public release                                                                                                        | Not given                                                                                                                                                                                          |
+All must be true before Vercel Authentication is relaxed.
 
-TMDB is a further gate (see the update below): its terms list use with an LLM or chatbot as commercial, and no permission has been given.
+| Condition                                                              | State                                                             |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| TMDB agrees in writing, or the app runs without it                     | **Open**                                                          |
+| Trakt grants production access, or the app launches without its images | **Open**                                                          |
+| Google consent screen can be published for the audience                | **Open**, owner                                                   |
+| Trailer channel list reviewed                                          | **Open**, owner                                                   |
+| Privacy policy, terms and credits read by the owner                    | Published 2026-12-27; owner to read                               |
+| Cloudflare agreement of 2027-01-15 read                                | **Open**                                                          |
+| No adult titles in default discovery                                   | Met 2026-12-27: none in the 100 most popular, none in the catalog |
+| The owner approves the public release                                  | **Not given**                                                     |
 
-Until L1 to L8 are met the app stays on the `movieloom-v2` Vercel URL with invited testers (development permission only). The domain does not move.
+Stop and ask if a provider refuses, a term turns out to be broken, or an adult title appears on a shelf.
 
-## 4. No-go triggers
+## Questions to send (drafts, not sent)
 
-Trakt refuses Production access or forbids caching artwork; AI pass rate below 95% on the ported eval; any default shelf shows an adult title; a provider term turns out to be violated. Stop and ask.
+The owner approves the text before anything is sent.
 
-## Update 2026-12-26: displayed ratings
+**TMDB**, from the owner's TMDB account. MovieLoom is a free, non-commercial film discovery site: no ads, no payments, no sale of data. An assistant recommends films from our own catalog using a language model.
 
-The app now displays TMDB audience scores and vote counts, with the source named. This widens what is shown from TMDB; it
-does not change the open question: TMDB has not given permission (see TMDB-QUESTIONS.md), the owner accepted the risk for a personal,
-non-commercial project, and the app must not be launched publicly until that is resolved. Switch-off: `TMDB_ENABLED=false`.
+1. Does showing TMDB metadata, artwork and ratings on catalog pages count as commercial use when the same site has this assistant?
+2. The assistant retrieves films using TMDB keywords and scores, and passes a short overview and score to the model. Does that need a commercial agreement, and on what terms?
+3. If so, would keeping TMDB data entirely out of prompts, embeddings and ranking be enough?
+4. Is a stored copy refreshed within 150 days acceptable?
+5. Is the attribution on our credits page enough?
+6. Do the general Terms of Use add any restriction for this use?
+
+**Trakt**, in the Q&A category of its GitHub Discussions (`trakt/trakt-api`). We store image addresses, not files. Our server fetches a poster once and serves it from our domain with a 30-day CDN cache, capped at 1,000 fetches a day.
+
+1. Does a CDN edge cache satisfy "cached in your app or server", or must the files sit in storage we control?
+2. What is the longest cache time you accept?
+3. Who holds the rights to the images, and what attribution do you want beside them?
+4. May Trakt images appear next to films an AI assistant chose from our catalog? No Trakt data reaches the model.
+5. What do you need for production access?

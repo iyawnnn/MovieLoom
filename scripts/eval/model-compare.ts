@@ -1,7 +1,7 @@
 // Controlled comparison of Workers AI text models: every model gets the SAME retrieved candidates and the SAME messages for each
 // prompt (one call, no retry), and is scored by the app's own validator (JSON shape, grounded titles and years, unverified
 // claims, invented ratings). Spends neurons: a hard cap stops the run. TMDB data is read as the app does with the switch on.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/model-compare.ts <queries.json> <out.json> [--cap N] [--models a,b,c]
+//   pnpm script scripts/eval/model-compare.ts <queries.json> <out.json> [--cap N] [--models a,b,c]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';

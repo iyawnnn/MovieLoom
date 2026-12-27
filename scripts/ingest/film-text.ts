@@ -1,6 +1,6 @@
 // Fetches the English Wikipedia lead paragraph for catalog films into film_text (CC BY-SA 4.0: shown with attribution and a
 // link, used for similarity and embeddings). Bounded and resumable: only films without a row, most notable first.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-text.ts [--limit 6000]
+//   pnpm ingest:text [--limit 6000]
 // Requests are serial with a pause: ~1 Wikidata call per 50 films, ~1 Wikipedia call per 20 films.
 import { sql } from 'drizzle-orm';
 import { filmText } from '../../src/lib/server/db/schema';

@@ -1,4 +1,4 @@
-// What a film's own Wikipedia lead says about it (docs/TIERS.md section 8). Used only to let an unrated, neutral film
+// What a film's own Wikipedia lead says about it (docs/TIERS.md section 4). Used only to let an unrated, neutral film
 // (tier B) into the opt-in Mature pool. It can hold a film back, never clear one on its own: the lead of an adult film is
 // not stored (tier C films are never fetched), so the recall of these words on adult films is unmeasured.
 

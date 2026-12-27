@@ -1,6 +1,6 @@
 # Franchise and universe data
 
-Franchise knowledge is **data with sources**, not code. One JSON file per top-level universe or franchise lives in `data/franchise/<slug>.json`; an importer (CP4) validates it and loads it into Postgres. Nothing about a franchise (membership, order, continuity) is written into frontend or server code.
+Franchise knowledge is **data with sources**, not code. One JSON file per top-level universe or franchise lives in `data/franchise/<slug>.json`; `pnpm ingest:franchises` validates it and loads it into Postgres. Nothing about a franchise (membership, order, continuity) is written into frontend or server code.
 
 ## Rules
 
@@ -9,7 +9,7 @@ Franchise knowledge is **data with sources**, not code. One JSON file per top-le
 3. `release` order comes from verified release dates (Wikidata or the studio). `story` order (chronological in-universe) is only filled when a source states it. Different continuities that cannot be merged into one line get their own `continuity` key.
 4. Do not call something part of a universe because it shares a character. Spider-Man films from other studios' continuities are separate continuities. Mark membership in the universe's canon honestly (`canon`).
 5. Upcoming entries need a source that states a title and a date or year; otherwise omit them. Use `type: "upcoming"`.
-6. Dates: `accessed` and `verifiedOn` are the day you read the source (use 2026-12-25).
+6. Dates: `accessed` and `verifiedOn` are the day you read the source.
 
 ## Shape
 
@@ -83,7 +83,7 @@ Franchise knowledge is **data with sources**, not code. One JSON file per top-le
 - Several files may list the same film (Spider-Man films appear in `spider-man` and, for MCU ones, in `mcu`). Each file is self-contained.
 - `links` lets one file declare that another file's franchise is a child collection of it (Avengers inside the MCU). Overlap is allowed.
 
-## Importer behaviour (CP4)
+## Importer behaviour
 
 Entries are matched to catalog films by `qid`, else by normalised title and year. Unmatched film entries are listed in an import report; a bounded on-demand import may fetch them from Wikidata (never from Trakt). Non-film entries (`tv`, `special`, `short`, `upcoming`) live in their own table and never appear as catalog films. Last-verified dates are shown to users.
 

@@ -1,4 +1,8 @@
-# MovieLoom v2: PROGRESS
+# Build log (closed)
+
+> **Historical record, 2026-12-23 to 2026-12-27.** How the current version was planned, built and released. It is not maintained and is not a source of instructions: its rules, statuses and links describe the time they were written, and many files it names are gone. For how things work now, start at the [README](../../README.md). `v2` was the working name and branch of this version; `v1` is the version it replaced.
+
+## MovieLoom v2: PROGRESS
 
 **Resume protocol.** Read this file first, then continue from the first checkpoint whose status is not `done`. Ingest jobs resume from `job_runs.cursor`. Update this file in the same commit as the work.
 

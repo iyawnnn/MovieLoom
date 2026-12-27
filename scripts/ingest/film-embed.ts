@@ -1,6 +1,6 @@
 // Embeds catalog films (labels plus Wikipedia lead) with BGE-M3 into film_embeddings. Resumable: skips films whose document
 // is unchanged. Estimated neurons are added to the shared daily counter, and the run stops at --max-neurons.
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-embed.ts [--max-neurons 2500] [--limit 6000]
+//   pnpm ingest:embeddings [--max-neurons 2500] [--limit 6000]
 import { sql } from 'drizzle-orm';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import {

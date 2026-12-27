@@ -11,8 +11,6 @@ export interface ChatSession<T> {
 	remaining?: number;
 }
 
-export const ownerOf = (userId: string | null | undefined) => userId ?? 'anon';
-
 export function clearChatSession() {
 	try {
 		sessionStorage.removeItem(KEY);

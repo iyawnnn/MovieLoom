@@ -23,7 +23,7 @@ import { credits, films, people, related, series, seriesMembers } from '../db/sc
 import { aboutFrom, aboutTable, tmdbHas } from './about';
 import type { Db } from '../db/types';
 import { franchisePicks, namedFranchise, type FranchiseNote } from '../franchise/companion';
-import { getForYou } from '../library/for-you';
+import { getForYou } from '../personal/recommend';
 import type { LookupResult } from '../ingest/ondemand';
 import { editDistance, titleRequest } from '../reco/cues';
 import { genreStems, MILDER, NEW_TOPIC, parseQuery, type Filter } from '../reco/parse';

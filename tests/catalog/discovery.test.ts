@@ -1,7 +1,7 @@
 // Evidence-based discovery: ratings, the quality score, concept rules and home categories, all from stored TMDB data.
 import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { getHomeShelves } from '../../src/lib/server/catalog';
+import { filmsByIds, getHomeRows } from '../../src/lib/server/catalog';
 import { toRating } from '../../src/lib/server/catalog/quality';
 import { CATEGORIES, loadCategory } from '../../src/lib/server/discover/categories';
 import { discoverList, filmTmdb } from '../../src/lib/server/db/schema';
@@ -179,8 +179,9 @@ describe('ratings on summaries', () => {
 		expect(on?.rating).toEqual({ source: 'TMDB', score: 8.2, votes: 18000 });
 		expect(on?.certification).toBe('PG-13');
 		configureProviders({ tmdb: false });
-		const flat = (await getHomeShelves(db)).flatMap((s) => s.films).find((f) => f.id === 'TW1');
-		expect(flat?.rating ?? null).toBeNull();
+		const [off] = await filmsByIds(db, ['TW1']);
+		expect(off.id).toBe('TW1');
+		expect(off.rating ?? null).toBeNull();
 	});
 });
 
@@ -205,8 +206,8 @@ describe('home categories are evidence, not lists', () => {
 	});
 	it('shows a row only when enough films qualify, so nothing is padded', async () => {
 		configureProviders({ tmdb: true });
-		const rows = await getHomeShelves(db);
-		expect(rows.find((s) => s.id === 'mind-bending')).toBeUndefined(); // 2 films, minimum 6
+		const page = await getHomeRows(db, {}, ['mind-bending'], 0, 1);
+		expect(page.shelves).toEqual([]); // 2 films, minimum 6
 	});
 	it('with TMDB off no category invents evidence', async () => {
 		for (const id of ['mind-bending', 'horror-realistic', 'romcoms-throwbacks', 'comfort'])

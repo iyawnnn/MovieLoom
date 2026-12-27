@@ -91,7 +91,7 @@ export async function usageReport(db: Db, now: Date): Promise<Line[]> {
 			'YouTube units today (Pacific)',
 			ytRow?.ytUnits ?? 0,
 			YT_LIMITS.units,
-			'key shared with the lab'
+			'an estimate: other uses of the key are not seen'
 		),
 		line('YouTube searches today (Pacific)', ytRow?.ytSearches ?? 0, YT_LIMITS.searches),
 		line('Neon database size (MB)', Number(dbBytes), 1024, '1 GB per project on Free')

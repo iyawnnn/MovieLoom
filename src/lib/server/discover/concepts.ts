@@ -126,17 +126,6 @@ const SUPERNATURAL_TEXT =
 const VIOLENCE =
 	'\\m(gore|violen\\w*|slasher|torture|massacre|brutal\\w*|splatter\\w*|serial killer|bloodbath|shootout|war crimes?|mass murder|mass shooting|genocide|execution|body horror)';
 
-/** Keyword regexes behind the "ruled out" concepts in reco/exclusions.ts, so an exclusion can use TMDB evidence too. */
-export const EXCLUSION_KEYWORDS: Record<string, string> = {
-	supernatural: SUPERNATURAL,
-	gore: '\\m(gore|splatter\\w*|torture|body horror|blood and gore|mutilat\\w*)',
-	violence: VIOLENCE
-};
-
-/** The film carries a TMDB keyword for this ruled-out concept (false with TMDB off or no keywords). */
-export const hasExcludedKeyword = (concept: string): SQL | null =>
-	EXCLUSION_KEYWORDS[concept] ? keyword(EXCLUSION_KEYWORDS[concept]) : null;
-
 export interface Concept {
 	id: string;
 	label: string;
@@ -299,15 +288,6 @@ export const CONCEPTS: Record<string, Concept> = {
 		basis: 'horror with TMDB keywords and a plot summary that mention nothing supernatural'
 	}
 };
-
-/** Concepts a request asks for, and the request with those words removed (they are not search words). */
-export function conceptsIn(text: string): { ids: string[]; rest: string } {
-	const low = text.toLowerCase();
-	const ids = Object.values(CONCEPTS)
-		.filter((c) => c.phrases.source !== '^$' && c.phrases.test(low))
-		.map((c) => c.id);
-	return { ids, rest: text };
-}
 
 // ---- release windows and audience bars -------------------------------------------------------------------------------
 

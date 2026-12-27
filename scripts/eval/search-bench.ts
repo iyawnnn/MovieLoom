@@ -1,5 +1,5 @@
 // Search benchmark (data/bench/search.json): rank of the expected film for each query, per viewer setting. Reads the
-// database named in .env; writes nothing. Usage: node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/eval/search-bench.ts [--json out.json]
+// database named in .env; writes nothing. Usage: pnpm script scripts/eval/search-bench.ts [--json out.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-http';

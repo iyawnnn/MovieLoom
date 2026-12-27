@@ -1,5 +1,5 @@
-// CP-05 live run: validate trailer pointers and search within the YouTube ledger (search <= 30/day, units <= 3,000/day).
-//   node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/trailers.ts [--limit N] [--max-searches N]
+// Validate trailer pointers and search within the YouTube ledger (search <= 30/day, units <= 3,000/day).
+//   pnpm enrich:trailers [--limit N] [--max-searches N]
 import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';

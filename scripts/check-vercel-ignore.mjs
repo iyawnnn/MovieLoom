@@ -1,5 +1,5 @@
-// Asserts the guard in vercel.json: the old v1 project (movie-loom) must SKIP every build of this branch,
-// including the post-cutover merge into main. Any other project builds. Missing project id fails safe (skip).
+// Asserts the guard in vercel.json: movieloom-legacy (v1, kept for rollback) is connected to this repo and must SKIP every
+// build, or it would replace the v1 deployment. Any other project builds. Missing project id fails safe (skip).
 // Vercel contract: ignoreCommand exit 0 = skip the build, exit 1 = build.
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -21,7 +21,7 @@ const cases = [
 	['old project skips', OLD, 0],
 	['unset id skips (fail safe)', undefined, 0],
 	['empty id skips (fail safe)', '', 0],
-	['v2 project builds', 'prj_movieloomv2example', 1]
+	['any other project builds', 'prj_example', 1]
 ];
 let bad = 0;
 for (const [name, id, want] of cases) {

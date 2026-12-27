@@ -13,12 +13,10 @@ export {
 	type SeriesHit,
 	type SearchResult
 } from './search';
-export { getQuickView, filmLibraryState, getTrailer, type QuickView } from './quick';
+export { filmLibraryState } from './film-state';
 export { filmsByIds } from './by-ids';
 export { getHeroDetails, type HeroDetail } from './hero';
 export {
-	getHomeShelves,
-	getHomeShelvesPage,
 	getHomeRows,
 	homeOrder,
 	HOME_FIRST_PAGE,

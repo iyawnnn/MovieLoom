@@ -1,4 +1,4 @@
-// YouTube quota ledger (docs/SAFEGUARDS.md section 2): search <= 30/day, everything else <= 3,000 units/day.
+// YouTube quota ledger (docs/PROVIDERS.md): search <= 30/day, everything else <= 3,000 units/day.
 // One row in `usage` (scope 'youtube') per Pacific day, because the provider resets at midnight Pacific.
 // The cap is enforced inside one INSERT ... ON CONFLICT ... WHERE, so a rerun or a parallel run cannot pass it.
 import { sql } from 'drizzle-orm';

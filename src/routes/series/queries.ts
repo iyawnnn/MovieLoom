@@ -1,4 +1,4 @@
-// Series pages (SPEC FR-F1..F3). Verified members carry an ordinal and a source; the rest are listed by year only.
+// Series pages. Verified members carry an ordinal and a source; the rest are listed by year only.
 import { and, asc, count, eq, sql } from 'drizzle-orm';
 import type { FilmSummary } from '../../lib/types';
 import { films, series, seriesMembers } from '../../lib/server/db/schema';
