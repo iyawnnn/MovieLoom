@@ -70,8 +70,8 @@
 			{#snippet actions()}
 				<IconButton
 					icon="refresh"
-					label="Show different recommendations"
-					title="Show different recommendations"
+					label="Refresh recommendations"
+					title="Refresh recommendations"
 					aria-disabled={loading}
 					class="refresh self-center {loading ? 'busy' : ''}"
 					onclick={refresh}
@@ -101,13 +101,19 @@
 <style>
 	div :global(.refresh) {
 		background: transparent;
+		color: var(--color-ink-muted);
 	}
-	div :global(.refresh:hover) {
-		background: rgb(255 255 255 / 0.12);
+	div :global(.refresh svg) {
+		width: 1.0625rem;
+		height: 1.0625rem;
+	}
+	div :global(.refresh:is(:hover, :focus-visible)) {
+		background: rgb(255 255 255 / 0.1);
+		color: var(--color-ink);
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		div :global(.busy svg) {
-			animation: turn 0.9s linear infinite;
+			animation: turn 1.1s linear infinite;
 		}
 	}
 	@keyframes turn {

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Icon from '../ui/Icon.svelte';
 	import IconButton from './IconButton.svelte';
 
 	// One sideways row: a heading, native overflow scroll with snap, and two arrows for a mouse. The arrows sit in the page
@@ -10,7 +11,7 @@
 		reason,
 		note,
 		href,
-		hrefLabel = 'See all',
+		hrefLabel,
 		captioned = true,
 		actions,
 		children
@@ -21,6 +22,7 @@
 		/** The same kind of thing when everyone should see it. */
 		note?: string;
 		href?: string;
+		/** Words of its own for the link, always shown beside the heading. Without them the heading itself is the link. */
 		hrefLabel?: string;
 		/** The cards have text under their picture: the arrows centre on the picture alone. */
 		captioned?: boolean;
@@ -64,15 +66,23 @@
 	<header class="page-x mb-1.5">
 		<div class="flex {actions ? 'items-center gap-1.5' : 'items-baseline gap-4'}">
 			<h2 id="{uid}-h" class="text-xl">
-				{#if href}
-					<a {href} class="text-ink no-underline hover:underline hover:underline-offset-4">
+				{#if href && !hrefLabel}
+					<!-- The cue is hidden from assistive tech: the link is already named by its heading. -->
+					<a {href} class="more inline-flex min-h-11 items-center gap-2.5 text-ink no-underline">
 						{title}
+						<span
+							class="cue inline-flex items-center gap-1 text-sm font-medium text-ink-muted"
+							aria-hidden="true"
+						>
+							<span class="label">See all</span>
+							<Icon name="chevron-right" size={14} />
+						</span>
 					</a>
 				{:else}
 					{title}
 				{/if}
 			</h2>
-			{#if href}
+			{#if href && hrefLabel}
 				<a
 					{href}
 					class="inline-flex min-h-11 items-center text-sm font-medium text-ink-muted no-underline hover:text-ink"
@@ -119,6 +129,27 @@
 </section>
 
 <style>
+	/* Touch: a chevron says the heading opens a page. A mouse or the keyboard gets "See all" as well, on hover or focus; its
+	   room is kept, so nothing moves. */
+	.label {
+		display: none;
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.label {
+			display: inline;
+		}
+		.cue {
+			opacity: 0;
+			translate: -0.375rem 0;
+			transition:
+				opacity var(--duration-base),
+				translate var(--duration-base) var(--ease-projector);
+		}
+		.more:is(:hover, :focus-visible) .cue {
+			opacity: 1;
+			translate: 0 0;
+		}
+	}
 	/* Cards dissolve into the gutter on a side that has more, which is also where the arrow sits. */
 	ul {
 		--from: #000;
