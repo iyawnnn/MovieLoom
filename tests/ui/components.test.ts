@@ -122,7 +122,8 @@ describe('shell', () => {
 	it('header links to the search page and the sections', () => {
 		const out = html(SiteHeader, { currentPath: '/franchises' });
 		expect(out).toMatch(/<a[^>]+href="\/search"[^>]+aria-label="Search"/);
-		for (const l of ['Browse', 'Franchises', 'Library']) expect(out).toContain(l);
+		for (const l of ['Movies', 'TV Shows', 'Discover', 'Franchises', 'Library'])
+			expect(out).toContain(l);
 		expect(out).toContain('aria-current="page"');
 	});
 	it('sources list reads as words, not field names', () => {

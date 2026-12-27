@@ -4,6 +4,7 @@
 	import { centerCurrent } from '#lib/center-current.ts';
 	import { postLibrary } from '#lib/library-client.ts';
 	import Ambient from '#lib/components/Ambient.svelte';
+	import Dropdown from '#lib/components/Dropdown.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -11,7 +12,8 @@
 	import Rating from '#lib/components/Rating.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import type { IconName } from '#lib/ui/icons.ts';
-	import type { FilmSummary } from '#lib/types.ts';
+	import { countOf, SCOPES, scopeOf, TYPE_PARAM } from '#lib/media.ts';
+	import type { FilmSummary, MediaScope } from '#lib/types.ts';
 	import { PAGE_SIZE } from '../discover/params.ts';
 	import type { PageProps } from './$types';
 
@@ -20,7 +22,7 @@
 	type Row = FilmSummary & { myRating?: number | null };
 	// `off` and `body`: how a film leaves the list, as a button on its poster. Ratings have their own control.
 	const tabs: {
-		id: 'watchlist' | 'watched' | 'favorites' | 'rated';
+		id: 'watchlist' | 'watching' | 'watched' | 'favorites' | 'rated';
 		label: string;
 		empty: string;
 		icon: IconName;
@@ -36,9 +38,17 @@
 			body: { action: 'watchlist', on: false }
 		},
 		{
+			id: 'watching',
+			label: 'Watching',
+			empty: 'You are not in the middle of any show.',
+			icon: 'eye',
+			off: 'Stop watching',
+			body: { action: 'watching', on: false }
+		},
+		{
 			id: 'watched',
 			label: 'Watched',
-			empty: 'You have not marked any film as watched.',
+			empty: 'You have not marked anything as watched.',
 			icon: 'check',
 			off: 'Unmark watched',
 			body: { action: 'unwatch' }
@@ -51,7 +61,7 @@
 			off: 'Remove from favorites',
 			body: { action: 'favorite', on: false }
 		},
-		{ id: 'rated', label: 'Rated', empty: 'You have not rated any film.', icon: 'star' }
+		{ id: 'rated', label: 'Rated', empty: 'You have not rated anything.', icon: 'star' }
 	];
 	type TabId = (typeof tabs)[number]['id'];
 
@@ -60,14 +70,22 @@
 	const tab = $derived<TabId>(tabs.find((t) => t.id === query.get('tab'))?.id ?? 'watchlist');
 	const SORTS = ['recent', 'title', 'year'] as const;
 	const sort = $derived(SORTS.find((s) => s === query.get('sort')) ?? 'recent');
-	const href = (p: number, t = tab, s = sort) =>
-		`/library?tab=${t}&sort=${s}${p > 1 ? `&page=${p}` : ''}`;
-	// Another section or order starts at its first page.
-	const show = (t: TabId, s: typeof sort) =>
+	const scope = $derived(scopeOf(query.get('type')));
+	const href = (p: number, t: TabId = tab, s: string = sort, m: MediaScope = scope) =>
+		`/library?tab=${t}&sort=${s}${m === 'all' ? '' : `&type=${TYPE_PARAM[m]}`}${p > 1 ? `&page=${p}` : ''}`;
+	// Another section, kind or order starts at its first page.
+	const show = (t: TabId, s: string = sort, m: MediaScope = scope) =>
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path is configured
-		void goto(href(1, t, s), { replace: true, reset: false });
+		void goto(href(1, t, s, m), { replace: true, reset: false });
 
-	const rows = $derived<Record<TabId, Row[]>>(data.library);
+	const of = (list: Row[]) => (scope === 'all' ? list : list.filter((r) => r.kind === scope));
+	const rows = $derived<Record<TabId, Row[]>>({
+		watchlist: of(data.library.watchlist),
+		watching: of(data.library.watching),
+		watched: of(data.library.watched),
+		favorites: of(data.library.favorites),
+		rated: of(data.library.rated)
+	});
 	// Rows arrive newest first, so "recent" keeps the server order.
 	const sorted = $derived.by(() => {
 		const list = [...rows[tab]];
@@ -124,7 +142,7 @@
 				<button
 					type="button"
 					aria-pressed={tab === t.id}
-					onclick={() => show(t.id, sort)}
+					onclick={() => show(t.id)}
 					class="min-h-11 text-sm font-semibold max-sm:px-3 max-sm:focus-visible:-outline-offset-3 sm:rounded-full sm:px-4 {tab ===
 					t.id
 						? 'max-sm:text-ink max-sm:shadow-[inset_0_-2px_0_var(--color-accent)] sm:bg-ink sm:text-canvas forced-colors:underline'
@@ -136,21 +154,27 @@
 		</div>
 		<div class="flex items-center justify-between gap-4 sm:col-start-2 sm:row-start-1">
 			<p class="text-sm text-ink-muted tabular-nums sm:hidden">
-				{sorted.length}
-				{sorted.length === 1 ? 'movie' : 'movies'}
+				{countOf(sorted.length, scope)}
 			</p>
 			<div class="flex items-center gap-2">
-				<label for="sort" class="text-sm text-ink-muted max-sm:sr-only">Sort by</label>
-				<select
-					id="sort"
+				<Dropdown
+					label="Type"
+					all="all"
+					value={scope}
+					options={SCOPES.map((s) => ({ value: s.scope, label: s.label }))}
+					onselect={(m) => show(tab, sort, m || 'all')}
+				/>
+				<Dropdown
+					label="Sort"
+					all="recent"
 					value={sort}
-					onchange={(e) => show(tab, e.currentTarget.value as typeof sort)}
-					class="select"
-				>
-					<option value="recent">Recently added</option>
-					<option value="title">Title</option>
-					<option value="year">Year, newest first</option>
-				</select>
+					options={[
+						{ value: 'recent', label: 'Recently added' },
+						{ value: 'title', label: 'Title' },
+						{ value: 'year', label: 'Year, newest first' }
+					]}
+					onselect={(s) => show(tab, s)}
+				/>
 			</div>
 		</div>
 	</div>
@@ -200,7 +224,7 @@
 	{:else}
 		<EmptyState
 			title={active.empty}
-			description="Open any film and use its buttons to add it here."
+			description="Open any title and use its buttons to add it here."
 		>
 			{#snippet actions()}
 				<Button variant="primary" href="/discover">Discover titles</Button>

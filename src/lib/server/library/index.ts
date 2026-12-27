@@ -9,17 +9,18 @@ import { summaryCols, toSummary } from '../catalog/common';
 async function assertFilm(db: Db, filmId: string) {
 	// Tier C (adult signal) films are never served, so they cannot be saved either (a crafted POST would list one).
 	const [f] = await db
-		.select({ id: films.id })
+		.select({ kind: films.kind })
 		.from(films)
 		.where(and(eq(films.id, filmId), ne(films.tier, 'C')));
 	if (!f) throw new Error('unknown film');
+	return f.kind;
 }
 
 async function upsert(
 	db: Db,
 	userId: string,
 	filmId: string,
-	set: Partial<{ watchlist: boolean; favorite: boolean; rating: number | null }>
+	set: Partial<{ watchlist: boolean; watching: boolean; favorite: boolean; rating: number | null }>
 ) {
 	await assertFilm(db, filmId);
 	await db
@@ -32,7 +33,13 @@ async function upsert(
 }
 
 export const setWatchlist = (db: Db, userId: string, filmId: string, on: boolean) =>
-	upsert(db, userId, filmId, { watchlist: on });
+	upsert(db, userId, filmId, { watchlist: on, ...(on ? { watching: false } : {}) });
+
+/** The viewer is in the middle of this show. Set by hand for the whole show; what they watched before stays in the log. */
+export async function setWatching(db: Db, userId: string, filmId: string, on: boolean) {
+	if ((await assertFilm(db, filmId)) !== 'show') throw new Error('not a show');
+	await upsert(db, userId, filmId, { watching: on, ...(on ? { watchlist: false } : {}) });
+}
 
 export const setFavorite = (db: Db, userId: string, filmId: string, on: boolean) =>
 	upsert(db, userId, filmId, { favorite: on });
@@ -58,7 +65,7 @@ export async function markWatched(db: Db, userId: string, filmId: string, watche
 		.insert(watchEvents)
 		.values({ userId, filmId, watchedOn: watchedOn ?? null })
 		.returning({ id: watchEvents.id });
-	await upsert(db, userId, filmId, { watchlist: false });
+	await upsert(db, userId, filmId, { watchlist: false, watching: false });
 	return { eventId: ev.id };
 }
 
@@ -66,14 +73,16 @@ export async function undoWatched(
 	db: Db,
 	userId: string,
 	eventId: number,
-	opts: { restoreWatchlist?: boolean } = {}
+	opts: { restoreWatchlist?: boolean; restoreWatching?: boolean } = {}
 ) {
 	const [ev] = await db
 		.delete(watchEvents)
 		.where(and(eq(watchEvents.id, eventId), eq(watchEvents.userId, userId)))
 		.returning({ filmId: watchEvents.filmId });
 	if (!ev) return false;
-	if (opts.restoreWatchlist) await upsert(db, userId, ev.filmId, { watchlist: true });
+	if (opts.restoreWatching && (await assertFilm(db, ev.filmId)) === 'show')
+		await setWatching(db, userId, ev.filmId, true);
+	else if (opts.restoreWatchlist) await setWatchlist(db, userId, ev.filmId, true);
 	return true;
 }
 
@@ -94,20 +103,30 @@ export async function getLibrary(db: Db, userId: string) {
 			.innerJoin(films, eq(films.id, library.filmId))
 			.where(and(eq(library.userId, userId), flag, ne(films.tier, 'C')))
 			.orderBy(desc(library.updatedAt), asc(films.id));
-	const [watchlist, favorites, rated, watched] = await Promise.all([
+	const [watchlist, watching, favorites, rated, watched] = await Promise.all([
 		flagged(eq(library.watchlist, true)),
+		flagged(eq(library.watching, true)),
 		flagged(eq(library.favorite, true)),
 		flagged(sql`${library.rating} is not null`),
 		db
 			.select({ ...summaryCols, count: count(), last: max(watchEvents.watchedOn) })
 			.from(watchEvents)
 			.innerJoin(films, eq(films.id, watchEvents.filmId))
-			.where(and(eq(watchEvents.userId, userId), ne(films.tier, 'C')))
+			.leftJoin(library, and(eq(library.filmId, films.id), eq(library.userId, userId)))
+			// A show being watched again is under Watching until it is finished.
+			.where(
+				and(
+					eq(watchEvents.userId, userId),
+					ne(films.tier, 'C'),
+					sql`${library.watching} is not true`
+				)
+			)
 			.groupBy(films.id)
 			.orderBy(desc(max(watchEvents.createdAt)), asc(films.id))
 	]);
 	return {
 		watchlist: watchlist.map(toSummary),
+		watching: watching.map(toSummary),
 		favorites: favorites.map(toSummary),
 		// `rating` on a summary is the audience's score; this one is the viewer's.
 		rated: rated.map((r) => ({ ...toSummary(r), myRating: r.myRating })),

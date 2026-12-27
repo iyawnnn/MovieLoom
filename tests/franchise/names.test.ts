@@ -74,7 +74,7 @@ describe('franchise names', () => {
 			return hit && (await franchisePicks(db, hit.slug, text, {}, {}, hit.continuity));
 		};
 		expect(await ask('LOTR movies in order')).toMatchObject({ name: 'The Lord of the Rings' });
-		expect(await ask('DC movies in order')).toMatchObject({ name: 'DC Movies' });
+		expect(await ask('DC movies in order')).toMatchObject({ name: 'DC Movies and TV' });
 		expect((await ask('Wizarding World movies'))!.films).toHaveLength(2);
 		const beasts = await ask('Fantastic Beasts movies');
 		expect(beasts).toMatchObject({ slug: 'harry-potter', name: 'fantastic-beasts-films' });

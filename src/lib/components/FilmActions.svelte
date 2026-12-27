@@ -19,11 +19,13 @@
 	// because the library API is JSON-only (CSRF) and a form fallback would need its own endpoints.
 	let {
 		filmId,
+		show = false,
 		signedIn,
 		initial,
 		lead
 	}: {
 		filmId: string;
+		show?: boolean;
 		signedIn: boolean;
 		initial: FilmState;
 		lead?: Snippet;
@@ -32,8 +34,8 @@
 	let film = $state<FilmState>({ ...untrack(() => initial) });
 	let pending = $state(false);
 	let message = $state('');
-	let undo = $state<{ eventId: number; restoreWatchlist: boolean } | null>(null);
-	let lastEvent: number | null = null;
+	let undo = $state<{ eventId: number; was: FilmState } | null>(null);
+	let last: { eventId: number; was: FilmState } | null = null;
 
 	// eslint-disable-next-line svelte/no-navigation-without-resolve -- no base path
 	const needLogin = () => goto(loginHref(page.url.pathname, page.url.search));
@@ -55,7 +57,7 @@
 		}
 	}
 
-	async function toggle(action: 'watchlist' | 'favorite', on: boolean) {
+	async function toggle(action: 'watchlist' | 'watching' | 'favorite', on: boolean) {
 		if (!signedIn) return needLogin();
 		await run({ action, on }, { action, on });
 	}
@@ -63,30 +65,31 @@
 	async function watched(next: boolean) {
 		if (!signedIn) return needLogin();
 		if (!next) {
-			if (lastEvent === null) {
+			if (!last) {
 				message = 'Already in your watched history.';
 				return;
 			}
-			return doUndo(lastEvent, false);
+			// Taking it off later is not an undo: it does not put the show or film back on a list.
+			return doUndo(last.eventId, { ...last.was, watchlist: false, watching: false });
 		}
-		const restoreWatchlist = film.watchlist;
+		const was = film;
 		const res = await run({ action: 'watched' }, { action: 'watched' });
 		if (res && typeof res.eventId === 'number') {
-			lastEvent = res.eventId;
-			undo = { eventId: res.eventId, restoreWatchlist };
+			last = undo = { eventId: res.eventId, was };
 			watchedHere.set(filmId, true);
 		}
 	}
 
-	async function doUndo(eventId: number, restoreWatchlist: boolean) {
+	async function doUndo(eventId: number, was: FilmState) {
 		undo = null;
+		const restore = { restoreWatchlist: was.watchlist, restoreWatching: !!was.watching };
 		const res = await run(
-			{ action: 'undo-watched', restoreWatchlist },
-			{ action: 'undo-watched', eventId, restoreWatchlist }
+			{ action: 'undo-watched', ...restore, stillWatched: was.watched },
+			{ action: 'undo-watched', eventId, ...restore }
 		);
 		if (res?.ok) {
-			lastEvent = null;
-			watchedHere.set(filmId, false);
+			last = null;
+			watchedHere.set(filmId, was.watched);
 		} else if (res) message = 'Could not undo. It may already be removed.';
 	}
 
@@ -115,11 +118,13 @@
 <div class="grid gap-3">
 	<WatchActions
 		watchlist={film.watchlist}
-		watched={film.watched}
+		watching={show ? !!film.watching : undefined}
+		watched={film.watched && !film.watching}
 		favorite={film.favorite}
 		{pending}
 		{lead}
 		onwatchlist={(on: boolean) => toggle('watchlist', on)}
+		onwatching={(on: boolean) => toggle('watching', on)}
 		onwatched={watched}
 		onfavorite={(on: boolean) => toggle('favorite', on)}
 	/>
@@ -161,8 +166,12 @@
 	{#if undo}
 		<UndoToast
 			message="Marked as watched"
-			detail={undo.restoreWatchlist ? 'Removed from your watchlist' : undefined}
-			onaction={() => undo && doUndo(undo.eventId, undo.restoreWatchlist)}
+			detail={undo.was.watchlist
+				? 'Removed from your watchlist'
+				: undo.was.watching
+					? 'No longer under Watching'
+					: undefined}
+			onaction={() => undo && doUndo(undo.eventId, undo.was)}
 			ondismiss={() => (undo = null)}
 		/>
 	{/if}

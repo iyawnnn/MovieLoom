@@ -4,6 +4,7 @@ import {
 	markWatched,
 	setFavorite,
 	setRating,
+	setWatching,
 	setWatchlist,
 	undoWatched,
 	unwatchFilm
@@ -11,11 +12,11 @@ import {
 import { recordCasual, resetPreferences, setReaction } from '../personal/store';
 
 export type LibraryAction =
-	| { action: 'watchlist' | 'favorite'; filmId: string; on: boolean }
+	| { action: 'watchlist' | 'watching' | 'favorite'; filmId: string; on: boolean }
 	| { action: 'rating'; filmId: string; rating: number | null }
 	| { action: 'watched'; filmId: string; watchedOn?: string }
 	| { action: 'unwatch'; filmId: string }
-	| { action: 'undo-watched'; eventId: number; restoreWatchlist: boolean }
+	| { action: 'undo-watched'; eventId: number; restoreWatchlist: boolean; restoreWatching: boolean }
 	/** "More like this" / "Not for me" (null clears it). Optional: nothing requires a reaction. */
 	| { action: 'reaction'; filmId: string; reaction: 'like' | 'dislike' | null }
 	/** The viewer opened this film: a casual taste signal. */
@@ -25,7 +26,7 @@ export type LibraryAction =
 
 export class BadRequest extends Error {}
 
-export const FILM_ID = /^([QT]\d{1,12}|ml:[a-z0-9-]{1,80})$/; // T: a film only TMDB lists
+export const FILM_ID = /^((?:Q|T|TV)\d{1,12}|ml:[a-z0-9-]{1,80})$/; // T, TV: a film or show only TMDB lists
 
 /** Strict: unknown actions, extra shapes and wrong types are rejected, not coerced. */
 export function parseLibraryAction(body: unknown): LibraryAction {
@@ -38,6 +39,7 @@ export function parseLibraryAction(body: unknown): LibraryAction {
 	};
 	switch (b.action) {
 		case 'watchlist':
+		case 'watching':
 		case 'favorite':
 			if (typeof b.on !== 'boolean') throw new BadRequest('on');
 			return { action: b.action, filmId: filmId(), on: b.on };
@@ -65,7 +67,8 @@ export function parseLibraryAction(body: unknown): LibraryAction {
 			return {
 				action: 'undo-watched',
 				eventId: b.eventId as number,
-				restoreWatchlist: b.restoreWatchlist === true
+				restoreWatchlist: b.restoreWatchlist === true,
+				restoreWatching: b.restoreWatching === true
 			};
 		case 'reaction':
 			if (b.reaction !== null && b.reaction !== 'like' && b.reaction !== 'dislike')
@@ -89,6 +92,9 @@ export async function runLibraryAction(
 		case 'watchlist':
 			await setWatchlist(db, userId, a.filmId, a.on);
 			return { ok: true };
+		case 'watching':
+			await setWatching(db, userId, a.filmId, a.on);
+			return { ok: true };
 		case 'favorite':
 			await setFavorite(db, userId, a.filmId, a.on);
 			return { ok: true };
@@ -110,7 +116,7 @@ export async function runLibraryAction(
 			return { ok: true };
 		case 'undo-watched':
 			return {
-				ok: await undoWatched(db, userId, a.eventId, { restoreWatchlist: a.restoreWatchlist })
+				ok: await undoWatched(db, userId, a.eventId, a)
 			};
 	}
 }

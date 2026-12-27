@@ -46,6 +46,13 @@ const BROADCAST = new Set(['ABS-CBN', 'GMA', 'GMA Network', 'TV5', 'A2Z', 'ALLTV
 export const isBroadcast = (networks: string[], countries: string[]) =>
 	countries.includes('Philippines') && networks.some((n) => BROADCAST.has(n));
 
+/**
+ * A streaming service known for adult drama. Its shows are often listed on TMDB with a television rating (SPG) that was not
+ * given for what they are, so on this service a rating vouches for nothing.
+ */
+const ADULT_LED = /^(?:vivamax|vmx)\b/i;
+export const ratingCounts = (networks: string[]) => !networks.some((n) => ADULT_LED.test(n));
+
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
 	db: Db,
@@ -119,7 +126,7 @@ export async function assignTiers(
 		if (reviewed) signals.push(reviewed);
 		const input: TierInput = {
 			id: f.id,
-			cert,
+			cert: ratingCounts(f.networks ?? []) ? cert : null,
 			genres: f.genres,
 			awards: ev ? awardCount(ev) : 0,
 			sitelinks:

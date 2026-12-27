@@ -101,7 +101,7 @@ test('watchlist, watched with undo, and rating work on the film page and persist
 }) => {
 	await signIn(context, users.a);
 	await page.goto(`/film/${FILM}`);
-	const group = page.getByRole('group', { name: 'Your film actions' });
+	const group = page.getByRole('group', { name: 'Your actions' });
 	const watchlist = group.getByRole('button', { name: 'Watchlist' });
 	const watched = group.getByRole('button', { name: 'Watched' });
 

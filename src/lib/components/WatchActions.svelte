@@ -7,21 +7,26 @@
 	// buttons (app.css), named for assistive tech and on hover.
 	let {
 		watchlist,
+		watching,
 		watched,
 		favorite,
 		pending = false,
 		lead,
 		onwatchlist,
+		onwatching,
 		onwatched,
 		onfavorite
 	}: {
 		watchlist: boolean;
+		/** Only a show has this state; leave it out and there is no button. */
+		watching?: boolean;
 		watched: boolean;
 		favorite: boolean;
 		pending?: boolean;
 		/** Placed first in the row, outside the group. */
 		lead?: Snippet;
 		onwatchlist?: (next: boolean) => void;
+		onwatching?: (next: boolean) => void;
 		onwatched?: (next: boolean) => void;
 		onfavorite?: (next: boolean) => void;
 	} = $props();
@@ -34,6 +39,17 @@
 			fire: onwatchlist,
 			title: watchlist ? 'On your watchlist' : 'Add to watchlist'
 		},
+		...(watching === undefined
+			? []
+			: [
+					{
+						label: 'Watching',
+						icon: 'eye' as IconName,
+						on: watching,
+						fire: onwatching,
+						title: watching ? 'You are watching this' : 'Mark as watching'
+					}
+				]),
 		{
 			label: 'Watched',
 			icon: 'check' as IconName,
@@ -53,7 +69,7 @@
 
 <div class="flex flex-wrap items-center gap-2.5">
 	{@render lead?.()}
-	<div role="group" aria-label="Your film actions" class="flex flex-wrap gap-2.5">
+	<div role="group" aria-label="Your actions" class="flex flex-wrap gap-2.5">
 		{#each actions as a (a.label)}
 			<button
 				type="button"

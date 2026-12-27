@@ -62,7 +62,7 @@ describe('category pages', () => {
 	it('continue the home row in the same order, 25 to a page, each film once', async () => {
 		const shelf = await row('top-rated');
 		const { total, pages } = await all();
-		expect(shelf.more).toBe(true);
+		expect(shelf.more).toBe('/discover?category=top-rated&type=movies');
 		expect(total).toBe(N);
 		expect(pages.map((p) => p.length)).toEqual([25, 5]);
 		expect(pages[0].slice(0, shelf.films.length)).toEqual(shelf.films.map((f) => f.id));

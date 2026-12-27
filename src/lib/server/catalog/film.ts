@@ -11,9 +11,13 @@ import {
 	related,
 	series,
 	seriesMembers,
+	showDetails,
+	showSeasons,
 	trailers
 } from '../db/schema';
+import type { Episode } from '../db/schema';
 import type { Db } from '../db/types';
+import { tmdbEnabled } from '../providers';
 import { imageUrl } from './images';
 import { tmdbInfo, type TmdbInfo } from './tmdb';
 import {
@@ -34,6 +38,23 @@ export interface FilmDetailOptions extends CatalogOptions {
 export interface Person {
 	id: string;
 	name: string;
+}
+
+export interface ShowDetail {
+	episodes: number;
+	lastAirDate: string | null;
+	ended: boolean;
+	networks: string[];
+	creators: string[];
+	seasons: {
+		number: number;
+		name: string | null;
+		airDate: string | null;
+		episodeCount: number;
+		posterUrl: string | null;
+		/** Null when the list is not kept: a very long serial. */
+		episodes: Episode[] | null;
+	}[];
 }
 
 export interface FilmDetail extends FilmSummary {
@@ -57,6 +78,8 @@ export interface FilmDetail extends FilmSummary {
 		members: { id: string; title: string; year: number | null; ordinal: number | null }[];
 	} | null;
 	related: FilmSummary[];
+	/** A show's run; null for a film. */
+	show: ShowDetail | null;
 	canon: { reason: string; sourceUrl: string } | null;
 	/** films.src: field -> source and date, for attribution. */
 	sources: Record<string, unknown>;
@@ -72,6 +95,30 @@ export const freshTrailer = () =>
 		inArray(trailers.status, ['official', 'filmmaker']),
 		sql`${trailers.validatedAt} >= now() - make_interval(days => ${TRAILER_MAX_AGE_DAYS})`
 	);
+
+const SEASON_POSTER = 'https://image.tmdb.org/t/p/w342';
+
+async function showOf(db: Db, id: string): Promise<ShowDetail> {
+	const [[d], seasons] = await Promise.all([
+		db.select().from(showDetails).where(eq(showDetails.filmId, id)),
+		db.select().from(showSeasons).where(eq(showSeasons.filmId, id)).orderBy(asc(showSeasons.number))
+	]);
+	return {
+		episodes: d?.episodes ?? 0,
+		lastAirDate: d?.lastAirDate ?? null,
+		ended: d?.ended ?? false,
+		networks: d?.networks ?? [],
+		creators: d?.creators ?? [],
+		seasons: seasons.map((s) => ({
+			number: s.number,
+			name: s.name,
+			airDate: s.airDate,
+			episodeCount: s.episodeCount,
+			posterUrl: s.posterPath && tmdbEnabled() ? SEASON_POSTER + s.posterPath : null,
+			episodes: s.episodes
+		}))
+	};
+}
 
 export async function getFilm(
 	db: Db,
@@ -92,7 +139,7 @@ export async function getFilm(
 		.where(eq(films.id, String(id)));
 	if (!row || (row.tier === 'C' && !o.allowTierC)) return null;
 
-	const [creditRows, trailerRows, [membership], relatedRows, [canonRow], [leadRow], tmdb] =
+	const [creditRows, trailerRows, [membership], relatedRows, [canonRow], [leadRow], tmdb, show] =
 		await Promise.all([
 			db
 				.select({ id: people.id, name: people.name, role: credits.role })
@@ -122,7 +169,7 @@ export async function getFilm(
 				.select(summaryCols)
 				.from(related)
 				.innerJoin(films, eq(films.id, related.relatedId))
-				.where(and(eq(related.filmId, id), visible(o), relatedUsable()))
+				.where(and(eq(related.filmId, id), visible({ kind: row.kind, ...o }), relatedUsable()))
 				.groupBy(films.id)
 				.orderBy(desc(sql`max(${related.score})`), asc(films.id))
 				.limit(RELATED_LIMIT),
@@ -134,7 +181,8 @@ export async function getFilm(
 				.select({ text: filmText.lead, url: filmText.pageUrl, license: filmText.license })
 				.from(filmText)
 				.where(eq(filmText.filmId, id)),
-			tmdbInfo(db, id)
+			tmdbInfo(db, id),
+			row.kind === 'show' ? showOf(db, id) : null
 		]);
 
 	const members = membership
@@ -185,6 +233,7 @@ export async function getFilm(
 		// Logos exist only on TMDB's CDN, so the kind passed here is never used for a path of ours.
 		logoUrl: imageUrl(shown.id, 'poster', logo),
 		series: membership ? { ...membership, members } : null,
+		show,
 		related: relatedRows.map((r) => toSummary(r)),
 		canon: canonRow ?? null,
 		sources: (src ?? {}) as Record<string, unknown>

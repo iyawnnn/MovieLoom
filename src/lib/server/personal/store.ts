@@ -96,7 +96,7 @@ export interface Signals {
 	resetAt: Date | null;
 	/** Every film the viewer has watched: left out of discovery whatever a reset says. */
 	watched: Set<string>;
-	/** Films already in the viewer's library (favorite, rated or on the watchlist): known, so not "discovered". */
+	/** Films already in the viewer's library (favorite, rated, being watched or on the watchlist): known, so not "discovered". */
 	saved: Set<string>;
 	disliked: Set<string>;
 	reaction: Map<string, Reaction>;
@@ -119,7 +119,9 @@ export async function loadSignals(db: Db, userId: string, now = new Date()): Pro
 		if (r.favorite) interactions.push({ filmId: r.filmId, kind: 'favorite', at: r.updatedAt });
 		if (r.rating != null)
 			interactions.push({ filmId: r.filmId, kind: 'rating', value: r.rating, at: r.updatedAt });
-		if (r.watchlist) interactions.push({ filmId: r.filmId, kind: 'watchlist', at: r.updatedAt });
+		// Being in the middle of a show says as much as saving one.
+		if (r.watchlist || r.watching)
+			interactions.push({ filmId: r.filmId, kind: 'watchlist', at: r.updatedAt });
 	}
 	for (const e of events) interactions.push({ filmId: e.filmId, kind: 'watched', at: e.at });
 	const reaction = new Map<string, Reaction>();
@@ -147,7 +149,9 @@ export async function loadSignals(db: Db, userId: string, now = new Date()): Pro
 		resetAt,
 		watched: new Set(events.map((e) => e.filmId)),
 		saved: new Set(
-			lib.filter((r) => r.favorite || r.rating != null || r.watchlist).map((r) => r.filmId)
+			lib
+				.filter((r) => r.favorite || r.rating != null || r.watchlist || r.watching)
+				.map((r) => r.filmId)
 		),
 		disliked: new Set([...reaction].filter(([, v]) => v === 'dislike').map(([k]) => k)),
 		reaction

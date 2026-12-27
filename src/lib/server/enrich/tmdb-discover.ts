@@ -9,7 +9,7 @@ import { norm } from '../ingest/match';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { adultKeywords, classifyFilm, worstCert, type TierInput } from '../policy/tier';
 import { saveTmdbRecord, usCertification } from './tmdb-run';
-import { assignTiers, isBroadcast } from './tiers';
+import { assignTiers, isBroadcast, ratingCounts } from './tiers';
 import { saveShowParts, type ShowParts } from './tmdb-show';
 import type { MediaKind } from '../../types';
 
@@ -344,7 +344,7 @@ export async function importOne(
 	const row = filmRow(id, d, kind);
 	const input: TierInput = {
 		id,
-		cert: worstCert([usCertification(d)]),
+		cert: ratingCounts(det.show?.networks ?? []) ? worstCert([usCertification(d)]) : null,
 		genres: row.genres,
 		awards: 0,
 		distributors: [],

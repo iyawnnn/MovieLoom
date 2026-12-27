@@ -44,7 +44,7 @@ let trending: FilmSummary[] | undefined;
 async function loadTrending(fetch: typeof globalThis.fetch) {
 	if (trending) return trending;
 	try {
-		const r = await fetch('/api/shelves?from=0&order=trending');
+		const r = await fetch('/api/shelves?from=0&scope=all&order=trending');
 		const films = r.ok ? ((await r.json()) as { shelves: Shelf[] }).shelves[0]?.films : undefined;
 		if (browser && films) trending = films;
 		return films;
