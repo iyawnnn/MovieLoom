@@ -1,17 +1,23 @@
 // Shared building blocks: visibility rules, the FilmSummary projection and the image lookups.
 import { and, eq, ne, sql, type SQL } from 'drizzle-orm';
-import type { FilmSummary } from '../../types';
+import type { FilmSummary, MediaKind, MediaScope } from '../../types';
 import { films, related } from '../db/schema';
 import { whenTmdb } from '../providers';
 import { imageUrl } from './images';
-import { certificationCol, ratingScoreCol, ratingVotesCol, toRating } from './quality';
+import { certificationCol, ratingScoreCol, ratingVotesCol, toRating, voteFloor } from './quality';
 
 export interface CatalogOptions {
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
 	includeUnrated?: boolean;
 	/** Recommendation categories only: leave out what this account has watched. Charts (`core`), search, collections and plain Browse ignore it. */
 	hideWatchedBy?: string;
+	/** Films, shows or both. Films when left out, so a query written without shows in mind never returns one. */
+	kind?: MediaScope;
 }
+
+/** The kind condition every list carries: films unless the caller asked for something else. */
+export const ofKind = (kind: MediaScope = 'film'): SQL | undefined =>
+	kind === 'all' ? undefined : sql`films.kind = ${kind}`;
 
 /** Not in this account's watch history. Undefined (no condition) for a guest. */
 export const unwatched = (userId: string | undefined): SQL | undefined =>
@@ -34,15 +40,19 @@ export const MAINSTREAM = sql`(coalesce((films.src->'sitelinks'->>'value')::int,
 	or exists (select 1 from canon c where c.film_id = films.id)
 	or ${whenTmdb(
 		() =>
-			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and (t.vote_count >= 300 or t.popularity >= 15))`,
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and (t.vote_count >= ${voteFloor(300)} or t.popularity >= 15))`,
 		() => sql`false`
 	)})`;
 
-/** Tier C never passes. Shelves/browse: tier A (plus B on opt-in). Search: A and B. */
+/** Tier C never passes, and shows only when `o.kind` asks for them. Shelves/discover: tier A (plus B on opt-in). Search: A and B. */
 export function visible(o: CatalogOptions, { allowB = false, named = false } = {}): SQL {
 	const tier = allowB || o.includeUnrated ? ne(films.tier, 'C') : eq(films.tier, 'A');
 	// `named`: the viewer opened this collection (a franchise or series page), so its films are listed by name; only tier C stays out.
-	return named ? tier : and(tier, sql`(${films.mature} = false or ${MAINSTREAM})`)!;
+	return and(
+		tier,
+		ofKind(o.kind),
+		named ? undefined : sql`(${films.mature} = false or ${MAINSTREAM})`
+	)!;
 }
 
 // Qualified by hand: inside a select list drizzle drops table prefixes, which would make `id` ambiguous here.
@@ -66,8 +76,14 @@ export const otherTitle = sql<
 	string | null
 >`case when ${films.titleEn} is not null and ${films.titleEn} <> ${films.titleOriginal} then ${films.titleOriginal} end`;
 
+const showCol = <T>(col: 'seasons' | 'mini') =>
+	sql<T | null>`(select d.${sql.raw(col)} from show_details d where d.film_id = films.id)`;
+
 export const summaryCols = {
 	id: films.id,
+	kind: films.kind,
+	seasons: showCol<number>('seasons'),
+	mini: showCol<boolean>('mini'),
 	title: displayTitle,
 	titleOriginal: otherTitle,
 	year: films.year,
@@ -84,6 +100,9 @@ export const summaryCols = {
 
 export function toSummary(r: {
 	id: string;
+	kind: MediaKind;
+	seasons?: number | null;
+	mini?: boolean | null;
 	title: string;
 	titleOriginal: string | null;
 	year: number | null;
@@ -97,9 +116,10 @@ export function toSummary(r: {
 	ratingVotes?: number | null;
 	certification?: string | null;
 }): FilmSummary {
-	const { poster, backdrop, card, ratingScore, ratingVotes, ...rest } = r;
+	const { poster, backdrop, card, ratingScore, ratingVotes, seasons, mini, ...rest } = r;
 	return {
 		...rest,
+		...(r.kind === 'show' ? { seasons: seasons ?? null, mini: !!mini } : {}),
 		rating: toRating(ratingScore ?? null, ratingVotes ?? null),
 		certification: r.certification ?? null,
 		posterUrl: imageUrl(r.id, 'poster', poster),

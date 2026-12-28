@@ -1,17 +1,12 @@
 <script lang="ts">
-	// Provider notices and logos live on /legal (Sources & Credits), where TMDB's FAQ asks for them.
-	const links = [
-		{ href: '/about', label: 'About' },
-		{ href: '/legal', label: 'Sources & Credits' },
-		{ href: '/privacy', label: 'Privacy' },
-		{ href: '/terms', label: 'Terms' }
-	];
+	import { siteLinks } from '../site-links';
+
 	const year = new Date().getFullYear();
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
-<!-- The extra room below on phones keeps the links clear of the back-to-top button. -->
-<footer class="mt-10 pb-5 text-center max-sm:pb-14">
+<!-- With the bottom bar on screen, its More menu holds these links instead. -->
+<footer class="mt-10 pb-5 text-center max-lg:hidden">
 	<!-- A drive-in at dusk: the brand stands on the horizon between the pines and the screen. -->
 	<div class="scene relative mx-auto h-24 max-w-5xl overflow-hidden">
 		<svg
@@ -75,7 +70,7 @@
 	</div>
 	<nav aria-label="Footer">
 		<ul class="flex flex-wrap justify-center gap-x-2">
-			{#each links as l (l.href)}
+			{#each siteLinks as l (l.href)}
 				<li>
 					<a
 						href={l.href}

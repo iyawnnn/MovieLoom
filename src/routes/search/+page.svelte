@@ -9,14 +9,24 @@
 	import ErrorState from '#lib/components/ErrorState.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
-	import LookupOffer from '#lib/components/LookupOffer.svelte';
 	import Poster from '#lib/components/Poster.svelte';
+	import ScopeTabs from '#lib/components/ScopeTabs.svelte';
+	import Dropdown from '#lib/components/Dropdown.svelte';
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	import { genreLabel } from '#lib/genres.ts';
+	import {
+		countOf,
+		holdings,
+		personHref,
+		runLabel,
+		SCOPES,
+		titleHref,
+		TYPE_PARAM
+	} from '#lib/media.ts';
 	import { addRecent, loadRecent, removeRecent } from '#lib/recent-searches.ts';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { centerCurrent } from '#lib/center-current.ts';
+	import type { MediaScope } from '#lib/types.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -120,6 +130,9 @@
 	function link(patch: Record<string, string | number | null>, q = data.q) {
 		const next: Record<string, string | number | null | undefined> = {
 			q,
+			// Other words are another search, not this person's.
+			person: q === data.q ? data.personId : null,
+			type: TYPE_PARAM[data.kind],
 			decade: data.decade,
 			genre: data.genre,
 			sort: data.sort === 'relevance' ? null : data.sort,
@@ -164,7 +177,7 @@
 <!-- Preloading on hover would start a second search and cancel the one being typed. -->
 <div class="page-x pt-6 pb-10 md:pt-10" data-sveltekit-preload-data="off">
 	<div class="mx-auto max-w-[42rem] text-center">
-		<h1 class="text-3xl">Find your next movie</h1>
+		<h1 class="text-3xl">Find something to watch</h1>
 		<form
 			action="/search"
 			method="GET"
@@ -177,7 +190,7 @@
 				if (!matchMedia('(pointer: fine)').matches) input?.blur(); // the on-screen keyboard covers the results
 			}}
 		>
-			<label for="search-q" class="sr-only">Search movies, people, and franchises</label>
+			<label for="search-q" class="sr-only">Search movies, TV shows, people, and franchises</label>
 			<span
 				class="pointer-events-none absolute inset-y-0 left-5 grid place-items-center text-ink-muted transition-colors duration-(--duration-fast) group-focus-within:text-accent-strong"
 			>
@@ -190,7 +203,7 @@
 				name="q"
 				type="search"
 				oninput={onInput}
-				placeholder="Search movies, people, and franchises..."
+				placeholder="Movies, TV shows, people, franchises..."
 				autocomplete="off"
 				autocapitalize="off"
 				spellcheck="false"
@@ -245,70 +258,64 @@
 		{/if}
 	</div>
 
-	{#if !start && !loading && (data.films.length || filtering)}
-		<div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
-			<nav aria-label="Sort" class="flex w-fit rounded-full bg-ink/8 sm:p-1">
+	{#if !start && !loading && (data.films.length || filtering || data.kind !== 'all')}
+		<div class="mt-6 flex flex-wrap items-center gap-2">
+			<ScopeTabs scope={data.kind} href={(s: MediaScope) => link({ type: TYPE_PARAM[s] })} stay />
+			<!-- Every order in view where there is room; the shared dropdown on smaller screens. -->
+			<nav
+				aria-label="Sort"
+				class="flex w-fit rounded-full bg-ink/8 ring-1 ring-ink/8 ring-inset max-lg:hidden"
+			>
 				{#each SORTS as [id, label] (id)}
 					<a
 						href={link({ sort: id === 'relevance' ? null : id })}
 						data-sveltekit-reset="false"
 						data-sveltekit-replacestate
 						aria-current={data.sort === id ? 'true' : undefined}
-						class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas sm:px-5"
+						class="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:text-ink aria-[current=true]:bg-ink aria-[current=true]:text-canvas"
 					>
 						{label}
 					</a>
 				{/each}
 			</nav>
+			<div class="lg:hidden">
+				<Dropdown
+					label="Sort"
+					value={data.sort}
+					options={SORTS.map(([value, label]) => ({ value, label }))}
+					href={(v: string) => link({ sort: v === 'relevance' ? null : v })}
+				/>
+			</div>
+			{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
+				<Dropdown
+					label="Genre"
+					all=""
+					value={data.genre ?? ''}
+					options={[
+						{ value: '', label: 'All genres' },
+						...data.facets.genres.map((g) => ({ value: g.value, label: genreLabel(g.value) }))
+					]}
+					href={(v: string) => link({ genre: v || null })}
+				/>
+				<Dropdown
+					label="Decade"
+					all=""
+					value={String(data.decade ?? '')}
+					options={[
+						{ value: '', label: 'Any decade' },
+						...data.facets.decades.map((d) => ({ value: String(d.value), label: `${d.value}s` }))
+					]}
+					href={(v: string) => link({ decade: v || null })}
+				/>
+			{/if}
 			{#if filtering}
 				<a
 					href={link({ decade: null, genre: null })}
-					class="inline-flex min-h-11 items-center text-sm font-semibold underline"
+					data-sveltekit-reset="false"
+					class="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-ink-soft underline decoration-ink/40 hover:text-ink hover:decoration-ink"
 				>
-					Clear filters
+					Reset filters
 				</a>
-			{/if}
-			{#if data.facets.decades.length > 1 || data.facets.genres.length > 1 || filtering}
-				<details class="open:w-full" open={filtering}>
-					<summary
-						class="inline-flex min-h-11 items-center text-sm font-semibold text-ink-soft hover:text-ink"
-					>
-						Filter by genre or decade
-					</summary>
-					<nav
-						aria-label="Genre"
-						class="chip-row mt-1 sm:gap-1.5"
-						{@attach centerCurrent(data.genre)}
-					>
-						{#each data.facets.genres as g (g.value)}
-							<a
-								href={link({ genre: data.genre === g.value ? null : g.value })}
-								data-sveltekit-reset="false"
-								aria-current={data.genre === g.value ? 'true' : undefined}
-								class={chip}
-							>
-								{genreLabel(g.value)}
-								<span class="font-medium tabular-nums opacity-70">{g.count}</span>
-							</a>
-						{/each}
-					</nav>
-					<nav
-						aria-label="Decade"
-						class="chip-row sm:mt-1.5 sm:gap-1.5"
-						{@attach centerCurrent(data.decade)}
-					>
-						{#each data.facets.decades as d (d.value)}
-							<a
-								href={link({ decade: data.decade === Number(d.value) ? null : d.value })}
-								data-sveltekit-reset="false"
-								aria-current={data.decade === Number(d.value) ? 'true' : undefined}
-								class={chip}
-							>
-								{d.value}s <span class="font-medium tabular-nums opacity-70">{d.count}</span>
-							</a>
-						{/each}
-					</nav>
-				</details>
 			{/if}
 		</div>
 	{/if}
@@ -316,7 +323,7 @@
 	<p class="sr-only" role="status">
 		{#if start || data.failed}{:else if loading}Searching{:else if nothing}Nothing found for {data.q}{:else}{data
 				.films.length}{data.hasMore ? ' or more' : ''}
-			{data.films.length === 1 && !data.hasMore ? 'film' : 'films'} found for {data.q}{/if}
+			{data.films.length === 1 && !data.hasMore ? 'title' : 'titles'} found for {data.q}{/if}
 	</p>
 
 	<!-- Dimmed only when an update is slow (the delay), so quick ones swap without a flicker. -->
@@ -360,18 +367,20 @@
 					</Button>
 				{/snippet}
 			</ErrorState>
-		{:else if nothing && !filtering}
+		{:else if nothing && !filtering && data.kind === 'all'}
 			<EmptyState
 				title="No matches for “{data.q}”"
-				description="Try fewer words, the original title, or a director or actor. Or describe the kind of film you want and Ask MovieLoom will suggest some."
+				description="Try fewer words, the original title, or a director or actor. Or describe what you want and Ask MovieLoom will suggest some."
 			>
 				{#snippet actions()}
 					<Button href="/ask" variant="primary">Ask MovieLoom</Button>
-					<Button href="/browse">Browse the catalog</Button>
+					<Button href="/discover">Discover titles</Button>
 				{/snippet}
 			</EmptyState>
-			<LookupOffer title={data.q} />
 		{:else}
+			{#if data.person}
+				<h2 class="mb-5 text-2xl">Movies and TV shows with {data.person.name}</h2>
+			{/if}
 			{#if data.franchises.length || data.series.length || data.people.length}
 				<div class="mb-6 flex flex-wrap gap-x-10 gap-y-3" {@attach rememberOnUse}>
 					{#if data.franchises.length || data.series.length}
@@ -387,8 +396,7 @@
 											<Icon name="layers" size={16} />
 											{f.name}
 											<span class="font-medium text-ink-muted">
-												{f.films}
-												{f.films === 1 ? 'film' : 'films'}
+												{holdings(f)}
 											</span>
 										</a>
 									</li>
@@ -414,12 +422,12 @@
 							<ul class="chip-row">
 								{#each data.people as person (person.id)}
 									<li class="shrink-0">
-										<a href="/search?q={encodeURIComponent(person.name)}" class={chip}>
+										<a href={personHref(person.name, person.id)} class={chip}>
 											<Icon name="user" size={16} />
 											{person.name}
 											<span class="font-medium text-ink-muted">
 												{person.films}
-												{person.films === 1 ? 'film' : 'films'}
+												{person.films === 1 ? 'title' : 'titles'}
 											</span>
 										</a>
 									</li>
@@ -431,7 +439,7 @@
 			{/if}
 
 			<!-- A franchise can match by a name no film carries: then its link is the whole answer. -->
-			{#if data.films.length || filtering}
+			{#if data.films.length || filtering || data.kind !== 'all'}
 				<section aria-labelledby="search-films">
 					<h2
 						id="search-films"
@@ -439,7 +447,9 @@
 							? 'mb-3 text-base'
 							: 'sr-only'}
 					>
-						Films
+						{SCOPES.find((s) => s.scope === data.kind)?.scope === 'all'
+							? 'Titles'
+							: SCOPES.find((s) => s.scope === data.kind)?.label}
 					</h2>
 					{#if data.films.length}
 						<ul class="posters" {@attach rememberOnUse}>
@@ -459,7 +469,7 @@
 									<div class="hero-scrim absolute inset-0 -z-10"></div>
 									<div class="mt-auto grid gap-2.5 p-5 md:p-7 xl:p-9">
 										<h3 class="text-3xl [overflow-wrap:anywhere] xl:text-4xl">
-											<a href="/film/{best.id}" class="no-underline hover:underline">
+											<a href={titleHref(best)} class="no-underline hover:underline">
 												{best.title}
 											</a>
 										</h3>
@@ -473,6 +483,7 @@
 												</span>
 											{/if}
 											{#if best.year}<span>{best.year}</span>{/if}
+											{#if best.kind === 'show'}<span>{runLabel(best) ?? 'TV show'}</span>{/if}
 											{#each best.genres.slice(0, 2) as g (g)}<span>{genreLabel(g)}</span>{/each}
 										</p>
 										{#if data.best.overview}
@@ -482,14 +493,14 @@
 										{/if}
 										<div class="mt-1.5 flex flex-wrap gap-2.5">
 											{#if data.best.hasTrailer}
-												<Button variant="primary" href="/film/{best.id}#trailer">
+												<Button variant="primary" href="{titleHref(best)}#trailer">
 													<Icon name="play" size={16} filled /> Watch trailer
 												</Button>
 											{/if}
 											<Button
 												variant={data.best.hasTrailer ? 'secondary' : 'primary'}
 												class={data.best.hasTrailer ? 'backdrop-blur-md' : ''}
-												href="/film/{best.id}"
+												href={titleHref(best)}
 											>
 												<Icon name="info" size={16} /> View details
 											</Button>
@@ -505,12 +516,12 @@
 						</ul>
 					{:else}
 						<p class="text-ink-muted">
-							No films match these filters.
+							No {countOf(2, data.kind).slice(2)} match.
 							<a
-								href={link({ decade: null, genre: null })}
+								href={link({ type: null, decade: null, genre: null })}
 								class="font-semibold text-ink underline"
 							>
-								Clear filters
+								Show all results
 							</a>
 						</p>
 					{/if}
@@ -526,9 +537,6 @@
 					{/if}
 				</nav>
 			{/if}
-			{#if !data.strong && data.films.length && data.page === 1 && !filtering}<LookupOffer
-					title={data.q}
-				/>{/if}
 		{/if}
 	</div>
 </div>

@@ -11,6 +11,7 @@ ML, no live AI call: `getForYouShelf` (`src/lib/server/personal/recommend.ts`) r
 | Rating 1 to 10                  | library                                          | ((v − 5.5) / 4.5) × 4 | 365 days  |
 | "More like this" / "Not for me" | `user_signal` kind like / dislike                | +4 / −5               | 270 days  |
 | Watchlist                       | library                                          | +2                    | 120 days  |
+| Watching a show                 | library                                          | +2                    | 120 days  |
 | Watched                         | watch events                                     | +1.5                  | 180 days  |
 | Opened a film page              | `user_signal` kind view                          | 0.4 × log2(1 + count) | 21 days   |
 | Found a film by searching       | `user_signal` kind search                        | 0.4 × log2(1 + count) | 21 days   |
@@ -20,6 +21,8 @@ Explicit signals outweigh casual ones. Until a viewer has at least 3 explicit si
 to be so; it is never presented as personal.
 
 ## How a row is built
+
+One profile covers films and shows; the row on `/` picks from both, on `/movies` and `/tv` from one.
 
 1. Positive anchors (strongest signals) give a centroid of their embeddings (`avg(embedding)` in SQL; skipped without pgvector).
 2. Candidates are the nearest films to that centroid plus the top-quality films, with a quality floor when TMDB data is on.

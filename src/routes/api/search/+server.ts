@@ -29,7 +29,7 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 		const [result, franchises, facets] = await Promise.all([
 			searchAll(db, q, { ...filters, limit: PAGE + 1, offset: (page - 1) * PAGE }),
 			// Collections and filters are a bonus: a failure there must not fail the search.
-			page === 1
+			page === 1 && !filters.person
 				? Promise.all([
 						findFranchises(db, q, 4)
 							.then((hits) => hits.map((f) => ({ ...f, name: franchiseTitle(f) })))
@@ -47,6 +47,7 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 			filters.sort === 'relevance' &&
 			!filters.genre &&
 			filters.decade === undefined &&
+			!filters.person &&
 			['exact', 'prefix', 'words'].includes(top.match);
 		const best: HeroDetail | null = leads
 			? await getHeroDetails(db, [top.id])
@@ -68,7 +69,7 @@ export const GET: RequestHandler = async ({ url, getClientAddress }) => {
 				),
 				franchises,
 				facets,
-				strong: result.strong
+				person: result.person
 			},
 			{
 				headers: { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' }

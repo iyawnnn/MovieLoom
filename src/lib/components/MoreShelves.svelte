@@ -1,9 +1,10 @@
 <script lang="ts" module>
-	import type { Shelf as ShelfData } from '../types';
+	import type { MediaScope, Shelf as ShelfData } from '../types';
 
-	// The rows already loaded in this tab: Back finds the page at its full height, so the scroll position still fits.
-	let kept: { owner: string; made: string; shelves: ShelfData[]; next: number | null } | null =
-		null;
+	// The rows already loaded in this tab, for each of the three home pages: Back finds the page at its full height, so the scroll
+	// position still fits. Only ever set in the browser.
+	type Kept = { owner: string; made: string; shelves: ShelfData[]; next: number | null };
+	const kept: Partial<Record<MediaScope, Kept>> = {};
 </script>
 
 <script lang="ts">
@@ -14,19 +15,21 @@
 	import Skeleton from './Skeleton.svelte';
 
 	// Loads the rest of the home shelves as the visitor nears the end of the page: one small request per few shelves,
-	// never all at once. Without JavaScript the first page of shelves and a Browse link remain.
+	// never all at once. Without JavaScript the first page of shelves and a Discover link remain.
 	let {
 		next: start,
 		order,
-		owner
+		owner,
+		scope
 	}: {
 		next: number | null;
 		order: string[];
 		/** The account tag: one account's rows are never shown to another. */
 		owner: string;
+		scope: MediaScope;
 	} = $props();
 
-	const mine = untrack(() => (kept?.owner === owner ? kept : null));
+	const mine = untrack(() => (kept[scope]?.owner === owner ? kept[scope] : null));
 	// What the rows were built from. A film marked watched since, or another order, means they load once more.
 	const made = untrack(() => JSON.stringify([start, order, [...watchedHere]]));
 	let shelves = $state.raw<ShelfData[]>(mine?.shelves ?? []);
@@ -38,14 +41,14 @@
 	let ctrl: AbortController | undefined;
 
 	async function get(from: number) {
-		const r = await fetch(`/api/shelves?from=${from}&order=${order.join(',')}`, {
+		const r = await fetch(`/api/shelves?from=${from}&scope=${scope}&order=${order.join(',')}`, {
 			signal: ctrl?.signal
 		});
 		if (!r.ok) throw new Error(String(r.status));
 		return (await r.json()) as { shelves: ShelfData[]; next: number | null };
 	}
 
-	const keep = () => (kept = { owner, made, shelves, next });
+	const keep = () => (kept[scope] = { owner, made, shelves, next });
 
 	/** The rows already here, once more. They stay on screen until the new ones have arrived, or if that fails. */
 	async function reload() {

@@ -22,6 +22,7 @@ const html = (c: Component<any>, props: Record<string, unknown> = {}) => render(
 
 const film = (n: number, over: Partial<FilmSummary> = {}): FilmSummary => ({
 	id: `sample-${n}`,
+	kind: 'film',
 	title: `Sample Film ${n}`,
 	titleOriginal: null,
 	year: 2000 + n,
@@ -99,12 +100,12 @@ describe('Rating', () => {
 	it('shows the saved rating as one compact control', () => {
 		const out = html(Rating, { value: 7, onchange });
 		expect(out).toContain('7/10');
-		expect(out).not.toContain('Rate movie');
+		expect(out).not.toContain('Rate this');
 		expect((out.match(/<button/g) ?? []).length).toBe(1);
 	});
 	it('offers to rate, without a default value, when there is none', () => {
 		const out = html(Rating, { value: null, onchange });
-		expect(out).toContain('Rate movie');
+		expect(out).toContain('Rate this');
 		expect(out).not.toContain('/10');
 	});
 });
@@ -121,7 +122,8 @@ describe('shell', () => {
 	it('header links to the search page and the sections', () => {
 		const out = html(SiteHeader, { currentPath: '/franchises' });
 		expect(out).toMatch(/<a[^>]+href="\/search"[^>]+aria-label="Search"/);
-		for (const l of ['Browse', 'Franchises', 'Library']) expect(out).toContain(l);
+		for (const l of ['Movies', 'TV Shows', 'Discover', 'Franchises', 'Library'])
+			expect(out).toContain(l);
 		expect(out).toContain('aria-current="page"');
 	});
 	it('sources list reads as words, not field names', () => {

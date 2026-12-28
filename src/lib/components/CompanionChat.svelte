@@ -36,7 +36,8 @@
 		{ label: 'Mind-bending movies', ask: 'Mind-bending movies' },
 		{ label: 'Underrated thrillers', ask: 'Underrated thrillers' },
 		{ label: 'Rom-com classics from the 90s', ask: 'Highly rated romantic comedies from the 90s' },
-		{ label: 'Movies for tonight', ask: 'Recommend something to watch tonight' }
+		{ label: 'Miniseries to finish this weekend', ask: 'Highly rated miniseries' },
+		{ label: 'Something for tonight', ask: 'Recommend something to watch tonight' }
 	];
 	const LIKE = 'Something similar to ';
 	const NOTES: Partial<Record<CompanionWhy, string>> = {
@@ -217,8 +218,8 @@
 			row.picks.push(...fresh);
 			row.hasMore = !!r.hasMore && fresh.length > 0;
 			said = fresh.length
-				? `${fresh.length} more ${fresh.length === 1 ? 'movie' : 'movies'} added.`
-				: ''; // the line about no more movies says it
+				? `${fresh.length} more ${fresh.length === 1 ? 'title' : 'titles'} added.`
+				: ''; // the line about no more matches says it
 			await tick();
 			if (fresh.length)
 				document
@@ -253,7 +254,7 @@
 		{/each}
 		<li>
 			<button type="button" class={pill} onclick={() => compose(LIKE)}>
-				Something similar to a movie I liked
+				Something like one I loved
 			</button>
 		</li>
 	</ul>
@@ -298,7 +299,7 @@
 								<span class="text-ink-muted">
 									{t.reply.personal === 'library'
 										? 'From your own library.'
-										: 'Films you have watched are left out.'}
+										: 'Titles you have watched are left out.'}
 								</span>
 							{/if}
 						</p>
@@ -325,7 +326,7 @@
 					{#if t.reply.picks.length}
 						<CompanionPicks
 							picks={t.reply.picks}
-							title="Movies for “{turns[i - 1]?.text ?? 'your request'}”"
+							title="Picks for “{turns[i - 1]?.text ?? 'your request'}”"
 							loading={latest && pending === 'more' ? 5 : 0}
 						/>
 					{/if}
@@ -371,7 +372,7 @@
 							{/if}
 							<p role="status" class="text-sm text-ink-muted empty:hidden">
 								{said}
-								{#if t.reply.picks.length && !t.reply.hasMore && !pending}No more movies match this
+								{#if t.reply.picks.length && !t.reply.hasMore && !pending}Nothing else matches this
 									request.{/if}
 							</p>
 						</div>
@@ -383,7 +384,7 @@
 			<div aria-busy="true">
 				<p class="page-x flex items-center gap-2.5 text-lg text-ink-muted" role="status">
 					<span class="animate-pulse-soft text-ink"><Icon name="ask" size={20} /></span>
-					Finding your movies…
+					Finding something to watch…
 				</p>
 				<CompanionPicks picks={[]} title="Loading" loading={5} />
 			</div>
@@ -414,7 +415,7 @@
 		}}
 	>
 		<div class="mx-auto grid w-full max-w-3xl">
-			<label for="ask-input" class="sr-only">Ask for a movie</label>
+			<label for="ask-input" class="sr-only">Ask for a movie or TV show</label>
 			<div
 				class="flex items-end gap-2 rounded-[1.75rem] bg-raised/95 p-1.5 pl-3 shadow-pop ring-1 ring-ink/12 transition-shadow duration-(--duration-base) ring-inset focus-within:ring-2 focus-within:ring-ink/60"
 			>
@@ -427,7 +428,7 @@
 					enterkeyhint="send"
 					autocomplete="off"
 					placeholder={empty
-						? 'A mood, a story, a movie you loved'
+						? 'A mood, a story, a show you loved'
 						: 'Newer, shorter, or something else'}
 					aria-describedby="ask-help"
 					class="quiet-scroll max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:shadow-none!"
@@ -486,7 +487,7 @@
 	.empty {
 		align-content: center;
 		gap: 1.25rem;
-		min-height: calc(100svh - var(--header-h) - 3.5rem);
+		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 		padding-block: 1rem 4rem;
 	}
 	/* Empty but present, so assistive tech announces the first reply; it takes no gap. */
@@ -497,13 +498,13 @@
 	.ask:not(.empty) {
 		display: flex;
 		flex-direction: column;
-		min-height: calc(100svh - var(--header-h) - 3.5rem);
+		min-height: calc(100svh - var(--header-h) - var(--nav-h));
 	}
 	.ask:not(.empty) .composer {
 		position: sticky;
 		z-index: 10;
 		margin-top: auto;
-		bottom: calc(3.5rem + env(safe-area-inset-bottom));
+		bottom: var(--nav-h);
 		padding-top: 2.5rem;
 		background: linear-gradient(to top, var(--color-canvas) calc(100% - 3.25rem), transparent);
 		pointer-events: none;
@@ -518,14 +519,6 @@
 	}
 	.ask:not(.empty) .composer > div {
 		pointer-events: auto;
-	}
-	@media (min-width: 64rem) {
-		.ask:not(.empty) {
-			min-height: calc(100svh - var(--header-h));
-		}
-		.ask:not(.empty) .composer {
-			bottom: 0;
-		}
 	}
 	/* Tabbing to a card never leaves it behind the composer or the header. */
 	:global(html:has(.composer)) {

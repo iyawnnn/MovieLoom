@@ -64,6 +64,7 @@ describe('retrieveCandidates', () => {
 		const q1 = r.candidates.find((c) => c.id === 'Q1')!;
 		expect(q1).toEqual({
 			id: 'Q1',
+			kind: 'film',
 			title: 'Scary Ph',
 			altTitles: [],
 			year: 1990,
@@ -76,6 +77,7 @@ describe('retrieveCandidates', () => {
 			'directors',
 			'genres',
 			'id',
+			'kind',
 			'title',
 			'year'
 		]);

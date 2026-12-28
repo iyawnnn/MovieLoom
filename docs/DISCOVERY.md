@@ -21,6 +21,8 @@ least 7, modest sitelinks. "Highly rated" sets a floor (500 votes, 7.0).
 Wikidata genre labels are crowd-sourced and over-inclusive (a war drama carries "horror film"); once TMDB has described a film its
 TMDB genres decide, labels answer only for films TMDB has no genres for.
 
+**The Discover filter** offers 18 (`MAIN_GENRES` in `src/lib/genres.ts`), which are TMDB's film genres without TV Movie. Narrower labels (slice of life, wuxia) stay in the catalog, search and Ask, and an older link to one still works. TMDB's combined TV genres are split when a show is read: Action & Adventure is both; Sci-Fi & Fantasy and War & Politics are settled by the show's keywords.
+
 ## Evidence concepts (`src/lib/server/discover/concepts.ts`), shared by home rows and the assistant
 
 plot twist (TMDB keyword), psychological thriller (TMDB Thriller plus psychological keywords, or several paranoia/delusion tags with
@@ -32,7 +34,7 @@ or pick reason that claims "less violent", "no ghosts", a twist or a rating the 
 
 ## Home categories (`src/lib/server/discover/categories.ts`)
 
-Research behind the set: `docs/research/discovery-research.md`. Four **core** rows always show: New Releases (last six months,
+Research behind the set: `docs/research/discovery-research.md`. The home page has three scopes with one loader and one component: `/` (films and shows), `/movies` and `/tv`. The mixed page runs For You, Top 10 Movies, Trending Now, Top 10 TV Shows, then the rest; the two charts come from TMDB's two weekly lists and are never merged. A row belongs to one kind (`Category.kind`) or follows the page, and vote floors are 30% as high for a show (`voteFloor`). Four **core** rows always show: New Releases (last six months,
 TMDB audience or buzz), Trending Now and Coming Soon (TMDB lists stored in `discover_list`), Top Rated (at least 2,500 votes and 7.5).
 Eight **rotating** rows follow, four of them per visit: Mind-Bending Movies, Psychological Thrillers, Modern Rom-Coms (last ten years),
 Rom-Com Throwbacks (1995 to 2009), Comfort Movies, Grounded Horror, Beyond Reality, Filipino Cinema (made only in the Philippines).
@@ -58,17 +60,27 @@ Eternal Sunshine, The Usual Suspects, Donnie Darko; Rom-Com Throwbacks has 114 f
 (500) Days of Summer, Amélie, The Proposal, Notting Hill, Love Actually; How to Lose a Guy in 10 Days is 19th, Hitch 21st, 13 Going on 30
 17th (it was missing from the assistant earlier because "rom coms" was not parsed, then outranked by acclaimed art-house films).
 
-### "See all" (`/browse?category=<id>`)
+### "See all" (`/discover?category=<id>`)
 
 A home row and its full list share one definition (`categoryWhere`, `categoryOrder`), so the page continues the row in the same order, 25 films at a time; filters and another sort work on top. The link appears only when the category holds more films than the row. An unknown id is a 404. A new category needs no page of its own.
 
 ### Watched films
 
-For a signed-in viewer For You and the genre and theme rows, with their category pages, leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, plain Browse, collections, franchises and the Library keep them. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
+For a signed-in viewer For You and the genre and theme rows, with their category pages, leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, plain Discover, collections, franchises and the Library keep them. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
 
-## Browse sorts (`src/lib/server/catalog/browse.ts`)
+## Discover sorts (`src/lib/server/catalog/browse.ts`)
 
-Popular (default): 60% the quality score above, 40% TMDB popularity on a log scale. New Releases: release date, latest first, unreleased films last. Top Rated: the weighted rating, with films under 100 votes after all others. Upcoming: only films not out yet, soonest first. Oldest first and Title A to Z remain. All but Upcoming reach the whole catalog.
+Popular (default): 60% the quality score above, 40% TMDB popularity on a log scale. New Releases: release date, latest first, unreleased films last. Top Rated: the weighted rating, with films under 100 votes after all others. Upcoming: only films not out yet, soonest first. Oldest first and Title A to Z remain. All but Upcoming reach the whole catalog. For shows alone there is also Most seasons. `type=movies` or `type=tv` limits the list, 25 titles a page; genres are offered most used first. `/browse` redirects here with its query.
+
+## Discover filters
+
+All live in the address: `type=tv`, `genre`, `year`, `rating`, `language`, `length`, `sort`, `page`. An option is offered only when a visible title has it.
+
+- **Year:** `year=2014`, `year=2010s` or `year=before-1970` (every earlier year). Years come from the catalog, at most ten minutes old. `decade=1990` from older links still works.
+- **Language** is TMDB's original language, except that a Philippine film TMDB files under English while our own record says Filipino or Tagalog counts as Filipino.
+- **Length** is running time for films and seasons for shows.
+- **Country** is no longer offered. An older link still filters and shows that it does.
+- **Pick one for me** (`/api/pick`) draws a random released title from the same filters, never one the signed-in viewer has watched or one of this tab's last 20 picks unless nothing else is left. One database query: no AI, no provider.
 
 ## English-first display
 

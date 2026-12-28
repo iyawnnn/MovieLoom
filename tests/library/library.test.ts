@@ -8,6 +8,7 @@ import {
 	markWatched,
 	setFavorite,
 	setRating,
+	setWatching,
 	setWatchlist,
 	undoWatched,
 	unwatchFilm
@@ -111,6 +112,55 @@ describe('watched', () => {
 	});
 });
 
+describe('a show in progress', () => {
+	beforeEach(async () => {
+		await db.insert(s.films).values({ id: 'TV1', titleOriginal: 'Show', year: 2010, kind: 'show' });
+	});
+	const lists = async () => {
+		const lib = await getLibrary(db, 'A');
+		return (['watchlist', 'watching', 'watched', 'favorites', 'rated'] as const).filter((k) =>
+			lib[k].some((f) => f.id === 'TV1')
+		);
+	};
+
+	it('moves between the watchlist, Watching and Watched, keeping favorite and rating', async () => {
+		await setFavorite(db, 'A', 'TV1', true);
+		await setRating(db, 'A', 'TV1', 9);
+		const kept = ['favorites', 'rated'];
+		await setWatchlist(db, 'A', 'TV1', true);
+		expect(await lists()).toEqual(['watchlist', ...kept]);
+		await setWatching(db, 'A', 'TV1', true);
+		expect(await lists()).toEqual(['watching', ...kept]);
+		await markWatched(db, 'A', 'TV1');
+		expect(await lists()).toEqual(['watched', ...kept]);
+		// Starting it again keeps the history; saving it for later stops it.
+		await setWatching(db, 'A', 'TV1', true);
+		expect(await lists()).toEqual(['watching', ...kept]);
+		await setWatchlist(db, 'A', 'TV1', true);
+		expect(await lists()).toEqual(['watchlist', 'watched', ...kept]);
+		expect((await rows('A'))[0]).toMatchObject({ favorite: true, rating: 9 });
+	});
+
+	it('Undo puts a show back where it was', async () => {
+		await setWatching(db, 'A', 'TV1', true);
+		const { eventId } = await markWatched(db, 'A', 'TV1');
+		await undoWatched(db, 'A', eventId, { restoreWatching: true });
+		expect(await lists()).toEqual(['watching']);
+	});
+
+	it('is refused for a film, also through Undo', async () => {
+		await expect(setWatching(db, 'A', 'Q1', true)).rejects.toThrow('not a show');
+		const { eventId } = await markWatched(db, 'A', 'Q1');
+		await undoWatched(db, 'A', eventId, { restoreWatching: true });
+		expect((await rows('A'))[0].watching).toBe(false);
+	});
+
+	it('is in the export', async () => {
+		await setWatching(db, 'A', 'TV1', true);
+		expect((await exportUser(db, 'A')).library[0]).toMatchObject({ filmId: 'TV1', watching: true });
+	});
+});
+
 describe('authorization', () => {
 	it('user A cannot undo or read user B data', async () => {
 		await setWatchlist(db, 'B', 'Q1', true);
@@ -126,7 +176,7 @@ describe('authorization', () => {
 		expect(await rows('A')).toHaveLength(0);
 
 		const lib = await getLibrary(db, 'A');
-		expect(lib).toEqual({ watchlist: [], favorites: [], rated: [], watched: [] });
+		expect(lib).toEqual({ watchlist: [], watching: [], favorites: [], rated: [], watched: [] });
 		const exp = await exportUser(db, 'A');
 		expect(exp.library).toEqual([]);
 		expect(exp.watchEvents).toEqual([]);

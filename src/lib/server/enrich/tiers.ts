@@ -10,6 +10,7 @@ import {
 	canonCert,
 	classifyFilm,
 	isAdult,
+	isAllowedCert,
 	worstCert,
 	type Tier,
 	type TierInput
@@ -38,6 +39,22 @@ export type TierReport = {
 // Same list as policy/tier.ts; only used to decide which films vouch for a company.
 const ALLOWED = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 
+/**
+ * National free-to-air networks of the Philippines. What they air is classified by the MTRCB for general broadcast, and few of
+ * their shows have a rating or many votes on TMDB, so this is the evidence that vouches for them (docs/TIERS.md).
+ */
+const BROADCAST = new Set(['ABS-CBN', 'GMA', 'GMA Network', 'TV5', 'A2Z', 'ALLTV', 'PTV', 'IBC']);
+export const isBroadcast = (networks: string[], countries: string[]) =>
+	countries.includes('Philippines') && networks.some((n) => BROADCAST.has(n));
+
+/**
+ * A streaming service known for adult drama. Its shows are often listed on TMDB with a mild rating that was not given for what
+ * they are, so there a mild rating vouches for nothing. A restrictive or unknown one still counts: it can only hold a show back.
+ */
+const ADULT_LED = /^(?:vivamax|vmx)\b/i;
+export const usableCert = (cert: string | null, networks: string[]) =>
+	isAllowedCert(cert) && networks.some((n) => ADULT_LED.test(n)) ? null : cert;
+
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
 	db: Db,
@@ -61,6 +78,9 @@ export async function assignTiers(
 	const rows = await db
 		.select({
 			id: s.films.id,
+			kind: s.films.kind,
+			networks: s.showDetails.networks,
+			countries: s.films.countries,
 			genres: s.films.genres,
 			src: s.films.src,
 			tier: s.films.tier,
@@ -78,6 +98,7 @@ export async function assignTiers(
 		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
 		.leftJoin(s.filmText, eq(s.filmText.filmId, s.films.id))
 		.leftJoin(s.filmTmdb, eq(s.filmTmdb.filmId, s.films.id))
+		.leftJoin(s.showDetails, eq(s.showDetails.filmId, s.films.id))
 		.where(o.only ? inArray(s.films.id, o.only) : undefined);
 	const report: TierReport = {
 		distribution: { A: 0, B: 0, C: 0 },
@@ -94,11 +115,14 @@ export async function assignTiers(
 	for (const f of rows) {
 		const value = (f.src as Src).cert?.value;
 		const ev = f.evidence ? readEvidence(f.evidence) : null; // garbage evidence is treated as none
-		const cert = worstCert([
-			typeof value === 'string' ? value : null,
-			f.tmdbCert,
-			...(ev?.ratings.map((r) => r.label) ?? [])
-		]);
+		const cert = usableCert(
+			worstCert([
+				typeof value === 'string' ? value : null,
+				f.tmdbCert,
+				...(ev?.ratings.map((r) => r.label) ?? [])
+			]),
+			f.networks ?? []
+		);
 		const signals = ev ? adultSignals(ev) : [];
 		// TMDB's own adult flag counts even while TMDB is switched off: it can only make a film more restricted.
 		if (f.tmdbAdult) signals.push('tmdb: flagged adult');
@@ -116,6 +140,8 @@ export async function assignTiers(
 					: undefined,
 			distributors: [],
 			adultSignals: signals,
+			show: f.kind === 'show',
+			broadcast: isBroadcast(f.networks ?? [], f.countries),
 			...(f.tmdbVotes != null || f.tmdbPopularity != null
 				? {
 						tmdb: {

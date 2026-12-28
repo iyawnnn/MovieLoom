@@ -2,8 +2,14 @@
 // story order, "what next" for a signed-in viewer's watched log, and honest notes when the data cannot do what was asked.
 // Pure of any franchise knowledge: names, orders and continuities all come from the loaded data.
 import { asc } from 'drizzle-orm';
-import { arrange, nextUnwatched, type TimelineEntry, type ViewOrder } from '../../franchise';
-import type { FilmSummary } from '../../types';
+import {
+	arrange,
+	nextUnwatched,
+	viewsOf,
+	type TimelineEntry,
+	type ViewOrder
+} from '../../franchise';
+import type { FilmSummary, MediaScope } from '../../types';
 import type { CatalogOptions } from '../catalog/common';
 import { franchiseContinuities, franchises } from '../db/schema';
 import type { Db } from '../db/types';
@@ -28,6 +34,8 @@ const NOISE = new Set([
 	'films',
 	'film',
 	'movies',
+	'tv',
+	'shows',
 	'series',
 	'franchise',
 	'franchises',
@@ -179,7 +187,9 @@ export async function franchisePicks(
 	who: { userId?: string },
 	only: string | null = null,
 	/** Films already shown: "more" reads the list this much further. */
-	further = 0
+	further = 0,
+	/** What was asked for. Nothing said: the films, or the shows where there are none. */
+	kind?: MediaScope
 ): Promise<FranchisePicks | null> {
 	const f = await getFranchise(db, slug, o, who.userId);
 	if (!f) return null;
@@ -203,8 +213,22 @@ export async function franchisePicks(
 				null;
 		} else notes.push({ kind: 'franchise_no_story' });
 	}
-	const view = arrange(f.entries, { order, moviesOnly: true, continuity });
-	let items: TimelineEntry[] = view.items.filter((e) => e.film);
+	const [narrowest] = viewsOf(f.entries);
+	const view = arrange(f.entries, {
+		order,
+		show: kind === 'show' || kind === 'all' ? 'titles' : kind === 'film' ? 'movies' : narrowest,
+		continuity
+	});
+	// One place per title: a show whose seasons are placed apart is recommended once.
+	const once = new Set<string>();
+	const pool = view.items.filter(
+		(e) =>
+			e.film &&
+			(kind !== 'show' || e.film.kind === 'show') &&
+			!once.has(e.film.id) &&
+			once.add(e.film.id)
+	);
+	let items: TimelineEntry[] = pool;
 	const label = order === 'story' ? 'story order' : 'release order';
 	const reasonOf = (e: TimelineEntry, i: number) =>
 		`${order === 'story' && e.storyOrder !== null ? `Story position ${e.storyOrder}` : `#${i + 1}`} in ${label}${e.confidence === 'uncertain' ? ' (placement uncertain)' : ''}`;
@@ -217,7 +241,7 @@ export async function franchisePicks(
 			else {
 				const at = items.indexOf(next);
 				items = items.slice(at);
-				const done = view.items.filter((e) => e.film && e.watched).length;
+				const done = pool.filter((e) => e.watched).length;
 				return {
 					slug: f.slug,
 					name,
@@ -227,7 +251,7 @@ export async function franchisePicks(
 						film: e.film!,
 						reason:
 							i === 0
-								? `Next unwatched in ${label}; you have watched ${done} of ${view.items.filter((x) => x.film).length}`
+								? `Next unwatched in ${label}; you have watched ${done} of ${pool.length}`
 								: `Then, #${at + i + 1} in ${label}`
 					}))
 				};

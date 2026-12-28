@@ -117,7 +117,7 @@ describe('"more" and "show more"', () => {
 	});
 	it('returns a bounded intent only: whitelisted keys, nothing transient', async () => {
 		const r = await ask({ message: 'give me five more horror movies' });
-		expect(Object.keys(r.intent ?? {}).sort()).toEqual(['genres']);
+		expect(Object.keys(r.intent ?? {}).sort()).toEqual(['genres', 'medium']);
 	});
 });
 

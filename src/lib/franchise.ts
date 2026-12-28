@@ -20,16 +20,21 @@ export interface TimelineEntry {
 	storySource: string | null;
 	confidence: Confidence;
 	note: string | null;
+	/** The seasons of a show this entry stands for; null is the whole title. */
+	seasons: number[] | null;
 	verifiedOn: string | null;
-	/** The catalog film, when this entry is a stored film the visitor may see. */
+	/** The catalog title, when this entry is a stored film the visitor may see. */
 	film: FilmSummary | null;
 	/** Signed-in viewers only: this film is in their watched log. Null when unknown (not signed in, or not a catalog film). */
 	watched: boolean | null;
 }
 
+/** What a timeline lists: films, films and TV shows, or everything the sources list (specials and shorts too). */
+export type Show = 'movies' | 'titles' | 'all';
+
 export interface ArrangeOptions {
 	order: ViewOrder;
-	moviesOnly: boolean;
+	show: Show;
 	/** Story order restarts per continuity; ignored for release order. */
 	continuity?: string | null;
 }
@@ -42,6 +47,27 @@ export interface Arranged {
 
 /** An announced film is a movie too; series, specials and shorts are not. */
 export const isMovie = (e: TimelineEntry) => e.type === 'film' || e.type === 'upcoming';
+const within = (show: Show) => (e: TimelineEntry) =>
+	show === 'all' || isMovie(e) || (show === 'titles' && e.type === 'tv');
+
+/** The views worth offering, narrowest first. One film is no movie order: such a franchise starts at everything it has. */
+export function viewsOf(entries: TimelineEntry[]): Show[] {
+	const sizes = new Set<number>([0]);
+	return (['movies', 'titles', 'all'] as const).filter((v) => {
+		const n = entries.filter(within(v)).length;
+		if (v === 'movies' && n < 2 && n < entries.length) return false;
+		return !sizes.has(n) && sizes.add(n);
+	});
+}
+
+/** "Season 2", "Seasons 3 to 5"; null for a whole title. */
+export function seasonsLabel(seasons: number[] | null): string | null {
+	if (!seasons?.length) return null;
+	const s = [...seasons].sort((a, b) => a - b);
+	if (s.length === 1) return `Season ${s[0]}`;
+	const run = s.every((n, i) => n === s[0] + i);
+	return `Seasons ${run && s.length > 2 ? `${s[0]} to ${s.at(-1)}` : s.join(', ').replace(/, (\d+)$/, ' and $1')}`;
+}
 
 /** Released by `today` (YYYY-MM-DD), so it can be watched. Nothing unreleased is counted or suggested. */
 export const isOut = (e: TimelineEntry, today = new Date().toISOString().slice(0, 10)) =>
@@ -57,7 +83,7 @@ const byDate = (a: TimelineEntry, b: TimelineEntry) =>
 	a.position - b.position;
 
 export function arrange(entries: TimelineEntry[], o: ArrangeOptions): Arranged {
-	const pool = entries.filter((e) => !o.moviesOnly || isMovie(e));
+	const pool = entries.filter(within(o.show));
 	if (o.order === 'release') return { items: [...pool].sort(byDate), unplaced: [] };
 	const inScope = pool.filter((e) => !o.continuity || e.continuity === o.continuity);
 	const placed = inScope.filter((e) => e.storyOrder !== null);
@@ -73,9 +99,14 @@ export function nextUnwatched(items: TimelineEntry[]): TimelineEntry | null {
 }
 
 export function progress(items: TimelineEntry[]): { watched: number; total: number } | null {
-	const films = items.filter((e) => e.film !== null && e.watched !== null && isOut(e));
-	return films.length
-		? { watched: films.filter((e) => e.watched).length, total: films.length }
+	// By title: a show whose seasons stand in several places is still one show to have watched.
+	const titles = new Map(
+		items.flatMap((e) =>
+			e.film !== null && e.watched !== null && isOut(e) ? [[e.film.id, e.watched] as const] : []
+		)
+	);
+	return titles.size
+		? { watched: [...titles.values()].filter(Boolean).length, total: titles.size }
 		: null;
 }
 
@@ -85,7 +116,7 @@ export function storyContinuities(items: TimelineEntry[]): string[] {
 		items.flatMap((e) => (e.continuity && e.storyOrder !== null ? [e.continuity] : []))
 	);
 	return [...keys].filter((continuity) => {
-		const story = arrange(items, { order: 'story', moviesOnly: false, continuity }).items;
+		const story = arrange(items, { order: 'story', show: 'all', continuity }).items;
 		return [...story].sort(byDate).some((e, i) => e !== story[i]);
 	});
 }
@@ -117,6 +148,7 @@ export function sectionsOf(
 	const parts = new Map<string, Section>();
 	const rest: TimelineEntry[] = [];
 	const visits: string[] = [];
+	const films = items.some(isMovie);
 	for (const e of items) {
 		const key = e[by];
 		const name = key === null ? undefined : names.get(key);
@@ -124,7 +156,7 @@ export function sectionsOf(
 			rest.push(e);
 			continue;
 		}
-		if (isMovie(e) && visits.at(-1) !== key) visits.push(key);
+		if ((isMovie(e) || !films) && visits.at(-1) !== key) visits.push(key);
 		const part = parts.get(key) ?? { key, name, items: [] };
 		parts.set(key, part);
 		part.items.push(e);
@@ -183,7 +215,7 @@ export const plainNote = (note: string, sources: { id: string; title: string }[]
 /** Entry types in the order a viewer expects them, for labels. */
 export const TYPE_LABEL: Record<EntryType, string> = {
 	film: 'Film',
-	tv: 'Series',
+	tv: 'TV show',
 	special: 'Special',
 	short: 'Short',
 	upcoming: 'Upcoming'

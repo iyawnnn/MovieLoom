@@ -1,6 +1,6 @@
 // Embeds catalog films (labels plus Wikipedia lead) with BGE-M3 into film_embeddings. Resumable: skips films whose document
 // is unchanged. Estimated neurons are added to the shared daily counter, and the run stops at --max-neurons.
-//   pnpm ingest:embeddings [--max-neurons 2500] [--limit 6000]
+//   pnpm ingest:embeddings [--max-neurons 2500] [--limit 10000]
 import { sql } from 'drizzle-orm';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import {
@@ -17,7 +17,7 @@ const db = connect();
 const net = live();
 const store = createDbUsageStore(db);
 const maxNeurons = Number(arg('max-neurons', '2500'));
-const limit = Number(arg('limit', '6000'));
+const limit = Number(arg('limit', '10000'));
 // With TMDB off the documents are built from Wikidata and Wikipedia only, so rerunning this after switching it off
 // rebuilds every changed embedding without TMDB (about 2,000 neurons for the whole catalog).
 const useTmdb = process.env.TMDB_ENABLED === 'true';

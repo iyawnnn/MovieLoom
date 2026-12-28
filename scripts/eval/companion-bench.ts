@@ -1,7 +1,8 @@
-// Companion benchmark runner (data/bench/companion.json). Runs each case through handleCompanion against the database
+// Companion benchmark runner (data/bench/companion.json; --file data/bench/tv.json for television and mixed requests). Runs each case through handleCompanion against the database
 // in .env, replays multi-turn conversations, and checks PROPERTIES of the answer (grounded, constraint-respecting, no
 // repeats, honest about unknown films). It stores and recommends nothing.
 // Usage: pnpm script scripts/eval/companion-bench.ts [--ai] [--max-ai N] [--lookup]
+//        [--file path] [--intent] (carry the resolved request between turns, as the site does)
 //        [--only id,id] [--label name] [--out file.json]
 import { readFileSync, writeFileSync } from 'node:fs';
 import { neon } from '@neondatabase/serverless';
@@ -12,6 +13,7 @@ import { createDbUsageStore } from '../../src/lib/server/ai/store.ts';
 import { DEFAULT_LIMITS } from '../../src/lib/server/ai/budget.ts';
 import { createResolver } from '../../src/lib/server/ingest/ondemand.ts';
 import { createQueryEmbedder } from '../../src/lib/server/ai/query-embedder.ts';
+import { configureProviders } from '../../src/lib/server/providers.ts';
 import { handleCompanion } from '../../src/routes/api/companion/handle.ts';
 
 const { DATABASE_URL, CF_ACCOUNT_ID, CF_API_TOKEN, UA_CONTACT } = process.env;
@@ -21,12 +23,14 @@ const arg = (n: string) => {
 	return i > 0 ? process.argv[i + 1] : undefined;
 };
 const flag = (n: string) => process.argv.includes(`--${n}`);
+// As the site runs: with TMDB off, ratings, votes and most genres are missing.
+configureProviders({ tmdb: process.env.TMDB_ENABLED === 'true' });
 const only = arg('only')?.split(',');
 const maxAi = Number(arg('max-ai') ?? 0);
 const label = arg('label') ?? 'run';
 
 type K = Record<string, unknown>;
-const bench = JSON.parse(readFileSync('data/bench/companion.json', 'utf8')) as {
+const bench = JSON.parse(readFileSync(arg('file') ?? 'data/bench/companion.json', 'utf8')) as {
 	cases: { id: string; cat: string; t: string[]; k: K; mature?: boolean; needs?: string }[];
 };
 const db = drizzle(neon(DATABASE_URL), { schema });
@@ -56,16 +60,22 @@ type Info = {
 	genres: string[];
 	countries: string[];
 	runtime: number | null;
+	kind: 'film' | 'show';
+	seasons: number | null;
+	episodes: number | null;
+	mini: boolean | null;
+	ended: boolean | null;
 	series: string[];
 };
 async function info(ids: string[]): Promise<Info[]> {
 	if (!ids.length) return [];
 	const rows = await db.execute<Info & Record<string, unknown>>(sql`
-		select f.id, coalesce(f.title_en, f.title_original) as title, f.year, f.genres, f.countries, f.runtime,
+		select f.id, coalesce(f.title_en, f.title_original) as title, f.year,
+		  f.genres || coalesce((select t.genres from film_tmdb t where t.film_id = f.id), '{}') as genres, f.countries, f.runtime, f.kind, d.seasons, d.episodes, d.mini, d.ended,
 		  coalesce((select array_agg(s.name) from series_members m join series s on s.id = m.series_id where m.film_id = f.id), '{}')
 		    || coalesce((select array_agg(fr.name) from franchise_entries e join franchises fr on fr.slug = e.franchise_slug where e.film_id = f.id), '{}')
 		    || coalesce((select array_agg(c.name) from franchise_entries e join franchise_continuities c on c.franchise_slug = e.franchise_slug and c.key = e.continuity where e.film_id = f.id), '{}') as series
-		from films f where f.id = any(${sql.raw(`array[${ids.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]`)}::text[])`);
+		from films f left join show_details d on d.film_id = f.id where f.id = any(${sql.raw(`array[${ids.map((i) => `'${i.replace(/'/g, "''")}'`).join(',')}]`)}::text[])`);
 	const by = new Map(rows.rows.map((r) => [r.id, r]));
 	return ids.map((i) => by.get(i)!).filter(Boolean);
 }
@@ -110,6 +120,7 @@ for (const c of bench.cases) {
 	const turns: Out['turns'] = [];
 	const history: { role: 'user' | 'assistant'; content: string }[] = [];
 	let lastYears: number[] | undefined;
+	let intent: unknown;
 	const shown: string[] = [];
 	for (const q of c.t) {
 		const useAi = flag('ai') && !!CF_ACCOUNT_ID && !!CF_API_TOKEN && aiUsed < maxAi;
@@ -132,6 +143,7 @@ for (const c of bench.cases) {
 					message: q,
 					history,
 					...(lastYears ? { lastYears } : {}),
+					...(flag('intent') && intent ? { intent } : {}),
 					...(shown.length ? { shown: shown.slice(-30) } : {})
 				},
 				ip: '127.0.0.1'
@@ -150,6 +162,7 @@ for (const c of bench.cases) {
 				reason: p.reason
 			}))
 		});
+		intent = r.intent;
 		history.push({ role: 'user', content: q }, { role: 'assistant', content: r.reply });
 		shown.push(...r.picks.map((p) => p.film.id));
 		lastYears = r.picks
@@ -187,6 +200,27 @@ for (const c of bench.cases) {
 		const bad = picks.filter((p) => p.genres.some((g) => terms.some((t) => norm(g).includes(t))));
 		if (bad.length) fails.push(`excluded genre present: ${bad.map((b) => b.title).join(', ')}`);
 	}
+	if (k.medium) {
+		const kinds = new Set(picks.map((p) => p.kind));
+		if (k.medium === 'both' ? kinds.size < 2 : picks.some((p) => p.kind !== k.medium))
+			fails.push(`wrong medium: ${picks.map((p) => `${p.title} (${p.kind})`).join(', ')}`);
+		if (k.medium === 'show' && /\bfilms?\b|\bmovies?\b/i.test(last.reply))
+			fails.push('calls shows films');
+	}
+	for (const [key, ok] of [
+		['minSeasons', (p: Info, n: number) => (p.seasons ?? 0) >= n],
+		['maxSeasons', (p: Info, n: number) => (p.seasons ?? 999) <= n],
+		['maxEpisodes', (p: Info, n: number) => (p.episodes ?? 9999) <= n]
+	] as const)
+		if (k[key]) {
+			const bad = picks.filter((p) => !ok(p, Number(k[key])));
+			if (bad.length) fails.push(`${key}: ${bad.map((p) => `${p.title} ${p.seasons}`).join(', ')}`);
+		}
+	if (k.mini && picks.some((p) => !p.mini)) fails.push('not a miniseries');
+	if (k.ended !== undefined && picks.some((p) => p.ended !== k.ended))
+		fails.push('wrong run state');
+	if (k.first && last.picks[0]?.t !== k.first)
+		fails.push(`first is ${last.picks[0]?.t}, want ${k.first as string}`);
 	if (k.country) {
 		const bad = picks.filter(
 			(p) => !p.countries.some((x) => norm(x).includes(norm(k.country as string)))

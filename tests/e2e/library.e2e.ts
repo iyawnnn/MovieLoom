@@ -19,6 +19,7 @@ const COOKIE_KEY = process.env.BETTER_AUTH_SECRET ?? '';
 const BASE = 'http://localhost:4173';
 const run = randomUUID().slice(0, 8);
 const FILM = `ml:e2e-${run}`;
+const SHOW = `ml:e2e-${run}-show`;
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 const q = (text: string, params: unknown[] = []) => sql!.query(text, params);
 
@@ -58,6 +59,11 @@ test.beforeAll(async () => {
 		`insert into films (id, title_original, tier, mature, search_text) values ($1, $2, 'A', false, $3)`,
 		[FILM, `E2E Film ${run}`, `e2e film ${run}`]
 	);
+	await q(
+		`insert into films (id, title_original, tier, mature, search_text, kind) values ($1, $2, 'A', false, $3, 'show')`,
+		[SHOW, `E2E Show ${run}`, `e2e show ${run}`]
+	);
+	await q(`insert into show_details (film_id, seasons, episodes) values ($1, 2, 16)`, [SHOW]);
 	for (const id of [...LIKED, CANDIDATE]) {
 		await q(
 			`insert into films (id, title_original, tier, mature, genres, search_text) values ($1, $2, 'A', false, $3, $4)`,
@@ -76,7 +82,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	if (!sql) return;
 	await q(`delete from "user" where id = any($1)`, [Object.values(users)]);
-	await q(`delete from films where id = any($1)`, [[FILM, CANDIDATE, ...LIKED, ...MANY]]);
+	await q(`delete from films where id = any($1)`, [[FILM, SHOW, CANDIDATE, ...LIKED, ...MANY]]);
 });
 
 test('anonymous visitors are sent to login with a safe next, and the API refuses them', async ({
@@ -101,7 +107,7 @@ test('watchlist, watched with undo, and rating work on the film page and persist
 }) => {
 	await signIn(context, users.a);
 	await page.goto(`/film/${FILM}`);
-	const group = page.getByRole('group', { name: 'Your film actions' });
+	const group = page.getByRole('group', { name: 'Your actions' });
 	const watchlist = group.getByRole('button', { name: 'Watchlist' });
 	const watched = group.getByRole('button', { name: 'Watched' });
 
@@ -124,7 +130,7 @@ test('watchlist, watched with undo, and rating work on the film page and persist
 	await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
 
 	// With the pointer one click saves; with the keyboard the arrows choose and Enter saves.
-	await page.getByRole('button', { name: 'Rate movie' }).click();
+	await page.getByRole('button', { name: 'Rate this' }).click();
 	await page.locator('label', { has: page.getByRole('radio', { name: '8 out of 10' }) }).click();
 	await expect(page.getByRole('button', { name: 'Your rating 8/10' })).toBeFocused();
 	await page.reload();
@@ -134,10 +140,48 @@ test('watchlist, watched with undo, and rating work on the film page and persist
 	await page.keyboard.press('Enter');
 	await page.getByRole('button', { name: 'Your rating 9/10' }).click();
 	await page.getByRole('button', { name: 'Remove' }).click();
-	await expect(page.getByRole('button', { name: 'Rate movie' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Rate this' })).toBeVisible();
 
 	await watchlist.click();
 	await expect(watchlist).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a show goes from Watching to Watched and back with Undo, and the Library filters by type', async ({
+	page,
+	context
+}) => {
+	await signIn(context, users.a);
+	await page.goto(`/film/${SHOW}`);
+	await expect(page).toHaveURL(`${BASE}/tv/${encodeURI(SHOW)}`);
+	const group = page.getByRole('group', { name: 'Your actions' });
+	const watching = group.getByRole('button', { name: 'Watching' });
+	const watched = group.getByRole('button', { name: 'Watched' });
+	await watching.click();
+	await expect(watching).toHaveAttribute('aria-pressed', 'true');
+	await watched.click();
+	await expect(watched).toHaveAttribute('aria-pressed', 'true');
+	await expect(watching).toHaveAttribute('aria-pressed', 'false');
+	const saved = page.waitForResponse((r) => !!r.request().postData()?.includes('undo-watched'));
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await saved;
+	await expect(watching).toHaveAttribute('aria-pressed', 'true');
+	await expect(watched).toHaveAttribute('aria-pressed', 'false');
+
+	await page.goto('/library?tab=watching');
+	const card = page.getByRole('link', { name: new RegExp(`E2E Show ${run}`) });
+	await expect(card).toBeVisible();
+	// The dropdown by keyboard alone: open, move, choose; the choice is in the address.
+	const type = page.getByRole('button', { name: 'Type' });
+	await type.focus();
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/type=movies/);
+	await expect(card).toHaveCount(0);
+	await page.getByRole('button', { name: 'Type' }).focus();
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'Type' })).toBeFocused();
 });
 
 test('a failed save rolls back and announces the error', async ({ page, context }) => {
@@ -163,7 +207,7 @@ test('library page lists the film, export returns it, and user B sees none of it
 	await page.goto('/library');
 	await expect(page.getByRole('link', { name: new RegExp(`E2E Film ${run}`) })).toBeVisible();
 	await page.getByRole('button', { name: /^Watched/ }).click();
-	await expect(page.getByText('You have not marked any film as watched.')).toBeVisible();
+	await expect(page.getByText('You have not marked anything as watched.')).toBeVisible();
 
 	const exp = await page.request.get('/api/library/export');
 	expect(exp.status()).toBe(200);
@@ -211,11 +255,11 @@ test('library unmarks watched and clears a rating', async ({ page, context }) =>
 	await page.goto('/library');
 	await page.getByRole('button', { name: /^Watched/ }).click();
 	await page.getByRole('button', { name: /Unmark watched/ }).click();
-	await expect(page.getByText('You have not marked any film as watched.')).toBeVisible();
+	await expect(page.getByText('You have not marked anything as watched.')).toBeVisible();
 	await page.getByRole('button', { name: /^Rated/ }).click();
 	await page.getByRole('button', { name: /Your rating 6\/10/ }).click();
 	await page.getByRole('button', { name: 'Remove' }).click();
-	await expect(page.getByText('You have not rated any film.')).toBeVisible();
+	await expect(page.getByText('You have not rated anything.')).toBeVisible();
 });
 
 test('library pages hold 25 films, keep their place, and survive removing the last film of a page', async ({
@@ -256,7 +300,7 @@ test('library pages hold 25 films, keep their place, and survive removing the la
 	// On a phone the sections are one line, with the count below them.
 	const sections = page.getByRole('group', { name: 'Library sections' });
 	expect((await sections.boundingBox())!.height).toBeLessThan(50);
-	await expect(page.getByText('26 movies')).toBeVisible();
+	await expect(page.getByText('26 titles')).toBeVisible();
 	const last = cards.last();
 	await last.scrollIntoViewIfNeeded();
 	const y = await page.evaluate(() => scrollY);

@@ -5,6 +5,7 @@
 import { and, eq, ne, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
+import type { MediaKind } from '../../types';
 import { parseArtSource } from '../art/source';
 import {
 	TmdbAuthError,
@@ -229,7 +230,7 @@ export async function enrichTmdbFilms(
 export async function saveTmdbRecord(
 	db: Db,
 	now: Date,
-	t: { id: string },
+	t: { id: string; kind?: MediaKind },
 	d: TmdbDetails
 ): Promise<{ adult: boolean; posters: number; backdrops: number }> {
 	const rec = toRecord(d);
@@ -241,7 +242,7 @@ export async function saveTmdbRecord(
 	await db
 		.update(s.films)
 		.set({
-			tmdbId: d.id,
+			...(t.kind === 'show' ? { tmdbTvId: d.id } : { tmdbId: d.id }),
 			src: sql`(${s.films.src} - 'tmdbMiss') || ${JSON.stringify({ tmdb: { source: 'tmdb', at } })}::jsonb`
 		})
 		.where(eq(s.films.id, t.id));
@@ -342,8 +343,10 @@ export async function buildTmdbRelated(db: Db): Promise<number> {
 			select ft.film_id, r.id, 0.5 - (r.n - 1) * 0.01
 			from film_tmdb ft, unnest(ft.similar) with ordinality as r(id, n)
 		) a
-		join films b on b.tmdb_id = a.tmdb_id and b.tier <> 'C'
 		join films f on f.id = a.film_id and f.tier <> 'C'
+		-- TMDB numbers films and shows separately: a number means nothing without the kind.
+		join (select id, kind, tier, coalesce(tmdb_tv_id, tmdb_id) as num from films) b
+			on b.num = a.tmdb_id and b.kind = f.kind and b.tier <> 'C'
 		where b.id <> a.film_id
 		group by a.film_id, b.id
 		returning 1`);

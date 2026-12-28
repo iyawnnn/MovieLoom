@@ -2,6 +2,8 @@
 // never imports it (a test enforces this). TMDB has NOT granted permission for this use: docs/PROVIDERS.md, docs/LICENSING.md.
 // Offline-testable: fetch, sleep and clock are arguments.
 
+import { asDetails, listItem, showParts, type ShowParts, type TmdbShow } from './tmdb-show';
+
 export type TmdbMovie = { id: number; title?: string; release_date?: string };
 
 /** One row of a TMDB list or discover page (trending, now playing, upcoming, top rated, discover). */
@@ -81,6 +83,9 @@ export type TmdbLookup =
 /** The token was rejected: nothing else in this run can succeed. */
 export class TmdbAuthError extends Error {}
 
+/** Forty seasons is every drama ever made; a daily programme numbered by year has more, and nobody reads that list. */
+const MAX_SEASONS_READ = 40;
+
 const IMDB = /^tt\d{5,10}$/;
 
 /** TMDB terms 1.C: no caching "for longer than 6 months". Any stored TMDB field must be refetched or deleted before this. */
@@ -136,7 +141,7 @@ export function createTmdb(o: Deps & { token: string }) {
 	async function details(
 		tmdbId: number
 	): Promise<
-		| { kind: 'found'; movie: TmdbDetails }
+		| { kind: 'found'; movie: TmdbDetails; show?: undefined }
 		| { kind: 'not_found' | 'rate_limited' }
 		| { kind: 'error'; why: string }
 	> {
@@ -255,9 +260,9 @@ export function createTmdb(o: Deps & { token: string }) {
 			return { kind: 'error', why: 'malformed JSON' };
 		}
 		if (!Array.isArray(body?.results)) return { kind: 'error', why: 'unexpected response shape' };
-		const results = (body.results as TmdbListItem[]).filter(
-			(r) => r && Number.isInteger(r.id) && r.id > 0
-		);
+		const results = (body.results as TmdbListItem[])
+			.filter((r) => r && Number.isInteger(r.id) && r.id > 0)
+			.map(listItem);
 		return { kind: 'found', results, totalPages: Number(body.total_pages) || 1 };
 	}
 	/** TMDB keyword ids whose name equals `name` (case-insensitive): categories name evidence, ids are looked up here. */
@@ -281,5 +286,72 @@ export function createTmdb(o: Deps & { token: string }) {
 			.filter((k) => k.name?.toLowerCase() === name.toLowerCase())
 			.map((k) => k.id);
 	}
-	return { byImdb, details, images, collection, list, keywordIds };
+	async function get<T>(
+		path: string,
+		q: Record<string, string>
+	): Promise<{ kind: 'found'; body: T } | Exclude<TmdbLookup, { kind: 'found' }>> {
+		await pace();
+		try {
+			const res = await o.fetch(
+				`https://api.themoviedb.org/3/${path}?${new URLSearchParams({ language: 'en-US', ...q })}`,
+				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
+			);
+			if (res.status === 401 || res.status === 403) throw new TmdbAuthError(`HTTP ${res.status}`);
+			if (res.status === 404) return { kind: 'not_found' };
+			if (res.status === 429) return { kind: 'rate_limited' };
+			if (!res.ok) return { kind: 'error', why: `HTTP ${res.status}` };
+			const body = (await res.json()) as T | null;
+			return body ? { kind: 'found', body } : { kind: 'error', why: 'unexpected response shape' };
+		} catch (e) {
+			if (e instanceof TmdbAuthError) throw e;
+			return { kind: 'error', why: `network: ${(e as Error).name}` };
+		}
+	}
+	/** A show with its episode lists, in the shape `details` gives a film. One request, and one more per 20 seasons past the twelfth. */
+	async function show(
+		id: number
+	): Promise<
+		| { kind: 'found'; movie: TmdbDetails; show: ShowParts }
+		| { kind: 'not_found' | 'rate_limited' }
+		| { kind: 'error'; why: string }
+	> {
+		if (!Number.isInteger(id) || id <= 0) return { kind: 'error', why: 'invalid tmdb id' };
+		const season = (from: number, to: number) =>
+			Array.from({ length: to - from + 1 }, (_, i) => `season/${from + i}`).join(',');
+		type Body = TmdbShow & Record<string, unknown>;
+		const r = await get<Body>(`tv/${id}`, {
+			append_to_response: `aggregate_credits,keywords,recommendations,similar,content_ratings,external_ids,images,videos,${season(1, 12)}`,
+			include_image_language: 'en,null'
+		});
+		if (r.kind !== 'found') return r;
+		const d = r.body;
+		if (d.id !== id) return { kind: 'error', why: 'unexpected response shape' };
+		const last = Math.min(
+			Math.max(0, ...(d.seasons ?? []).map((x) => x.season_number).filter((n) => n < 1000)),
+			MAX_SEASONS_READ
+		);
+		for (let from = 13; from <= last; from += 20) {
+			const more = await get<Record<string, unknown>>(`tv/${id}`, {
+				append_to_response: season(from, Math.min(from + 19, last))
+			});
+			if (more.kind !== 'found') return more;
+			Object.assign(d, more.body);
+		}
+		const seasons = (d.seasons ?? []).map((x) => ({
+			...x,
+			episodes: (d[`season/${x.season_number}`] as typeof x | undefined)?.episodes
+		}));
+		const full = { ...d, seasons };
+		return { kind: 'found', movie: asDetails(full), show: showParts(full) };
+	}
+	/** The TMDB show a Wikidata id names, when TMDB links exactly one. */
+	async function showByWikidata(qid: string): Promise<number | null> {
+		if (!/^Q\d+$/.test(qid)) return null;
+		const r = await get<{ tv_results?: { id: number }[] }>(`find/${qid}`, {
+			external_source: 'wikidata_id'
+		});
+		const hits = r.kind === 'found' ? (r.body.tv_results ?? []) : [];
+		return hits.length === 1 ? hits[0].id : null;
+	}
+	return { byImdb, details, images, collection, list, keywordIds, show, showByWikidata };
 }

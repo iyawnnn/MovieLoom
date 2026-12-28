@@ -1,5 +1,8 @@
 // Shapes shared by the catalog queries (server) and the UI. Plain data only, safe to send to the browser.
 export type Tier = 'A' | 'B' | 'C';
+export type MediaKind = 'film' | 'show';
+/** What a page, search or shelf covers. */
+export type MediaScope = MediaKind | 'all';
 
 /** A provider's audience score. The source is always named; a TMDB score is never presented as IMDb's. */
 export interface FilmRating {
@@ -9,8 +12,10 @@ export interface FilmRating {
 	votes: number;
 }
 
+/** A title of either kind; `kind` says which, and so which page it has (src/lib/media.ts). */
 export interface FilmSummary {
 	id: string;
+	kind: MediaKind;
 	/** Display title: the English distribution title when stored, else the original. */
 	title: string;
 	/** The original title when it differs from `title`: secondary text, never the headline. */
@@ -28,6 +33,9 @@ export interface FilmSummary {
 	rating?: FilmRating | null;
 	/** US age rating (G, PG, PG-13, R ...) when TMDB has one. */
 	certification?: string | null;
+	/** Shows only: how many seasons, and whether it is a miniseries. */
+	seasons?: number | null;
+	mini?: boolean;
 }
 
 /** A film featured in the home hero, with the text the hero shows. */
@@ -47,6 +55,14 @@ export interface Shelf {
 	/** landscape (16:9 backdrop cards) or poster (2:3) row; defaults to landscape. */
 	variant?: 'landscape' | 'poster';
 	films: FilmSummary[];
-	/** The category holds more films than the row: it gets a "See all". */
-	more?: boolean;
+	/** Where "See all" goes, when the category holds more than the row. */
+	more?: string;
+}
+
+/** One line of a Dropdown. */
+export interface Option<V extends string = string> {
+	value: V;
+	label: string;
+	/** Choices inside this one. Its row then opens them instead of choosing; put the whole group first among them. */
+	sub?: { value: V; label: string }[];
 }

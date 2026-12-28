@@ -68,6 +68,16 @@ const CUES: string[][] = [
 	['movie', 'like'],
 	['films', 'like'],
 	['film', 'like'],
+	['shows', 'like'],
+	['show', 'like'],
+	['series', 'like'],
+	['miniseries', 'like'],
+	['drama', 'like'],
+	['dramas', 'like'],
+	['anime', 'like'],
+	['similar', 'shows', 'to'],
+	['similar', 'show', 'to'],
+	['similar', 'series', 'to'],
 	['are', 'like'],
 	['is', 'like'],
 	['such', 'as'],
@@ -130,7 +140,9 @@ function afterCue(tokens: Token[]): number {
 			return i + 3;
 	return -1;
 }
-const GAP_NOUN = new Set(['something', 'anything', 'stuff', 'movie', 'movies', 'film', 'films']);
+const GAP_NOUN = new Set(
+	'something anything stuff movie movies film films show shows series'.split(' ')
+);
 const GAP_STOP = new Set([
 	'i',
 	'you',

@@ -13,7 +13,7 @@ import {
 	searchHub
 } from '../../src/lib/server/franchise/collections';
 import { filmCollection } from '../../src/lib/server/franchise/for-film';
-import { FEATURED_FRANCHISES } from '../../src/lib/server/franchise/featured';
+import { FEATURED_FRANCHISES, PROMINENT } from '../../src/lib/server/franchise/featured';
 import { configureProviders } from '../../src/lib/server/providers';
 import { addFilm } from '../catalog/seed';
 import { testDb } from '../helpers/db';
@@ -25,7 +25,7 @@ afterAll(async () => {
 });
 beforeEach(() => configureProviders({ tmdb: true }));
 
-const UNIVERSE = FEATURED_FRANCHISES[1]; // one shown under its stored name
+const UNIVERSE = 'star-wars'; // one shown under its stored name
 const film = async (n: number, votes: number, over = {}) => {
 	await addFilm(db, `F${n}`, { titleOriginal: `Film ${n}`, tmdbId: n, year: 2000 + n, ...over });
 	await db.insert(s.filmTmdb).values({ filmId: `F${n}`, tmdbId: n, voteCount: votes });
@@ -114,13 +114,19 @@ describe('identity', () => {
 describe('the hub', () => {
 	it('ranks collections by audience and leaves out what a file covers or a visitor may not see', async () => {
 		const hub = await loadHub(db);
-		expect(hub.universes.map((c) => c.name)).toEqual(['Big Universe']);
+		expect(hub.prominent.map((c) => c.name)).toEqual(['Big Universe']);
 		expect(hub.ranked.map((c) => c.name)).toEqual(['Famous Saga', 'Small Saga']);
 		expect(hub.ranked[0]).toMatchObject({
 			films: 2,
 			posterUrl: 'https://image.tmdb.org/t/p/w500/c103.jpg',
 			progress: null
 		});
+	});
+	it('features every large card once, from a list that fills its grid', () => {
+		expect(new Set(PROMINENT).size).toBe(PROMINENT.length);
+		// The banner, two wide cards and rows of three.
+		expect((PROMINENT.length - 3) % 3).toBe(0);
+		for (const p of PROMINENT) if (typeof p === 'string') expect(FEATURED_FRANCHISES).toContain(p);
 	});
 	it('finds a part of a universe by name, but not the same thing twice', async () => {
 		const hub = await loadHub(db);

@@ -19,6 +19,8 @@ export const POST: RequestHandler = async ({ locals, request, url }) => {
 		return json(await runLibraryAction(db, locals.user.id, action));
 	} catch (e) {
 		if (e instanceof Error && e.message === 'unknown film') error(404, 'Unknown film');
+		if (e instanceof Error && e.message === 'not a show')
+			error(400, 'Only a TV show can be in progress');
 		if (e instanceof Error && e.message === 'watch log full') error(409, 'Your watch log is full');
 		throw e;
 	}

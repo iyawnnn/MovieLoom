@@ -2,22 +2,22 @@
 
 ## Environments
 
-|              | Production                                           | Preview                              | Local                   |
-| ------------ | ---------------------------------------------------- | ------------------------------------ | ----------------------- |
-| Runs from    | `main`                                               | any other branch or pull request     | `pnpm dev`              |
-| Address      | <https://movieloom.iansebastian.dev>                 | `movieloom-git-<branch>-…vercel.app` | <http://localhost:5173> |
-| Neon branch  | `production`                                         | `dev`                                | `dev`                   |
-| Who can open | Vercel Authentication on everything, domain included | the same                             | you                     |
+|              | Production                           | Preview                              | Local                   |
+| ------------ | ------------------------------------ | ------------------------------------ | ----------------------- |
+| Runs from    | `main`                               | any other branch or pull request     | `pnpm dev`              |
+| Address      | <https://movieloom.iansebastian.dev> | `movieloom-git-<branch>-…vercel.app` | <http://localhost:5173> |
+| Neon branch  | `production`                         | `dev`                                | `dev`                   |
+| Who can open | anyone, on the domain                | signed in to Vercel                  | you                     |
 
-**Do not relax Vercel Authentication** (`ssoProtection: all`) before the launch gate in [LICENSING.md](LICENSING.md) is met and the owner says so.
+**Vercel Authentication** is `all_except_custom_domains`: the owner opened the production domain on 2026-12-27, and previews stay protected. Do not change it either way without asking. TMDB and Trakt have not given permission for this; see the launch gate in [LICENSING.md](LICENSING.md).
 
-| Service    | Name                                                                                            |
-| ---------- | ----------------------------------------------------------------------------------------------- |
-| Vercel     | Project `movieloom`, functions in `sin1`                                                        |
-| Neon       | Branches `production`, `dev`, `backup-pre-cutover` (2026-12-27). `main` and `preview` are empty |
-| Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing   |
-| Resend     | One sending-only API key, shared by production and preview                                      |
-| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                           |
+| Service    | Name                                                                                                                          |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Vercel     | Project `movieloom`, functions in `sin1`                                                                                      |
+| Neon       | Branches `production`, `dev`, `backup-pre-cutover` (2026-12-27), `backup-pre-tv` (2026-12-28). `main` and `preview` are empty |
+| Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing                                 |
+| Resend     | One sending-only API key, shared by production and preview                                                                    |
+| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                                                         |
 
 ## Variables
 
@@ -48,19 +48,18 @@ Set a secret with `vercel env add NAME production` and type the value at the pro
 
 ## Rollback
 
-| Problem                        | Do                                                                                                                              |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                |
-| Bad data                       | `backup-pre-cutover` holds the data of 2026-12-27; Neon's free plan keeps 6 hours of history. Take a branch before risky work   |
-| AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false` |
+| Problem                        | Do                                                                                                                                                  |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                                    |
+| Bad data                       | `backup-pre-tv` holds production as it was before TV shows (2026-12-28); Neon's free plan keeps 6 hours of history. Take a branch before risky work |
+| AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false`                     |
 
-## Opening to the public
+## Still closed
 
-Only when every gate in [LICENSING.md](LICENSING.md) is met and the owner approves:
+The domain is reachable, but these wait for the gate in [LICENSING.md](LICENSING.md) and the owner:
 
 1. Publish the Google consent screen (Audience, In production).
-2. Set Vercel Authentication to `all_except_custom_domains`.
-3. If the site should appear in search engines, change `ROBOTS` in `src/lib/seo.ts`.
+2. If the site should appear in search engines, change `ROBOTS` in `src/lib/seo.ts`.
 
 ## Google sign-in
 

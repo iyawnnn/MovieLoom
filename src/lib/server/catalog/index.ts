@@ -1,5 +1,5 @@
 export { imageUrl } from './images';
-export { browseFilms, type BrowseOptions } from './browse';
+export { browseFilms, pickTitle, type BrowseOptions, type LengthKey } from './browse';
 export { getFilm, type FilmDetail, type FilmDetailOptions, type Person } from './film';
 export {
 	searchAll,

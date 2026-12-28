@@ -3,8 +3,8 @@
 	"name": "Middle-earth films (The Lord of the Rings and The Hobbit)",
 	"kind": "universe",
 	"wikidata": "Q190214",
-	"description": "Film adaptations set in Tolkien's Middle-earth: Peter Jackson's two trilogies, the later animated prequel, an announced new film, and a separate 1970s animated film.",
-	"orderNote": "releaseOrder runs over every film in this file by earliest release date on Wikidata (s2), including the separate 1978 film. storyOrder (main continuity only) comes from Wikipedia statements (s1): the animated War of the Rohirrim is set about 200 years before Bilbo finds the Ring, The Hobbit films about sixty years before The Lord of the Rings. The Hunt for Gollum is set during the gap and overlaps the first Lord of the Rings film, so it gets no single position. Wikipedia is the only story-order source; Warner Bros. pages were not checked, hence 'reviewed'.",
+	"description": "Screen adaptations set in Tolkien's Middle-earth: Peter Jackson's two trilogies, the later animated prequel, an announced new film, a separate 1970s animated film, and the separate television series The Rings of Power.",
+	"orderNote": "releaseOrder runs over every title in this file by release date (s2 for films, s3 for the show), including the separate 1978 film and The Rings of Power; adding the show moved the two later films along by one place. storyOrder (main continuity only) comes from Wikipedia statements (s1): the animated War of the Rohirrim is set about 200 years before Bilbo finds the Ring, The Hobbit films about sixty years before The Lord of the Rings. The Hunt for Gollum is set during the gap and overlaps the first Lord of the Rings film, so it gets no single position. Wikipedia is the only story-order source; Warner Bros. pages were not checked, hence 'reviewed'. The Rings of Power is not a continuation of the Jackson films, so it has its own continuity and no position among them.",
 	"sources": [
 		{
 			"id": "s1",
@@ -19,6 +19,13 @@
 			"publisher": "Wikidata (CC0)",
 			"title": "The Lord of the Rings film series (Q190214), The Hobbit trilogy (Q74331); film items by QID",
 			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s3",
+			"url": "https://en.wikipedia.org/wiki/The_Lord_of_the_Rings:_The_Rings_of_Power",
+			"publisher": "Wikipedia",
+			"title": "The Lord of the Rings: The Rings of Power",
+			"accessed": "2026-12-27"
 		}
 	],
 	"groups": [
@@ -49,6 +56,13 @@
 			"kind": "franchise",
 			"parent": null,
 			"source": "s2"
+		},
+		{
+			"key": "rings-of-power",
+			"name": "The Rings of Power",
+			"kind": "franchise",
+			"parent": null,
+			"source": "s3"
 		}
 	],
 	"continuities": [
@@ -64,6 +78,13 @@
 			"name": "Ralph Bakshi's 1978 film",
 			"explanation": "A separate animated adaptation; it is not part of the story line of the other films.",
 			"source": "s2",
+			"canon": false
+		},
+		{
+			"key": "rings-of-power",
+			"name": "The Rings of Power (television)",
+			"explanation": "Amazon's series, a separate adaptation. Its deal with the Tolkien Estate requires it to be kept distinct from the Jackson films.",
+			"source": "s3",
 			"canon": false
 		}
 	],
@@ -183,7 +204,7 @@
 			"releaseDate": "2024-12-05",
 			"group": "later-films",
 			"continuity": "jackson-middle-earth",
-			"releaseOrder": 8,
+			"releaseOrder": 9,
 			"storyOrder": 1,
 			"releaseSource": "s2",
 			"storySource": "s1",
@@ -199,13 +220,29 @@
 			"releaseDate": "2027-12-17",
 			"group": "later-films",
 			"continuity": "jackson-middle-earth",
-			"releaseOrder": 9,
+			"releaseOrder": 10,
 			"storyOrder": null,
 			"releaseSource": "s1",
 			"storySource": null,
 			"confidence": "uncertain",
 			"note": "Scheduled for 17 December 2027 per Wikipedia. Set between The Hobbit and The Lord of the Rings and overlapping the first Lord of the Rings film, so no single story slot is given.",
 			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "The Lord of the Rings: The Rings of Power",
+			"year": 2022,
+			"type": "tv",
+			"qid": "Q59149852",
+			"releaseDate": "2022-09-01",
+			"group": "rings-of-power",
+			"continuity": "rings-of-power",
+			"releaseOrder": 8,
+			"storyOrder": null,
+			"releaseSource": "s3",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Set in the Second Age, thousands of years before The Hobbit and The Lord of the Rings, but not part of the same screen story as the films.",
+			"verifiedOn": "2026-12-27"
 		}
 	],
 	"links": []

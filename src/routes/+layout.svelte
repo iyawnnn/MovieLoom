@@ -42,13 +42,18 @@
 {#if bare}
 	{@render children()}
 {:else}
-	<div class="flex min-h-dvh flex-col pb-14 lg:pb-0">
+	<div class="flex min-h-dvh flex-col pb-(--nav-h)">
 		<SiteHeader
 			currentPath={page.url.pathname}
 			signInHref={loginHref(page.url.pathname, page.url.search)}
 			account={data.user ? account : undefined}
 		/>
-		<main id="main" tabindex="-1" class="flex-1 outline-none">
+		<!-- Below lg the page ends with room for Back to top; the Ask page has none and fills the window exactly. -->
+		<main
+			id="main"
+			tabindex="-1"
+			class="flex-1 outline-none {page.url.pathname === '/ask' ? '' : 'max-lg:pb-7'}"
+		>
 			{@render children()}
 		</main>
 		<SiteFooter />

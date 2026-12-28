@@ -1,9 +1,10 @@
 // Text -> structured filter for English, Tagalog and Taglish. Vocabulary only; no film data lives here.
 import { typoOf } from './cues';
+import type { ShowLimits } from './medium';
 import { CONCEPT_LABELS, extractExclusions } from './exclusions';
 import { CONCEPTS } from '../discover/concepts';
 
-export interface Filter {
+export interface Filter extends ShowLimits {
 	genres: string[];
 	origin: 'PH' | 'INTL' | null;
 	/** Exclusive bounds on release year. */
@@ -298,11 +299,17 @@ const NUMBERS: Record<string, number> = {
 	nine: 9,
 	ten: 10
 };
-const FUNCTION_WORDS = new Set(
-	'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too'.split(
+/** The same for Filipino and Taglish: grammar, politeness and "newer" or "older", none of it a description. */
+export const TAGALOG_FUNCTION_WORDS =
+	'ang mga yung ung para may meron mayroon wala alam bang kang akong ako ikaw natin tayo puro naman lang din rin kasi mas iba ibang ulit pang pwede puwede gusto kong panoorin manood maganda magandang anong ano tungkol bago bagong luma lumang pelikula pelikulang palabas magrekomenda irekomenda rekomenda mairerekomenda sana talaga nang kung pero'.split(
+		' '
+	);
+const FUNCTION_WORDS = new Set([
+	...TAGALOG_FUNCTION_WORDS,
+	...'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films show shows tv television series season seasons episode episodes flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too'.split(
 		' '
 	)
-);
+]);
 export const MILDER =
 	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
 /** A request that only asks to change the subject ("let's discuss a different movie"): nothing left to search for. */
@@ -357,6 +364,13 @@ export function sanitizeFilter(v: unknown): Partial<Filter> {
 	if (maxRuntime !== null) out.maxRuntime = maxRuntime;
 	const concepts = list(o.concepts, (s) => s in CONCEPTS);
 	if (concepts.length) out.concepts = concepts;
+	if (o.medium === 'film' || o.medium === 'show' || o.medium === 'all') out.medium = o.medium;
+	for (const k of ['minSeasons', 'maxSeasons', 'maxEpisodes'] as const) {
+		const n = int(o[k], 1, 999);
+		if (n !== null) out[k] = n;
+	}
+	if (o.mini === true) out.mini = true;
+	if (typeof o.ended === 'boolean') out.ended = o.ended;
 	if (o.obscure === true) out.obscure = true;
 	if (o.acclaimed === true) out.acclaimed = true;
 	if (o.release === 'new' || o.release === 'recent' || o.release === 'upcoming')
@@ -465,7 +479,7 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		q.query = (saidWords && !MORE.test(raw) ? `${prev.query} ${said}` : prev.query).slice(0, 240);
 	if (MORE.test(raw) && !genres.length) q.more = true;
 	const num = nraw.match(
-		/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?= (?:more|other|another|new|different|movies|films|recommendations|suggestions|picks))/
+		/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?= (?:more|other|another|new|different|movies|films|shows|series|titles|recommendations|suggestions|picks))/
 	);
 	if (num) q.count = Math.min(Number(num[1]) || NUMBERS[num[1]] || 0, 8) || undefined;
 	if (/\bsurprise me\b|\bsorpresahin ako\b|\bbahala ka\b/.test(nraw)) {

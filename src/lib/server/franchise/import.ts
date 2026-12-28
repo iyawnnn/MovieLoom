@@ -54,6 +54,8 @@ export interface FranchiseFile {
 		storySource: string | null;
 		confidence: Confidence;
 		note: string | null;
+		/** Shows only: the seasons this entry stands for. Null is the whole show. */
+		seasons: number[] | null;
 		verifiedOn: string | null;
 	}[];
 	links: { child: string; note: string | null }[];
@@ -146,6 +148,7 @@ export function validateFranchise(raw: unknown): {
 	const contKeys = new Set(continuities.map((c) => c.key));
 
 	const seenStory = new Set<string>();
+	const seenSeason = new Set<string>();
 	const entries = (Array.isArray(raw.entries) ? raw.entries : []).flatMap((e, i) => {
 		if (!isObj(e) || !str(e.title)) {
 			problems.push(`${at} entry ${i} has no title`);
@@ -165,6 +168,18 @@ export function validateFranchise(raw: unknown): {
 			problems.push(`${at} "${title}" has unknown group ${group}`);
 		if (continuity && !contKeys.has(continuity))
 			problems.push(`${at} "${title}" has unknown continuity ${continuity}`);
+		// The same show may stand in several places, but no season in two: its watched total would count twice.
+		let seasons: number[] | null = null;
+		if (e.seasons != null) {
+			const list = Array.isArray(e.seasons) ? e.seasons.map(int) : [];
+			const clash = list.some((n) => seenSeason.has(`${qid}|${n}`));
+			if (type !== 'tv' || !qid || !list.length || clash || list.some((n) => n === null || n < 1))
+				problems.push(`${at} "${title}" has seasons that are malformed or placed twice; dropped`);
+			else {
+				seasons = list as number[];
+				for (const n of seasons) seenSeason.add(`${qid}|${n}`);
+			}
+		}
 		const releaseDate = date(e.releaseDate);
 		const year = int(e.year);
 		if (releaseDate && year !== null && Number(releaseDate.slice(0, 4)) !== year)
@@ -205,6 +220,7 @@ export function validateFranchise(raw: unknown): {
 				storySource,
 				confidence,
 				note: str(e.note),
+				seasons,
 				verifiedOn: date(e.verifiedOn)
 			}
 		];
@@ -237,29 +253,35 @@ export interface LoadReport {
 	entries: number;
 	matchedFilms: number;
 	unmatchedFilms: string[];
+	matchedShows: number;
+	unmatchedShows: string[];
 }
 
 /** Replaces one franchise's rows with the file's. Idempotent; a rerun after an interruption repairs it. */
 export async function loadFranchise(db: Db, f: FranchiseFile): Promise<LoadReport> {
-	// Resolve catalog films: by qid when it is a stored film, else by exact normalised title and year.
+	// Resolve catalog titles by qid and kind. A film without one: by exact normalised title and year. A show never is: an
+	// entry for a later season carries that season's date, not the show's.
 	const qids = f.entries.flatMap((e) => (e.qid ? [e.qid] : []));
-	const byQid = new Set(
+	const byQid = new Map(
 		qids.length
-			? (await db.select({ id: films.id }).from(films).where(inArray(films.id, qids))).map(
-					(r) => r.id
-				)
+			? (
+					await db
+						.select({ id: films.id, kind: films.kind })
+						.from(films)
+						.where(inArray(films.id, qids))
+				).map((r) => [r.id, r.kind])
 			: []
 	);
 	const filmId = new Map<number, string>();
 	for (const [i, e] of f.entries.entries()) {
-		if (e.type !== 'film') continue;
-		if (e.qid && byQid.has(e.qid)) {
+		if (e.type === 'short') continue;
+		if (e.qid && byQid.get(e.qid) === (e.type === 'tv' ? 'show' : 'film')) {
 			filmId.set(i, e.qid);
 			continue;
 		}
-		if (e.qid || e.year === null) continue;
+		if (e.type !== 'film' || e.qid || e.year === null) continue;
 		const hit = (await db.execute(
-			sql`select id from films where title_keys && array[${norm(e.title)}]::text[] and year = ${e.year} and tier <> 'C' limit 2`
+			sql`select id from films where title_keys && array[${norm(e.title)}]::text[] and kind = 'film' and year = ${e.year} and tier <> 'C' limit 2`
 		)) as { rows: { id: string }[] };
 		if (hit.rows.length === 1) filmId.set(i, hit.rows[0].id);
 	}
@@ -325,16 +347,20 @@ export async function loadFranchise(db: Db, f: FranchiseFile): Promise<LoadRepor
 				storySource: e.storySource,
 				confidence: e.confidence,
 				note: e.note,
+				seasons: e.seasons,
 				verifiedOn: e.verifiedOn
 			}))
 		);
+	const linked = (type: EntryType, held: boolean) =>
+		f.entries.filter((e, i) => e.type === type && filmId.has(i) === held);
+	const label = (e: FranchiseFile['entries'][number]) => `${e.title} (${e.year ?? '?'})`;
 	return {
 		slug: f.slug,
 		entries: f.entries.length,
-		matchedFilms: filmId.size,
-		unmatchedFilms: f.entries
-			.filter((e, i) => e.type === 'film' && !filmId.has(i))
-			.map((e) => `${e.title} (${e.year ?? '?'})`)
+		matchedFilms: linked('film', true).length,
+		unmatchedFilms: linked('film', false).map(label),
+		matchedShows: linked('tv', true).length,
+		unmatchedShows: linked('tv', false).map(label)
 	};
 }
 

@@ -1,5 +1,6 @@
 // Home shelves. Each shelf is a query over catalog data with a reason derived from that data: nothing is hand-picked.
-import type { Shelf } from '../../types';
+import { TYPE_PARAM } from '../../media';
+import type { MediaScope, Shelf } from '../../types';
 import {
 	CATEGORIES,
 	CORE_IDS,
@@ -20,18 +21,32 @@ export const SHELF_PAGE_MAX = 4;
 
 /**
  * The ids of the home page's discovery rows, in order: trending, new and top rated open the page, a few of the other rows follow
- * and Coming Soon closes it. Viewers with a taste profile get the rows closest to it first; everyone else gets a daily rotation, so no visit
+ * and Coming Soon closes it. A page of both kinds takes half its rotating rows from each, in turn. Viewers with a taste profile get the rows closest to it first; everyone else gets a daily rotation, so no visit
  * shows every row and two days differ.
  */
-export function homeOrder(profile: Profile | null, day: string): string[] {
-	const secondary = CATEGORIES.filter((c) => !CORE_IDS.includes(c.id));
-	const chosen = chooseShelves(
-		secondary.map((c) => c.id),
-		Object.fromEntries(secondary.map((c) => [c.id, c.facets ?? []])),
-		profile,
-		day,
-		SECONDARY_SHOWN
-	);
+export function homeOrder(
+	profile: Profile | null,
+	day: string,
+	scope: MediaScope = 'film'
+): string[] {
+	const choose = (kind: MediaScope, n: number) => {
+		const from = CATEGORIES.filter(
+			(c) => !CORE_IDS.includes(c.id) && (c.kind ? c.kind === kind : scope !== 'all')
+		);
+		return chooseShelves(
+			from.map((c) => c.id),
+			Object.fromEntries(from.map((c) => [c.id, c.facets ?? []])),
+			profile,
+			day,
+			n
+		);
+	};
+	const half = SECONDARY_SHOWN / 2;
+	const shows = scope === 'all' ? choose('show', half) : [];
+	const chosen =
+		scope === 'all'
+			? choose('film', half).flatMap((id, i) => [id, shows[i]])
+			: choose(scope, SECONDARY_SHOWN);
 	return [...CORE_IDS.slice(0, -1), ...chosen, ...CORE_IDS.slice(-1)];
 }
 
@@ -48,17 +63,20 @@ export async function getHomeRows(
 	const loaded = await Promise.all(
 		slice.map(async (id) => {
 			const c = findCategory(id)!;
+			// Trending on a page of both kinds fills three rows: a Top 10 of each and the rest.
+			const holds = o.kind === 'all' && id === 'trending' ? MAX_LIMIT * 2 : MAX_LIMIT;
 			// One more than a row holds, to know whether "See all" has anything to add.
-			const rows = await loadCategory(db, o, c, new Date(), MAX_LIMIT + 1);
+			const rows = await loadCategory(db, o, c, new Date(), holds + 1);
 			if (rows.length < c.min) return [];
 			const row: Shelf = {
 				id: c.id,
 				title: c.title,
 				reason: c.reason,
 				variant: c.variant,
-				films: rows.slice(0, MAX_LIMIT)
+				films: rows.slice(0, holds)
 			};
-			if (rows.length > MAX_LIMIT) row.more = true;
+			const type = c.kind ? null : TYPE_PARAM[o.kind ?? 'film'];
+			if (rows.length > holds) row.more = `/discover?category=${id}${type ? `&type=${type}` : ''}`;
 			return [row];
 		})
 	);

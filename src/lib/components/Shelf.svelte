@@ -27,7 +27,7 @@
 	<Rail
 		title={shelf.title}
 		reason={shelf.reason}
-		href={shelf.more ? `/browse?category=${shelf.id}` : undefined}
+		href={shelf.more}
 		captioned={variant !== 'ranked'}
 	>
 		{#each shelf.films as film, i (film.id)}

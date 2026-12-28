@@ -5,7 +5,15 @@
 // Evidence comes from film_tmdb, so with TMDB switched off a wanted concept matches nothing (honestly: no evidence) and
 // the older lead-text exclusions in ai/retrieve.ts still apply.
 import { sql, type SQL } from 'drizzle-orm';
+import { voteFloor } from '../catalog/quality';
 import { whenTmdb } from '../providers';
+
+/** US age ratings of PG-13 or below, and television's equivalents. */
+const GENTLE = sql.raw(
+	['G', 'PG', 'PG-13', 'TV-Y', 'TV-Y7', 'TV-Y7-FV', 'TV-G', 'TV-PG', 'TV-14']
+		.map((c) => `'${c}'`)
+		.join(',')
+);
 
 /** `exists` over the film's TMDB keywords. `re` is a Postgres regex (case-insensitive). */
 const keyword = (re: string): SQL =>
@@ -107,7 +115,7 @@ export const mindKindsScore = mindKinds;
 const gentle = (): SQL =>
 	sql`${whenTmdb(
 		() =>
-			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.certification in ('G','PG','PG-13'))`,
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.certification in (${GENTLE}))`,
 		() => sql`false`
 	)}`;
 
@@ -313,7 +321,7 @@ export const RELEASE = {
 export const wellRated = (minVotes = 1000, minScore = 7): SQL =>
 	sql`${whenTmdb(
 		() =>
-			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.vote_count >= ${minVotes} and t.vote_average >= ${minScore})`,
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.vote_count >= ${voteFloor(minVotes)} and t.vote_average >= ${minScore})`,
 		() => sql`false`
 	)}`;
 
@@ -325,7 +333,7 @@ export const MILDER_BASIS = 'rated PG-13 or below with no violence-related tags 
 export const milder = (): SQL =>
 	sql`${whenTmdb(
 		() =>
-			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.certification in ('G','PG','PG-13')) and not ${keyword(VIOLENCE)} and not ${anyGenre(
+			sql`exists (select 1 from film_tmdb t where t.film_id = films.id and t.certification in (${GENTLE})) and not ${keyword(VIOLENCE)} and not ${anyGenre(
 				[
 					['Horror', 'horror'],
 					['War', 'war film']

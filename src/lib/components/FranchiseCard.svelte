@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { FranchiseCard } from '#lib/server/franchise/queries.ts';
+	import { holdings } from '../media';
 	import ArtBackdrop from './ArtBackdrop.svelte';
 	import Poster from './Poster.svelte';
 
@@ -35,12 +36,7 @@
 			</span>
 		</span>
 	{:else}
-		{f.films}
-		{f.films === 1 ? 'film' : 'films'}{#if f.entries > f.films}, {f.entries - f.films} other {f.entries -
-				f.films ===
-			1
-				? 'title'
-				: 'titles'}{/if}
+		{holdings(f)}
 	{/if}
 {/snippet}
 

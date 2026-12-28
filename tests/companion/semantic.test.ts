@@ -20,6 +20,7 @@ await addFilm(db, 'Q2', { titleOriginal: 'Long Fog', genres: ['drama film'], yea
 const hit = (id: string, title: string, sim: number) => ({
 	film: {
 		id,
+		kind: 'film' as const,
 		title,
 		titleOriginal: null,
 		year: 2000,

@@ -1,10 +1,11 @@
-// Live Wikidata ingest. Run: pnpm ingest:wikidata -- --mode benchmark|ph|intl|refresh [--batch 40] [--max-batches N] [--limit 1500] [--min-links 40]
+// Live Wikidata ingest. Run: pnpm ingest:wikidata -- --mode benchmark|ph|intl|franchise|refresh [--batch 40] [--max-batches N] [--limit 1500] [--min-links 40]
 // intl: films covered by at least --min-links Wikipedia editions (a measured notability bar, no title list).
+// franchise: the films and specials data/franchise places in a timeline that the catalog lacks (no shorts).
 // refresh: every film already in the catalog, to backfill fields added to the query later (e.g. sitelinks).
 // benchmark: the QIDs in data/benchmark-qids.csv (a verified identity set). ph: Philippine films modified
 // since the cursor that have an IMDb id or an English Wikipedia article, capped at --limit films.
-import { readFileSync } from 'node:fs';
-import { desc, eq, sql } from 'drizzle-orm';
+import { readdirSync, readFileSync } from 'node:fs';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { runIngest } from '../../src/lib/server/ingest/wikidata';
 import { notableFilmIds } from '../../src/lib/server/ingest/notable';
@@ -28,6 +29,26 @@ if (mode === 'benchmark') {
 	job = 'wikidata-intl';
 	ids = await notableFilmIds(Number(arg('min-links', '40')), { ...l, userAgent: userAgent() });
 	console.log(JSON.stringify({ notableFilms: ids.length }));
+} else if (mode === 'franchise') {
+	job = 'wikidata-franchise';
+	const wanted = readdirSync('data/franchise')
+		.filter((f) => f.endsWith('.json'))
+		.flatMap(
+			(f) =>
+				(
+					JSON.parse(readFileSync(`data/franchise/${f}`, 'utf8')) as {
+						entries: { type: string; qid: string | null }[];
+					}
+				).entries
+		)
+		.flatMap((e) => (['film', 'special', 'upcoming'].includes(e.type) && e.qid ? [e.qid] : []));
+	const held = new Set(
+		(await db.select({ id: s.films.id }).from(s.films).where(inArray(s.films.id, wanted))).map(
+			(r) => r.id
+		)
+	);
+	ids = [...new Set(wanted)].filter((id) => !held.has(id));
+	console.log(JSON.stringify({ missing: ids }));
 } else if (mode === 'refresh') {
 	job = 'wikidata-refresh';
 	// Only films that do not have the field yet: a rerun after an interruption does not repeat finished work.

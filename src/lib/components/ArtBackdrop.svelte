@@ -7,8 +7,16 @@
 		src,
 		seed,
 		sizes = '(min-width: 1024px) 22vw, (min-width: 640px) 38vw, 70vw',
+		priority = false,
 		class: extra = ''
-	}: { src: string | null; seed: string; sizes?: string; class?: string } = $props();
+	}: {
+		src: string | null;
+		seed: string;
+		sizes?: string;
+		/** The first picture of a page: fetched at once. */
+		priority?: boolean;
+		class?: string;
+	} = $props();
 
 	const FILLS = [
 		'linear-gradient(135deg, #1b1b20 0%, #0b0b0d 100%)',
@@ -32,7 +40,8 @@
 			alt=""
 			width="1280"
 			height="720"
-			loading="lazy"
+			loading={priority ? undefined : 'lazy'}
+			fetchpriority={priority ? 'high' : undefined}
 			decoding="async"
 			referrerpolicy="no-referrer"
 			{@attach onImageError(() => (failed = true))}

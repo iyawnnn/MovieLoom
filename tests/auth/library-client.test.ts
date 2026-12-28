@@ -7,6 +7,31 @@ describe('loginHref', () => {
 	});
 });
 
+describe('a show in progress', () => {
+	const s: FilmState = {
+		watchlist: true,
+		watching: false,
+		favorite: true,
+		rating: 7,
+		watched: true
+	};
+	it('goes watchlist, Watching, Watched and back with Undo', () => {
+		const w = applyOptimistic(s, { action: 'watching', on: true });
+		expect(w).toEqual({ ...s, watching: true, watchlist: false });
+		const done = applyOptimistic(w, { action: 'watched' });
+		expect(done).toEqual({ ...w, watching: false });
+		expect(
+			applyOptimistic(done, {
+				action: 'undo-watched',
+				restoreWatchlist: false,
+				restoreWatching: true,
+				stillWatched: true
+			})
+		).toEqual(w);
+		expect(applyOptimistic(w, { action: 'watchlist', on: true }).watching).toBe(false);
+	});
+});
+
 describe('applyOptimistic', () => {
 	const s: FilmState = { watchlist: true, favorite: false, rating: null, watched: false };
 	it('toggles watchlist and favorite', () => {

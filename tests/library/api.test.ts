@@ -29,7 +29,13 @@ describe('parseLibraryAction', () => {
 		expect(parseLibraryAction({ action: 'undo-watched', eventId: 3 })).toEqual({
 			action: 'undo-watched',
 			eventId: 3,
-			restoreWatchlist: false
+			restoreWatchlist: false,
+			restoreWatching: false
+		});
+		expect(parseLibraryAction({ action: 'watching', filmId: 'TV12345', on: true })).toEqual({
+			action: 'watching',
+			filmId: 'TV12345',
+			on: true
 		});
 	});
 	it.each([
@@ -38,6 +44,8 @@ describe('parseLibraryAction', () => {
 		[[]],
 		[{ action: 'drop-table', filmId: 'Q1' }],
 		[{ action: 'watchlist', filmId: 'Q1', on: 'yes' }],
+		[{ action: 'watching', filmId: 'Q1' }],
+		[{ action: 'watchlist', filmId: 'TV', on: true }],
 		[{ action: 'watchlist', filmId: "Q1'; DROP", on: true }],
 		[{ action: 'watchlist', filmId: 'q1', on: true }],
 		[{ action: 'rating', filmId: 'Q1', rating: 0 }],

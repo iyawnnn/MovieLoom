@@ -9,7 +9,9 @@ import { norm } from '../ingest/match';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { adultKeywords, classifyFilm, worstCert, type TierInput } from '../policy/tier';
 import { saveTmdbRecord, usCertification } from './tmdb-run';
-import { assignTiers } from './tiers';
+import { assignTiers, isBroadcast, usableCert } from './tiers';
+import { saveShowParts, type ShowParts } from './tmdb-show';
+import type { MediaKind } from '../../types';
 
 /** TMDB genre -> the Wikidata-style label the rest of the catalog filters on. */
 const GENRE_LABEL: Record<string, string> = {
@@ -30,7 +32,12 @@ const GENRE_LABEL: Record<string, string> = {
 	'Science Fiction': 'science fiction film',
 	Thriller: 'thriller film',
 	War: 'war film',
-	Western: 'Western film'
+	Western: 'Western film',
+	// Television only.
+	Reality: 'reality',
+	Soap: 'soap opera',
+	Talk: 'talk show',
+	News: 'news'
 };
 
 export function genreLabels(names: string[]): string[] {
@@ -49,15 +56,16 @@ const country = (code: string) => {
 };
 
 /** The `films` row for a TMDB record. Pure. */
-export function filmRow(id: string, d: TmdbDetails) {
+export function filmRow(id: string, d: TmdbDetails, kind: MediaKind = 'film') {
 	const year = Number(d.release_date?.slice(0, 4));
 	const titles = [d.title, d.original_title].filter((x): x is string => !!x?.trim());
 	const original = d.original_title?.trim() || d.title!.trim();
 	const imdb = d.external_ids?.imdb_id ?? d.imdb_id ?? null;
 	return {
 		id,
+		kind,
 		imdbId: imdb && /^tt\d{5,10}$/.test(imdb) ? imdb : null,
-		tmdbId: d.id,
+		...(kind === 'show' ? { tmdbTvId: d.id } : { tmdbId: d.id }),
 		titleOriginal: original,
 		titleEn: d.title?.trim() || null,
 		altTitles: [...new Set(titles)].filter((t) => t !== original),
@@ -67,7 +75,16 @@ export function filmRow(id: string, d: TmdbDetails) {
 		runtime: d.runtime && d.runtime > 0 ? d.runtime : null,
 		countries: (d.production_countries ?? []).map((c) => country(c.iso_3166_1)),
 		languages: (d.spoken_languages ?? []).map((l) => l.english_name).filter(Boolean),
-		genres: [...new Set(genreLabels((d.genres ?? []).map((g) => g.name)))],
+		genres: [
+			...new Set([
+				...genreLabels((d.genres ?? []).map((g) => g.name)),
+				...(kind === 'show' &&
+				d.original_language === 'ja' &&
+				d.genres?.some((g) => g.name === 'Animation')
+					? ['anime']
+					: [])
+			])
+		],
 		matchStatus: 'verified' as const,
 		src: { created: { source: 'tmdb' }, tmdb: { source: 'tmdb' } }
 	};
@@ -112,7 +129,7 @@ type Net = {
 	details(
 		id: number
 	): Promise<
-		| { kind: 'found'; movie: TmdbDetails }
+		| { kind: 'found'; movie: TmdbDetails; show?: ShowParts }
 		| { kind: 'not_found' | 'rate_limited' }
 		| { kind: 'error'; why: string }
 	>;
@@ -122,7 +139,8 @@ export async function discoverTmdb(
 	db: Db,
 	deps: { tmdb: Net; now(): Date },
 	plans: Plan[],
-	o: { maxNew?: number } = {}
+	/** `kind: 'show'` reads the plans as show lists; `deps.tmdb.details` must then be the client's `show`. */
+	o: { maxNew?: number; kind?: MediaKind } = {}
 ): Promise<Stats> {
 	const maxNew = o.maxNew ?? 400;
 	const st: Stats = {
@@ -138,15 +156,16 @@ export async function discoverTmdb(
 		stoppedBy: null,
 		failures: []
 	};
+	const number = o.kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId;
 	const newIds: string[] = [];
 	const known = new Map<number, string>(); // tmdb id -> film id, filled as we go
 	const lookup = async (ids: number[]) => {
 		const todo = ids.filter((i) => !known.has(i));
 		if (!todo.length) return;
 		for (const r of await db
-			.select({ id: s.films.id, tmdb: s.films.tmdbId })
+			.select({ id: s.films.id, tmdb: number })
 			.from(s.films)
-			.where(inArray(s.films.tmdbId, todo)))
+			.where(inArray(number, todo)))
 			if (r.tmdb != null) known.set(r.tmdb, r.id);
 	};
 
@@ -182,7 +201,7 @@ export async function discoverTmdb(
 			if (page >= res.totalPages) break;
 		}
 		// TMDB flags it adult: a film we already hold is hidden everywhere, not merely left out of this list.
-		if (adultIds.length) await hideAdult(db, adultIds);
+		if (adultIds.length) await hideAdult(db, adultIds, o.kind);
 		await lookup(ordered);
 		for (const id of ordered) {
 			if (known.has(id)) {
@@ -249,11 +268,11 @@ export async function discoverTmdb(
 }
 
 /** Films we hold that TMDB flags adult: marked in film_tmdb, TMDB artwork removed, tier C (the same as saveTmdbRecord). */
-export async function hideAdult(db: Db, tmdbIds: number[]) {
+export async function hideAdult(db: Db, tmdbIds: number[], kind: MediaKind = 'film') {
 	const held = await db
 		.select({ id: s.films.id })
 		.from(s.films)
-		.where(inArray(s.films.tmdbId, tmdbIds));
+		.where(inArray(kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId, tmdbIds));
 	if (!held.length) return;
 	const ids = held.map((h) => h.id);
 	await db.update(s.filmTmdb).set({ adult: true }).where(inArray(s.filmTmdb.filmId, ids));
@@ -279,31 +298,35 @@ export async function importOne(
 	if (det.kind !== 'found')
 		return { kind: 'error', why: det.kind === 'error' ? det.why : det.kind };
 	const d = det.movie;
+	const kind: MediaKind = det.show ? 'show' : 'film';
+	const number = kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId;
 	const imdb = d.external_ids?.imdb_id ?? d.imdb_id ?? null;
 	if (imdb) {
 		const owner = await db
-			.select({ id: s.films.id, tmdb: s.films.tmdbId })
+			.select({ id: s.films.id, kind: s.films.kind, tmdb: number })
 			.from(s.films)
 			.where(eq(s.films.imdbId, imdb))
 			.limit(1);
+		// A film and a show are never the same title, whatever id they share (a miniseries TMDB also lists as a film).
+		if (owner.length && owner[0].kind !== kind) return { kind: 'error', why: 'identity conflict' };
 		if (owner.length) {
 			// The same film is already held: attach TMDB's record to it (an adult flag then hides it), never duplicate.
-			if (owner[0].tmdb == null) await attach(db, () => deps.now(), owner[0], d);
+			if (owner[0].tmdb == null) await attach(db, () => deps.now(), owner[0], d, det.show);
 			return { kind: 'ok', filmId: owner[0].id, created: false };
 		}
 	}
 	const wd = d.external_ids?.wikidata_id;
-	let id = `T${d.id}`;
+	let id = `${kind === 'show' ? 'TV' : 'T'}${d.id}`;
 	if (wd && /^Q\d+$/.test(wd)) {
 		const [held] = await db
-			.select({ id: s.films.id, imdb: s.films.imdbId, tmdb: s.films.tmdbId })
+			.select({ id: s.films.id, kind: s.films.kind, imdb: s.films.imdbId, tmdb: number })
 			.from(s.films)
 			.where(eq(s.films.id, wd))
 			.limit(1);
 		if (held) {
 			// The Wikidata id is already a film we hold: it is the same film, or an identity conflict for the owner.
-			if (held.tmdb == null && (held.imdb == null || held.imdb === imdb)) {
-				await attach(db, () => deps.now(), held, d);
+			if (held.kind === kind && held.tmdb == null && (held.imdb == null || held.imdb === imdb)) {
+				await attach(db, () => deps.now(), held, d, det.show);
 				return { kind: 'ok', filmId: held.id, created: false };
 			}
 			await db.insert(s.matchReview).values({
@@ -318,10 +341,10 @@ export async function importOne(
 	// A film we do not hold and TMDB flags adult is never imported.
 	if (d.adult || !d.title?.trim()) return { kind: 'adult' };
 	// Classified before it is stored, from the TMDB record itself: adult signals first, then rating, then audience size.
-	const row = filmRow(id, d);
+	const row = filmRow(id, d, kind);
 	const input: TierInput = {
 		id,
-		cert: worstCert([usCertification(d)]),
+		cert: usableCert(worstCert([usCertification(d)]), det.show?.networks ?? []),
 		genres: row.genres,
 		awards: 0,
 		distributors: [],
@@ -330,7 +353,9 @@ export async function importOne(
 			votes: d.vote_count ?? 0,
 			popularity: d.popularity ?? 0,
 			unreleased: !!d.release_date && d.release_date > deps.now().toISOString().slice(0, 10)
-		}
+		},
+		show: kind === 'show',
+		broadcast: isBroadcast(det.show?.networks ?? [], row.countries)
 	};
 	const { tier, mature } = classifyFilm(input, { canon: new Map(), distributors: new Set() });
 	await db
@@ -344,7 +369,9 @@ export async function importOne(
 	const cast = (d.credits?.cast ?? []).filter((c) => c.id && c.name).slice(0, 10);
 	for (const [role, list] of [
 		['director', crew],
-		['cast', cast]
+		['cast', cast],
+		// A show has no one director. Its creators are the names people search for, kept as its writers.
+		['writer', det.show?.creators ?? []]
 	] as const)
 		list.forEach((p, i) => {
 			const pid = `T${p.id}`;
@@ -366,7 +393,8 @@ export async function importOne(
 			.onConflictDoNothing();
 		await db.insert(s.credits).values(credits).onConflictDoNothing();
 	}
-	await saveTmdbRecord(db, deps.now(), { id }, d);
+	await saveTmdbRecord(db, deps.now(), { id, kind }, d);
+	if (det.show) await saveShowParts(db, id, det.show);
 	return { kind: 'ok', filmId: id, created: true };
 }
 
@@ -374,7 +402,14 @@ export async function importOne(
  * TMDB's record for a film we already hold. An adult flag hides it (saveTmdbRecord), and the tier is recomputed from all the
  * stored evidence right away (NC-17, explicit keywords, audience size), so an interrupted run cannot leave it misclassified.
  */
-async function attach(db: Db, now: () => Date, film: { id: string }, d: TmdbDetails) {
+async function attach(
+	db: Db,
+	now: () => Date,
+	film: { id: string; kind: MediaKind },
+	d: TmdbDetails,
+	show?: ShowParts
+) {
+	if (show) await saveShowParts(db, film.id, show);
 	await saveTmdbRecord(db, now(), film, d);
 	await assignTiers(db, { now, only: [film.id] });
 }

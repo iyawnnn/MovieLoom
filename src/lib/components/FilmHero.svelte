@@ -42,7 +42,7 @@
 
 <Ambient src={still ?? film.posterUrl} />
 
-<section aria-label="Film" class="relative">
+<section aria-label={film.kind === 'show' ? 'TV show' : 'Film'} class="relative">
 	{#if still}
 		<div class="hero-still" aria-hidden="true">
 			<img
@@ -63,7 +63,7 @@
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 	<div class="page-x absolute inset-x-0 top-2 z-10">
 		<a
-			href="/browse"
+			href="/discover"
 			onclick={back}
 			class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-canvas/50 pr-4 pl-2.5 text-sm font-semibold no-underline ring-1 ring-ink/12 backdrop-blur-md transition-colors duration-(--duration-fast) ring-inset hover:bg-ink/18"
 		>

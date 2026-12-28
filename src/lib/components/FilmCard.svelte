@@ -3,10 +3,11 @@
 	import Icon from '../ui/Icon.svelte';
 	import Poster from './Poster.svelte';
 	import { genreLabel } from '../genres';
+	import { runLabel, titleHref } from '../media';
 
 	let {
 		film,
-		href = `/film/${film.id}`,
+		href = titleHref(film),
 		variant = 'poster',
 		priority = false,
 		defer = false,
@@ -61,7 +62,10 @@
 				</span>
 			{/if}
 			<span class="shrink-0">{film.year ?? 'Year unknown'}</span>
-			{#if film.genres[0]}<span class="truncate">{genreLabel(film.genres[0])}</span>{/if}
+			<!-- In a list of both kinds this is what tells a show from a film. -->
+			{#if film.kind === 'show'}
+				<span class="truncate">{runLabel(film) ?? 'TV show'}</span>
+			{:else if film.genres[0]}<span class="truncate">{genreLabel(film.genres[0])}</span>{/if}
 		</span>
 	</span>
 </a>

@@ -34,23 +34,31 @@ export const imageProviderEnum = pgEnum('image_provider', [
 	'generated'
 ]);
 export const trailerStatusEnum = pgEnum('trailer_status', ['official', 'filmmaker', 'unverified']);
-export const trailerOriginEnum = pgEnum('trailer_origin', ['trakt', 'wikidata', 'search']);
+export const trailerOriginEnum = pgEnum('trailer_origin', ['trakt', 'wikidata', 'search', 'tmdb']);
 export const channelClassEnum = pgEnum('channel_class', ['official', 'unverified', 'not_official']);
 export const relatedSourceEnum = pgEnum('related_source', ['trakt', 'wikidata', 'tmdb']);
 export const reviewDecisionEnum = pgEnum('review_decision', ['pending', 'accepted', 'rejected']);
+/** A show is a television series or miniseries (docs/TV-SERIES.md). "Series" elsewhere in this schema means a film series. */
+export const mediaKindEnum = pgEnum('media_kind', ['film', 'show']);
 export const jobStatusEnum = pgEnum('job_status', ['running', 'succeeded', 'failed']);
 
 const now = () => timestamp('updated_at', { withTimezone: true }).defaultNow().notNull();
 
-/** Canonical key is the Wikidata QID. Curated films without one get `ml:<slug>` and match_status 'unmatched'. */
+/**
+ * Every title, films and shows. Canonical key is the Wikidata QID. Curated films without one get `ml:<slug>` and match_status
+ * 'unmatched'; a title only TMDB lists gets `T<movie id>` or `TV<show id>`.
+ */
 export const films = pgTable(
 	'films',
 	{
 		id: text('id').primaryKey(),
+		kind: mediaKindEnum('kind').notNull().default('film'),
 		imdbId: text('imdb_id'),
 		traktId: integer('trakt_id'),
 		/** Set by enrich:tmdb from the film's IMDb id. Identity stays the Wikidata id; this only links the TMDB record. */
 		tmdbId: integer('tmdb_id'),
+		/** TMDB's number for a show. TMDB counts films and shows separately, so it must never share a column with tmdb_id. */
+		tmdbTvId: integer('tmdb_tv_id'),
 		titleOriginal: text('title_original').notNull(),
 		titleEn: text('title_en'),
 		titleTl: text('title_tl'),
@@ -66,7 +74,9 @@ export const films = pgTable(
 			.notNull()
 			.default(sql`'{}'::text[]`),
 		year: integer('year'),
+		/** A show's first air date. */
 		releaseDate: date('release_date'),
+		/** Minutes; the usual episode length for a show. */
 		runtime: integer('runtime'),
 		countries: text('countries')
 			.array()
@@ -94,10 +104,61 @@ export const films = pgTable(
 		uniqueIndex('films_imdb_id_uq').on(t.imdbId),
 		uniqueIndex('films_trakt_id_uq').on(t.traktId),
 		uniqueIndex('films_tmdb_id_uq').on(t.tmdbId),
+		uniqueIndex('films_tmdb_tv_id_uq').on(t.tmdbTvId),
+		check('films_tmdb_id_matches_kind', sql`${t.kind} = 'film' or ${t.tmdbId} is null`),
 		index('films_search_trgm').using('gin', t.searchText.op('gin_trgm_ops')),
 		index('films_title_keys_gin').using('gin', t.titleKeys),
-		index('films_tier_year_idx').on(t.tier, t.year)
+		index('films_tier_year_idx').on(t.tier, t.year),
+		index('films_kind_tier_idx').on(t.kind, t.tier)
 	]
+);
+
+/** What only a show has. One row for every film of kind 'show'. TMDB data: same terms and switch as film_tmdb. */
+export const showDetails = pgTable('show_details', {
+	filmId: text('film_id')
+		.primaryKey()
+		.references(() => films.id, { onDelete: 'cascade' }),
+	/** Aired and announced seasons, without specials. */
+	seasons: integer('seasons').notNull().default(0),
+	episodes: integer('episodes').notNull().default(0),
+	lastAirDate: date('last_air_date'),
+	/** TMDB calls it a miniseries. */
+	mini: boolean('mini').notNull().default(false),
+	/** The run is over (ended or canceled). */
+	ended: boolean('ended').notNull().default(false),
+	networks: text('networks')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`),
+	creators: text('creators')
+		.array()
+		.notNull()
+		.default(sql`'{}'::text[]`)
+});
+
+export interface Episode {
+	n: number;
+	name: string | null;
+	date: string | null;
+	min: number | null;
+}
+/** Informational only: nothing records which episodes a viewer has seen. Specials (season 0) are not kept. */
+export const showSeasons = pgTable(
+	'show_seasons',
+	{
+		filmId: text('film_id')
+			.notNull()
+			.references(() => films.id, { onDelete: 'cascade' }),
+		number: integer('number').notNull(),
+		name: text('name'),
+		airDate: date('air_date'),
+		episodeCount: integer('episode_count').notNull().default(0),
+		/** A path on TMDB's image CDN. */
+		posterPath: text('poster_path'),
+		/** Null when the list is not kept (a very long serial). */
+		episodes: jsonb('episodes').$type<Episode[]>()
+	},
+	(t) => [primaryKey({ columns: [t.filmId, t.number] })]
 );
 
 export const people = pgTable(
@@ -252,6 +313,8 @@ export const franchiseEntries = pgTable(
 		storySource: text('story_source'),
 		confidence: text('confidence').notNull(),
 		note: text('note'),
+		/** The seasons of a show this entry stands for, when a source places them apart. Null: the whole title. */
+		seasons: integer('seasons').array(),
 		verifiedOn: date('verified_on')
 	},
 	(t) => [
@@ -550,6 +613,8 @@ export const library = pgTable(
 			.references(() => films.id, { onDelete: 'cascade' }),
 		watchlist: boolean('watchlist').notNull().default(false),
 		favorite: boolean('favorite').notNull().default(false),
+		/** Shows only: the viewer is watching it now. Set by hand for the whole show. */
+		watching: boolean('watching').notNull().default(false),
 		rating: smallint('rating'),
 		updatedAt: now()
 	},

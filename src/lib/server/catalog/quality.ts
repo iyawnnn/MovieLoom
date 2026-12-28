@@ -15,6 +15,12 @@ export const ratingVotesCol = tmdb<number>('vote_count');
 export const popularityCol = tmdb<number>('popularity');
 export const certificationCol = tmdb<string>('certification');
 
+/** Far fewer people rate shows than films on TMDB, so a vote floor written for films asks a show for this share of it. */
+const SHOW_SHARE = 0.3;
+/** The vote floor `n`, for either kind. */
+export const voteFloor = (n: number) =>
+	sql`(case when films.kind = 'show' then ${Math.round(n * SHOW_SHARE)}::int else ${n}::int end)`;
+
 /** Wikipedia language editions, the older popularity proxy (0 when unknown). */
 const sitelinks = sql`coalesce((films.src->'sitelinks'->>'value')::int, 0)`;
 

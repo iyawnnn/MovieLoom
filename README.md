@@ -1,10 +1,10 @@
 # MovieLoom
 
-A free movie discovery and watch companion with first-class Filipino cinema coverage: browse and search a sourced catalog, follow franchises in order, keep a library, and ask an assistant that only recommends films the catalog holds.
+A free movie and TV discovery site and watch companion with first-class Filipino cinema coverage: browse and search a sourced catalog, follow franchises in order, keep a library, and ask an assistant that only recommends films the catalog holds.
 
 SvelteKit 3 and Svelte 5 on Vercel, Neon Postgres with Drizzle, Better Auth, Cloudflare Workers AI. Everything runs on free tiers.
 
-**Status:** production is <https://movieloom.iansebastian.dev>, behind Vercel Authentication. It must stay closed to the public until the provider permissions in [docs/LICENSING.md](docs/LICENSING.md) are settled.
+**Status:** production is <https://movieloom.iansebastian.dev>, open by the owner's decision; previews need a Vercel login. The TMDB and Trakt permissions in [docs/LICENSING.md](docs/LICENSING.md) are not settled.
 
 ## Develop
 
@@ -45,7 +45,7 @@ pnpm dev                 # http://localhost:5173
 | Which films may be shown                                       | [docs/TIERS.md](docs/TIERS.md)                       |
 | Franchises and collections                                     | [docs/FRANCHISE-DATA.md](docs/FRANCHISE-DATA.md)     |
 | Interface rules and components                                 | [DESIGN.md](DESIGN.md)                               |
-| Adding TV series later                                         | [docs/TV-SERIES.md](docs/TV-SERIES.md)               |
+| TV shows: evidence, design, what is left                       | [docs/TV-SERIES.md](docs/TV-SERIES.md)               |
 | Evaluations and the build log                                  | [docs/eval](docs/eval), [docs/history](docs/history) |
 
 Working with a coding agent: [AGENTS.md](AGENTS.md).

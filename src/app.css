@@ -81,10 +81,17 @@
 		/* Spacing: page gutter, vertical rhythm between shelves and sections, header height */
 		--page-max: 116rem;
 		/* Beyond --page-max the gutter grows instead, so headings, rails and the hero share one left edge on any screen. */
-		--page-gutter: max(clamp(1rem, 3.9vw, 4.5rem), calc((100vw - var(--page-max)) / 2));
+		--page-gutter: max(
+			clamp(1rem, 3.9vw, 4.5rem),
+			calc((100vw - var(--page-max)) / 2),
+			env(safe-area-inset-left),
+			env(safe-area-inset-right)
+		);
 		--space-shelf: clamp(1rem, 0.7rem + 0.9vw, 1.5rem);
 		--space-section: 2.5rem;
 		--header-h: 4rem;
+		/* The fixed bottom bar, which goes at lg. Anything held to the bottom of the window stands on it. */
+		--nav-h: calc(3.5rem + env(safe-area-inset-bottom));
 		--touch: 2.75rem; /* 44px minimum target */
 		--focus-ring: 2px solid var(--color-ink);
 	}
@@ -98,6 +105,13 @@
 		scrollbar-gutter: stable;
 		-webkit-text-size-adjust: 100%;
 		scroll-padding-top: 5rem;
+		/* Focus moving down the page never lands under the bottom bar. */
+		scroll-padding-bottom: calc(var(--nav-h) + 0.5rem);
+	}
+	@media (width >= 64rem) {
+		:root {
+			--nav-h: 0px;
+		}
 	}
 	html:has(dialog[open]) {
 		overflow: hidden;
@@ -165,7 +179,7 @@
 	.page-narrow {
 		width: 100%;
 		margin-inline: auto;
-		padding-inline: 1rem;
+		padding-inline: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 	}
 	/* The framed picture that opens Home, a film and a collection. */
 	.hero-frame {

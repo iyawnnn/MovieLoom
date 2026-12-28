@@ -5,9 +5,11 @@ import {
 	nextUnwatched,
 	plainNote,
 	progress,
+	seasonsLabel,
 	sectionsOf,
 	sourceLabel,
 	storyContinuities,
+	viewsOf,
 	type TimelineEntry
 } from '../../src/lib/franchise';
 import {
@@ -122,10 +124,42 @@ const e = (position: number, o: Partial<TimelineEntry>): TimelineEntry => ({
 	storySource: null,
 	confidence: 'reviewed',
 	note: null,
+	seasons: null,
 	verifiedOn: null,
 	film: null,
 	watched: null,
 	...o
+});
+
+describe('television in a timeline', () => {
+	const film = (id: string) => ({ id, title: id }) as NonNullable<TimelineEntry['film']>;
+	const mixed = [
+		e(0, { film: film('Q1'), watched: true }),
+		e(1, { type: 'tv', film: film('Q2'), watched: true, seasons: [1] }),
+		e(2, { film: film('Q3'), watched: false }),
+		e(3, { type: 'tv', film: film('Q2'), watched: true, seasons: [2, 3] }),
+		e(4, { type: 'short' })
+	];
+	it('counts a show once, however many places its seasons have', () => {
+		const all = arrange(mixed, { order: 'release', show: 'titles' }).items;
+		expect(all).toHaveLength(4);
+		expect(progress(all)).toEqual({ watched: 2, total: 3 });
+	});
+	it('offers only the views that differ, and skips films where there is one at most', () => {
+		expect(viewsOf(mixed)).toEqual(['movies', 'titles', 'all']);
+		expect(viewsOf(mixed.filter((x) => x.type === 'film'))).toEqual(['movies']);
+		expect(viewsOf(mixed.filter((x) => x.position === 0 || x.type === 'tv'))).toEqual(['titles']);
+		expect(viewsOf(mixed.filter((x) => x.type === 'tv'))).toEqual(['titles']);
+	});
+	it('names seasons', () => {
+		expect([null, [2], [2, 1], [1, 2, 3], [1, 3, 4]].map((s) => seasonsLabel(s))).toEqual([
+			null,
+			'Season 2',
+			'Seasons 1 and 2',
+			'Seasons 1 to 3',
+			'Seasons 1, 3 and 4'
+		]);
+	});
 });
 
 describe('arrange', () => {
@@ -137,14 +171,14 @@ describe('arrange', () => {
 	];
 	it('orders release by date and keeps series unless movies only', () => {
 		expect(
-			arrange(entries, { order: 'release', moviesOnly: false }).items.map((x) => x.position)
+			arrange(entries, { order: 'release', show: 'all' }).items.map((x) => x.position)
 		).toEqual([1, 2, 0, 3]);
 		expect(
-			arrange(entries, { order: 'release', moviesOnly: true }).items.map((x) => x.position)
+			arrange(entries, { order: 'release', show: 'movies' }).items.map((x) => x.position)
 		).toEqual([1, 0, 3]);
 	});
 	it('story order lists only sourced positions in one continuity; the rest are unplaced and unnumbered', () => {
-		const a = arrange(entries, { order: 'story', moviesOnly: false, continuity: 'main' });
+		const a = arrange(entries, { order: 'story', show: 'all', continuity: 'main' });
 		expect(a.items.map((x) => x.position)).toEqual([1, 0]);
 		expect(a.unplaced.map((x) => x.position)).toEqual([2]);
 	});
@@ -170,7 +204,7 @@ describe('arrange', () => {
 		];
 		expect(nextUnwatched(items)?.position).toBe(3);
 		expect(progress(items)).toEqual({ watched: 0, total: 1 });
-		expect(arrange(items, { order: 'release', moviesOnly: true }).items).toHaveLength(4);
+		expect(arrange(items, { order: 'release', show: 'movies' }).items).toHaveLength(4);
 	});
 	it('offers story order only where it differs from release order', () => {
 		expect(storyContinuities(entries)).toEqual([]);

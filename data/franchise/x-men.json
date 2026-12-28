@@ -3,8 +3,8 @@
 	"name": "X-Men film series (20th Century Fox)",
 	"kind": "universe",
 	"wikidata": "Q2006869",
-	"description": "The Fox-era X-Men films and their spin-offs (Wolverine, Deadpool, The New Mutants), split into the original timeline and the one that follows Days of Future Past.",
-	"orderNote": "releaseOrder restarts per continuity. storyOrder is only given for the revised timeline, where the source states the settings (1983 and 1992). The original timeline is not given a story order because the source lists its films in a loose sequence while the settings jump around (1845-1979, 1962, and so on). Deadpool & Wolverine (2024) is an MCU film; its position is in mcu.json.",
+	"description": "The Fox-era X-Men films and their spin-offs (Wolverine, Deadpool, The New Mutants), split into the original timeline and the one that follows Days of Future Past. The 1990s animated series and its revival are listed as a story of their own.",
+	"orderNote": "releaseOrder restarts per continuity. storyOrder is only given for the animated series, where the second continues the first, and for the revised timeline, where the source states the settings (1983 and 1992). The original timeline is not given a story order because the source lists its films in a loose sequence while the settings jump around (1845-1979, 1962, and so on). Deadpool & Wolverine (2024) is an MCU film; its position is in mcu.json.",
 	"sources": [
 		{
 			"id": "s1",
@@ -26,6 +26,20 @@
 			"publisher": "Wikipedia",
 			"title": "List of Marvel Cinematic Universe films",
 			"accessed": "2026-12-25"
+		},
+		{
+			"id": "s4",
+			"url": "https://en.wikipedia.org/wiki/X-Men_%2797",
+			"publisher": "Wikipedia",
+			"title": "X-Men '97",
+			"accessed": "2026-12-27"
+		},
+		{
+			"id": "s5",
+			"url": "https://en.wikipedia.org/wiki/X-Men:_The_Animated_Series",
+			"publisher": "Wikipedia",
+			"title": "X-Men: The Animated Series",
+			"accessed": "2026-12-27"
 		}
 	],
 	"groups": [
@@ -63,6 +77,13 @@
 			"kind": "series",
 			"parent": null,
 			"source": "s1"
+		},
+		{
+			"key": "animated-series",
+			"name": "Animated series",
+			"kind": "series",
+			"parent": null,
+			"source": "s4"
 		}
 	],
 	"continuities": [
@@ -92,6 +113,13 @@
 			"name": "Marvel Cinematic Universe",
 			"explanation": "The MCU film that brings Fox-era characters into Marvel Studios' universe.",
 			"source": "s3",
+			"canon": true
+		},
+		{
+			"key": "animated-series",
+			"name": "X-Men animated series",
+			"explanation": "The 1992 series and X-Men '97, which continues it. Separate from the Fox films and from the main MCU timeline.",
+			"source": "s4",
 			"canon": true
 		}
 	],
@@ -321,6 +349,38 @@
 			"confidence": "reviewed",
 			"note": "MCU film starring Fox-era characters. Not part of the Fox series; story position: see mcu.json.",
 			"verifiedOn": "2026-12-25"
+		},
+		{
+			"title": "X-Men: The Animated Series",
+			"year": 1992,
+			"type": "tv",
+			"qid": "Q1340065",
+			"releaseDate": "1992-10-31",
+			"group": "animated-series",
+			"continuity": "animated-series",
+			"releaseOrder": 1,
+			"storyOrder": 1,
+			"releaseSource": "s5",
+			"storySource": "s4",
+			"confidence": "reviewed",
+			"note": "Ran from 1992 to 1997. Some catalogs list it simply as X-Men.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "X-Men '97",
+			"year": 2024,
+			"type": "tv",
+			"qid": "Q109558622",
+			"releaseDate": "2024-03-20",
+			"group": "animated-series",
+			"continuity": "animated-series",
+			"releaseOrder": 2,
+			"storyOrder": 2,
+			"releaseSource": "s4",
+			"storySource": "s4",
+			"confidence": "reviewed",
+			"note": "Marvel Studios Animation revival that continues the story of the 1992 series.",
+			"verifiedOn": "2026-12-27"
 		}
 	]
 }

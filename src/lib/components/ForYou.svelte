@@ -1,12 +1,12 @@
 <script lang="ts" module>
-	import type { FilmSummary } from '../types';
+	import type { FilmSummary, MediaScope } from '../types';
 
 	interface Item {
 		film: FilmSummary;
 		reason: string;
 	}
 	// A refreshed row survives moving around the site in this tab. Only ever set by a click, so never on the server.
-	let kept: { owner: string; items: Item[] } | null = null;
+	let kept: { owner: string; scope: MediaScope; items: Item[] } | null = null;
 </script>
 
 <script lang="ts">
@@ -17,9 +17,15 @@
 	import IconButton from './IconButton.svelte';
 	import Rail from './Rail.svelte';
 
-	let { items: first, owner }: { items: Item[]; owner: string } = $props();
+	let {
+		items: first,
+		owner,
+		scope
+	}: { items: Item[]; owner: string; scope: MediaScope } = $props();
 
-	let fresh = $state.raw<Item[] | null>(untrack(() => (kept?.owner === owner ? kept.items : null)));
+	let fresh = $state.raw<Item[] | null>(
+		untrack(() => (kept?.owner === owner && kept.scope === scope ? kept.items : null))
+	);
 	let loading = $state(false);
 	let message = $state('');
 	let done = $state('');
@@ -36,7 +42,7 @@
 			const r = await fetch('/api/for-you', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ seen })
+				body: JSON.stringify({ seen, scope })
 			});
 			if (r.status === 429) message = 'That is a lot of refreshing. Try again in a minute.';
 			else if (r.status === 401) message = 'Your session ended. Sign in again to refresh.';
@@ -48,7 +54,7 @@
 					const ids = next.items.map((i) => i.film.id);
 					saveSeen(owner, withShown(next.restarted ? shown : seen, ids));
 					fresh = next.items;
-					kept = { owner, items: next.items };
+					kept = { owner, scope, items: next.items };
 					done = 'New recommendations loaded.';
 					if (next.restarted)
 						message = 'You have seen every close match, so earlier picks can appear again.';

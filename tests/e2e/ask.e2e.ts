@@ -161,7 +161,7 @@ test('Show more extends the row and Different picks adds one, both keeping the r
 	const more = page.getByRole('button', { name: 'Show more' });
 	// Pressed three times at once: one request.
 	await more.evaluate((b: HTMLButtonElement) => [b.click(), b.click(), b.click()]);
-	await expect(page.getByText('1 more movie added.')).toBeVisible();
+	await expect(page.getByText('1 more title added.')).toBeVisible();
 	expect(sent).toHaveLength(2);
 	expect(sent[1]).toMatchObject({
 		message: 'Jane Example movies, more',
@@ -177,7 +177,7 @@ test('Show more extends the row and Different picks adds one, both keeping the r
 	expect(sent[2]).toMatchObject({ message: 'Jane Example movies, six more', shown: ['Q1', 'Q2'] });
 	// Nothing left to add: only refining remains, and it puts the cursor in the composer.
 	await expect(more).toHaveCount(0);
-	await expect(page.getByText('No more movies match this request.')).toBeVisible();
+	await expect(page.getByText('Nothing else matches this request.')).toBeVisible();
 	await page.getByRole('button', { name: 'Refine picks' }).click();
 	await expect(page.getByLabel('Ask for a movie')).toBeFocused();
 });
@@ -200,10 +200,10 @@ test('suggestions send a full request, and Ask is reached from its header icon',
 		'aria-current',
 		'page'
 	);
-	await page.getByRole('button', { name: /similar to a movie I liked/ }).click();
+	await page.getByRole('button', { name: /like one I loved/ }).click();
 	await expect(page.getByLabel('Ask for a movie')).toHaveValue('Something similar to ');
 	expect(sent).toEqual([]);
-	await page.getByRole('button', { name: 'Movies for tonight' }).click();
+	await page.getByRole('button', { name: 'Something for tonight' }).click();
 	await expect(page.getByRole('log')).toContainText('Nothing fits.');
 	expect(sent).toEqual(['Recommend something to watch tonight']);
 	// No films: the suggestions come back.

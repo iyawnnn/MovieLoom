@@ -21,7 +21,7 @@ const answer = (q: string) => ({
 	series: [],
 	franchises: [],
 	facets: { decades: [], genres: [] },
-	strong: true
+	person: null
 });
 
 test('results follow the typing, a late answer never replaces a newer one, and the address keeps the query', async ({
@@ -127,4 +127,79 @@ test('a failed search says so and Retry runs it again', async ({ page }) => {
 	await page.getByRole('link', { name: 'Retry' }).click();
 	await expect(page.getByText('Result for dune').first()).toBeVisible();
 	await expect(page.getByRole('searchbox')).toHaveValue('dune');
+});
+
+test('a missing page answers 404 with a way on', async ({ page }) => {
+	const res = await page.goto('/nothing-here');
+	expect(res!.status()).toBe(404);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('This scene is missing.');
+	const main = page.locator('#main');
+	await expect(main.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/');
+	await expect(main.getByRole('link', { name: 'Discover' })).toHaveAttribute('href', '/discover');
+});
+
+test('small screens reach the footer links from More, desktops from the footer', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/about', { waitUntil: 'networkidle' });
+	await expect(page.getByRole('contentinfo')).toBeHidden();
+	await page.getByRole('button', { name: 'More' }).click();
+	const sheet = page.getByRole('dialog', { name: 'More' });
+	await expect(sheet.getByRole('link')).toHaveText([
+		'About',
+		'Sources & Credits',
+		'Privacy',
+		'Terms'
+	]);
+	await page.keyboard.press('Escape');
+	await expect(sheet).toBeHidden();
+	await expect(page.getByRole('button', { name: 'More' })).toBeFocused();
+	await page.getByRole('button', { name: 'More' }).click();
+	await sheet.getByRole('link', { name: 'Privacy' }).click();
+	await expect(page).toHaveURL(/\/privacy$/);
+	await expect(sheet).toBeHidden();
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Terms' })).toBeVisible();
+});
+
+test('a grouped dropdown: beside the list by keyboard, under its row on a phone', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1024, height: 800 });
+	await page.goto('/styleguide', { waitUntil: 'networkidle' });
+	const year = page.getByRole('button', { name: 'Year' });
+	const panel = page.getByRole('group', { name: 'Year' });
+	await year.focus();
+	await page.keyboard.press('ArrowDown');
+	await expect(panel.getByRole('button', { name: 'Any year' })).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
+	await expect(panel.getByRole('button', { name: '2010s', exact: true })).toBeFocused();
+	await page.keyboard.press('ArrowRight');
+	await expect(panel.getByRole('button', { name: 'All of the 2010s' })).toBeFocused();
+	await page.keyboard.press('ArrowLeft');
+	await expect(panel.getByRole('button', { name: '2010s', exact: true })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(panel).toBeHidden();
+	await expect(year).toBeFocused();
+
+	await page.setViewportSize({ width: 390, height: 800 });
+	await year.click();
+	await expect(panel.getByRole('button', { name: '2011' })).toBeHidden();
+	await panel.getByRole('button', { name: '2010s', exact: true }).click();
+	await panel.getByRole('button', { name: '2011' }).click();
+	await expect(panel).toBeHidden();
+	await expect(year).toContainText('2011');
+
+	// A press outside only closes the sheet; what lies under it is not pressed.
+	await year.click();
+	const sort = page.getByRole('button', { name: 'Sort' });
+	await sort.evaluate((el) => {
+		el.style.cssText = 'position:fixed;top:80px;left:10px';
+		el.addEventListener('click', () => (document.title = 'pressed'));
+	});
+	await page.mouse.click(40, 100);
+	await expect(panel).toBeHidden();
+	expect(await page.title()).not.toBe('pressed');
 });

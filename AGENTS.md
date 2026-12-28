@@ -1,6 +1,6 @@
 # Working on MovieLoom
 
-A free film discovery site and watch companion. SvelteKit 3, Svelte 5 (runes), TypeScript, Vercel Hobby, Neon Postgres with Drizzle, Better Auth, Cloudflare Workers AI. Production is live, holds real accounts, and is private behind Vercel Authentication.
+A free film discovery site and watch companion. SvelteKit 3, Svelte 5 (runes), TypeScript, Vercel Hobby, Neon Postgres with Drizzle, Better Auth, Cloudflare Workers AI. Production is live, public on its domain and holds real accounts; previews sit behind Vercel Authentication.
 
 Read the document for the area before changing it. The index is in [README.md](README.md).
 
@@ -57,7 +57,7 @@ Details: [docs/SECURITY.md](docs/SECURITY.md).
 
 Ask the owner before:
 
-- relaxing Vercel Authentication or publishing the Google consent screen;
+- changing Vercel Authentication or publishing the Google consent screen;
 - deleting user data, a table, a Neon branch, a deployment, a store or a service;
 - rotating or revoking a key, or changing production variables;
 - running anything that spends real AI turns or bulk provider quota.

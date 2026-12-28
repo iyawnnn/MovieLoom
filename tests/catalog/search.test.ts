@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { parseQuery, searchAll, searchFacets, searchFilms } from '../../src/lib/server/catalog';
 import { configureProviders } from '../../src/lib/server/providers';
 import { testDb } from '../helpers/db';
 import { addCredit, addFilm, addPerson } from './seed';
-import { filmTmdb, series, seriesMembers } from '../../src/lib/server/db/schema';
+import { filmTmdb, people, series, seriesMembers } from '../../src/lib/server/db/schema';
 
 const { db, close } = await testDb();
 afterAll(close);
@@ -161,8 +162,8 @@ describe('searchAll', () => {
 	it('lists matching series and says whether a title match exists', async () => {
 		const r = await searchAll(db, 'space epic');
 		expect(r.series.map((s) => s.id)).toEqual(['S1']);
-		expect(r.strong).toBe(true);
-		expect((await searchAll(db, 'zzzz qqqq')).strong).toBe(false);
+		expect(r.films[0].match).toBe('exact');
+		expect((await searchAll(db, 'zzzz qqqq')).films).toEqual([]);
 	});
 });
 
@@ -224,5 +225,61 @@ describe('filters and sort run before pagination', () => {
 	it('ignores a nonsense decade instead of failing', async () => {
 		const r = await searchAll(db, 'zorro', { decade: Number.NaN });
 		expect(r.films.length).toBe(6);
+	});
+});
+
+describe('one person', () => {
+	const titles = async (q: string, person: string) =>
+		(await searchAll(db, q, { person, kind: 'all' })).films.map((f) => f.id).sort();
+	const cast = (name: string) => ({ cast: [{ name, character: null, profile: null }] });
+	beforeAll(async () => {
+		// The same actor under a Wikidata id (films) and a TMDB id (shows), and a namesake.
+		await addPerson(db, 'Q9001', 'Dana Reyes');
+		await addPerson(db, 'T501', 'Dana Reyes');
+		await addPerson(db, 'T502', 'Dana Reyes');
+		await db
+			.update(people)
+			.set({ src: { sameAs: { value: 'Q9001' } } })
+			.where(eq(people.id, 'T501'));
+		await addPerson(db, 'T503', 'Lone Star');
+		for (const id of ['Q901', 'Q902', 'Q903', 'Q904', 'Q905'])
+			await addFilm(db, id, { kind: id === 'Q902' ? 'show' : 'film' });
+		await addFilm(db, 'Q906', { titleOriginal: 'Dana Reyes', searchText: 'dana reyes' });
+		await addCredit(db, 'Q901', 'Q9001', 'director');
+		await addCredit(db, 'Q902', 'T501', 'cast');
+		await addCredit(db, 'Q903', 'T502', 'cast');
+		await addCredit(db, 'Q904', 'T503', 'writer');
+		await db.insert(filmTmdb).values([
+			{ filmId: 'Q903', tmdbId: 903, extras: cast('Dana Reyes') as never },
+			{ filmId: 'Q905', tmdbId: 905, extras: cast('Lone Star') as never }
+		]);
+		configureProviders({ tmdb: true });
+	});
+	afterAll(() => configureProviders({ tmdb: false }));
+
+	it('joins the films and shows of one person, and leaves out a namesake and a title of that name', async () => {
+		expect(await titles('Dana Reyes', 'Q9001')).toEqual(['Q901', 'Q902']);
+		expect(await titles('Dana Reyes', 'T501')).toEqual(['Q901', 'Q902']);
+		expect(await titles('Dana Reyes', 'T502')).toEqual(['Q903']);
+	});
+	it('reads cast lists by name only when one person has the name', async () => {
+		expect(await titles('Lone Star', 'T503')).toEqual(['Q904', 'Q905']);
+		expect(await titles('Lone Star', 'name')).toEqual(['Q904', 'Q905']);
+		expect((await searchAll(db, 'Lone Star', { person: 'name' })).person?.name).toBe('Lone Star');
+	});
+	it('lists the people when a name alone cannot tell them apart, each once', async () => {
+		const r = await searchAll(db, 'Dana Reyes', { person: 'name' });
+		expect(r.person).toBeNull();
+		expect(r.people.map((p) => [p.id, p.films]).sort()).toEqual([
+			['Q9001', 2],
+			['T502', 1]
+		]);
+	});
+	it('finds nothing for a full name nobody has', async () => {
+		expect(await titles('Nobody Atall', 'name')).toEqual([]);
+	});
+	it('counts filters over that person only', async () => {
+		const f = await searchFacets(db, 'Dana Reyes', { person: 'Q9001', kind: 'all' });
+		expect(f.decades).toEqual([{ value: '2000', count: 2 }]);
 	});
 });

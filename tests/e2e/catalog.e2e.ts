@@ -16,7 +16,9 @@ test('search without a query works without the database, with no empty trending 
 	page
 }) => {
 	await page.goto('/search');
-	await expect(page.getByRole('heading', { level: 1, name: 'Find your next movie' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Find something to watch' })
+	).toBeVisible();
 	await expect(page.getByRole('searchbox')).toBeVisible();
 	await expect(page.getByText('Trending Now')).toHaveCount(0);
 });
@@ -29,7 +31,7 @@ test('a film id with the database down gives a plain error page, not a stack', a
 });
 
 test('browse and series never show a blank page', async ({ page }) => {
-	for (const path of ['/browse?genre=Drama&page=2', '/series']) {
+	for (const path of ['/discover?genre=Drama&page=2', '/series']) {
 		await page.goto(path);
 		await expect(page.locator('h1')).toBeVisible();
 	}

@@ -1,0 +1,177 @@
+{
+	"slug": "arrowverse",
+	"name": "Arrowverse",
+	"kind": "universe",
+	"wikidata": "Q113094863",
+	"description": "The connected DC shows made by Greg Berlanti and others, mostly for The CW: six live-action series and two animated web series, with regular crossover episodes.",
+	"orderNote": "releaseOrder runs over the whole file by premiere date. There is no storyOrder: the shows run side by side and cross over with one another, and no source read places whole shows or seasons in one line. Superman & Lois is left out because its second season sets it in a separate universe. Constantine and the 1990 series of The Flash are left out because they were separate shows whose characters only visited later.",
+	"sources": [
+		{
+			"id": "s1",
+			"url": "https://en.wikipedia.org/wiki/Arrowverse",
+			"publisher": "Wikipedia",
+			"title": "Arrowverse",
+			"accessed": "2026-12-27"
+		},
+		{
+			"id": "s2",
+			"url": "https://www.wikidata.org/wiki/Q113094863",
+			"publisher": "Wikidata (CC0)",
+			"title": "Wikidata items for each title (ids, types and dates checked)",
+			"accessed": "2026-12-27"
+		}
+	],
+	"groups": [
+		{
+			"key": "live-action",
+			"name": "Live-action series",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		},
+		{
+			"key": "web-series",
+			"name": "Animated web series",
+			"kind": "series",
+			"parent": null,
+			"source": "s1"
+		}
+	],
+	"continuities": [
+		{
+			"key": "arrowverse",
+			"name": "Arrowverse",
+			"explanation": "One shared setting made of several parallel Earths until the 2019 to 2020 crossover, which brings the live-action shows onto a single Earth.",
+			"source": "s1",
+			"canon": true
+		}
+	],
+	"entries": [
+		{
+			"title": "Arrow",
+			"year": 2012,
+			"type": "tv",
+			"qid": "Q552314",
+			"releaseDate": "2012-10-10",
+			"group": "live-action",
+			"continuity": "arrowverse",
+			"releaseOrder": 1,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "The Flash",
+			"year": 2014,
+			"type": "tv",
+			"qid": "Q15711398",
+			"releaseDate": "2014-10-07",
+			"group": "live-action",
+			"continuity": "arrowverse",
+			"releaseOrder": 2,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "The 2014 series, not the 1990 one.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Vixen",
+			"year": 2015,
+			"type": "tv",
+			"qid": "Q20035735",
+			"releaseDate": "2015-08-25",
+			"group": "web-series",
+			"continuity": "arrowverse",
+			"releaseOrder": 3,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Animated web series.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Supergirl",
+			"year": 2015,
+			"type": "tv",
+			"qid": "Q18844732",
+			"releaseDate": "2015-10-26",
+			"group": "live-action",
+			"continuity": "arrowverse",
+			"releaseOrder": 4,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Began on CBS on a parallel Earth, and shares one Earth with the other shows after the 2019 to 2020 crossover.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Legends of Tomorrow",
+			"year": 2016,
+			"type": "tv",
+			"qid": "Q19863968",
+			"releaseDate": "2016-01-21",
+			"group": "live-action",
+			"continuity": "arrowverse",
+			"releaseOrder": 5,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Freedom Fighters: The Ray",
+			"year": 2017,
+			"type": "tv",
+			"qid": "Q40761969",
+			"releaseDate": "2017-12-08",
+			"group": "web-series",
+			"continuity": "arrowverse",
+			"releaseOrder": 6,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Animated web series set on a parallel Earth.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Black Lightning",
+			"year": 2018,
+			"type": "tv",
+			"qid": "Q27949231",
+			"releaseDate": "2018-01-16",
+			"group": "live-action",
+			"continuity": "arrowverse",
+			"releaseOrder": 7,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"note": "Began as a separate show and joined the shared setting in the 2019 to 2020 crossover.",
+			"verifiedOn": "2026-12-27"
+		},
+		{
+			"title": "Batwoman",
+			"year": 2019,
+			"type": "tv",
+			"qid": "Q63607949",
+			"releaseDate": "2019-10-06",
+			"group": "live-action",
+			"continuity": "arrowverse",
+			"releaseOrder": 8,
+			"storyOrder": null,
+			"releaseSource": "s1",
+			"storySource": null,
+			"confidence": "reviewed",
+			"verifiedOn": "2026-12-27"
+		}
+	],
+	"links": []
+}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { plainNote, sourceLabel, storyContinuities, type TimelineEntry } from '../franchise';
 	import Icon from '../ui/Icon.svelte';
-	import IconButton from './IconButton.svelte';
+	import Sheet from './Sheet.svelte';
 
 	// Where a collection's orders come from, behind an information icon beside the order. Every line is the stored data: which sources
 	// the entries cite, the continuities, and the notes and doubts kept with single titles.
@@ -17,8 +17,7 @@
 		};
 	} = $props();
 
-	let dlg = $state<HTMLDialogElement>();
-	const uid = $props.id();
+	let sheet = $state<HTMLDialogElement>();
 
 	const cited = (key: 'releaseSource' | 'storySource') => {
 		const ids = new Set(f.entries.map((e) => e[key]));
@@ -71,7 +70,7 @@
 <button
 	type="button"
 	aria-haspopup="dialog"
-	onclick={() => dlg?.showModal()}
+	onclick={() => sheet?.showModal()}
 	aria-label="Viewing order & sources"
 	title="Viewing order & sources"
 	class="grid size-11 shrink-0 place-items-center rounded-full text-ink-muted transition-colors duration-(--duration-fast) hover:bg-ink/10 hover:text-ink"
@@ -79,24 +78,8 @@
 	<Icon name="info" size={18} />
 </button>
 
-<!-- Native modal: focus trap, Escape and focus return come with it; app.css locks page scroll. Clicking the dimmed page closes it. -->
-<dialog
-	bind:this={dlg}
-	aria-labelledby="{uid}-h"
-	onclick={(e) => {
-		if (e.target === dlg) dlg?.close();
-	}}
-	class="quiet-scroll fixed inset-x-0 top-auto bottom-0 m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-xl bg-surface p-0 text-ink shadow-pop backdrop:bg-canvas/80 backdrop:backdrop-blur-md md:inset-0 md:m-auto md:h-fit md:max-h-[min(84dvh,46rem)] md:w-[min(42rem,100vw-4rem)] md:rounded-xl"
->
-	<header
-		class="sticky top-0 z-10 flex items-center justify-between gap-4 bg-surface/90 py-3 pr-3 pl-5 backdrop-blur-xl md:pl-7"
-	>
-		<h2 id="{uid}-h" class="text-xl">Viewing order & sources</h2>
-		<IconButton icon="close" label="Close" onclick={() => dlg?.close()} />
-	</header>
-	<div
-		class="grid gap-7 px-5 pt-1 pb-[max(1.75rem,env(safe-area-inset-bottom))] text-sm leading-relaxed text-ink-muted md:px-7 [&_h3]:text-base [&_h3]:text-ink"
-	>
+<Sheet bind:dlg={sheet} title="Viewing order & sources" size="lg">
+	<div class="grid gap-7 text-sm leading-relaxed text-ink-muted [&_h3]:text-base [&_h3]:text-ink">
 		<dl class="grid gap-4 sm:grid-cols-2 sm:gap-6">
 			<div>
 				<dt class="text-base font-bold text-ink">Release order</dt>
@@ -167,4 +150,4 @@
 			</details>
 		{/if}
 	</div>
-</dialog>
+</Sheet>

@@ -19,9 +19,11 @@ The system fails closed. No evidence means B, never A, and adult signals are che
 1. **An adult signal gives C**: an adult rating (NC-17, R-18, X, XXX), an adult genre label or any stored adult signal. It beats canon.
 2. A canon entry gives A, with that entry's own `mature` flag.
 3. A rating we do not recognise gives B, whatever else is true.
-4. A when one of these holds: a usable award or nomination, coverage by at least 40 Wikipedia editions, or an allowed rating (G, PG, PG-13, R-13, R-16, SPG).
+4. A when one of these holds: a usable award or nomination, coverage by at least 40 Wikipedia editions, or an allowed rating (G, PG, PG-13, R-13, R-16, SPG, and for television TV-Y to TV-14).
 5. With `--lead`, A and mature when the Wikipedia lead describes an ordinary film (section 4).
 6. Everything else is B.
+
+For shows: `TV-MA` is read like a bare `R` (A when something else vouches for the show, and mature); 200 TMDB votes count as a known show where a film needs 1,000; and a Philippine show on a national free-to-air network is A, because its programmes are classified for broadcast (`isBroadcast`). A service known for adult drama (Vivamax, VMX) lends nothing: a mild rating on its shows is ignored, a restrictive one still counts (`usableCert`).
 
 The most restrictive of the known ratings is used, so a conflict can only lower a film.
 

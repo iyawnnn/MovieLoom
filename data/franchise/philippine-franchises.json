@@ -232,7 +232,7 @@
 			"title": "Shake, Rattle & Roll VI",
 			"year": 1997,
 			"type": "film",
-			"qid": null,
+			"qid": "Q7462581",
 			"releaseDate": null,
 			"group": "srr",
 			"continuity": "srr",
@@ -241,7 +241,7 @@
 			"releaseSource": "s1",
 			"storySource": null,
 			"confidence": "uncertain",
-			"note": "Wikipedia gives 1997; the Wikidata item with this title (Q7462581) says 1994, so the QID is left out. The position between V and 2k5 is the same either way.",
+			"note": "Wikipedia and TMDB give 1997. The Wikidata item says 1994, but its IMDb and TMDB ids lead to this film.",
 			"verifiedOn": "2026-12-25"
 		},
 		{
@@ -430,7 +430,7 @@
 			"title": "Mano Po 2: My Home",
 			"year": 2003,
 			"type": "film",
-			"qid": null,
+			"qid": "Q28197102",
 			"releaseDate": null,
 			"group": "mano-po",
 			"continuity": "mano-po",
@@ -439,7 +439,7 @@
 			"releaseSource": "s8",
 			"storySource": null,
 			"confidence": "uncertain",
-			"note": "Year from Wikipedia. The Wikidata item Mano Po 2 (Q28197102) is dated 2004, which does not match, so the QID is left out.",
+			"note": "Year from Wikipedia and TMDB. The Wikidata item says 2004, but its IMDb and TMDB ids lead to this film.",
 			"verifiedOn": "2026-12-25"
 		},
 		{

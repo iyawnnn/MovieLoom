@@ -8,7 +8,12 @@ import type { Db } from '../db/types';
 export async function filmLibraryState(db: Db, userId: string, filmId: string): Promise<FilmState> {
 	const [[row], [seen]] = await Promise.all([
 		db
-			.select({ watchlist: library.watchlist, favorite: library.favorite, rating: library.rating })
+			.select({
+				watchlist: library.watchlist,
+				watching: library.watching,
+				favorite: library.favorite,
+				rating: library.rating
+			})
 			.from(library)
 			.where(and(eq(library.userId, userId), eq(library.filmId, filmId))),
 		db
@@ -19,6 +24,7 @@ export async function filmLibraryState(db: Db, userId: string, filmId: string): 
 	]);
 	return {
 		watchlist: row?.watchlist ?? false,
+		watching: row?.watching ?? false,
 		favorite: row?.favorite ?? false,
 		rating: row?.rating ?? null,
 		watched: !!seen,

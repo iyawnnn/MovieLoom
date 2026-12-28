@@ -1,4 +1,5 @@
 import { browser } from '$app/env';
+import { TYPE_PARAM } from '#lib/media.ts';
 import { cacheControl } from '#lib/seo.ts';
 import type {
 	HeroDetail,
@@ -21,7 +22,8 @@ interface Results {
 	series: SeriesHit[];
 	franchises: FranchiseHit[];
 	facets: SearchFacets;
-	strong: boolean;
+	/** Set when the results are one person's titles. */
+	person: { id: string; name: string } | null;
 }
 const NONE: Results = {
 	films: [],
@@ -31,7 +33,7 @@ const NONE: Results = {
 	series: [],
 	franchises: [],
 	facets: { decades: [], genres: [] },
-	strong: false
+	person: null
 };
 
 // Answers from this visit: backspacing and coming back from a film are instant. Browser only; the server never keeps them.
@@ -44,7 +46,7 @@ let trending: FilmSummary[] | undefined;
 async function loadTrending(fetch: typeof globalThis.fetch) {
 	if (trending) return trending;
 	try {
-		const r = await fetch('/api/shelves?from=0&order=trending');
+		const r = await fetch('/api/shelves?from=0&scope=all&order=trending');
 		const films = r.ok ? ((await r.json()) as { shelves: Shelf[] }).shelves[0]?.films : undefined;
 		if (browser && films) trending = films;
 		return films;
@@ -56,8 +58,11 @@ async function loadTrending(fetch: typeof globalThis.fetch) {
 export const load: PageLoad = async ({ url, fetch, parent, setHeaders, depends }) => {
 	depends('app:search'); // Retry
 	const q = (url.searchParams.get('q') ?? '').trim().slice(0, 100);
-	const view = { q, ...parseSearch(url.searchParams) };
-	const params = new URLSearchParams({ q: q.toLowerCase() });
+	const { person: personId, ...filters } = parseSearch(url.searchParams);
+	const view = { q, personId, ...filters };
+	const params = new URLSearchParams({ q: personId ? q : q.toLowerCase() });
+	if (personId) params.set('person', personId);
+	if (view.kind !== 'all') params.set('type', TYPE_PARAM[view.kind]!);
 	if (view.decade !== undefined) params.set('decade', String(view.decade));
 	if (view.genre) params.set('genre', view.genre);
 	if (view.sort !== 'relevance') params.set('sort', view.sort);

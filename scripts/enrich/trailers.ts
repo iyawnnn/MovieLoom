@@ -1,7 +1,8 @@
 // Validate trailer pointers and search within the YouTube ledger (search <= 30/day, units <= 3,000/day).
-//   pnpm enrich:trailers [--limit N] [--max-searches N]
+//   pnpm enrich:trailers [--limit N] [--max-searches N] [--kind show]
+// Shows bring their own trailer ids from TMDB, so a run for them needs no searches (--max-searches 0).
 import { readFileSync } from 'node:fs';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { importChannels, parseChannelsCsv } from '../../src/lib/server/enrich/channels';
 import { createYtLedger, pacificDay } from '../../src/lib/server/enrich/ledger';
@@ -20,7 +21,11 @@ const yt = createYouTube({
 	ledger: createYtLedger(db, () => new Date())
 });
 // Tier A films only: that is what shelves, AI and similar can show.
-const tierA = await db.select({ id: s.films.id }).from(s.films).where(eq(s.films.tier, 'A'));
+const kind = arg('kind') === 'show' ? 'show' : 'film';
+const tierA = await db
+	.select({ id: s.films.id })
+	.from(s.films)
+	.where(and(eq(s.films.tier, 'A'), eq(s.films.kind, kind)));
 const ids = (
 	await priority(
 		db,

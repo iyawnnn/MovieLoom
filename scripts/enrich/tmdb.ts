@@ -89,13 +89,13 @@ const rows = backfill
 			.from(s.films)
 			.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
 			.where(
-				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and not coalesce(jsonb_exists(${s.filmTmdb.extras}, 'collectionId'), false)`
+				sql`${s.films.kind} = 'film' and ${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and not coalesce(jsonb_exists(${s.filmTmdb.extras}, 'collectionId'), false)`
 			)
 	: await db
 			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: sql<number | null>`null` })
 			.from(s.films)
 			.where(
-				sql`${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
+				sql`${s.films.kind} = 'film' and ${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
 			and (not exists (select 1 from film_tmdb t where t.film_id = films.id and t.fetched_at > now() - make_interval(days => ${REFRESH_DAYS}))
 			and coalesce((${s.films.src}->'tmdbMiss'->>'at')::timestamptz, 'epoch') < now() - interval '30 days')`
 			);
