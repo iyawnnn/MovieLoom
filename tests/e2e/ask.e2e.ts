@@ -311,6 +311,8 @@ test('Movies or TV Shows: chosen above the prompt, sent with every request, kept
 	await page.getByRole('button', { name: 'Show more' }).click();
 	await expect.poll(() => sent.at(-1)!.mode).toBe('show');
 	await page.getByLabel('Ask for a movie').fill('about chefs');
+	// Nothing is sent while the last answer is still loading.
+	await expect(page.getByRole('button', { name: 'Ask', exact: true })).toBeEnabled();
 	await page.keyboard.press('Enter');
 	await expect(page.getByText('Switched to Movies')).toBeVisible();
 	expect(sent.at(-1)!.mode).toBe('film');
