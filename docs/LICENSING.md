@@ -29,7 +29,7 @@ Development use is allowed: our own app and up to 16 invited people. **Productio
 
 ## Launch gate
 
-The owner opened the production domain on 2026-12-27 while the first two conditions were, and still are, unresolved. That is not a permission from any provider. The rest of the launch (search engines, publishing Google sign-in) waits for all of these.
+The owner opened the production domain on 2026-12-27 while the first two conditions were, and still are, unresolved. The TV release of 2026-12-28 adds about 520 shows whose text, ratings and artwork come from TMDB, under the same open condition. Neither is a permission from any provider. The rest of the launch (search engines, publishing Google sign-in) waits for all of these.
 
 | Condition                                                              | State                                                             |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------- |

@@ -101,9 +101,11 @@ The television set was written with the parser and used to correct it, so its sc
 
 ## Going to production
 
-Each step needs the owner's approval. The order matters: the code reads the new columns.
+Approved by the owner on 2026-12-28. The order avoids both an empty TV section and shows listed as films by the old code:
 
-1. Apply migration 0017 to production. It only adds; the old code runs on it.
-2. Merge and deploy. Until step 3 the TV pages are empty and everything else is as before.
-3. Against production: `pnpm enrich:shows --max-new 600` (about 700 TMDB requests), `pnpm ingest:wikidata --mode franchise`, `pnpm ingest:franchises`, `pnpm ingest:people`, `pnpm enrich:tiers --lead`, then `pnpm enrich:trailers --kind show --max-searches 0`.
-4. `pnpm ingest:embeddings --max-neurons 500`: shows and films with new text used about 450 on dev.
+1. Take a Neon branch of production (`backup-pre-tv`), then apply migration 0017. It only adds; the old code runs on it.
+2. Stage dev's reviewed catalog rows that differ (shows, embeddings, trailers, franchises, people) in a side schema of production, and try the switch with a rollback. Accounts, libraries, history, usage counters and job records are never copied.
+3. Merge and deploy.
+4. Apply the staged rows in one transaction, which cancels itself if any account or library row differs. No provider request or AI budget is spent.
+
+Later refreshes run the jobs against production as usual: `pnpm enrich:shows`, then `pnpm enrich:trailers --kind show --max-searches 0` and `pnpm ingest:embeddings`.
