@@ -15,6 +15,8 @@ export interface Turn {
 	/** They said not to repeat films (already the default: shown films are never offered again). */
 	noRepeat: boolean;
 	count?: number;
+	/** "Something I haven't watched yet": their own log decides, and nothing in the phrase is a search word. */
+	unseen: boolean;
 	concepts: string[];
 	/** "Hidden gems", "underrated": aim away from the famous. Otherwise recognisable, well-regarded films come first. */
 	obscure: boolean;
@@ -41,7 +43,13 @@ const COUNT =
 const NO_REPEAT =
 	/\b(?:(?:do(?:n'?t| not)|never|stop|no need to)\s+(?:repeat|give me the same|show me the same|suggest the same|recommend the same)\w*(?:\s+(?:yourself|any|anything|films?|movies?|ones?|them|those|these|titles?|picks?))*|no\s+(?:repeats?|repeating|duplicates?|dupes?)|without\s+(?:repeating|duplicates?|repeats?)|not\s+the\s+same\s+(?:ones?|films?|movies?)(?:\s+again)?|(?:nothing|none)\s+(?:i(?:'ve| have)|we(?:'ve| have)|you(?:'ve| have))\s+(?:already\s+)?(?:seen|shown|given|said|mentioned))\b/;
 const MORE_WORDS =
-	/\b(?:keep going|more|again|another|others|other\s+ones|additional|further|different\s+ones?|new\s+ones?|something\s+else|anything\s+else|what\s+else)\b/;
+	/\b(?:keep going|more(?! of an?\b)|again|another|others|other\s+ones|additional|further|different\s+ones?|new\s+ones?|something\s+else|anything\s+else|what\s+else)\b/;
+
+// Only the phrase itself: "haven't", "watched" and "yet" are not what to look for.
+const NOUN = String.raw`(?:(?:something|anything|some|ones?|movies?|films?|shows?|series|titles?|stuff|pelikula|palabas)(?: (?:that|which|na|we|new))? )?`;
+const UNSEEN = new RegExp(
+	String.raw`\b(?:but |only |just )?${NOUN}(?:(?:i|we)(?:['’]ve| have)? ?(?:haven['’]?t|have not|never|not|didn['’]?t) (?:yet |already |actually )*(?:seen|watched?|see)|(?:not (?:yet )?(?:seen|watched)|unwatched|unseen)(?: by me)?|new to me|(?:hindi|di) (?:ko|namin) pa (?:na)?(?:pa)*(?:nood|nonood|kikita|kita))(?: (?:yet|before|already))?\b|\b(?:exclude|skip|leave out|hide|ignore|except|without|not)\b[^.!?,]*\b(?:i|we)(?:['’]ve| have)? (?:already )?(?:watched|seen)\b(?: (?:already|before))?`
+);
 
 const OBSCURE =
 	/\b(?:hidden\s+gems?|obscure|under-?rated|under\s+the\s+radar|lesser[- ]known|little[- ]known|deep\s+cuts?|overlooked|forgotten|off\s+the\s+beaten\s+(?:path|track)|not\s+(?:very\s+)?(?:well[- ]known|popular|famous|mainstream))\b/;
@@ -57,9 +65,10 @@ const RECENT =
 
 /**
  * A film title is capitalised ("Brand New Picture", "The Latest Hit"), so a capitalised word after the first one is never read
- * as an instruction: it is masked in `probe`, which has the same length as the text, and only the probe is matched.
+ * as an instruction ("I" is only a pronoun): it is masked in `probe`, which has the same length as the text, and only the probe is matched.
  */
-const mask = (s: string) => s.replace(/(?<=\S\s+)\p{Lu}[\p{L}'’-]*/gu, (w) => '_'.repeat(w.length));
+const mask = (s: string) =>
+	s.replace(/(?<=\S\s+)(?!I\b)\p{Lu}[\p{L}'’-]*/gu, (w) => '_'.repeat(w.length));
 
 export function readTurn(raw: string): Turn {
 	let text = raw;
@@ -86,6 +95,7 @@ export function readTurn(raw: string): Turn {
 		text,
 		more: false,
 		noRepeat: false,
+		unseen: false,
 		concepts: [],
 		obscure: false,
 		acclaimed: false,
@@ -95,6 +105,7 @@ export function readTurn(raw: string): Turn {
 	const count = COUNT.exec(probe);
 	if (count) t.count = Math.min(Number(count[1]) || NUMBERS[count[1]] || 0, 8) || undefined;
 	if (take(NO_REPEAT)) t.noRepeat = true;
+	if (take(UNSEEN)) t.unseen = true;
 	// "Let's talk about another movie" is a new topic, not a request for more: parseQuery reads it as it always has.
 	if (!reset && take(MORE_WORDS)) {
 		t.more = true;

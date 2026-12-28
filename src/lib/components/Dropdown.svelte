@@ -2,6 +2,7 @@
 	import { flushSync } from 'svelte';
 	import type { Option } from '../types';
 	import Icon from '../ui/Icon.svelte';
+	import type { IconName } from '../ui/icons.ts';
 
 	// A compact pill that opens a dark panel of choices: a floating list beside the pill, a sheet from the bottom on a phone.
 	// Every choice is a real link (`href`) or a button (`onselect`), so it works by Tab and by screen reader as it stands;
@@ -13,6 +14,7 @@
 		href,
 		onselect,
 		all,
+		icon,
 		look = 'pill'
 	}: {
 		/** What is being chosen: "Genre". */
@@ -23,6 +25,8 @@
 		onselect?: (value: V) => void;
 		/** The choice that means "no filter": the pill then reads as the label alone. */
 		all?: V;
+		/** Drawn before the choice, which then stands without its label. */
+		icon?: IconName;
 		/** pill: reads as its choice. label: keeps its label, for a page that lists the choices itself. row: a line of a sheet. */
 		look?: 'pill' | 'label' | 'row';
 	} = $props();
@@ -172,7 +176,7 @@
 	class="min-h-11 max-w-full min-w-0 items-center gap-2 text-sm font-semibold whitespace-nowrap transition-colors duration-(--duration-fast) {look ===
 	'row'
 		? 'flex w-full rounded-md px-3 hover:bg-ink/8'
-		: 'inline-flex rounded-full pr-3 pl-4 ring-1 ring-inset'} {look === 'row'
+		: `inline-flex rounded-full pr-3 ring-1 ring-inset ${icon ? 'pl-3' : 'pl-4'}`} {look === 'row'
 		? ''
 		: open
 			? 'bg-ink/20 ring-ink/30'
@@ -191,9 +195,12 @@
 		{label}
 		{#if !plain}<span class="sr-only">{chosen?.label ?? value}</span>{/if}
 	{:else}
+		{#if icon}<Icon name={icon} size={18} />{/if}
 		<!-- A filter in use reads as its choice alone; "Season 1" already says what it is. -->
 		{#if !chosen?.label.startsWith(label)}<span
-				class={all === undefined ? 'font-medium text-ink-muted max-[23rem]:sr-only' : 'sr-only'}
+				class={all === undefined && !icon
+					? 'font-medium text-ink-muted max-[23rem]:sr-only'
+					: 'sr-only'}
 			>
 				{label}
 			</span>{/if}

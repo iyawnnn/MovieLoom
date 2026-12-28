@@ -10,6 +10,7 @@ export type IconName =
 	| 'star'
 	| 'user'
 	| 'film'
+	| 'tv'
 	| 'close'
 	| 'plus'
 	| 'info'

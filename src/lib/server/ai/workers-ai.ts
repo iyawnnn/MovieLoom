@@ -12,6 +12,7 @@ import {
 	MAX_USER_BYTES,
 	neurons,
 	validate,
+	withoutClaims,
 	type Answer,
 	type Candidate,
 	type ChatMessage,
@@ -139,6 +140,7 @@ export async function askCompanion(a: {
 				raw = null;
 			}
 		}
+		raw = withoutClaims(raw, candidates, userText, a.verified, a.match);
 		const errs =
 			call.status !== 200
 				? [`HTTP ${call.status}`]

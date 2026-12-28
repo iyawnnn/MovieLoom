@@ -144,7 +144,7 @@ export const EVIDENCE: Record<string, string[]> = {
 };
 
 const CUE =
-	/\b(?:(?:isn't|aren't|doesn't|does not|is not|are not) (?:about|having|involving|including|featuring|with)|(?:don't|do not|doesn't|does not|didn't|did not) (?:want|include|have|star|stars|feature|features|show|contain|contains|involve|involves|need|like)|without|nothing(?: with)?|none of the|excluding|exclude|except(?: for)?|avoid(?:ing)?|minus|skip|other than|apart from|free (?:of|from)|ayaw ko ng|ayoko ng|walang|huwag|wag|non|no|not)\b/g;
+	/\b(?:(?:isn't|aren't|doesn't|does not|is not|are not) (?:about|having|involving|including|featuring|with)|(?:don't|do not|doesn't|does not|didn't|did not) (?:want|include|have|star|stars|feature|features|show|contain|contains|involve|involves|need|like)|without|nothing(?: with)?|none of the|excluding|exclude|except(?: for)?|avoid(?:ing)?|minus|skip|other than|apart from|free (?:of|from)|ayaw ko ng|ayoko ng|walang|huwag|wag|hindi(?= (?:masyado|sobra|gaano|naman|naka|nakaka|pang|horror|scary|comedy|romance|drama|violent))|non|no|not)\b/g;
 // Where a list of exclusions ends: punctuation that closes a clause, another cue, or the start of a new request.
 const STOP =
 	/[.;!?\n]|,\s*(?:just|only|instead|rather|simply|purely)\b|\b(?:but|pero|though|however|i|i'd|i'm|something|anything|give|show|recommend|suggest|find|tell|please|only|also|with|that)\b/;
@@ -158,7 +158,10 @@ const INTENSITY = new Set([
 	'quite',
 	'much',
 	'that',
-	'too'
+	'masyado',
+	'masyadong',
+	'sobrang',
+	'gaanong'
 ]);
 // "nothing longer than 100 minutes", "no older than 1990": a limit, left for the date and runtime reader.
 const LIMIT =

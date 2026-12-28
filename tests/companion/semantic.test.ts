@@ -31,8 +31,9 @@ const hit = (id: string, title: string, sim: number) => ({
 		backdropUrl: null
 	},
 	sim,
-	notable: 0,
-	quality: 0
+	words: 0,
+	score: sim,
+	shared: []
 });
 const search = vi.mocked(semanticSearch);
 beforeEach(() => search.mockReset());
@@ -67,7 +68,6 @@ describe('semantic retrieval', () => {
 			semantic: () => Promise.resolve(null)
 		});
 		expect(off.match.kind).not.toBe('described');
-		expect(search).toHaveBeenCalledTimes(1);
 	});
 	it('does not guess when the request names a film or franchise', async () => {
 		const semantic = vi.fn(() => Promise.resolve([0.1]));

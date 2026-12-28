@@ -157,8 +157,8 @@ describe('topics, themes and dates that must hold', () => {
 	});
 });
 
-describe('words the vocabulary does not know are still required', () => {
-	it('"submarine thrillers" keeps thrillers that say it when enough do, and relaxes with a note when too few', async () => {
+describe('words the vocabulary does not know decide what is offered', () => {
+	it('"submarine thrillers" keeps only thrillers that say it, and says so when none does', async () => {
 		for (const [id, text] of [
 			['SUB1', 'a thriller film aboard a submarine'],
 			['SUB2', 'a thriller film about a submarine crew'],
@@ -174,6 +174,6 @@ describe('words the vocabulary does not know are still required', () => {
 		expect(ids(few)).toContain('LAND1');
 		const none = await ask('zeppelin thrillers');
 		expect(ids(none).length).toBeGreaterThan(0); // relaxed, not empty
-		expect(none.notes).toContainEqual(expect.objectContaining({ kind: 'unmatched' }));
+		expect(none.notes).toContainEqual({ kind: 'nearest' });
 	});
 });

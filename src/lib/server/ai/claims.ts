@@ -8,12 +8,24 @@ export interface Verified {
 	milder: boolean;
 	noSupernatural: boolean;
 	twist: boolean;
+	/** A country, region or language was asked for and every title was filtered by it. */
+	origin?: boolean;
+	/** A limit on running time, seasons or episodes was applied. */
+	length?: boolean;
+	/** Only shows whose run is over were kept. */
+	ended?: boolean;
+	/** The people or characters asked for: every title has them in its credits. */
+	names?: string;
 }
 
 /** The verified claims in words, for the model's prompt. */
 export const verifiedLines = (v: Verified): string[] => [
 	...(v.milder ? [`less violent: ${MILDER_BASIS}`] : []),
 	...(v.noSupernatural ? ['no supernatural: no supernatural tags or description on TMDB'] : []),
+	...(v.origin ? ['the country or language asked for'] : []),
+	...(v.length ? ['the length asked for'] : []),
+	...(v.names ? [`every title has ${v.names} in its credits`] : []),
+	...(v.ended ? ['every show has ended'] : []),
 	...(v.twist ? ['plot twist: tagged with a plot twist or twist ending on TMDB'] : [])
 ];
 
@@ -32,6 +44,21 @@ const CLAIMS: { key: keyof Verified; name: string; re: RegExp }[] = [
 		key: 'twist',
 		name: 'has a twist',
 		re: /\b(?:plot[- ]twists?|twist(?:s|ed)?(?: ending)?|surprise ending|shocking (?:ending|reveal)|mind-?bending)\b/i
+	},
+	{
+		key: 'origin',
+		name: 'from that country or region',
+		re: /\b(?:nordic|scandinavian|korean|japanese|filipino|pinoy|french|spanish|british|danish|swedish|norwegian|icelandic|german|italian|chinese|thai|turkish|indian)\b/i
+	},
+	{
+		key: 'length',
+		name: 'short',
+		re: /\b(?:shorter|short (?:runs?|runtimes?|series|shows?|films?|movies?|seasons?|episodes?|watch)|quick watch|under \d+|limited series)\b/i
+	},
+	{
+		key: 'ended',
+		name: 'a finished run',
+		re: /\b(?:completed (?:series|shows?|runs?)|(?:have|has) (?:all )?(?:already )?(?:ended|finished|concluded)|finished (?:series|shows?|runs?))\b/i
 	}
 ];
 
@@ -43,12 +70,22 @@ export function claimErrors(
 	text: string,
 	v: Verified,
 	userText: string,
-	cands: Pick<Candidate, 'rating'>[]
+	cands: Partial<Pick<Candidate, 'rating' | 'about' | 'genres' | 'themes' | 'mini'>>[]
 ): string[] {
 	const errs: string[] = [];
-	for (const c of CLAIMS)
-		if (!v[c.key] && c.re.test(text))
-			errs.push(`"${c.name}" is not verified by CATALOG; remove it`);
+	// A nationality or a miniseries that a row itself states is not an invention.
+	const rows = cands
+		.map((c) =>
+			[c.about, ...(c.genres ?? []), ...(c.themes ?? []), c.mini ? 'limited series' : ''].join(' ')
+		)
+		.join(' ')
+		.toLowerCase();
+	const stated = (c: (typeof CLAIMS)[number], said: string) =>
+		(c.key === 'origin' || c.key === 'length') && rows.includes(said.toLowerCase());
+	for (const c of CLAIMS) {
+		const m = v[c.key] ? null : c.re.exec(text);
+		if (m && !stated(c, m[0])) errs.push(`"${c.name}" is not verified by CATALOG; remove it`);
+	}
 	if (OTHER_SOURCE.test(text) && !OTHER_SOURCE.test(userText))
 		errs.push('ratings come from TMDB only; never name another rating site');
 	const known = cands.flatMap((c) => (c.rating ? [c.rating.score] : []));

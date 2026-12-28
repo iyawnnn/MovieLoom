@@ -105,10 +105,7 @@ describe('parseQuery constraints', () => {
 		expect(f.excludeGenres).toEqual(['supernatural']);
 		expect(f.themes ?? []).not.toContain('supernatural');
 	});
-	it('resolves "shorter" and "newer" against the previous answer', () => {
-		expect(
-			parseQuery('suggest something shorter', { lastRuntimes: [140, 110, 96] }).maxRuntime
-		).toBe(95);
+	it('resolves "newer" against the previous answer', () => {
 		expect(parseQuery('newer please', { lastYears: [1999, 2004] }).after).toBe(2004);
 		// Taglish filler is not a description of its own to search for.
 		const tl = parseQuery('yung mas bago naman', { lastYears: [1999, 2004], genres: ['comedy'] });

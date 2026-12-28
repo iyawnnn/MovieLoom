@@ -1,0 +1,50 @@
+{
+	"note": "Pre-release check of named characters, actors and directors, both modes, themes, Taglish and a follow-up. Titles are bench inputs only.",
+	"cases": [
+		{
+			"id": "P01",
+			"mode": "film",
+			"turns": ["movies involving Loki"]
+		},
+		{
+			"id": "P02",
+			"mode": "film",
+			"turns": ["movies starring Viola Davis"]
+		},
+		{
+			"id": "P03",
+			"mode": "film",
+			"turns": ["thrillers directed by David Fincher"]
+		},
+		{
+			"id": "P04",
+			"mode": "show",
+			"turns": ["shows featuring Sherlock Holmes"]
+		},
+		{
+			"id": "P05",
+			"mode": "show",
+			"turns": ["shows like Breaking Bad but shorter"]
+		},
+		{
+			"id": "P06",
+			"mode": "film",
+			"turns": ["movies about obsession with perfection, like Whiplash"]
+		},
+		{
+			"id": "P07",
+			"mode": "film",
+			"turns": ["gusto ko ng nakakatawang movie na pang-barkada"]
+		},
+		{
+			"id": "P08",
+			"mode": "film",
+			"turns": ["MCU movies with Loki", "only the funny ones"]
+		},
+		{
+			"id": "P09",
+			"mode": "show",
+			"turns": ["dark crime shows set in a small town"]
+		}
+	]
+}

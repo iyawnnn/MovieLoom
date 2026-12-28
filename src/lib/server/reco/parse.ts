@@ -15,10 +15,9 @@ export interface Filter extends ShowLimits {
 	themes?: string[];
 	/** Release years of the previous answer, used to resolve "older" / "newer". */
 	lastYears?: number[];
-	/** Runtimes (minutes) of the previous answer, used to resolve "shorter" / "longer". */
-	lastRuntimes?: number[];
-	/** Films must run at most this long. */
+	/** Films (or one episode of a show) must run at most, or at least, this long. */
 	maxRuntime?: number;
+	minRuntime?: number;
 	/** Countries of origin as the catalog spells them ("South Korea"); any one matches. */
 	countries?: string[];
 	/** Spoken languages as the catalog spells them ("Spanish"), for "Spanish language" or "in Korean"; any one matches. */
@@ -45,8 +44,13 @@ export interface Filter extends ShowLimits {
 	acclaimed?: boolean;
 	/** "New releases" (six months), "recent" (three years) or "upcoming" (not yet out). */
 	release?: 'new' | 'recent' | 'upcoming';
-	/** Title of the film the last answer was built around ("like X"), so "similar but shorter" has something to be like. */
+	/** The title the last answer was built around ("like X") and its id, so "less intense" still means "like X, less intense". */
 	anchor?: string;
+	anchorId?: string;
+	/** Who the request asked for, in its own words ("featuring X"), so "newer ones" still means theirs. */
+	names?: string;
+	/** Titles the model read for this request and left out as not fitting: "show more" does not offer them. */
+	skip?: string[];
 }
 
 // Nationality words to the catalog's country names. Vocabulary only.
@@ -74,8 +78,18 @@ const COUNTRY_WORDS: Record<string, string> = {
 	taiwanese: 'Taiwan',
 	vietnamese: 'Vietnam',
 	australian: 'Australia',
-	canadian: 'Canada'
+	canadian: 'Canada',
+	norwegian: 'Norway',
+	finnish: 'Finland',
+	icelandic: 'Iceland'
 };
+// One word for several countries.
+const REGION_WORDS: Record<string, string[]> = {
+	nordic: ['Sweden', 'Denmark', 'Norway', 'Finland', 'Iceland'],
+	scandinavian: ['Sweden', 'Denmark', 'Norway']
+};
+const countriesOf = (w: string): string[] =>
+	REGION_WORDS[w] ?? (COUNTRY_WORDS[w] ? [COUNTRY_WORDS[w]] : []);
 // "<language>-language" and "in <language>" name what is spoken, which is not where the film was made.
 const LANGUAGE_WORDS: Record<string, string> = {
 	spanish: 'Spanish',
@@ -284,7 +298,7 @@ export const NEW_TOPIC =
 	/\b(?:new topic|different (?:movie|film|topic|one)|something (?:completely |totally )?different|start (?:over|again|fresh)|forget (?:that|it|all|everything)|never ?mind|let'?s (?:talk|discuss|switch|move)|new (?:chat|search|conversation))\b/i;
 // Words that say "change what we had" rather than "ask about something else".
 const MODIFIES =
-	/\b(?:more|another|newer|older|recent|shorter|longer|less|similar|same|instead|also|but|only|those|these|them|that|except|without|plus|too|again|next|and)\b/;
+	/\b(?:more|another|newer|older|recent|shorter|longer|less|fewer|similar|same|instead|also|but|only|those|these|them|that|except|without|plus|too|again|next|and)\b/;
 const MORE =
 	/^\s*(?:please\s+)?(?:(?:show|give|get)\s+(?:me\s+)?)?(?:\w+\s+)?(?:more|another|again|next|keep going)\b/i;
 const NUMBERS: Record<string, number> = {
@@ -306,11 +320,36 @@ export const TAGALOG_FUNCTION_WORDS =
 	);
 const FUNCTION_WORDS = new Set([
 	...TAGALOG_FUNCTION_WORDS,
-	...'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films show shows tv television series season seasons episode episodes flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too'.split(
+	...'the and for with from that this some any please recommend suggest show give want like love need looking find movie movies film films show shows tv television series season seasons episode episodes flick flicks one ones good great best nice worth watch watching about into out are was can you your would could should have has had get got something anything everything more other another few lot very really just also then than too between who whom whose what when where which while there their them they his her its him she not but feel feels feeling feelings mood vibe vibes tone kind type sort story stories character characters plot plots people person someone relationship relationships end ending ends become becomes becoming becomes make makes made set take takes place full lots tonight today weekend sunday saturday evening night rainy day days date time binge finish finished ended already yet still only similar like same maybe kinda bit little actually instead please thanks thank help mind watched seen ever never again thing things stuff title titles pick picks popular classic famous high highly rated well good better quality after before year years last past decade recent new newer newest old older long longer short shorter fewer minutes minute hour hours language languages based true real'.split(
+		' '
+	),
+	...'tungkol pang na ay si ni kay sina nina ito iyon iyan siya sila kami tayo namin nila niya kanya ulit muli huli dulo bandang wakas kwento istorya tao mga nag mag pag noong kapag dahil hanggang sobrang masyado masyadong medyo talagang yan yun dun doon dito serye teleserye hindi huwag panoorin mapanood napanood please naman nga raw daw kaya basta lahat isa isang gabi ngayong bukas'.split(
 		' '
 	)
 ]);
-export const MILDER =
+/** The words of a request that say what it is about: no grammar, politeness, genre, country, era or number. */
+export const contentWords = (text: string): string[] =>
+	norm(text)
+		.split(' ')
+		.filter(
+			(w) =>
+				w.length > 2 &&
+				!FUNCTION_WORDS.has(w) &&
+				!vocabKey(w) &&
+				!countriesOf(w).length &&
+				!LANGUAGE_WORDS[w] &&
+				!PH_WORDS.includes(w) &&
+				!FOREIGN_WORDS.includes(w) &&
+				!/^\d+s?$/.test(w)
+		);
+/** A change to the last answer ("something shorter", "but funnier") rather than a request that stands by itself. */
+export const refines = (raw: string): boolean =>
+	!NEW_TOPIC.test(raw) &&
+	(/^\W*(?:and|but|plus|only|also|pero|yung)\b|\b(?:more|another|newer|older|shorter|longer|less|fewer|similar|same|instead|those|these|them|except|without|too|mas)\b/i.test(
+		raw
+	) ||
+		(!contentWords(raw).length && !norm(raw).split(' ').some(vocabKey)));
+const MILDER =
 	/\b(?:less|not (?:too|so|very)|a (?:bit|little) less|slightly less|milder|tamer|toned down)\s+(scary|violent|intense|dark|gory|bloody|disturbing|graphic|frightening|creepy|heavy)\b/;
 /** A request that only asks to change the subject ("let's discuss a different movie"): nothing left to search for. */
 export function newTopicOnly(raw: string): boolean {
@@ -328,7 +367,7 @@ export function newTopicOnly(raw: string): boolean {
 }
 
 const KEYS = new Set([...Object.keys(VOCAB), ...Object.keys(CONCEPT_LABELS)]);
-const COUNTRIES = new Set(Object.values(COUNTRY_WORDS));
+const COUNTRIES = new Set([...Object.values(COUNTRY_WORDS), ...Object.values(REGION_WORDS).flat()]);
 /**
  * The intent a client sends back is not trusted: only known keys and values pass, every list is short, and countries
  * must be names the parser itself produces (they reach a SQL array).
@@ -365,8 +404,12 @@ export function sanitizeFilter(v: unknown): Partial<Filter> {
 	const concepts = list(o.concepts, (s) => s in CONCEPTS);
 	if (concepts.length) out.concepts = concepts;
 	if (o.medium === 'film' || o.medium === 'show' || o.medium === 'all') out.medium = o.medium;
-	for (const k of ['minSeasons', 'maxSeasons', 'maxEpisodes'] as const) {
-		const n = int(o[k], 1, 999);
+	for (const k of ['minSeasons', 'maxSeasons', 'minEpisodes', 'maxEpisodes'] as const) {
+		const n = int(o[k], 1, 9999);
+		if (n !== null) out[k] = n;
+	}
+	for (const k of ['minRuntime', 'minTotal', 'maxTotal'] as const) {
+		const n = int(o[k], 1, 999_999);
 		if (n !== null) out[k] = n;
 	}
 	if (o.mini === true) out.mini = true;
@@ -377,6 +420,13 @@ export function sanitizeFilter(v: unknown): Partial<Filter> {
 		out.release = o.release;
 	if (typeof o.query === 'string' && /^[^\n\r<>]{4,240}$/u.test(o.query)) out.query = o.query;
 	if (typeof o.anchor === 'string' && /^[^\n\r<>]{1,100}$/u.test(o.anchor)) out.anchor = o.anchor;
+	if (typeof o.names === 'string' && /^[\p{L}\p{M}\p{N} .,'’&+-]{2,80}$/u.test(o.names))
+		out.names = o.names;
+	const isId = (s: string) => /^[A-Za-z0-9_-]{1,24}$/.test(s);
+	if (typeof o.anchorId === 'string' && isId(o.anchorId)) out.anchorId = o.anchorId;
+	if (o.milder === true) out.milder = true;
+	const skip = list(o.skip, isId, 60);
+	if (skip.length) out.skip = skip;
 	return out;
 }
 const unionOf = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
@@ -386,7 +436,11 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 	const reset = NEW_TOPIC.test(raw);
 	const prev: Partial<Filter> = reset ? {} : previous;
 	const ex = extractExclusions(raw);
-	const text = ex.rest;
+	// "Found family", "a crime family": who the story is about, not a film for the family.
+	const text = ex.rest.replace(
+		/(?<!\bfor (?:\p{L}+ )?)\b(?:found|chosen|crime|mafia|royal|broken|dysfunctional|estranged|immigrant|entire|whole|(?:my|his|her|their|a|the|one)(?: \p{L}+)?)\s+family\b(?! (?:movies?|films?|shows?|series|friendly))/giu,
+		' '
+	);
 	const t = ` ${norm(text)} `;
 	const words = norm(text).split(' ');
 	const has = (w: string) =>
@@ -438,7 +492,7 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		else if (!q.genres.length && prev.genres?.includes('horror'))
 			q.genres = ['thriller', 'mystery'];
 		q.milder = true;
-	}
+	} else if (prev.milder && !genres.length) q.milder = true;
 	// A new topic (new genres) drops the earlier exclusions; a change to the last answer ("also", "but", "more") keeps them.
 	const keepPrev = !genres.length || MODIFIES.test(` ${norm(raw)} `);
 	const excludeKeys = unionOf(keepPrev ? prev.excludeGenres : [], [...keys]);
@@ -453,6 +507,7 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 	// The viewer's own description, minus what they ruled out. A short follow-up ("something darker") adds to the earlier
 	// description; a new topic starts over.
 	const said = ex.rest
+		.replace(new RegExp(MILDER.source, 'gi'), ' ')
 		.replace(
 			/\b(?:nothing|no|not)?\s*(?:longer|shorter|more|less|over|under|older|newer|before|after|since) than\s+\d+\s*(?:minutes?|mins?|hours?|hrs?)?/gi,
 			' '
@@ -461,22 +516,12 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		.replace(/\s+/g, ' ')
 		.replace(/^[ ,.]+|[ ,.]+$/g, '')
 		.trim();
-	const saidWords = said.split(' ').filter((w) => w.length > 2).length;
 	// Only words that say something beyond genre, place, era and politeness are a description worth ranking by meaning.
-	const describing = said
-		.split(' ')
-		.filter(
-			(w) =>
-				w.length > 2 &&
-				!FUNCTION_WORDS.has(w.toLowerCase()) &&
-				!vocabKey(w) &&
-				!COUNTRY_WORDS[w.toLowerCase()] &&
-				!LANGUAGE_WORDS[w.toLowerCase()] &&
-				!/^\d+s?$/.test(w)
-		);
-	if (describing.length >= 2) q.query = said.slice(0, 240);
-	else if (keepPrev && prev.query)
-		q.query = (saidWords && !MORE.test(raw) ? `${prev.query} ${said}` : prev.query).slice(0, 240);
+	const about = contentWords(said).length;
+	const adds = about === 1 && keepPrev && !!prev.query && !/\b(?:about|tungkol)\b/i.test(said);
+	if (adds) q.query = `${prev.query} ${said}`.slice(0, 240);
+	else if (about) q.query = said.slice(0, 240);
+	else if (keepPrev && prev.query) q.query = prev.query;
 	if (MORE.test(raw) && !genres.length) q.more = true;
 	const num = nraw.match(
 		/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b(?= (?:more|other|another|new|different|movies|films|shows|series|titles|recommendations|suggestions|picks))/
@@ -486,9 +531,7 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		q.surprise = true;
 		q.genres = [];
 	}
-	const countries = [
-		...new Set(words.flatMap((w) => (COUNTRY_WORDS[w] ? [COUNTRY_WORDS[w]] : [])))
-	];
+	const countries = [...new Set(words.flatMap(countriesOf))];
 	// A language is what is spoken: "Spanish language thrillers" must not turn into films made in Spain.
 	const spoken = [...t.matchAll(LANGUAGE_RE)].flatMap((m) => [m[1] ?? m[2]]);
 	if (spoken.length) {
@@ -571,11 +614,5 @@ export function parseQuery(raw: string, previous: Partial<Filter> = {}): Filter 
 		['recent', 'recently', 'new releases', 'latest', 'bagong labas'].some(has)
 	)
 		q.after = NOW - 9;
-	if (
-		!q.maxRuntime &&
-		prev.lastRuntimes?.length &&
-		['shorter', 'mas maikli', 'mas maikling'].some(has)
-	)
-		q.maxRuntime = Math.min(...prev.lastRuntimes) - 1;
 	return q;
 }

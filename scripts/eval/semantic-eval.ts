@@ -42,9 +42,7 @@ if (process.argv[2] === 'prepare') {
 		const v = await vec(text);
 		const sem = await semanticSearch(db, v, { limit: 40 });
 		const label = await retrieveCandidates(db, text, {});
-		const hybrid = [...sem]
-			.map((h) => ({ ...h, score: h.sim + 0.015 * Math.min(Math.log(1 + h.notable), 7) }))
-			.sort((a, b) => b.score - a.score);
+		const hybrid = [...sem].sort((a, b) => b.score - a.score);
 		const picks = {
 			label: label.candidates.slice(0, K).map((c) => c.id),
 			semantic: sem.slice(0, K).map((h) => h.film.id),

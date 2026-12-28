@@ -11,6 +11,12 @@ export const aboutFrom = (): SQL =>
 		() => sql`film_about`,
 		() => sql`film_text`
 	);
+/**
+ * Whether a film's text says something. A scalar subquery on purpose: Postgres turns several `not exists` over this view into
+ * joins it badly misjudges (over 50 s for "less intense"), where one lookup by primary key per film takes a fraction of a second.
+ */
+export const aboutSays = (re: string, head?: number): SQL =>
+	sql`coalesce((select bool_or(${head ? sql`left(a.lead, ${sql.raw(String(head))})` : sql`a.lead`} ~* ${re}) from ${aboutFrom()} a where a.film_id = films.id), false)`;
 /** The same, as a drizzle table for the query builder. */
 export const aboutTable = () => (tmdbEnabled() ? filmAbout : filmText) as typeof filmText;
 /** True when one of TMDB's genre names or keywords contains the stem; false while TMDB is off or the film has no record. */

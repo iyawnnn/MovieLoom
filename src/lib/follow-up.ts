@@ -10,7 +10,7 @@ interface Asked {
 
 /** "Newer ones": means something only beside the answer before it, so saying it again would narrow the search twice. */
 const RELATIVE =
-	/\b(?:newer|older|earlier|later|shorter|longer|less|instead|these|those|them|it)\b/i;
+	/\b(?:newer|older|earlier|later|shorter|longer|less|fewer|instead|these|those|them|it)\b/i;
 const MAX = 480; // bytes; the server takes 500 with the ending
 
 /**

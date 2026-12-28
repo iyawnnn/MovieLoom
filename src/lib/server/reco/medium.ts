@@ -9,7 +9,11 @@ export interface ShowLimits {
 	medium?: MediaScope;
 	minSeasons?: number;
 	maxSeasons?: number;
+	minEpisodes?: number;
 	maxEpisodes?: number;
+	/** Minutes for the whole show; only a comparison sets them (length.ts). */
+	minTotal?: number;
+	maxTotal?: number;
 	/** A miniseries or limited series. */
 	mini?: boolean;
 	/** True: the run is over. False: still going. */
@@ -47,7 +51,8 @@ const said = (s: string): MediaScope | undefined => {
 	return film && show ? 'all' : film ? 'film' : show ? 'show' : undefined;
 };
 
-export function readMedium(raw: string): ShowLimits & { text: string } {
+/** `shows`: television is already chosen, so "ones that have ended" is about a run. */
+export function readMedium(raw: string, shows = false): ShowLimits & { text: string } {
 	const o: ShowLimits = {};
 	let text = raw;
 	let tv = false;
@@ -121,7 +126,7 @@ export function readMedium(raw: string): ShowLimits & { text: string } {
 		'under $1 minutes'
 	);
 	take(/\b(?:half[- ]hour|short episodes?)\b/, () => (tv = true), 'under 35 minutes');
-	const run = o.medium === 'show' || tv;
+	const run = shows || o.medium === 'show' || tv;
 	if (run) {
 		take(/\b(?:finished|completed?|ended|concluded|already over)\b/, () => (o.ended = true));
 		take(/\b(?:still (?:running|airing|on)|ongoing|currently airing)\b/, () => (o.ended = false));

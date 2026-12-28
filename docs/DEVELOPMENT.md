@@ -67,4 +67,4 @@ What goes stale without them:
 
 ## Evaluation
 
-`scripts/eval` measures search and recommendations; it is not part of CI. `search-bench.ts`, `companion-bench.ts` (films; `--file data/bench/tv.json --intent` for television and mixed requests) and `benchmark.ts` are free and read-only. Anything with `--ai`, `EVAL_AI=1`, `e2e.ts` or `model-compare.ts` spends the shared daily neurons. Results and their limits are in [eval](eval); raw output is ignored by Git.
+`scripts/eval` measures search and recommendations; it is not part of CI. `search-bench.ts`, `companion-bench.ts` (films; `--file data/bench/tv.json --intent` for television and mixed requests) and `benchmark.ts` are free and read-only, as is `e2e.ts data/bench/ask.json out.json --catalog`. Anything with `--ai`, `EVAL_AI=1`, `e2e.ts` without `--catalog` or `model-compare.ts` spends the shared daily neurons. Results and their limits are in [eval](eval); raw output is ignored by Git.
