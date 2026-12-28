@@ -1,0 +1,91 @@
+{
+	"note": "Ask in both modes: themes, moods, English, Filipino, Taglish, ambiguous and unknown titles, exclusions, follow-ups. Titles are bench inputs only. '@more' and '@different' press the page's buttons. 'switch' expects an offer to change mode. R1 to R3 are reported failures, kept apart from the fresh cases.",
+	"cases": [
+		{
+			"id": "M01",
+			"mode": "film",
+			"turns": ["thrillers with an unreliable narrator like Gone Girl"]
+		},
+		{
+			"id": "M02",
+			"mode": "film",
+			"turns": [
+				"a quiet movie about a strained relationship between a mother and daughter",
+				"@more"
+			]
+		},
+		{ "id": "M03", "mode": "film", "turns": ["I just finished Succession, any movies like it?"] },
+		{ "id": "M04", "mode": "film", "turns": ["something warm and funny for a rainy sunday"] },
+		{ "id": "M05", "mode": "film", "turns": ["pelikula tungkol sa magkapatid na nagkabati ulit"] },
+		{
+			"id": "M06",
+			"mode": "film",
+			"turns": ["gusto ko ng movie na nakakaiyak pero may pag-asa sa huli"]
+		},
+		{ "id": "M07", "mode": "film", "turns": ["movies like Heat"] },
+		{
+			"id": "M08",
+			"mode": "film",
+			"turns": [
+				"clever heist movies, but no Ocean's films and nothing with superheroes",
+				"@different"
+			]
+		},
+		{
+			"id": "M09",
+			"mode": "film",
+			"turns": ["movies about grief", "something I haven't seen", "but not horror"]
+		},
+		{
+			"id": "M10",
+			"mode": "film",
+			"turns": ["movies like Whiplash", "less intense", "only from the last ten years"]
+		},
+		{
+			"id": "M11",
+			"mode": "film",
+			"turns": ["something like Arrival but with more of a love story"]
+		},
+		{
+			"id": "M12",
+			"mode": "film",
+			"turns": ["anything with the same vibe as lost in translation"]
+		},
+		{ "id": "M13", "mode": "film", "unknown": true, "turns": ["movies like Zorbaxian Nights"] },
+		{ "id": "T01", "mode": "show", "turns": ["a show about coworkers who become a found family"] },
+		{
+			"id": "T02",
+			"mode": "show",
+			"turns": ["shows like Dark with time loops and small town secrets"]
+		},
+		{ "id": "T03", "mode": "show", "turns": ["something with the feel of Knives Out"] },
+		{
+			"id": "T04",
+			"mode": "show",
+			"turns": ["series na pang-binge, may misteryo pero hindi nakakatakot"]
+		},
+		{ "id": "T05", "mode": "show", "turns": ["palabas tungkol sa politika at pagtataksil"] },
+		{
+			"id": "T06",
+			"mode": "show",
+			"switch": "film",
+			"turns": ["recommend a movie under 90 minutes"]
+		},
+		{
+			"id": "T07",
+			"mode": "show",
+			"turns": ["bleak nordic crime dramas", "something shorter", "ones that have already ended"]
+		},
+		{ "id": "R1", "mode": "film", "turns": ["Movies with a twist like Shutter Island"] },
+		{
+			"id": "R2",
+			"mode": "film",
+			"turns": ["Mind-bending movies", "Something I haven't watched yet"]
+		},
+		{
+			"id": "R3",
+			"mode": "film",
+			"turns": ["Recommend an emotional father-and-son movie", "@more"]
+		}
+	]
+}

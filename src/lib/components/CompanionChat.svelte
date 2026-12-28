@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import type { CompanionReply, CompanionWhy, HistoryTurn } from '../../routes/api/companion/types';
 	import Ambient from './Ambient.svelte';
@@ -9,6 +10,9 @@
 	import { clearChatSession, loadChatSession, saveChatSession } from '../chat-session';
 	import { followUp } from '../follow-up';
 	import { loginHref } from '../library-client';
+	import { SCOPES } from '../media';
+	import Dropdown from './Dropdown.svelte';
+	import type { MediaKind } from '../types';
 	import Icon from '../ui/Icon.svelte';
 	import { MAX_COMPANION_PICKS, MAX_SHOWN } from '../../routes/api/companion/types';
 
@@ -28,17 +32,36 @@
 		text: string;
 		/** What was sent, when a button's words are shown instead ("Different picks"). */
 		sent?: string;
+		/** What was selected when it was asked: Movies or TV Shows. */
+		mode?: MediaKind;
 		reply?: CompanionReply;
 	}
 
 	// `ask` is what is sent: a full request, in words the catalog search understands.
-	const STARTERS = [
-		{ label: 'Mind-bending movies', ask: 'Mind-bending movies' },
-		{ label: 'Underrated thrillers', ask: 'Underrated thrillers' },
-		{ label: 'Rom-com classics from the 90s', ask: 'Highly rated romantic comedies from the 90s' },
-		{ label: 'Miniseries to finish this weekend', ask: 'Highly rated miniseries' },
-		{ label: 'Something for tonight', ask: 'Recommend something to watch tonight' }
-	];
+	const MODES = {
+		film: {
+			label: 'Ask for a movie',
+			hint: 'A mood or a movie you loved',
+			next: 'Newer, shorter, or another movie',
+			starters: [
+				{ label: 'Mind-bending movies', ask: 'Mind-bending movies' },
+				{ label: 'Underrated thrillers', ask: 'Underrated thrillers' },
+				{ label: '90s rom-coms', ask: 'Highly rated romantic comedies from the 90s' },
+				{ label: 'Something for tonight', ask: 'Recommend something to watch tonight' }
+			]
+		},
+		show: {
+			label: 'Ask for a TV show',
+			hint: 'A mood or a show you loved',
+			next: 'Shorter, ended, or another show',
+			starters: [
+				{ label: 'Weekend miniseries', ask: 'Highly rated miniseries' },
+				{ label: 'Small-town mysteries', ask: 'Mysteries set in a small town' },
+				{ label: 'Workplace comedies', ask: 'Comedies about a workplace' },
+				{ label: 'Something for tonight', ask: 'Recommend something to watch tonight' }
+			]
+		}
+	};
 	const LIKE = 'Something similar to ';
 	const NOTES: Partial<Record<CompanionWhy, string>> = {
 		disabled:
@@ -56,6 +79,19 @@
 	};
 
 	let turns = $state<Turn[]>([]);
+	let mode = $state<MediaKind>('film');
+	const ask = $derived(MODES[mode]);
+	const KINDS = SCOPES.flatMap((s) =>
+		s.scope === 'all' ? [] : [{ value: s.scope, label: s.label }]
+	);
+	/** Beside the menu a phone has room for two short words. */
+	const roomy = new MediaQuery('width >= 40rem', true);
+	const nameOf = (m: MediaKind) => SCOPES.find((s) => s.scope === m)!.label;
+	/** The mode a question was asked in, when it differs from the question before it. */
+	const changedTo = (i: number) => {
+		const before = turns.slice(0, i).findLast((t) => t.role === 'user');
+		return before && turns[i].mode && before.mode !== turns[i].mode ? turns[i].mode : undefined;
+	};
 	let text = $state('');
 	/** turn: a new answer is on its way. more: the last row is being extended. */
 	let pending = $state<'turn' | 'more' | null>(null);
@@ -109,6 +145,7 @@
 		if (saved) {
 			turns = saved.turns;
 			remaining = saved.remaining;
+			mode = saved.mode === 'show' ? 'show' : 'film';
 			// Left the page before the answer came: offer it again.
 			const open = saved.turns.at(-1);
 			if (open?.role === 'user')
@@ -121,7 +158,7 @@
 	});
 	$effect(() => {
 		const owner = page.data.chatOwner ?? 'anon';
-		const snapshot = { owner, turns: $state.snapshot(turns), remaining };
+		const snapshot = { owner, mode, turns: $state.snapshot(turns), remaining };
 		if (restored && snapshot.turns.length) saveChatSession(snapshot); // New chat clears it itself
 	});
 
@@ -137,9 +174,13 @@
 	}
 
 	/** One request to the assistant. Everything the answer needs rides along from this tab; the server keeps none of it. */
-	async function post(message: string, before: Turn[]): Promise<CompanionReply> {
+	async function post(message: string, before: Turn[], kind = mode): Promise<CompanionReply> {
 		const lastReply = turns.findLast((turn) => turn.reply)?.reply;
-		const body: Record<string, unknown> = { message, history: history(before) };
+		const body: Record<string, unknown> = {
+			message,
+			mode: kind,
+			history: history(before)
+		};
 		body.lastYears = (lastReply?.picks ?? [])
 			.slice(0, MAX_COMPANION_PICKS)
 			.flatMap(({ film }) => (film.year === null ? [] : [film.year]));
@@ -177,7 +218,9 @@
 		pending = 'turn';
 		if (!o.again) {
 			turns.push(
-				o.label ? { role: 'user', text: o.label, sent: msg } : { role: 'user', text: msg }
+				o.label
+					? { role: 'user', text: o.label, sent: msg, mode }
+					: { role: 'user', text: msg, mode }
 			);
 			text = '';
 		}
@@ -203,6 +246,21 @@
 		if (!error) input?.focus({ preventScroll: true });
 	}
 
+	/** What the latest answer was asked in: its buttons stay with it, whatever is selected since. */
+	const askedIn = () => turns.findLast((t) => t.role === 'user')?.mode ?? mode;
+	function different() {
+		mode = askedIn();
+		void send(followUp(turns, 'six more'), { label: 'Different picks' });
+	}
+	/** The request was for the other kind: ask it again there, in place of the answer that said so. */
+	function switchTo(kind: MediaKind) {
+		const asked = turns.findLast((t) => t.role === 'user');
+		if (!asked || pending) return;
+		turns.splice(-2);
+		mode = kind;
+		void send(asked.sent ?? asked.text, asked.sent ? { label: asked.text } : {});
+	}
+
 	/** "Show more": the same request again, into the same row. */
 	async function more() {
 		const at = turns.length - 1;
@@ -212,7 +270,7 @@
 		said = '';
 		pending = 'more';
 		try {
-			const r = await post(followUp(turns), turns);
+			const r = await post(followUp(turns), turns, askedIn());
 			const have = new Set(row.picks.map((p) => p.film.id));
 			const fresh = r.picks.filter((p) => !have.has(p.film.id));
 			row.picks.push(...fresh);
@@ -248,14 +306,12 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
 {#snippet starters()}
-	<ul class="flex flex-wrap gap-2.5 {empty ? 'justify-center' : ''}">
-		{#each STARTERS as s (s.label)}
+	<ul class={['starters', { 'mx-auto': empty }]}>
+		{#each ask.starters as s (s.label)}
 			<li><button type="button" class={pill} onclick={() => send(s.ask)}>{s.label}</button></li>
 		{/each}
 		<li>
-			<button type="button" class={pill} onclick={() => compose(LIKE)}>
-				Something like one I loved
-			</button>
+			<button type="button" class={pill} onclick={() => compose(LIKE)}> Like one I loved </button>
 		</li>
 	</ul>
 {/snippet}
@@ -279,6 +335,12 @@
 	>
 		{#each turns as t, i (i)}
 			{#if t.role === 'user'}
+				{const to = $derived(changedTo(i))}
+				{#if to}
+					<p class="page-x -mb-9 text-sm font-semibold text-ink-muted md:-mb-13">
+						Switched to {nameOf(to)}
+					</p>
+				{/if}
 				<!-- A request heads its answer the way a title heads a shelf. -->
 				<h2
 					data-request
@@ -352,8 +414,7 @@
 											type="button"
 											class={pill}
 											aria-disabled={pending === 'more'}
-											onclick={() =>
-												send(followUp(turns, 'six more'), { label: 'Different picks' })}
+											onclick={different}
 										>
 											<Icon name="refresh" size={17} /> Different picks
 										</button>
@@ -367,6 +428,11 @@
 										<Icon name="sliders" size={17} /> Refine picks
 									</button>
 								</div>
+							{:else if t.reply.switchTo}
+								{const to = $derived(t.reply.switchTo)}
+								<button type="button" class={pill} onclick={() => switchTo(to)}>
+									Switch to {nameOf(to)}
+								</button>
 							{:else}
 								{@render starters()}
 							{/if}
@@ -384,7 +450,7 @@
 			<div aria-busy="true">
 				<p class="page-x flex items-center gap-2.5 text-lg text-ink-muted" role="status">
 					<span class="animate-pulse-soft text-ink"><Icon name="ask" size={20} /></span>
-					Finding something to watch…
+					Finding {askedIn() === 'show' ? 'TV shows' : 'movies'}…
 				</p>
 				<CompanionPicks picks={[]} title="Loading" loading={5} />
 			</div>
@@ -406,7 +472,7 @@
 		</div>
 	{/if}
 
-	<!-- Docked once there is a conversation: it keeps its own room at the end, and the page fades out beneath it. -->
+	<!-- Docked once there is a conversation: it keeps its own room at the end, and the page ends at its edge. -->
 	<form
 		class="composer page-x"
 		onsubmit={(e) => {
@@ -415,10 +481,41 @@
 		}}
 	>
 		<div class="mx-auto grid w-full max-w-3xl">
-			<label for="ask-input" class="sr-only">Ask for a movie or TV show</label>
+			{#if empty}<fieldset
+					class="mx-auto mb-3 flex w-fit rounded-full bg-raised/95 p-0.5 ring-1 ring-ink/12 ring-inset"
+					disabled={!!pending}
+				>
+					<legend class="sr-only">Recommend</legend>
+					{#each KINDS as k (k.value)}
+						<label
+							class="relative inline-flex min-h-10 cursor-pointer items-center rounded-full px-4.5 text-sm font-semibold whitespace-nowrap text-ink-soft transition-colors duration-(--duration-fast) hover:text-ink has-checked:bg-ink has-checked:text-canvas has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+						>
+							<input
+								type="radio"
+								name="ask-mode"
+								value={k.value}
+								bind:group={mode}
+								class="absolute inset-0 cursor-pointer opacity-0"
+							/>
+							{k.label}
+						</label>
+					{/each}
+				</fieldset>{/if}
+			<label for="ask-input" class="sr-only">{ask.label}</label>
 			<div
-				class="flex items-end gap-2 rounded-[1.75rem] bg-raised/95 p-1.5 pl-3 shadow-pop ring-1 ring-ink/12 transition-shadow duration-(--duration-base) ring-inset focus-within:ring-2 focus-within:ring-ink/60"
+				class="flex items-end gap-2 rounded-[1.75rem] bg-raised/95 p-1.5 {empty
+					? 'pl-3'
+					: ''} shadow-pop ring-1 ring-ink/12 transition-shadow duration-(--duration-base) ring-inset focus-within:ring-2 focus-within:ring-ink/60"
 			>
+				{#if !empty}
+					<Dropdown
+						label="Recommend"
+						icon={mode === 'show' ? 'tv' : 'film'}
+						value={mode}
+						options={KINDS}
+						onselect={(m: MediaKind) => (mode = m)}
+					/>
+				{/if}
 				<textarea
 					id="ask-input"
 					bind:this={input}
@@ -427,9 +524,7 @@
 					maxlength="500"
 					enterkeyhint="send"
 					autocomplete="off"
-					placeholder={empty
-						? 'A mood, a story, a show you loved'
-						: 'Newer, shorter, or something else'}
+					placeholder={empty ? ask.hint : roomy.current ? ask.next : 'Ask again'}
 					aria-describedby="ask-help"
 					class="quiet-scroll max-h-40 min-h-11 w-full min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-base text-ink outline-none placeholder:text-ink-muted focus-visible:shadow-none!"
 					onkeydown={(e) => {
@@ -448,8 +543,12 @@
 					<Icon name="arrow-up" size={20} />
 				</button>
 			</div>
-			<div class="flex min-h-11 items-center justify-between gap-4 px-3 text-xs text-ink-muted">
-				<p id="ask-help" class="flex flex-wrap gap-x-3">
+			<div
+				class="flex min-h-11 items-center gap-4 px-3 text-xs text-ink-muted {empty
+					? 'justify-center text-center'
+					: 'justify-between'}"
+			>
+				<p id="ask-help" class="flex flex-wrap gap-x-3 {empty ? 'justify-center' : ''}">
 					{#if remaining !== undefined}<span>
 							{remaining} AI {remaining === 1 ? 'turn' : 'turns'} left today
 						</span>{/if}
@@ -494,6 +593,20 @@
 	.empty [role='log'] {
 		position: absolute;
 	}
+	/* One row: it scrolls sideways where five do not fit. */
+	.starters {
+		display: flex;
+		gap: 0.625rem;
+		width: fit-content;
+		max-width: 100%;
+		padding-block: 0.25rem;
+		overflow-x: auto;
+		white-space: nowrap;
+		scrollbar-width: none;
+	}
+	.starters > :global(li) {
+		flex-shrink: 0;
+	}
 	/* The composer keeps to the bottom, so it stays put while an answer loads. */
 	.ask:not(.empty) {
 		display: flex;
@@ -505,24 +618,13 @@
 		z-index: 10;
 		margin-top: auto;
 		bottom: var(--nav-h);
-		padding-top: 2.5rem;
-		background: linear-gradient(to top, var(--color-canvas) calc(100% - 3.25rem), transparent);
-		pointer-events: none;
-	}
-	/* At the end of the page it rests above the footer: its shade fades out below as well. */
-	.ask:not(.empty) .composer::after {
-		content: '';
-		position: absolute;
-		inset: 100% 0 auto;
-		height: 4rem;
-		background: linear-gradient(to bottom, var(--color-canvas), transparent);
-	}
-	.ask:not(.empty) .composer > div {
-		pointer-events: auto;
+		padding-top: 0.75rem;
+		/* A solid edge: what scrolls past ends here, as it does at the header, and nothing is dimmed on its way. */
+		background: var(--color-canvas);
 	}
 	/* Tabbing to a card never leaves it behind the composer or the header. */
 	:global(html:has(.composer)) {
-		scroll-padding-bottom: 11rem;
+		scroll-padding-bottom: calc(var(--nav-h) + 9rem);
 	}
 	/* MovieLoom's own artwork, film woven on a loom, lit from the middle and gone before the edges. */
 	.loom {

@@ -14,6 +14,7 @@ import {
 	isAdultRequest,
 	neurons,
 	validate,
+	withoutClaims,
 	type Candidate
 } from '../../src/lib/server/ai/companion';
 
@@ -248,6 +249,48 @@ describe('input bounds (security review)', () => {
 		// Pessimistic: one token per byte, plus the full 350-token reply.
 		const perCall = neurons(MODEL, { prompt_tokens: bytes, completion_tokens: 350 })!;
 		expect(perCall).toBeLessThanOrEqual(DEFAULT_LIMITS.reserveNeurons);
+	});
+});
+
+describe('a reply claims no more than the catalog shows', () => {
+	const row = film('f1', 1990, { genres: ['drama'] });
+	it('drops what is said of every pick', () => {
+		const a = {
+			reply: 'Films about loss. They all have a detective.',
+			picks: [{ id: 'f1', reason: '' }],
+			not_found: false
+		};
+		expect(finalize(a, [row]).reply).toBe('Films about loss.');
+	});
+	it('takes out an unchecked claim and keeps the picks', () => {
+		const say = (reply: string) =>
+			withoutClaims({ reply, picks: [{ id: 'f1' }], not_found: false }, [row], 'x', undefined, {
+				kind: 'described'
+			});
+		expect(say('Films about loss. Each has a plot twist.')).toMatchObject({
+			reply: 'Films about loss.',
+			picks: [{ id: 'f1' }]
+		});
+		expect(say('Dramas with a twist.')).toMatchObject({
+			reply: 'These MovieLoom films come closest to what you described:'
+		});
+	});
+	it('rejects a country, a length or an ending nobody checked', () => {
+		const say = (reply: string, v = {}) =>
+			validate({ reply, picks: [{ id: 'f1' }], not_found: false }, [row], 'something', {
+				milder: false,
+				noSupernatural: false,
+				twist: false,
+				...v
+			});
+		for (const [reply, key] of [
+			['Bleak Nordic dramas.', 'origin'],
+			['Shorter dramas about loss.', 'length'],
+			['Dramas that have ended.', 'ended']
+		]) {
+			expect(say(reply), reply).toHaveLength(1);
+			expect(say(reply, { [key]: true }), reply).toEqual([]);
+		}
 	});
 });
 

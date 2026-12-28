@@ -59,7 +59,7 @@ describe('retrieveCandidates with a "similar to" anchor', () => {
 		const r = await retrieveCandidates(db, 'parang Zorbak Tale');
 		expect(r.reasons.get('G1')).toBe('Like Zorbak Tale: drama');
 		expect(ids(r)).not.toContain('M1');
-		expect(r.notes.some((n) => n.kind === 'unmatched')).toBe(false);
+		expect(r.notes.some((n) => n.kind === 'nearest')).toBe(false);
 	});
 	it('prefers the film closer in year when everything else is equal', async () => {
 		expect(ids(await retrieveCandidates(db, 'similar to Zorbak Tale'))[0]).toBe('G1');

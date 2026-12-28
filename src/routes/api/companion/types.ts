@@ -1,5 +1,5 @@
 // Wire shapes of POST /api/companion, shared by the handler and the /ask page. Plain data, no server imports.
-import type { FilmSummary } from '#lib/types.ts';
+import type { FilmSummary, MediaKind } from '#lib/types.ts';
 
 export const MAX_COMPANION_PICKS = 8;
 /** Films already shown that a request can name, so none comes back. Far more than a long conversation shows. */
@@ -40,6 +40,8 @@ export interface CompanionReply {
 	personal?: 'library' | 'watched';
 	/** What this turn understood the request to be. Send it back with the next message so a follow-up keeps it. */
 	intent?: Record<string, unknown>;
+	/** The request is for the kind that is not selected: the page offers to ask it again there. */
+	switchTo?: MediaKind;
 	/** More films fit than are shown: "Show more" fetches them without an AI turn. */
 	hasMore?: boolean;
 }

@@ -23,18 +23,21 @@ await addFilm(db, 'Q21', { titleOriginal: 'Other Story', genres: ['drama film'] 
 const ids = (r: { candidates: { id: string }[] }) => r.candidates.map((c) => c.id).sort();
 
 describe('a person named inside a request', () => {
-	it.each([
-		'movies directed by Maria Santos',
-		'something with Maria Santos',
-		'Maria Santos movies',
-		'films by maria santos',
-		'pelikula ni Maria Santos'
-	])(
+	it.each(['something with Maria Santos', 'Maria Santos movies', 'pelikula ni Maria Santos'])(
 		'finds their films for "%s", leaving out unvouched Mature films and other people',
 		async (q) => {
 			const r = await retrieveCandidates(db, q, {});
 			expect(ids(r)).toEqual(['Q1', 'Q2']);
 			expect(r.match).toEqual({ kind: 'person', name: 'Maria Santos' });
+		}
+	);
+
+	it.each(['movies directed by Maria Santos', 'films by maria santos'])(
+		'"%s" means the films they made, not those they act in',
+		async (q) => {
+			const r = await retrieveCandidates(db, q, {});
+			expect(ids(r)).toEqual(['Q1']);
+			expect(r.match).toEqual({ kind: 'person', name: 'Maria Santos', by: true });
 		}
 	);
 
@@ -50,13 +53,14 @@ describe('a person named inside a request', () => {
 });
 
 describe('words that are genre labels in the catalog itself', () => {
-	it('filters on a label word the vocabulary does not list, and does not call it unmatched', async () => {
+	it('filters on a label word the vocabulary does not list, and does not call it a near miss', async () => {
 		const r = await retrieveCandidates(db, 'a good movie about boxing', {});
 		expect(ids(r)).toEqual(['Q20']);
-		expect(r.notes.some((n) => n.kind === 'unmatched')).toBe(false);
+		expect(r.notes.some((n) => n.kind === 'nearest')).toBe(false);
 	});
-	it('says plainly which words it could not use', async () => {
+	it('offers nothing, rather than any drama, when no title is set there', async () => {
 		const r = await retrieveCandidates(db, 'a drama set in venice', {});
-		expect(r.notes).toContainEqual({ kind: 'unmatched', words: ['venice'] });
+		expect(r.candidates).toEqual([]);
+		expect(r.notes).toEqual([]);
 	});
 });

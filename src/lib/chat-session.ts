@@ -5,6 +5,8 @@ const KEY = 'ml-ask-session';
 const MAX_TURNS = 20;
 
 export interface ChatSession<T> {
+	/** Movies or TV Shows, as last chosen. Absent in a chat kept before the choice existed. */
+	mode?: 'film' | 'show';
 	/** Account id, or 'anon'. */
 	owner: string;
 	turns: T[];

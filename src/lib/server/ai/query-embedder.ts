@@ -14,7 +14,7 @@ import type { BudgetLimits, UsageStore } from './budget';
 export const EMBED_LIMITS = { siteCallsPerDay: 1000, userCallsPerDay: 40, ipCallsPerDay: 15 };
 const cache = new Map<string, number[]>();
 const MAX_CACHE = 200;
-const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 300);
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 400);
 
 export function createQueryEmbedder(d: {
 	accountId?: string;

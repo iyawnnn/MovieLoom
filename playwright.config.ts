@@ -7,6 +7,8 @@ export default defineConfig({
 	webServer: {
 		command: 'pnpm run build && pnpm run preview',
 		port: 4173,
+		// The build alone can take most of the default minute.
+		timeout: 180_000,
 		// Placeholders, so the sign-in pages show every method. Tests answer the auth calls themselves: nothing is sent.
 		env: {
 			RESEND_API_KEY: 'e2e-placeholder',

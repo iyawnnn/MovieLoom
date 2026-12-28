@@ -2,6 +2,7 @@
 import { error } from '@sveltejs/kit';
 import { askCompanion } from '#lib/server/ai/workers-ai.ts';
 import {
+	boundCandidates,
 	byteLength,
 	decline,
 	fallback,
@@ -24,6 +25,7 @@ import type { Db } from '#lib/server/db/types.ts';
 import { visitorKey } from '#lib/server/ratelimit.ts';
 import { BadRequest } from '#lib/server/library/api.ts';
 import { getPickDetails, type PickDetail } from '#lib/server/catalog/pick-detail.ts';
+import type { MediaKind } from '#lib/types.ts';
 import type { CompanionPick, CompanionReply, CompanionWhy, HistoryTurn } from './types';
 import { MAX_COMPANION_PICKS, MAX_SHOWN } from './types';
 
@@ -44,8 +46,6 @@ export interface CompanionEnv {
 	lookup?: (title: string, who: { userId?: string; ipHash: string }) => Promise<LookupResult>;
 }
 
-/** Ids a conversation may carry as "already shown"; about six turns of five picks. */
-
 /** SvelteKit's CSRF check only covers form content types, so a JSON endpoint checks Origin and type itself. */
 export function assertSameOriginJson(headers: Headers, origin: string): void {
 	if (headers.get('origin') !== origin) error(403, 'Cross-origin request refused');
@@ -59,17 +59,15 @@ export function parseCompanionBody(body: unknown): {
 	lastYears?: number[];
 	shown?: string[];
 	intent: Partial<Filter>;
+	mode?: MediaKind;
 } {
 	if (typeof body !== 'object' || body === null || Array.isArray(body))
 		throw new BadRequest('body');
 	const b = body as Record<string, unknown>;
-	if (
-		Object.keys(b).some(
-			(k) =>
-				k !== 'message' && k !== 'history' && k !== 'lastYears' && k !== 'shown' && k !== 'intent'
-		)
-	)
-		throw new BadRequest('keys');
+	const keys = ['message', 'history', 'lastYears', 'shown', 'intent', 'mode'];
+	if (Object.keys(b).some((k) => !keys.includes(k))) throw new BadRequest('keys');
+	const { mode } = b;
+	if (mode !== undefined && mode !== 'film' && mode !== 'show') throw new BadRequest('mode');
 	if (typeof b.message !== 'string') throw new BadRequest('message');
 	const message = b.message.trim();
 	if (!message || byteLength(message) > MAX_USER_BYTES) throw new BadRequest('message');
@@ -99,14 +97,14 @@ export function parseCompanionBody(body: unknown): {
 		throw new BadRequest('shown');
 	const intent = sanitizeFilter(b.intent);
 	if (lastYears === undefined)
-		return { message, history, shown: shown as string[] | undefined, intent };
+		return { message, history, shown: shown as string[] | undefined, intent, mode };
 	if (
 		!Array.isArray(lastYears) ||
 		lastYears.length > MAX_COMPANION_PICKS ||
 		lastYears.some((year) => !Number.isInteger(year) || year < 1000 || year > 9999)
 	)
 		throw new BadRequest('lastYears');
-	return { message, history, lastYears, shown: shown as string[] | undefined, intent };
+	return { message, history, lastYears, shown: shown as string[] | undefined, intent, mode };
 }
 
 const ipHash = visitorKey;
@@ -133,7 +131,14 @@ async function answerTurn(
 	env: CompanionEnv,
 	req: { body: unknown; ip: string; userId?: string }
 ): Promise<CompanionReply> {
-	const { message, history, lastYears, shown, intent: carried } = parseCompanionBody(req.body);
+	const {
+		message,
+		history,
+		lastYears,
+		shown,
+		intent: carried,
+		mode: medium
+	} = parseCompanionBody(req.body);
 	const now = env.now ?? (() => new Date());
 	const previousText = [...history].reverse().find((h) => h.role === 'user')?.content;
 	// Explicit or adult requests are not served: no retrieval, no AI call, no films.
@@ -162,6 +167,7 @@ async function answerTurn(
 			lastYears,
 			shown,
 			intent: carried,
+			mode: medium,
 			seed: `${shown?.length ?? 0}:${now().toISOString().slice(0, 13)}`,
 			semantic:
 				env.semantic ??
@@ -184,6 +190,8 @@ async function answerTurn(
 	const films = retrieved?.films ?? new Map<string, CompanionPick['film']>();
 	const structured = retrieved?.structured ?? false;
 	const match = retrieved?.match;
+	// The request describes a story or a title to be like: a weak match is worse than a shorter list.
+	const particular = !!(retrieved?.intent.query || match?.kind === 'anchor');
 
 	const intent = retrieved?.intent;
 	// How many cards: what was asked for ("five more"), else a screenful; "more" is a smaller step.
@@ -210,9 +218,13 @@ async function answerTurn(
 				picks.push({ film, reason });
 			}
 		}
-		// Every candidate of a structured search already fits, so a model that named fewer than a screenful is topped up
+		// What the model read and left out does not fit; "Show more" must not bring it back.
+		const chosen = new Set(seen);
+		if (intent && mode === 'ai' && particular)
+			intent.skip = boundCandidates(candidates).flatMap((c) => (chosen.has(c.id) ? [] : [c.id]));
+		// Every candidate of a genre or era search already fits, so a model that named fewer than a screenful is topped up
 		// from the same ranked list, never from outside it.
-		if (structured && picks.length && !answer.not_found)
+		if (structured && !particular && picks.length && !answer.not_found)
 			for (const c of candidates) {
 				if (picks.length >= want) break;
 				const film = films.get(c.id);
@@ -232,7 +244,10 @@ async function answerTurn(
 			...(retrieved?.personal ? { personal: retrieved.personal } : {}),
 			// The resolved request travels back to the client so the next turn starts from it, not from re-reading the chat.
 			...(intent ? { intent: sanitizeFilter(intent) } : {}),
-			...(candidates.length > picks.length && picks.length && match?.kind !== 'loose'
+			...(match?.kind === 'other_mode' ? { switchTo: match.to } : {}),
+			...(candidates.length - (mode === 'ai' ? (intent?.skip?.length ?? 0) : 0) > picks.length &&
+			picks.length &&
+			match?.kind !== 'loose'
 				? { hasMore: true }
 				: {}),
 			...(why ? { why } : {}),
