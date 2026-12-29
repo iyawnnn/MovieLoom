@@ -1,0 +1,28 @@
+{
+	"note": "A refinement keeps what the first request was about, and offers fewer titles rather than unrelated ones. Titles are bench inputs only.",
+	"cases": [
+		{
+			"id": "R01",
+			"mode": "show",
+			"turns": [
+				"Shows like Breaking Bad but shorter",
+				"Yung mas maikli, maximum 2 seasons, no true crime"
+			]
+		},
+		{
+			"id": "R02",
+			"mode": "film",
+			"turns": ["movies like Whiplash", "only from the 90s", "something more hopeful"]
+		},
+		{
+			"id": "R03",
+			"mode": "show",
+			"turns": ["shows like Dark", "parang ganyan pero tapos na, at most 3 seasons"]
+		},
+		{ "id": "R04", "mode": "film", "turns": ["underrated movies like Prisoners"] },
+		{ "id": "R05", "mode": "show", "turns": ["Korean shows like Squid Game", "no horror"] },
+		{ "id": "R06", "mode": "film", "turns": ["movies like Notting Hill but under 95 minutes"] },
+		{ "id": "R07", "mode": "show", "turns": ["shows like The Office but shorter", "newer ones"] },
+		{ "id": "R08", "mode": "show", "turns": ["crime shows, no true crime", "maximum 2 seasons"] }
+	]
+}

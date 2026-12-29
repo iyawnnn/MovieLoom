@@ -111,7 +111,7 @@ const FILLER = new Set(
 
 /** Words that usually start a new clause once a title is under way. */
 const CLAUSE = new Set(
-	`what which because but then so please pls po ba ano anong paki pakisuggest thanks salamat can could would
+	`what which because but pero then so please pls po ba ano anong paki pakisuggest thanks salamat can could would
 	 do does you tell give show any anything recommend suggest`.split(/\s+/)
 );
 
