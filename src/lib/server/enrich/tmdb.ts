@@ -110,13 +110,31 @@ export function createTmdb(o: Deps & { token: string }) {
 		if (wait > 0) await o.sleep(wait);
 	};
 
-	// shortcut: no retry loop, a 429 or 5xx is reported to the caller; add retries only when a real run needs them.
+	// Two more tries for a rate limit, a server error or a dropped connection. After three requests in a row that failed every
+	// try, TMDB is down: the rest of the run asks once each, so an outage costs minutes and not hours.
+	let down = 0;
+	const send = async (url: string, init: RequestInit): Promise<Response> => {
+		for (let tries = down < 3 ? 2 : 0, wait = 2_000; ; tries--, wait *= 4) {
+			const res = await o.fetch(url, init).catch((e: Error) => e);
+			const failed = res instanceof Error || res.status === 429 || res.status >= 500;
+			if (!failed) down = 0;
+			else if (tries > 0) {
+				const asked = res instanceof Error ? NaN : Number(res.headers.get('retry-after') ?? NaN);
+				await o.sleep(Math.min(asked > 0 ? asked * 1000 : wait, 30_000));
+				await pace();
+				continue;
+			} else down++;
+			if (res instanceof Error) throw res;
+			return res;
+		}
+	};
+
 	async function byImdb(imdb: string): Promise<TmdbLookup> {
 		if (!IMDB.test(imdb)) return { kind: 'error', why: 'invalid imdb id' };
 		await pace();
 		let res: Response;
 		try {
-			res = await o.fetch(
+			res = await send(
 				`https://api.themoviedb.org/3/find/${imdb}?external_source=imdb_id&language=en-US`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
@@ -149,7 +167,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		await pace();
 		let res: Response;
 		try {
-			res = await o.fetch(
+			res = await send(
 				`https://api.themoviedb.org/3/movie/${tmdbId}?append_to_response=credits,keywords,recommendations,similar,release_dates,external_ids,images&include_image_language=en,null&language=en-US`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
@@ -181,7 +199,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		if (!Number.isInteger(tmdbId) || tmdbId <= 0) return { kind: 'error', why: 'invalid tmdb id' };
 		await pace();
 		try {
-			const res = await o.fetch(
+			const res = await send(
 				`https://api.themoviedb.org/3/movie/${tmdbId}/images?include_image_language=en,null`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
@@ -209,7 +227,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		if (!Number.isInteger(id) || id <= 0) return { kind: 'error', why: 'invalid collection id' };
 		await pace();
 		try {
-			const res = await o.fetch(`https://api.themoviedb.org/3/collection/${id}?language=en-US`, {
+			const res = await send(`https://api.themoviedb.org/3/collection/${id}?language=en-US`, {
 				headers: { accept: 'application/json', authorization: `Bearer ${o.token}` }
 			});
 			if (res.status === 401 || res.status === 403) throw new TmdbAuthError(`HTTP ${res.status}`);
@@ -244,7 +262,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		for (const [k, v] of Object.entries(params)) q.set(k, String(v));
 		let res: Response;
 		try {
-			res = await o.fetch(`https://api.themoviedb.org/3/${path}?${q}`, {
+			res = await send(`https://api.themoviedb.org/3/${path}?${q}`, {
 				headers: { accept: 'application/json', authorization: `Bearer ${o.token}` }
 			});
 		} catch (e) {
@@ -270,7 +288,7 @@ export function createTmdb(o: Deps & { token: string }) {
 		await pace();
 		let res: Response;
 		try {
-			res = await o.fetch(
+			res = await send(
 				`https://api.themoviedb.org/3/search/keyword?query=${encodeURIComponent(name)}`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);
@@ -292,7 +310,7 @@ export function createTmdb(o: Deps & { token: string }) {
 	): Promise<{ kind: 'found'; body: T } | Exclude<TmdbLookup, { kind: 'found' }>> {
 		await pace();
 		try {
-			const res = await o.fetch(
+			const res = await send(
 				`https://api.themoviedb.org/3/${path}?${new URLSearchParams({ language: 'en-US', ...q })}`,
 				{ headers: { accept: 'application/json', authorization: `Bearer ${o.token}` } }
 			);

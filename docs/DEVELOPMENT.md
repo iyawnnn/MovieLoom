@@ -35,7 +35,7 @@ Never edit a migration that has been applied, and do not use `drizzle-kit push`:
 
 ## Catalog jobs
 
-Run by hand from a machine with the provider keys in `.env`. Nothing is scheduled. Each job is bounded, can be rerun, and records itself in `job_runs`. They write to the database in `.env`; production has its own data since the cutover, so a refresh must be run against each database that needs it.
+Run by hand from a machine with the provider keys in `.env`, or by the workflow below for the development database. Nothing runs on a schedule. Each job is bounded, can be rerun, and records itself in `job_runs`. They write to the database in `.env`; production has its own data since the cutover, so a refresh must be run against each database that needs it.
 
 | Command                                     | Does                                                                |
 | ------------------------------------------- | ------------------------------------------------------------------- |
@@ -45,25 +45,59 @@ Run by hand from a machine with the provider keys in `.env`. Nothing is schedule
 | `pnpm ingest:canon`, `ingest:series-orders` | Reviewed files in `data/`                                           |
 | `pnpm ingest:franchises --dry`              | Checks `data/franchise/*.json`; without `--dry` it loads them       |
 | `pnpm enrich:tmdb`                          | TMDB details and artwork references                                 |
+| `pnpm enrich:tmdb --refresh`                | The weekly part: missing, recent and upcoming, then the oldest      |
 | `pnpm enrich:discover`                      | Trending, new and upcoming lists, and films new to the catalog      |
 | `pnpm enrich:shows --max-new 100`           | TV shows: trending, upcoming, franchise shows and well-known ones   |
 | `pnpm enrich:collections`                   | TMDB collections                                                    |
+| `pnpm enrich:candidates`                    | Plans an expansion without writing; `--import` adds the approved    |
 | `pnpm enrich:trailers`                      | Finds and revalidates trailers within the YouTube budget            |
 | `pnpm enrich:tiers --lead --dry-run`        | Shows what the tier rules would change; drop `--dry-run` to apply   |
 | `pnpm enrich:trakt`, `enrich:related`       | Trakt ids and images; related-film edges                            |
 | `pnpm maintain:prune`                       | Deletes old per-visitor counters                                    |
 | `pnpm script scripts/<file>.ts`             | Any other script with `.env` loaded                                 |
 
+### Expanding the catalog
+
+1. **Check the room.** Neon's free plan stops the project, production included, at 5 GB of transfer a month ([PROVIDERS.md](PROVIDERS.md)). Read `data_transfer_bytes` and `quota_reset_at` for the project before a large run.
+2. **Plan.** `pnpm enrich:candidates --films 170 --shows 130` only reads. It takes a share from each list (franchise gaps, each streaming service, Korean, Philippine, anime and international titles, requested themes, recent releases), reads every pick in full, orders them by the points in [catalog-demand.md](research/catalog-demand.md) and writes to `reports/catalog/plan-<start>/`: `candidates.csv`, the same rows as `batch-NN.csv`, `left-out.csv`, `upcoming.csv` and `summary.md`. The options are at the top of the script: `--search` for a franchise no held film leads to, `--named` for a file of recommended titles, `--after` for an approved plan that is not imported yet. A plan of 3,000 titles takes about six minutes.
+3. **Approve.** The owner deletes the rows they do not want.
+4. **Import exactly that file**, as a batch, so it comes with its import report:
+
+```sh
+pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/batch-02.csv" "ingest:embeddings --max-neurons 500" ingest:franchises
+```
+
+Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.
+
+`catalog:batch` runs any import jobs in order, stops at the first that fails, and writes `report.csv` (every new, updated and removed title, franchises, missing and skipped entries, counts and consumption) and `summary.md` to `reports/catalog/<start>/`. It also stores both in `job_runs`, and `pnpm ops import-report [run]` downloads them again. The folder is ignored by Git because it holds TMDB data.
+
+Its limits: it ends the running job after `--minutes` (40) and starts no other, starts no job once `--db-mb` (150) were read from the database, does not start on a database above 700 MB, and refuses to run beside another batch on the same database. Every job can be interrupted: the next run continues it. A batch exits with an error when a job failed, a provider was down, or a limit cut it short, and still reports what was written.
+
+Put `ingest:franchises` last, or new titles are not linked to their franchises. A job run on its own writes no report. The report covers the database in `.env`, including anything the app wrote there meanwhile. `ingest:wikidata` names the films it leaves out by id only.
+
 **Keep `--lead`** when applying tiers: a run without it moves lead-reviewed films back out of the catalog ([TIERS.md](TIERS.md)).
+
+5. **Check it:** `pnpm enrich:candidates --check <the same file>` lists the approved titles that are missing, off the shelves, look like a duplicate, or lack a poster, cast, embedding or collection. It only reads. Then compare the free benchmarks below with a run from before the import.
+
+### The maintenance workflow
+
+`.github/workflows/catalog.yml` runs the jobs as one batch on GitHub, for the **development database only** and only when someone starts it: Actions, `catalog`, Run workflow. It has to be on `main` before GitHub offers it.
+
+| Choice    | Jobs, in order                                                                                                                               |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), refresh of 600 films, embeddings (500 neurons), franchises |
+| `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, old counters                                                              |
+
+It has no trailer job: YouTube's allowance is counted per database, so a second database searching would spend it twice. The log is public and shows counts only. Read the report with `pnpm ops import-report`. Production and a schedule are later steps of [the plan](research/catalog-maintenance.md) and need the owner. Its keys are described in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 What goes stale without them:
 
-| Job                                 | How often      | Otherwise                                                              |
-| ----------------------------------- | -------------- | ---------------------------------------------------------------------- |
-| `enrich:discover`, `enrich:shows`   | weekly         | Trending, New Releases and Coming Soon age                             |
-| `enrich:trailers`                   | every 30 days  | Trailers disappear: only those validated in the last 30 days are shown |
-| `enrich:tmdb`, `enrich:collections` | every 4 months | TMDB data must not be kept past 6 months                               |
-| `maintain:prune`                    | monthly        | The `usage` table grows                                                |
+| Job                                 | How often                                         | Otherwise                                                              |
+| ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------- |
+| `enrich:discover`, `enrich:shows`   | weekly                                            | Trending, New Releases and Coming Soon age                             |
+| `enrich:trailers`                   | daily                                             | Trailers disappear: only those validated in the last 30 days are shown |
+| `enrich:tmdb`, `enrich:collections` | every 4 months, or `enrich:tmdb --refresh` weekly | TMDB data must not be kept past 6 months                               |
+| `maintain:prune`                    | monthly                                           | The `usage` table grows                                                |
 
 ## Evaluation
 

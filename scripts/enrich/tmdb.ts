@@ -1,6 +1,7 @@
 // Attach TMDB records and artwork references to films that already carry an IMDb id (src/lib/server/enrich/tmdb-run.ts).
 // Needs DATABASE_URL and TMDB_READ_TOKEN in .env. The token is for this job only: the web app never reads it.
 //   pnpm enrich:tmdb [--limit N]   films this run (default 6000, ceiling 8000). Rerun to resume: done films are skipped.
+//   pnpm enrich:tmdb --refresh     the weekly run (default 600 films): what is missing or due, recent and upcoming, then the oldest
 //   pnpm enrich:tmdb --related     rebuild the TMDB related edges from what is stored (no TMDB calls)
 //   pnpm enrich:tmdb --images      artwork only: English/wordless posters, stills and title logos for films already held
 //   pnpm enrich:tmdb --backfill    refetch held films whose record lacks the film-page extras or the collection id (uses the stored TMDB id, no IMDb lookup)
@@ -10,10 +11,14 @@ import * as s from '../../src/lib/server/db/schema';
 import {
 	buildTmdbRelated,
 	enrichTmdbFilms,
+	filmsDue,
 	pickArtwork,
-	saveTmdbImages
+	saveTmdbImages,
+	type Stats,
+	type Target
 } from '../../src/lib/server/enrich/tmdb-run';
 import { TMDB_MAX_CACHE_DAYS, TmdbAuthError, createTmdb } from '../../src/lib/server/enrich/tmdb';
+import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
 import { syncCollections } from '../../src/lib/server/enrich/collections-run';
 import { priority, recordRun } from './lib';
@@ -28,7 +33,9 @@ if (process.argv.includes('--related')) {
 
 const token = need('TMDB_READ_TOKEN');
 const l = live();
-const limit = Math.min(Math.max(Number(arg('limit', '6000')) || 6000, 1), 8000);
+const refresh = process.argv.includes('--refresh');
+const fallback = refresh ? 600 : 6000;
+const limit = Math.min(Math.max(Number(arg('limit', '')) || fallback, 1), 8000);
 
 if (process.argv.includes('--images')) {
 	// Films whose artwork references predate this run's 7-day window; rerun to resume. One request per film.
@@ -83,59 +90,85 @@ if (process.argv.includes('--images')) {
 }
 
 const backfill = process.argv.includes('--backfill');
-const rows = backfill
-	? await db
-			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: s.films.tmdbId })
-			.from(s.films)
-			.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
-			.where(
-				sql`${s.films.kind} = 'film' and ${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and not coalesce(jsonb_exists(${s.filmTmdb.extras}, 'collectionId'), false)`
-			)
-	: await db
-			.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: sql<number | null>`null` })
-			.from(s.films)
-			.where(
-				sql`${s.films.kind} = 'film' and ${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
+const rows = refresh
+	? []
+	: backfill
+		? await db
+				.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: s.films.tmdbId })
+				.from(s.films)
+				.innerJoin(s.filmTmdb, sql`${s.filmTmdb.filmId} = ${s.films.id}`)
+				.where(
+					sql`${s.films.kind} = 'film' and ${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C' and not coalesce(jsonb_exists(${s.filmTmdb.extras}, 'collectionId'), false)`
+				)
+		: await db
+				.select({ id: s.films.id, imdb: s.films.imdbId, tmdbId: sql<number | null>`null` })
+				.from(s.films)
+				.where(
+					sql`${s.films.kind} = 'film' and ${isNotNull(s.films.imdbId)} and ${s.films.tier} <> 'C'
 			and (not exists (select 1 from film_tmdb t where t.film_id = films.id and t.fetched_at > now() - make_interval(days => ${REFRESH_DAYS}))
 			and coalesce((${s.films.src}->'tmdbMiss'->>'at')::timestamptz, 'epoch') < now() - interval '30 days')`
-			);
-const byId = new Map(
-	rows.map((r) => [r.id, { id: r.id, imdb: r.imdb!, ...(r.tmdbId ? { tmdbId: r.tmdbId } : {}) }])
-);
-const targets = (
-	await priority(
-		db,
-		rows.map((r) => r.id)
-	)
-)
-	.slice(0, limit)
-	.map((id) => byId.get(id)!);
-console.log(`targets: ${targets.length} of ${rows.length} eligible`);
+				);
+const byId = new Map<string, Target>(rows.map((r) => [r.id, r]));
+const targets = refresh
+	? await filmsDue(db, { now: new Date(), days: REFRESH_DAYS, limit })
+	: (
+			await priority(
+				db,
+				rows.map((r) => r.id)
+			)
+		)
+			.slice(0, limit)
+			.map((id) => byId.get(id)!);
+console.log(`targets: ${targets.length}`);
 
 const tmdb = createTmdb({ token, fetch: l.fetch, sleep: l.sleep, now: l.now, gapMs: 50 });
 // Several slices share one paced client: the database round trips overlap, the request rate to TMDB does not rise.
 const WORKERS = 12;
-const parts = await Promise.all(
-	Array.from({ length: WORKERS }, (_, w) =>
-		enrichTmdbFilms(
-			db,
-			{ tmdb, now: () => new Date() },
-			targets.filter((_, i) => i % WORKERS === w)
-		)
-	)
+const now = () => new Date();
+const parts: Stats[] = [];
+// In chunks, so a run that is stopped has judged nearly every film it read: a rating can be new.
+for (let i = 0; i < targets.length && !parts.some((p) => p.stoppedBy); i += 60) {
+	const chunk = targets.slice(i, i + 60);
+	parts.push(
+		...(await Promise.all(
+			Array.from({ length: WORKERS }, (_, w) =>
+				enrichTmdbFilms(
+					db,
+					{ tmdb, now },
+					chunk.filter((_, i) => i % WORKERS === w)
+				)
+			)
+		))
+	);
+	await assignTiers(db, { now, only: chunk.map((t) => t.id), useLead: true });
+}
+const EMPTY: Stats = {
+	processed: 0,
+	attached: 0,
+	posters: 0,
+	backdrops: 0,
+	notFound: 0,
+	review: 0,
+	adult: 0,
+	errors: 0,
+	stoppedBy: null,
+	failures: []
+};
+const stats = parts.reduce<Stats>(
+	(a, b) => ({
+		processed: a.processed + b.processed,
+		attached: a.attached + b.attached,
+		posters: a.posters + b.posters,
+		backdrops: a.backdrops + b.backdrops,
+		notFound: a.notFound + b.notFound,
+		review: a.review + b.review,
+		adult: a.adult + b.adult,
+		errors: a.errors + b.errors,
+		stoppedBy: a.stoppedBy ?? b.stoppedBy,
+		failures: [...a.failures, ...b.failures]
+	}),
+	EMPTY
 );
-const stats = parts.reduce((a, b) => ({
-	processed: a.processed + b.processed,
-	attached: a.attached + b.attached,
-	posters: a.posters + b.posters,
-	backdrops: a.backdrops + b.backdrops,
-	notFound: a.notFound + b.notFound,
-	review: a.review + b.review,
-	adult: a.adult + b.adult,
-	errors: a.errors + b.errors,
-	stoppedBy: a.stoppedBy ?? b.stoppedBy,
-	failures: [...a.failures, ...b.failures]
-}));
 // Adult-flagged records never keep TMDB artwork and are tier C (hidden everywhere), whichever code version stored them.
 await db.execute(
 	sql`delete from images where provider = 'tmdb' and film_id in (select film_id from film_tmdb where adult)`

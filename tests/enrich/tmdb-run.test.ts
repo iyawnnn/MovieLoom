@@ -1,13 +1,16 @@
-import { afterAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import {
 	buildTmdbRelated,
 	enrichTmdbFilms,
+	filmCertification,
+	filmsDue,
 	toRecord,
 	type Deps
 } from '../../src/lib/server/enrich/tmdb-run';
 import type { TmdbDetails } from '../../src/lib/server/enrich/tmdb';
+import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { testDb } from '../helpers/db';
 
 const { db, close } = await testDb();
@@ -47,8 +50,11 @@ const rig = (by: Record<string, TmdbDetails | 'miss' | 'limited'>): Deps => ({
 			return Promise.resolve({ kind: 'found' as const, movie: { id: v.id } });
 		},
 		details: (id) => {
-			const v = Object.values(by).find((x) => typeof x === 'object' && x.id === id) as TmdbDetails;
-			return Promise.resolve({ kind: 'found' as const, movie: v });
+			const v = Object.values(by).find((x) => typeof x === 'object' && x.id === id) as
+				TmdbDetails | undefined;
+			return Promise.resolve(
+				v ? { kind: 'found' as const, movie: v } : { kind: 'not_found' as const }
+			);
 		}
 	}
 });
@@ -186,4 +192,154 @@ it('builds related edges between held films only, recommendations above similar,
 	expect(score('Q2')!).toBeGreaterThan(score('Q3')!);
 	expect(await buildTmdbRelated(db)).toBe(2);
 	expect(await db.select().from(s.related)).toHaveLength(2);
+});
+
+it('drops an edge that is gone and leaves other sources alone', async () => {
+	for (const n of [1, 2, 3]) await seed(n);
+	await db.insert(s.related).values([
+		{ filmId: 'Q3', relatedId: 'Q1', source: 'tmdb', score: 1 },
+		{ filmId: 'Q3', relatedId: 'Q1', source: 'wikidata', score: 1 }
+	]);
+	await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1), [imdb(2)]: details(2) }), [t(1), t(2)]);
+	await buildTmdbRelated(db);
+	const rows = await db.select().from(s.related);
+	expect(rows.map((r) => `${r.filmId}-${r.relatedId} ${r.source}`).sort()).toEqual([
+		'Q1-Q2 tmdb',
+		'Q3-Q1 wikidata'
+	]);
+});
+
+it('a refresh updates the title, date and length of a film TMDB brought in, and of no other', async () => {
+	const created = { created: { source: 'tmdb' }, tmdb: { source: 'tmdb' } };
+	await seed(1);
+	await seed(2);
+	await seed(3);
+	const set = (id: string, src: object) =>
+		db.update(s.films).set({ src }).where(eq(s.films.id, id));
+	await set('Q1', created);
+	await set('Q3', { ...created, year: { source: 'wikidata' } });
+	const now = { title: 'Real Title', release_date: '2027-05-01', runtime: 99 };
+	await enrichTmdbFilms(
+		db,
+		rig(Object.fromEntries([1, 2, 3].map((n) => [imdb(n), details(n, now)]))),
+		[t(1), t(2), t(3)]
+	);
+	const rows = await db.select().from(s.films).orderBy(s.films.id);
+	expect(rows[0]).toMatchObject({
+		titleEn: 'Real Title',
+		searchText: 'real title',
+		year: 2027,
+		releaseDate: '2027-05-01',
+		runtime: 99
+	});
+	for (const other of rows.slice(1))
+		expect(other).toMatchObject({
+			titleOriginal: `Film ${other.id[1]}`,
+			titleEn: null,
+			year: 2000
+		});
+});
+
+describe('age ratings', () => {
+	const rated = (by: Record<string, [string, number?][]>, companies: string[] = []) =>
+		filmCertification(
+			details(1, {
+				production_companies: companies.map((name) => ({ name })),
+				release_dates: {
+					results: Object.entries(by).map(([iso_3166_1, list]) => ({
+						iso_3166_1,
+						release_dates: list.map(([certification, type = 3]) => ({ certification, type }))
+					}))
+				}
+			})
+		);
+	it('takes the US rating, else the Philippine one, else the Korean one', () => {
+		expect(rated({ US: [['R']], PH: [['PG']], KR: [['12']] })).toBe('R');
+		expect(rated({ PH: [['pg 13']], KR: [['15']] })).toBe('PG-13');
+		expect(rated({ KR: [['15']] })).toBe('KR-15');
+		expect(rated({ KR: [['청소년 관람불가']] })).toBe('KR-18');
+		expect(rated({ US: [['NR']], KR: [['ALL']] })).toBe('KR-ALL');
+		expect(rated({ US: [['NR']] })).toBe('NR');
+		expect(rated({})).toBeNull();
+	});
+	it('reads only ratings those boards give', () => {
+		expect(rated({ PH: [['fgfg'], ['Released', 1], ['R-13', 4]] })).toBe('R-13');
+		expect(rated({ PH: [['AKA']], KR: [['teen']] })).toBeNull();
+	});
+	it('takes the strictest rating of the two boards, and none for a film an adult service made', () => {
+		expect(rated({ PH: [['R-13']], KR: [['15'], ['18', 4]] })).toBe('KR-18');
+		expect(rated({ KR: [['15'], ['청소년관람불가', 1]] })).toBe('KR-18');
+		const many = ['One', 'Two', 'Three', 'Four', 'Vivamax'];
+		expect(rated({ PH: [['R-16']] }, many)).toBeNull();
+		expect(rated({ US: [['PG-13']] }, many)).toBeNull();
+		expect(rated({ US: [['NC-17']] }, many)).toBe('NC-17');
+		expect(rated({ PH: [['R-16']] }, many.slice(0, 4))).toBe('R-16');
+	});
+	it('an MTRCB R-18 neither vouches for a film nor hides it, whatever else is listed', () => {
+		expect(rated({ PH: [['R-18']] })).toBeNull();
+		expect(rated({ PH: [['R-18'], ['R-16', 1]], KR: [['15']] })).toBeNull();
+		expect(rated({ US: [['PG-13']], PH: [['R-18']] })).toBe('PG-13');
+	});
+});
+
+it('a weekly refresh reads what is missing or due, then recent and upcoming films, then the oldest', async () => {
+	const at = new Date('2027-01-10T00:00:00Z');
+	const add = async (n: number, days: number | null, releaseDate = '2001-01-01') => {
+		await seed(n);
+		await db
+			.update(s.films)
+			.set({ releaseDate, tmdbId: n })
+			.where(eq(s.films.id, `Q${n}`));
+		if (days !== null)
+			await db.insert(s.filmTmdb).values({
+				filmId: `Q${n}`,
+				tmdbId: n,
+				fetchedAt: new Date(at.getTime() - days * 86_400_000)
+			});
+	};
+	await add(1, 30);
+	await add(2, 60);
+	await add(3, 7, '2027-03-01'); // upcoming
+	await add(4, 3, '2027-03-01'); // read this week already
+	await add(5, 130); // due
+	await add(6, null); // never read
+	await add(7, 90);
+	await db.update(s.films).set({ tier: 'C' }).where(eq(s.films.id, 'Q7'));
+	const due = (limit: number) => filmsDue(db, { now: at, days: 120, limit });
+	expect((await due(9)).map((r) => r.id)).toEqual(['Q5', 'Q6', 'Q3', 'Q2', 'Q1']);
+	expect(await due(1)).toEqual([{ id: 'Q5', imdb: imdb(5), tmdbId: 5 }]);
+});
+
+it('refreshes a film without an IMDb id, and remembers one TMDB has removed', async () => {
+	await seed(1);
+	await seed(2);
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1) }), [
+		{ id: 'Q1', imdb: null, tmdbId: details(1).id },
+		{ id: 'Q2', imdb: null, tmdbId: 987_654 }
+	]);
+	expect(st).toMatchObject({ attached: 1, notFound: 1, errors: 0 });
+	const [gone] = await db.select().from(s.films).where(eq(s.films.id, 'Q2'));
+	expect(gone.src).toHaveProperty('tmdbMiss');
+});
+
+it('no mild rating from any source puts a film an adult service made on the shelves', async () => {
+	const companies = ['One', 'Two', 'Three', 'Four', 'Five', 'Vivamax'];
+	for (const n of [1, 2]) {
+		await seed(n);
+		await db
+			.update(s.films)
+			.set({ src: { cert: { source: 'trakt', value: 'PG-13' } } })
+			.where(eq(s.films.id, `Q${n}`));
+	}
+	const small = { vote_count: 1, popularity: 0.1, release_dates: undefined };
+	const by = (n: number, list: string[]) =>
+		details(n, { ...small, production_companies: list.map((name) => ({ name })) });
+	await enrichTmdbFilms(
+		db,
+		rig({ [imdb(1)]: by(1, companies), [imdb(2)]: by(2, companies.slice(0, 5)) }),
+		[t(1), t(2)]
+	);
+	await assignTiers(db, { now: () => new Date('2027-01-10T00:00:00Z') });
+	const rows = await db.select().from(s.films).orderBy(s.films.id);
+	expect(rows.map((r) => r.tier)).toEqual(['B', 'A']);
 });

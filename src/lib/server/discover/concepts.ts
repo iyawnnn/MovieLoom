@@ -8,9 +8,22 @@ import { sql, type SQL } from 'drizzle-orm';
 import { voteFloor } from '../catalog/quality';
 import { whenTmdb } from '../providers';
 
-/** US age ratings of PG-13 or below, and television's equivalents. */
+/** Age ratings of PG-13 or below, and their equivalents. Korea's 15 is not one: it covers films the US rates R. */
 const GENTLE = sql.raw(
-	['G', 'PG', 'PG-13', 'TV-Y', 'TV-Y7', 'TV-Y7-FV', 'TV-G', 'TV-PG', 'TV-14']
+	[
+		'G',
+		'PG',
+		'PG-13',
+		'TV-Y',
+		'TV-Y7',
+		'TV-Y7-FV',
+		'TV-G',
+		'TV-PG',
+		'TV-14',
+		'KR-ALL',
+		'KR-7',
+		'KR-12'
+	]
 		.map((c) => `'${c}'`)
 		.join(',')
 );

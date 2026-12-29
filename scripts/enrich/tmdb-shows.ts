@@ -2,15 +2,21 @@
 // TV shelves read. Needs DATABASE_URL and TMDB_READ_TOKEN in .env. docs/TV-SERIES.md has the evidence behind the vote floors.
 //   pnpm enrich:shows [--max-new N]   new shows this run (default 100, at most 600). Rerun any day: it only adds what is missing,
 //                                     and re-reads shows whose record has aged.
+//   pnpm enrich:shows --wide          also every show past a lower vote floor, for growing the catalog on purpose (about 100 list
+//                                     requests more). Not for the weekly run.
 // Plans are evidence queries (a TMDB list, a genre, a country, a type, a vote floor), never title lists. The shows a franchise
 // file names are read by their Wikidata id.
 import { readdirSync, readFileSync } from 'node:fs';
-import { inArray, sql } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { createTmdb } from '../../src/lib/server/enrich/tmdb';
-import { discoverTmdb, importOne, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
-import { buildTmdbRelated, saveTmdbRecord } from '../../src/lib/server/enrich/tmdb-run';
-import { assignTiers } from '../../src/lib/server/enrich/tiers';
-import { saveShowParts } from '../../src/lib/server/enrich/tmdb-show';
+import {
+	attach,
+	discoverTmdb,
+	importOne,
+	type Plan
+} from '../../src/lib/server/enrich/tmdb-discover';
+import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
+import { showsDue } from '../../src/lib/server/enrich/tmdb-show';
 import * as s from '../../src/lib/server/db/schema';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
 import { recordRun } from './lib';
@@ -72,7 +78,37 @@ const plans: Plan[] = [
 	discover('tv_korean', { with_original_language: 'ko' }, 300, 3),
 	discover('tv_mini', { with_type: '2' }, 700, 3),
 	discover('tv_top_rated', { sort_by: 'vote_average.desc' }, 1500, 3),
-	discover('tv_recent', { 'first_air_date.gte': months(-12), sort_by: 'popularity.desc' }, 150, 2)
+	discover('tv_recent', { 'first_air_date.gte': months(-12), sort_by: 'popularity.desc' }, 150, 2),
+	// The same streaming services as candidates.ts, by TMDB network id.
+	discover(
+		'tv_recent_streaming',
+		{
+			with_networks: '213|1024|2739|2552|49|3186|6783|453|4330|1330|5972|7237|2980|3547|4597',
+			'first_air_date.gte': months(-12),
+			sort_by: 'popularity.desc'
+		},
+		50,
+		2
+	),
+	discover(
+		'tv_recent_korean',
+		{
+			with_original_language: 'ko',
+			'first_air_date.gte': months(-12),
+			sort_by: 'popularity.desc'
+		},
+		20,
+		2
+	),
+	// Most wanted first, since a run stops at --max-new.
+	...(process.argv.includes('--wide')
+		? [
+				discover('tv_wide_korean', { with_original_language: 'ko' }, 100, 20),
+				discover('tv_wide_filipino', { with_origin_country: 'PH' }, 3, 10),
+				discover('tv_wide_anime', { with_genres: '16', with_original_language: 'ja' }, 300, 20),
+				discover('tv_wide_known', {}, 500, 80)
+			]
+		: [])
 ];
 
 // Shows the franchise files place, first: a timeline with a missing show is worse than one fewer popular title.
@@ -116,44 +152,31 @@ const stats = await discoverTmdb(db, { tmdb: net, now }, plans, {
 	kind: 'show'
 });
 
-// A running show gains episodes every week; a finished one hardly changes. TMDB's terms cap any copy at six months.
-const aged = (await db.execute(sql`
-	select f.id, f.tmdb_tv_id as tv from films f join film_tmdb t on t.film_id = f.id join show_details d on d.film_id = f.id
-	where f.kind = 'show' and f.tier <> 'C'
-		and t.fetched_at < now() - (case when d.ended then interval '90 days' else interval '7 days' end)
-	order by t.popularity desc nulls last limit ${Number(arg('max-refresh', '200'))}`)) as {
-	rows: { id: string; tv: number }[];
-};
-const reread: string[] = [];
+const aged = await showsDue(db, now(), Number(arg('max-refresh', '200')));
+let reread = 0;
 if (stats.stoppedBy !== 'rate_limited')
-	for (const f of aged.rows) {
+	for (const f of aged) {
 		const r = await tmdb.show(f.tv);
 		if (r.kind === 'rate_limited') break;
 		if (r.kind !== 'found') continue;
-		await saveTmdbRecord(db, now(), { id: f.id, kind: 'show' }, r.movie);
-		await saveShowParts(db, f.id, r.show);
-		reread.push(f.id);
+		await attach(db, now, { id: f.id, kind: 'show' }, r.movie, r.show);
+		reread++;
 	}
-// A rating or keyword can have changed: a re-read show is judged again.
-if (reread.length) await assignTiers(db, { now, only: reread });
 
 const relatedEdges = stats.stoppedBy === 'rate_limited' ? null : await buildTmdbRelated(db);
 const out = {
 	franchise,
 	...stats,
-	reread: reread.length,
+	reread,
 	relatedEdges,
 	failures: stats.failures.slice(0, 50)
 };
-await recordRun(
-	db,
-	'enrich:shows',
-	stats.stoppedBy === 'rate_limited' ? 'failed' : 'succeeded',
-	out
-);
+const failed = stats.stoppedBy === 'rate_limited' || stats.failedLists.length > 0;
+await recordRun(db, 'enrich:shows', failed ? 'failed' : 'succeeded', out);
 console.log(
 	JSON.stringify({
 		...out,
+		skipped: out.skipped.length,
 		requests: l.stats.requests,
 		byStatus: l.stats.byStatus,
 		peakPerMinute: peakPerMinute(l.stats.stamps)

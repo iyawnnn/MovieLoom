@@ -1,9 +1,9 @@
 // TMDB's record of a television show, turned into the film-shaped record the rest of the import code stores (tmdb-discover.ts,
 // tmdb-run.ts), plus what only a show has. Pure: the request itself is in tmdb.ts.
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
-import { worstCert } from '../policy/tier';
+import { isUnrated, koreanCert, worstCert } from '../policy/tier';
 import type { TmdbDetails, TmdbImages, TmdbListItem } from './tmdb';
 
 export type TmdbSeason = {
@@ -102,11 +102,12 @@ export function showGenres(names: string[], keywords: string[]): string[] {
 	return [...new Set([...out, ...FROM_KEYWORDS.filter(([, re]) => tagged(re)).map(([g]) => g)])];
 }
 
-/** The stricter of the US rating and the Philippine one (MTRCB), so neither hides the other. */
+/** The stricter of the US rating and the Philippine one (MTRCB), so neither hides the other. Without either, the Korean one. */
 export function showCertification(d: TmdbShow): string | null {
 	const of = (c: string) =>
 		(d.content_ratings?.results ?? []).find((r) => r.iso_3166_1 === c && r.rating?.trim())?.rating;
-	return worstCert([of('US') ?? null, of('PH') ?? null]);
+	const cert = worstCert([of('US') ?? null, of('PH') ?? null]);
+	return isUnrated(cert) ? (koreanCert(of('KR')) ?? cert) : cert;
 }
 
 const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? null;
@@ -235,4 +236,18 @@ export async function saveShowParts(db: Db, filmId: string, p: ShowParts) {
 			.insert(s.trailers)
 			.values(p.videos.map((videoId) => ({ filmId, videoId, origin: 'tmdb' as const })))
 			.onConflictDoNothing();
+}
+
+/**
+ * Shows to read again: a running one gains episodes every week, a finished one hardly changes. Records past 90 days come before
+ * popular ones, because TMDB's terms cap any copy at six months.
+ */
+export async function showsDue(db: Db, now: Date, limit: number) {
+	const at = now.toISOString();
+	const res = await db.execute(sql`
+		select f.id, f.tmdb_tv_id as tv from films f join film_tmdb t on t.film_id = f.id join show_details d on d.film_id = f.id
+		where f.kind = 'show' and f.tier <> 'C'
+			and t.fetched_at < ${at}::timestamptz - (case when d.ended then interval '90 days' else interval '7 days' end)
+		order by t.fetched_at < ${at}::timestamptz - interval '90 days' desc, t.popularity desc nulls last limit ${limit}`);
+	return (res as { rows: { id: string; tv: number }[] }).rows;
 }

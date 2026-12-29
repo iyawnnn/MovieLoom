@@ -11,13 +11,13 @@
 
 **Vercel Authentication** is `all_except_custom_domains`: the owner opened the production domain on 2026-12-27, and previews stay protected. Do not change it either way without asking. TMDB and Trakt have not given permission for this; see the launch gate in [LICENSING.md](LICENSING.md).
 
-| Service    | Name                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Vercel     | Project `movieloom`, functions in `sin1`                                                                                      |
-| Neon       | Branches `production`, `dev`, `backup-pre-cutover` (2026-12-27), `backup-pre-tv` (2026-12-28). `main` and `preview` are empty |
-| Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing                                 |
-| Resend     | One sending-only API key, shared by production and preview                                                                    |
-| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                                                         |
+| Service    | Name                                                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel     | Project `movieloom`, functions in `sin1`                                                                                                                 |
+| Neon       | Three branches: `production`, its parent `dev`, and `main`, the parent of `dev`. The app does not use `main`, but the other two descend from it: keep it |
+| Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing                                                            |
+| Resend     | One sending-only API key, shared by production and preview                                                                                               |
+| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                                                                                    |
 
 ## Variables
 
@@ -34,10 +34,28 @@
 | `UA_CONTACT`                               | app, jobs | yes                  | A public URL for Wikimedia's User-Agent rule, never a personal email |
 | `TMDB_ENABLED`                             | app, jobs | yes                  | Only `true` shows TMDB data                                          |
 | `AI_ENABLED`, `AI_*`, `ART_ENABLED`        | app       | optional             | Limits and switches; the defaults are the intended values            |
-| `TMDB_READ_TOKEN`                          | jobs      | **never**            | The TMDB token stays on the machine that runs the jobs               |
+| `TMDB_READ_TOKEN`                          | jobs      | **never**            | For the jobs only: `.env` and the GitHub environment below           |
 | `TRAKT_CLIENT_ID`, `YOUTUBE_API_KEY`       | jobs      | not needed           | Still set there from an earlier design; nothing reads them           |
 
 Set a secret with `vercel env add NAME production` and type the value at the prompt, so it never lands in a file or shell history. A new value applies from the next deployment.
+
+### Keys for the catalog workflow
+
+`.github/workflows/catalog.yml` reads its keys from the GitHub environment `catalog-dev`, which only runs from `main` can use. Pull requests and forks cannot read them, only the step that runs the batch gets them, and the actions it uses are pinned to a commit.
+
+| Secret                          | Reaches                                                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | Neon branch `dev`, as the role `catalog_jobs`                                                                     |
+| `TMDB_READ_TOKEN`               | TMDB, reading only                                                                                                |
+| `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Workers AI, for embeddings. Use a token made for this workflow with only the Workers AI permission, not the app's |
+
+`catalog_jobs` can work on the catalog and cannot read accounts, sessions, libraries, history or conversations, or delete a film (`scripts/enrich/job-role.sql`). It also reads the `usage` counters, which hold account ids. To create it, replace its password, or open a table a migration added, run this with the owner's `DATABASE_URL`; it prints no secret:
+
+```sh
+node --env-file=.env --import tsx scripts/enrich/job-role.ts --host <host of DATABASE_URL> --environment catalog-dev
+```
+
+To stop the workflow from reaching the database, delete the environment's `DATABASE_URL`, or run `alter role catalog_jobs nologin`.
 
 ## Release
 
@@ -48,11 +66,21 @@ Set a secret with `vercel env add NAME production` and type the value at the pro
 
 ## Rollback
 
-| Problem                        | Do                                                                                                                                                  |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                                    |
-| Bad data                       | `backup-pre-tv` holds production as it was before TV shows (2026-12-28); Neon's free plan keeps 6 hours of history. Take a branch before risky work |
-| AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false`                     |
+| Problem                        | Do                                                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                                                                          |
+| Bad data                       | Neon's free plan keeps 6 hours of history: restore `production` to a time within it. For anything older, only a backup branch helps, and none is kept at the moment (see Backup branches) |
+| AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false`                                                           |
+
+## Backup branches
+
+Before a release that migrates or rewrites production data, or a production import, branch `production` as `backup-pre-<change>`. It is temporary. Remove it once all of these hold:
+
+1. The release has passed step 4 above, and its data has been checked in production.
+2. Nobody would go back to the older data: a rollback would use the previous deployment, not the backup.
+3. The backup is not the only copy of anything still needed.
+
+The owner confirms each removal by branch name. Never remove `production`, `dev` or `main`.
 
 ## Still closed
 

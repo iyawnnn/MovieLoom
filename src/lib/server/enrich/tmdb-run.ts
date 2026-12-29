@@ -7,6 +7,9 @@ import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import type { MediaKind } from '../../types';
 import { parseArtSource } from '../art/source';
+import { canonCert, isAdultCert, isUnrated, koreanCert, worstCert } from '../policy/tier';
+import { isAdultLed, usableCert } from './tiers';
+import { filmRow } from './tmdb-row';
 import {
 	TmdbAuthError,
 	type TmdbDetails,
@@ -16,7 +19,8 @@ import {
 } from './tmdb';
 
 /** `tmdbId` set means the TMDB id is already known (a refresh): the IMDb lookup is skipped. */
-export type Target = { id: string; imdb: string; tmdbId?: number };
+/** One of the two ids has to be known. With a TMDB id the IMDb lookup is skipped. */
+export type Target = { id: string; imdb: string | null; tmdbId?: number | null };
 export type Deps = {
 	tmdb: {
 		byImdb(imdb: string): Promise<TmdbLookup>;
@@ -49,12 +53,30 @@ const ids = (r: { results?: { id: number }[] } | undefined, n: number) =>
 		.filter((x) => Number.isInteger(x))
 		.slice(0, n);
 
-/** US age rating from TMDB release dates: theatrical (type 3) first, then any other release that carries one. */
-export function usCertification(d: TmdbDetails): string | null {
-	const us = d.release_dates?.results?.find((r) => r.iso_3166_1 === 'US')?.release_dates ?? [];
-	const pick = (f: (x: { certification?: string; type?: number }) => boolean) =>
-		us.find((x) => f(x) && x.certification?.trim())?.certification?.trim();
-	return pick((x) => x.type === 3) ?? pick(() => true) ?? null;
+/** One country's age ratings in TMDB release dates, theatrical ones (type 3) first. */
+const ratingsIn = (d: TmdbDetails, country: string) =>
+	(d.release_dates?.results ?? [])
+		.filter((r) => r.iso_3166_1 === country)
+		.flatMap((r) => r.release_dates ?? [])
+		.sort((a, b) => Number(b.type === 3) - Number(a.type === 3))
+		.flatMap((x) => x.certification?.trim() || []);
+
+const PH_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
+/**
+ * A film's age rating: the US one, or for a film without one the strictest the Philippine (MTRCB) and Korean boards gave. TMDB's
+ * users type these in, so only values those boards give are read, and none vouches for a film an adult service made. An MTRCB R-18
+ * is given for violence as well as sex, so it neither vouches for a film nor hides it: a person reviews those (docs/TIERS.md).
+ */
+export function filmCertification(d: TmdbDetails): string | null {
+	const companies = (d.production_companies ?? []).map((c) => c.name);
+	const us = usableCert(ratingsIn(d, 'US')[0] ?? null, companies);
+	const ph = ratingsIn(d, 'PH').map(canonCert);
+	if (!isUnrated(us) || ph.some(isAdultCert)) return us;
+	const boards = [
+		...ph.filter((c) => c !== null && PH_CERT.has(c)),
+		...ratingsIn(d, 'KR').map(koreanCert)
+	];
+	return usableCert(worstCert(boards), companies) ?? us;
 }
 
 /** The fields kept from a details response. Pure, so the mapping is testable without a database. */
@@ -75,11 +97,12 @@ export function toRecord(d: TmdbDetails) {
 		voteAverage: typeof d.vote_average === 'number' ? d.vote_average : null,
 		voteCount: Number.isInteger(d.vote_count) ? d.vote_count! : null,
 		popularity: typeof d.popularity === 'number' ? d.popularity : null,
-		certification: usCertification(d),
+		certification: filmCertification(d),
 		status: d.status?.trim() || null,
 		extras: {
 			releaseDate: /^\d{4}-\d\d-\d\d$/.test(d.release_date ?? '') ? d.release_date! : null,
-			companies: names(d.production_companies, 4),
+			// The first four, and an adult service wherever it is listed: the tier rules look for one here.
+			companies: names(d.production_companies, 50).filter((c, i) => i < 4 || isAdultLed(c)),
 			collectionId: d.belongs_to_collection?.id ?? null,
 			cast: (d.credits?.cast ?? [])
 				.filter((c) => c.name?.trim())
@@ -111,6 +134,28 @@ async function queueReview(db: Db, t: Target, why: string, extra: Record<string,
 		candidate: { provider: 'tmdb', filmId: t.id, imdb: t.imdb, ...extra },
 		signals: { reason: why }
 	});
+}
+
+/**
+ * The films a weekly refresh reads: those without a record or with one past `days`, then recent and upcoming ones, whose dates,
+ * ratings and artwork still move, then the oldest records. TMDB's change feed would not help: in a week it lists nearly every
+ * recent film and over half of the rest, mostly for edits we do not store.
+ */
+export async function filmsDue(
+	db: Db,
+	o: { now: Date; days: number; limit: number }
+): Promise<Target[]> {
+	const at = sql`${o.now.toISOString()}::timestamptz`;
+	const res = await db.execute(sql`
+		select f.id, f.imdb_id as imdb, coalesce(t.tmdb_id, f.tmdb_id) as "tmdbId"
+		from films f left join film_tmdb t on t.film_id = f.id
+		where f.kind = 'film' and f.tier <> 'C' and (f.imdb_id is not null or f.tmdb_id is not null)
+			and (t.film_id is null or t.fetched_at < ${at} - interval '6 days')
+			and coalesce((f.src->'tmdbMiss'->>'at')::timestamptz, 'epoch') < ${at} - interval '30 days'
+		order by (t.film_id is null or t.fetched_at < ${at} - make_interval(days => ${o.days})) desc,
+			coalesce(f.release_date > (${at} - interval '550 days')::date, false) desc, t.fetched_at, f.id
+		limit ${o.limit}`);
+	return (res as { rows: Target[] }).rows;
 }
 
 export async function enrichTmdbFilms(
@@ -153,10 +198,21 @@ export async function enrichTmdbFilms(
 	}
 	return st;
 
+	/** Remembered so the next run does not ask again for a month. */
+	async function missing(t: Target) {
+		st.notFound++;
+		streak = 0;
+		const src = { tmdbMiss: { source: 'tmdb', at: deps.now().toISOString() } };
+		await db
+			.update(s.films)
+			.set({ src: sql`${s.films.src} || ${JSON.stringify(src)}::jsonb` })
+			.where(eq(s.films.id, t.id));
+	}
+
 	async function one(t: Target) {
 		const found: TmdbLookup = t.tmdbId
 			? { kind: 'found', movie: { id: t.tmdbId } }
-			: await deps.tmdb.byImdb(t.imdb);
+			: await deps.tmdb.byImdb(t.imdb ?? '');
 		if (found.kind === 'rate_limited') {
 			st.stoppedBy = 'rate_limited';
 			return;
@@ -165,32 +221,22 @@ export async function enrichTmdbFilms(
 			fail(t, found.why);
 			return;
 		}
-		const at = deps.now().toISOString();
-		if (found.kind === 'not_found') {
-			st.notFound++;
-			streak = 0;
-			// Remembered so the next run does not ask again for a month.
-			await db
-				.update(s.films)
-				.set({
-					src: sql`${s.films.src} || ${JSON.stringify({ tmdbMiss: { source: 'tmdb', at } })}::jsonb`
-				})
-				.where(eq(s.films.id, t.id));
-			return;
-		}
+		if (found.kind === 'not_found') return missing(t);
 		const det = await deps.tmdb.details(found.movie.id);
 		if (det.kind === 'rate_limited') {
 			st.stoppedBy = 'rate_limited';
 			return;
 		}
-		if (det.kind !== 'found') {
-			fail(t, det.kind === 'error' ? det.why : det.kind);
+		if (det.kind === 'not_found') return missing(t);
+		if (det.kind === 'error') {
+			fail(t, det.why);
 			return;
 		}
+		if (det.kind !== 'found') return;
 		streak = 0;
 		const d = det.movie;
 		// Our IMDb id is the key we asked with, so TMDB's record must name the same one.
-		if (d.imdb_id !== t.imdb) {
+		if (t.imdb && d.imdb_id !== t.imdb) {
 			st.review++;
 			await queueReview(db, t, 'tmdb record names a different IMDb id', {
 				tmdbId: d.id,
@@ -246,6 +292,23 @@ export async function saveTmdbRecord(
 			src: sql`(${s.films.src} - 'tmdbMiss') || ${JSON.stringify({ tmdb: { source: 'tmdb', at } })}::jsonb`
 		})
 		.where(eq(s.films.id, t.id));
+	if (d.title?.trim()) {
+		const { titleOriginal, titleEn, altTitles, searchText, year, releaseDate, ...rest } = filmRow(
+			t.id,
+			d,
+			t.kind
+		);
+		const { runtime, countries, languages, genres } = rest;
+		const row = { titleOriginal, titleEn, altTitles, searchText, year, releaseDate };
+		// A title TMDB brought in has no other source for these. Once Wikidata has described it, Wikidata's stay.
+		await db
+			.update(s.films)
+			.set({ ...row, runtime, countries, languages, genres })
+			.where(
+				sql`${s.films.id} = ${t.id} and ${s.films.src} #>> '{created,source}' = 'tmdb'
+					and not exists (select 1 from jsonb_each(${s.films.src}) e where e.value->>'source' = 'wikidata')`
+			);
+	}
 	if (rec.adult) {
 		await db.delete(s.images).where(and(eq(s.images.filmId, t.id), eq(s.images.provider, 'tmdb')));
 		await db.update(s.films).set({ tier: 'C', mature: false }).where(eq(s.films.id, t.id));
@@ -332,23 +395,32 @@ export async function saveTmdbImages(
  * the better rank wins when a pair appears in both. Replaces the previous tmdb edges.
  */
 export async function buildTmdbRelated(db: Db): Promise<number> {
-	await db.delete(s.related).where(eq(s.related.source, 'tmdb'));
+	// One statement, so readers and an interrupted run see the old edges or the new ones, never none.
 	const res = await db.execute(sql`
-		insert into related (film_id, related_id, source, score)
-		select a.film_id, b.id, 'tmdb', max(a.score)
-		from (
-			select ft.film_id, r.id as tmdb_id, 1.0 - (r.n - 1) * 0.02 as score
-			from film_tmdb ft, unnest(ft.recommendations) with ordinality as r(id, n)
-			union all
-			select ft.film_id, r.id, 0.5 - (r.n - 1) * 0.01
-			from film_tmdb ft, unnest(ft.similar) with ordinality as r(id, n)
-		) a
-		join films f on f.id = a.film_id and f.tier <> 'C'
-		-- TMDB numbers films and shows separately: a number means nothing without the kind.
-		join (select id, kind, tier, coalesce(tmdb_tv_id, tmdb_id) as num from films) b
-			on b.num = a.tmdb_id and b.kind = f.kind and b.tier <> 'C'
-		where b.id <> a.film_id
-		group by a.film_id, b.id
-		returning 1`);
-	return (res as { rows?: unknown[] }).rows?.length ?? (res as unknown[]).length;
+		with fresh as (
+			select a.film_id, b.id as related_id, max(a.score)::real as score
+			from (
+				select ft.film_id, r.id as tmdb_id, 1.0 - (r.n - 1) * 0.02 as score
+				from film_tmdb ft, unnest(ft.recommendations) with ordinality as r(id, n)
+				union all
+				select ft.film_id, r.id, 0.5 - (r.n - 1) * 0.01
+				from film_tmdb ft, unnest(ft.similar) with ordinality as r(id, n)
+			) a
+			join films f on f.id = a.film_id and f.tier <> 'C'
+			-- TMDB numbers films and shows separately: a number means nothing without the kind.
+			join (select id, kind, tier, coalesce(tmdb_tv_id, tmdb_id) as num from films) b
+				on b.num = a.tmdb_id and b.kind = f.kind and b.tier <> 'C'
+			where b.id <> a.film_id
+			group by a.film_id, b.id
+		), gone as (
+			delete from related r where r.source = 'tmdb' and not exists (
+				select 1 from fresh f where f.film_id = r.film_id and f.related_id = r.related_id)
+		), saved as (
+			insert into related (film_id, related_id, source, score)
+			select film_id, related_id, 'tmdb', score from fresh
+			on conflict (film_id, related_id, source) do update set score = excluded.score
+			where related.score is distinct from excluded.score
+		)
+		select count(*)::int as n from fresh`);
+	return (res as { rows: { n: number }[] }).rows[0].n;
 }

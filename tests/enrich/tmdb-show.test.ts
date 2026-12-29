@@ -12,6 +12,7 @@ import {
 	showCertification,
 	showGenres,
 	showParts,
+	showsDue,
 	type TmdbShow
 } from '../../src/lib/server/enrich/tmdb-show';
 import { browseFilms, searchFilms } from '../../src/lib/server/catalog';
@@ -184,6 +185,29 @@ describe('identity', () => {
 	});
 });
 
+describe('which shows are read again', () => {
+	it('takes running shows after a week and ended ones after 90 days, the oldest records first', async () => {
+		const now = new Date('2027-06-01T00:00:00Z');
+		const add = async (id: string, ended: boolean, days: number, popularity: number) => {
+			const n = Number(id.slice(2));
+			await addFilm(db, id, { kind: 'show', tmdbTvId: n });
+			await db.insert(s.showDetails).values({ filmId: id, seasons: 1, episodes: 1, ended });
+			await db.insert(s.filmTmdb).values({
+				filmId: id,
+				tmdbId: n,
+				popularity,
+				fetchedAt: new Date(now.getTime() - days * 86_400_000)
+			});
+		};
+		await add('TV1', false, 8, 90);
+		await add('TV2', false, 3, 99);
+		await add('TV3', true, 40, 80);
+		await add('TV4', true, 95, 1);
+		expect((await showsDue(db, now, 9)).map((r) => r.id)).toEqual(['TV4', 'TV1']);
+		expect(await showsDue(db, now, 1)).toEqual([{ id: 'TV4', tv: 4 }]);
+	});
+});
+
 describe('films by default', () => {
 	it('lists and search return films unless shows are asked for', async () => {
 		await addFilm(db, 'Q1', { titleOriginal: 'Harbor Lights' });
@@ -220,6 +244,26 @@ describe('tier of a show', () => {
 		expect(showCertification(show(1, { content_ratings: { results: both } }))).toBe('R-18');
 		expect(isBroadcast(['TV5'], ['France'])).toBe(false);
 		expect(isBroadcast(['TV5'], ['Philippines'])).toBe(true);
+	});
+	it('reads the Korean rating of a show nobody else rated: 15 vouches for it, 19 does not', () => {
+		const cert = (...results: [string, string][]) =>
+			showCertification(
+				show(1, {
+					content_ratings: {
+						results: results.map(([iso_3166_1, rating]) => ({ iso_3166_1, rating }))
+					}
+				})
+			);
+		expect(cert(['KR', '15'])).toBe('KR-15');
+		expect(cert(['KR', '15'], ['US', 'TV-MA'])).toBe('TV-MA');
+		expect(cert(['KR', '12'], ['US', 'NR'])).toBe('KR-12');
+		expect(cert(['KR', '?'])).toBeNull();
+		expect(classifyFilm({ ...base, cert: 'KR-15' }, ctx)).toEqual({ tier: 'A', mature: false });
+		expect(classifyFilm({ ...base, cert: 'KR-19' }, ctx).tier).toBe('B');
+		expect(classifyFilm({ ...base, cert: 'KR-19', tmdb: tmdb(300) }, ctx)).toEqual({
+			tier: 'A',
+			mature: true
+		});
 	});
 	it('lets no mild rating vouch for an adult service, and keeps every restrictive one', () => {
 		expect(usableCert('SPG', ['Vivamax'])).toBeNull();

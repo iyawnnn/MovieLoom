@@ -16,7 +16,7 @@ type Deps = {
 const REFRESH_DAYS = 45;
 const REFRESH_DAYS_ACTIVE = 7;
 /** A member we lack is imported when a real audience has seen it, or it is a dated, already followed upcoming film. */
-const IMPORT_VOTES = 200;
+export const IMPORT_VOTES = 200;
 const IMPORT_UPCOMING_POPULARITY = 3;
 const WORKERS = 6;
 

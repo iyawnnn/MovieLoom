@@ -119,3 +119,42 @@ describe('createTmdb.details', () => {
 		});
 	});
 });
+
+describe('a TMDB outage', () => {
+	it('tries twice more, waits as long as TMDB asks, then carries on', async () => {
+		const answers = [
+			new Response('', { status: 429, headers: { 'retry-after': '7' } }),
+			json({}, 503),
+			json({ results: [], total_pages: 1 })
+		];
+		const { deps, calls } = rig(() => answers.shift()!);
+		const r = await createTmdb({ token: 't', ...deps }).list('trending/movie/week');
+		expect(r.kind).toBe('found');
+		expect(calls).toHaveLength(3);
+		expect(deps.now()).toBeGreaterThanOrEqual(7_000 + 8_000);
+		expect(deps.now()).toBeLessThan(17_000);
+	});
+	it('stops trying again once TMDB is plainly down, and starts again when it answers', async () => {
+		let up = false;
+		const { deps, calls } = rig(() =>
+			up ? json({ results: [], total_pages: 1 }) : Promise.reject(new TypeError('fetch failed'))
+		);
+		const tmdb = createTmdb({ token: 't', ...deps });
+		for (let i = 0; i < 5; i++)
+			expect(await tmdb.list('discover/movie')).toEqual({
+				kind: 'error',
+				why: 'network: TypeError'
+			});
+		expect(calls).toHaveLength(3 * 3 + 2);
+		up = true;
+		await tmdb.list('discover/movie');
+		up = false;
+		await tmdb.list('discover/movie');
+		expect(calls).toHaveLength(11 + 1 + 3);
+	});
+	it('does not repeat a refusal', async () => {
+		const { deps, calls } = rig(() => json({}, 404));
+		expect(await createTmdb({ token: 't', ...deps }).details(5)).toEqual({ kind: 'not_found' });
+		expect(calls).toHaveLength(1);
+	});
+});

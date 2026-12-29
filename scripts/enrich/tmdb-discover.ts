@@ -1,6 +1,8 @@
 // Brings recognisable films into the catalog from TMDB (src/lib/server/enrich/tmdb-discover.ts) and stores the ordered
 // lists the home shelves read (trending, now playing, upcoming, popular). Needs DATABASE_URL and TMDB_READ_TOKEN in .env.
 //   pnpm enrich:discover [--max-new N]   new films this run (default 400). Rerun any day: it only adds what is missing.
+//   pnpm enrich:discover --wide          also every film past a vote floor, for growing the catalog on purpose (about 330 list
+//                                        requests more). Not for the weekly run. Follow it with enrich:collections.
 // Categories are evidence queries (a TMDB list, a keyword NAME, genres, a date range, a vote floor), never title lists.
 import { discoverTmdb, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
 import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
@@ -86,6 +88,17 @@ const plans: Plan[] = [
 		min: { popularity: 5 }
 	},
 	{ list: 'popular', path: 'movie/popular', pages: 3, keep: true, min: { votes: 300 } },
+	// Released to a streaming service, so never in cinemas' lists. The same services as candidates.ts, by TMDB company id.
+	discover(
+		'recent_streaming',
+		{
+			with_companies: '178464|145174|185004|198834|20580|210099|7429|158691|194232|148042',
+			'primary_release_date.gte': yearsAgo(1),
+			sort_by: 'popularity.desc'
+		},
+		100,
+		2
+	),
 	// Recognisable films for the evidence categories (what the shelves and the assistant filter on later).
 	discover('top_rated', { sort_by: 'vote_average.desc' }, 8000, 5),
 	...(twist ? [discover('twist', { with_keywords: twist }, 2000, 3)] : []),
@@ -118,7 +131,17 @@ const plans: Plan[] = [
 		{ 'primary_release_date.gte': yearsAgo(1), sort_by: 'popularity.desc' },
 		500,
 		3
-	)
+	),
+	// Most wanted first, since a run stops at --max-new. A smaller audience is enough where TMDB has few voters.
+	...(process.argv.includes('--wide')
+		? [
+				discover('wide_animation', { with_genres: '16' }, 1000, 30),
+				discover('wide_korean', { with_original_language: 'ko' }, 200, 15),
+				discover('wide_filipino', { with_original_language: 'tl' }, 10, 20),
+				discover('wide_japanese', { with_original_language: 'ja' }, 500, 15),
+				discover('wide_known', {}, 1000, 300)
+			]
+		: [])
 ];
 
 const stats = await discoverTmdb(db, { tmdb, now: () => new Date() }, plans, { maxNew });
@@ -131,7 +154,7 @@ const collections =
 await recordRun(
 	db,
 	'enrich:discover',
-	stats.stoppedBy === 'rate_limited' ? 'failed' : 'succeeded',
+	stats.stoppedBy === 'rate_limited' || stats.failedLists.length ? 'failed' : 'succeeded',
 	{
 		...stats,
 		relatedEdges,
@@ -142,6 +165,7 @@ await recordRun(
 console.log(
 	JSON.stringify({
 		...stats,
+		skipped: stats.skipped.length,
 		relatedEdges,
 		collections,
 		failures: stats.failures.slice(0, 20),

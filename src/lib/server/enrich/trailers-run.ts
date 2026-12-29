@@ -3,6 +3,7 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
+import type { MediaKind } from '../../types';
 import { classify, type Allowlist, type RawFilm, type Video } from '../ingest/trailers';
 import { QuotaStop, YouTubeError } from './youtube';
 
@@ -30,6 +31,33 @@ export type TrailerStats = {
 	searchStopped: boolean;
 	failures: string[];
 };
+
+/**
+ * The shelf titles today's run has work for: stored trailers never checked or due again, and `searches` titles that have none
+ * playable and were not looked up lately. Most popular first. Reading only these keeps a daily run small.
+ */
+export async function trailersDue(
+	db: Db,
+	o: { kind: MediaKind; searches: number; now: Date }
+): Promise<string[]> {
+	const now = o.now.toISOString();
+	const res = await db.execute(sql`
+		with shelf as (
+			select f.id, t.popularity,
+				exists (select 1 from trailers r where r.film_id = f.id
+					and (r.validated_at is null or r.validated_at <= ${now}::timestamptz - make_interval(days => ${FRESH_DAYS}))) as "check",
+				coalesce((f.src #>> '{trailerSearch,at}')::timestamptz, 'epoch')
+					<= ${now}::timestamptz - make_interval(days => ${SEARCH_RETRY_DAYS}) as search
+			from films f left join film_tmdb t on t.film_id = f.id
+			where f.tier = 'A' and f.kind = ${o.kind} and not exists (select 1 from trailers r where r.film_id = f.id
+				and r.status <> 'unverified' and r.validated_at > ${now}::timestamptz - make_interval(days => ${FRESH_DAYS}))
+		), ranked as (
+			select *, row_number() over (partition by search order by popularity desc nulls last, id) as n from shelf
+		)
+		select id from ranked where "check" or (search and n <= ${o.searches})
+		order by popularity desc nulls last, id`);
+	return (res as { rows: { id: string }[] }).rows.map((r) => r.id);
+}
 
 export async function validateTrailers(
 	db: Db,
