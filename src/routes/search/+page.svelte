@@ -9,6 +9,7 @@
 	import ErrorState from '#lib/components/ErrorState.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
 	import IconButton from '#lib/components/IconButton.svelte';
+	import LookupOffer from '#lib/components/LookupOffer.svelte';
 	import Poster from '#lib/components/Poster.svelte';
 	import ScopeTabs from '#lib/components/ScopeTabs.svelte';
 	import Dropdown from '#lib/components/Dropdown.svelte';
@@ -377,6 +378,8 @@
 					<Button href="/discover">Discover titles</Button>
 				{/snippet}
 			</EmptyState>
+			<!-- Keyed: another search starts the offer over. -->
+			{#key data.q}<LookupOffer title={data.q} />{/key}
 		{:else}
 			{#if data.person}
 				<h2 class="mb-5 text-2xl">Movies and TV shows with {data.person.name}</h2>

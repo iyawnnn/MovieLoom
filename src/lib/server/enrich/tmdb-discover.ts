@@ -382,7 +382,11 @@ async function finishImports(
 ) {
 	const number = kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId;
 	const open = await db
-		.select({ id: s.films.id, number })
+		.select({
+			id: s.films.id,
+			number,
+			ours: sql<boolean>`coalesce(${s.films.src} #>> '{created,source}' = 'tmdb', false)`
+		})
 		.from(s.films)
 		.where(
 			sql`${number} is not null and ${s.films.kind} = ${kind} and ${s.films.tier} <> 'C'
@@ -396,8 +400,12 @@ async function finishImports(
 			return;
 		}
 		if (r.kind === 'found') {
-			await saveImported(db, deps.now(), { id: f.id, kind }, r.movie, r.show);
-			await assignTiers(db, { now: () => deps.now(), only: [f.id], useLead: true });
+			// Only a title TMDB brought in lacks its credits. Another source's title has them, under other ids.
+			const title = { id: f.id, kind };
+			if (f.ours) {
+				await saveImported(db, deps.now(), title, r.movie, r.show);
+				await assignTiers(db, { now: () => deps.now(), only: [f.id], useLead: true });
+			} else await attach(db, () => deps.now(), title, r.movie, r.show);
 		} else {
 			st.errors++;
 			st.failures.push(`${f.id}: unfinished import: ${r.kind === 'error' ? r.why : r.kind}`);

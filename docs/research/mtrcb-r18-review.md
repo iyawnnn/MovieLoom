@@ -1,6 +1,6 @@
 # Shelf films the MTRCB rated R-18
 
-Written 2026-12-29. **Nothing has been changed: the last column is a recommendation, and the owner decides.**
+Written 2026-12-29. **Owner's decision, 2026-12-29: keep all 17 for now; each is still to be reviewed individually.** Nothing has been changed, and the last column stays a recommendation for that review.
 
 TMDB gives an MTRCB `R-18` for 17 films that are in tier A. The MTRCB uses R-18 for violence, crime and strong themes as well as for sex, so the rating alone does not say a film is adult content. Each one was read individually: TMDB overview, keywords and companies, and the Wikipedia introduction. The films themselves were not watched.
 

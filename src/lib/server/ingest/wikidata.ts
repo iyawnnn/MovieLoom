@@ -110,7 +110,9 @@ const SELECT =
 /** (a) Films by QID batch: the benchmark ids, or a weekly PH full sweep chunked by the caller. */
 export function qidBatchQuery(ids: string[]): string {
 	if (!ids.every((i) => QID.test(i))) throw new Error('qidBatchQuery: ids must be QIDs');
-	return `${SELECT} WHERE { VALUES ?film { ${ids.map((i) => `wd:${i}`).join(' ')} } ${detailBlocks} }`;
+	// Only asked for chosen ids: the incremental sweep is heavy enough, and it reads films only.
+	const series = `UNION { ?film wdt:P31/wdt:P279* wd:Q5398426; wdt:P4983 ?tv } UNION { ?film wdt:P580 ?started }`;
+	return `${SELECT} ?tv ?started WHERE { VALUES ?film { ${ids.map((i) => `wd:${i}`).join(' ')} } ${detailBlocks} ${series} }`;
 }
 
 const WITH_LINK = ` FILTER(EXISTS { ?film wdt:P345 ?_imdb } || EXISTS { ?_a schema:about ?film; schema:isPartOf <https://en.wikipedia.org/> })`;
@@ -137,6 +139,8 @@ type Prov = { source: 'wikidata'; at: string; value?: number };
 export type NormalizedFilm = {
 	id: string;
 	imdb?: string;
+	/** TMDB's television id. Set for a series only: it is what makes the title a show. */
+	tmdbTv?: number;
 	titles: { original: string | null; en: string | null; tl: string | null; alt: string[] };
 	year: number | null;
 	releaseDate: string | null;
@@ -190,6 +194,7 @@ export function normalizeBindings(
 ): NormalizedFilm[] {
 	const films = new Map<string, NormalizedFilm>();
 	const parts = new Map<string, { directors: Map<string, string>; cast: Map<string, string> }>();
+	const started = new Map<string, string>();
 	for (const raw of rows) {
 		// NUL cannot be stored in Postgres text or jsonb; strip it from every value once, before any field is read.
 		const b: Binding = Object.fromEntries(
@@ -241,6 +246,10 @@ export function normalizeBindings(
 		addUnique(f.genres, v('genreLabel'));
 		addUnique(f.awards, v('awardLabel'));
 		addUnique(f.distributors, v('distributorLabel'));
+		const tv = Number(v('tv'));
+		if (Number.isInteger(tv) && tv > 0) f.tmdbTv ??= tv;
+		const start = v('started')?.slice(0, 10);
+		if (start && validDate(start) && start < (started.get(id) ?? '9999')) started.set(id, start);
 		const links = Math.trunc(Number(v('sitelinks')));
 		if (v('sitelinks') && links >= 0 && links <= 1000) f.sitelinks = links;
 		addPerson(p.directors, b, 'director', 'directorLabel');
@@ -258,6 +267,8 @@ export function normalizeBindings(
 			[...m].filter(([, name]) => name).map(([pid, name]) => ({ id: pid, name }));
 		f.directors = named(p.directors);
 		f.cast = named(p.cast);
+		// A series has a first air date (start time) more often than a publication date.
+		if (f.tmdbTv) f.releaseDate = started.get(f.id) ?? f.releaseDate;
 		f.year = f.releaseDate ? Number(f.releaseDate.slice(0, 4)) : null;
 		const has: Record<string, boolean> = {
 			imdb: !!f.imdb,
@@ -393,6 +404,8 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 		);
 	const filmRows = [...new Map(withTitle.map((f) => [f.id, f])).values()].map((f) => ({
 		id: f.id,
+		kind: f.tmdbTv ? ('show' as const) : ('film' as const),
+		tmdbTvId: f.tmdbTv ?? null,
 		imdbId: f.imdb ?? null,
 		titleOriginal: f.titles.original ?? f.titles.en ?? f.titles.tl ?? f.titles.alt[0],
 		titleEn: f.titles.en,
@@ -419,6 +432,7 @@ export async function upsertFilms(db: Db, items: NormalizedFilm[]): Promise<void
 			target: t.id,
 			set: {
 				imdbId: keep(t.imdbId, 'imdb_id'),
+				tmdbTvId: keep(t.tmdbTvId, 'tmdb_tv_id'),
 				titleOriginal: ex('title_original'),
 				titleEn: keep(t.titleEn, 'title_en'),
 				titleTl: keep(t.titleTl, 'title_tl'),

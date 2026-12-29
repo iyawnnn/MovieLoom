@@ -85,7 +85,7 @@ describe('evidenceReason', () => {
 	it('states a verified rule in words and leaves the basis alone when there is no evidence', () => {
 		const r = { source: 'TMDB' as const, score: 7, votes: 500 };
 		expect(evidenceReason(film(r), { ...facts, concepts: ['plot_twist'] })).toMatch(
-			/^Tagged with a plot twist.*TMDB$/
+			/^Known for a plot twist.*Wikipedia$/
 		);
 		expect(evidenceReason(film(r), { ...facts, milder: true })).toMatch(/^Rated PG-13 or below/);
 		expect(evidenceReason(film(null), { ...facts, basis: 'Genres: drama' })).toBe('');
