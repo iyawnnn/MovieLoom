@@ -67,9 +67,13 @@ export interface Option<V extends string = string> {
 	sub?: { value: V; label: string }[];
 }
 
+/** A film or show offered when a looked-up title could mean more than one. */
+export type LookupChoice = { id: string; title: string; about: string | null };
+
 /** What POST /api/lookup answers. */
 export type LookupReply =
 	| { status: 'imported'; films: FilmSummary[] }
+	| { status: 'choose'; choices: LookupChoice[] }
 	| { status: 'miss' | 'error' }
 	| {
 			status: 'denied';

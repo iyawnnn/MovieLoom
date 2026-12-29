@@ -28,7 +28,9 @@ describe('POST /api/lookup', () => {
 		['{"title":5}', 400],
 		['{"title":"a"}', 400],
 		[`{"title":"${'a'.repeat(101)}"}`, 400],
-		['{"title":"Harbor","userId":"someone"}', 400]
+		['{"title":"Harbor","userId":"someone"}', 400],
+		['{"title":"Harbor","id":"tt0000001"}', 400],
+		['{"title":"Harbor","id":7}', 400]
 	])('refuses %s', async (body, status) => {
 		await expect(post(body)).rejects.toMatchObject({ status });
 		expect(lookup).not.toHaveBeenCalled();
@@ -45,5 +47,10 @@ describe('POST /api/lookup', () => {
 		expect(await res.json()).toEqual({ status: 'miss' });
 		expect(res.headers.get('cache-control')).toBe('no-store');
 		expect(lookup).toHaveBeenCalledTimes(1);
+	});
+
+	it('passes a picked title on', async () => {
+		await post('{"title":"Harbor","id":"Q42"}');
+		expect(lookup).toHaveBeenLastCalledWith('Harbor', expect.anything(), 'Q42');
 	});
 });
