@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { toasts } from '../library-state.svelte';
 	import Icon from '../ui/Icon.svelte';
 
 	// Shown from halfway down any page that scrolls for more than one screen. Kept out of the tab order while hidden.
@@ -30,7 +31,7 @@
 	aria-label="Back to top"
 	title="Back to top"
 	data-shown={shown || undefined}
-	class={['top toggle size-12', { 'max-lg:hidden': page.url.pathname === '/ask' }]}
+	class={['top toggle size-12', { 'max-lg:hidden': page.url.pathname === '/ask' || toasts.now }]}
 >
 	<Icon name="arrow-up" size={20} />
 </button>

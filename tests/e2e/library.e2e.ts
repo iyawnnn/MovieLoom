@@ -23,7 +23,13 @@ const SHOW = `ml:e2e-${run}-show`;
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 const q = (text: string, params: unknown[] = []) => sql!.query(text, params);
 
-const users = { a: `e2e-a-${run}`, b: `e2e-b-${run}`, c: `e2e-c-${run}`, d: `e2e-d-${run}` };
+const users = {
+	a: `e2e-a-${run}`,
+	b: `e2e-b-${run}`,
+	c: `e2e-c-${run}`,
+	d: `e2e-d-${run}`,
+	e: `e2e-e-${run}`
+};
 // A genre only these synthetic films carry, so the For you reason is deterministic on a shared dev database.
 const GENRE = `E2E Genre ${run}`;
 const LIKED = [1, 2, 3].map((n) => `ml:e2e-${run}-liked${n}`);
@@ -191,7 +197,7 @@ test('a failed save rolls back and announces the error', async ({ page, context 
 	const fav = page.getByRole('button', { name: 'Favorite' });
 	await fav.click();
 	await expect(fav).toHaveAttribute('aria-pressed', 'false');
-	await expect(page.getByRole('alert').filter({ hasText: 'did not save' })).toBeVisible();
+	await expect(page.getByRole('alert').getByText('did not save')).toBeVisible();
 });
 
 test('library page lists the film, export returns it, and user B sees none of it', async ({
@@ -317,6 +323,47 @@ test('library pages hold 25 films, keep their place, and survive removing the la
 	await expect(cards).toHaveCount(25);
 	await expect(pager).toHaveCount(0);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('Discover leaves out what was marked on a card, and Include watched brings it back', async ({
+	page,
+	context
+}) => {
+	await signIn(context, users.e);
+	let reads = 0;
+	page.on('request', (r) => {
+		if (r.url().endsWith('/api/library') && r.method() === 'GET') reads++;
+	});
+	const url = `/discover?genre=${encodeURIComponent(GENRE)}&sort=title`;
+	const card = page.locator(`main a[href="/film/${LIKED[1]}"]`);
+	await page.goto(url);
+	await expect(page.locator('main a[href^="/film/ml:e2e-"]').first()).toBeVisible();
+	await card.hover();
+	const actions = page.getByRole('group', { name: `Actions for E2E ${LIKED[1].slice(-8)}` });
+	await actions.getByRole('button', { name: 'Watched' }).click();
+	await expect(page).toHaveURL(/\/discover/); // the card under the button did not open
+	await expect(page.getByRole('status').getByText('Marked as watched')).toBeVisible();
+	await page.locator(`main a[href="/film/${LIKED[2]}"]`).hover();
+	expect(reads).toBe(1);
+
+	await page.reload();
+	await expect(page.locator(`main a[href="/film/${LIKED[2]}"]`)).toBeVisible();
+	await expect(card).toHaveCount(0);
+	await page.getByRole('switch', { name: 'Include watched' }).click();
+	await expect(page).toHaveURL(/watched=1/);
+	await expect(card).toBeVisible();
+	await expect(page.getByRole('switch', { name: 'Include watched' })).toBeChecked();
+	await expect(
+		page.locator('li', { has: page.locator(`a[href="/film/${LIKED[1]}"]`) }).getByText('Watched')
+	).toBeAttached();
+
+	// Search still finds a watched title.
+	await page.request.post('/api/library', {
+		headers: { origin: ORIGIN },
+		data: { action: 'watched', filmId: FILM }
+	});
+	await page.goto(`/search?q=${encodeURIComponent(`E2E Film ${run}`)}`);
+	await expect(page.locator(`main a[href="/film/${FILM}"]`).first()).toBeVisible();
 });
 
 test('For You is personal only for signed-in users with enough signals, and stays private', async ({

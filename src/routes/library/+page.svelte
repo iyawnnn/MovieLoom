@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { centerCurrent } from '#lib/center-current.ts';
 	import { postLibrary } from '#lib/library-client.ts';
+	import { forgetStates } from '#lib/library-state.svelte.ts';
 	import Ambient from '#lib/components/Ambient.svelte';
 	import Dropdown from '#lib/components/Dropdown.svelte';
 	import FilmCard from '#lib/components/FilmCard.svelte';
@@ -110,6 +111,7 @@
 		error = '';
 		try {
 			await postLibrary(body);
+			forgetStates();
 			// A new rating makes the film the most recent one: keep it where it is, rather than on another page, until the next visit.
 			if (typeof body.rating === 'number') rated[id] = body.rating;
 			else await invalidateAll();
@@ -128,14 +130,14 @@
 
 <Ambient src={shown[0]?.backdropUrl ?? shown[0]?.posterUrl} />
 
-<div class="page-x grid gap-6 py-6 md:py-8">
-	<!-- On a phone: title, a swipeable tab bar, then the count and order. From sm up the order sits beside the title. -->
-	<div class="grid items-end gap-x-4 gap-y-4 sm:grid-cols-[1fr_auto] sm:gap-y-6">
-		<h1 class="text-3xl">Your library</h1>
+<div class="page-x grid gap-6 pt-3 pb-6 sm:pt-6 md:py-8">
+	<h1 class="sr-only">Your library</h1>
+	<!-- On a phone: a swipeable tab bar, then the count and order. With room, one line. -->
+	<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-4">
 		<div
 			role="group"
 			aria-label="Library sections"
-			class="chip-row max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:gap-0 max-sm:border-b max-sm:border-ink/12 max-sm:p-0 sm:col-span-2 sm:row-start-2 sm:w-fit sm:gap-0.5 sm:rounded-[1.6rem] sm:bg-ink/8 sm:p-1"
+			class="chip-row max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] max-sm:gap-0 max-sm:border-b max-sm:border-ink/12 max-sm:p-0 sm:w-fit sm:gap-0.5 sm:rounded-[1.6rem] sm:bg-ink/8 sm:p-1"
 			{@attach centerCurrent(tab)}
 		>
 			{#each tabs as t (t.id)}
@@ -152,7 +154,7 @@
 				</button>
 			{/each}
 		</div>
-		<div class="flex items-center justify-between gap-4 sm:col-start-2 sm:row-start-1">
+		<div class="flex items-center justify-between gap-4 max-sm:w-full">
 			<p class="text-sm text-ink-muted tabular-nums sm:hidden">
 				{countOf(sorted.length, scope)}
 			</p>
@@ -188,7 +190,13 @@
 				{#each shown as r, i (r.id)}
 					<li class="grid content-start gap-2">
 						<div class="relative">
-							<FilmCard film={r} variant="landscape" priority={i < 5} defer={i >= 10} />
+							<FilmCard
+								film={r}
+								variant="landscape"
+								actions={false}
+								priority={i < 5}
+								defer={i >= 10}
+							/>
 							{#if active.off}
 								<!-- Lit because the film is in this list; pressing it takes the film out. -->
 								<button

@@ -9,7 +9,7 @@ import { certificationCol, ratingScoreCol, ratingVotesCol, toRating, voteFloor }
 export interface CatalogOptions {
 	/** Admit tier B ("not yet rated") to shelves and browse. Search and direct links always reach B. */
 	includeUnrated?: boolean;
-	/** Recommendation categories only: leave out what this account has watched. Charts (`core`), search, collections and plain Browse ignore it. */
+	/** Leave out what this account has watched: Discover, recommendation categories and related titles. Charts (`core`), search, collections and the Library ignore it. */
 	hideWatchedBy?: string;
 	/** Films, shows or both. Films when left out, so a query written without shows in mind never returns one. */
 	kind?: MediaScope;

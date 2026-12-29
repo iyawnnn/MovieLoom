@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { siteLinks } from '../site-links';
+	import Wordmark from './Wordmark.svelte';
 
 	const year = new Date().getFullYear();
 </script>
@@ -65,18 +66,18 @@
 		</svg>
 		<p class="absolute inset-x-0 bottom-5 flex items-end justify-center gap-2.5">
 			<img src="/favicon.svg" alt="" width="42" height="45" loading="lazy" class="h-11 w-auto" />
-			<span class="title-display text-2xl leading-none text-ink">MovieLoom</span>
+			<Wordmark class="mb-0.5 h-6 text-ink" />
 		</p>
 	</div>
 	<nav aria-label="Footer">
-		<ul class="flex flex-wrap justify-center gap-x-2">
+		<ul class="flex flex-wrap justify-center gap-x-1">
 			{#each siteLinks as l (l.href)}
 				<li>
 					<a
 						href={l.href}
-						class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-sm text-ink-soft no-underline transition-colors duration-(--duration-fast) hover:text-ink"
+						class="link inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-sm text-ink-soft no-underline transition-colors duration-(--duration-base) hover:text-ink focus-visible:text-ink"
 					>
-						{l.label}
+						<span>{l.label}</span>
 					</a>
 				</li>
 			{/each}
@@ -89,5 +90,14 @@
 	/* The land runs out into the page's own light instead of ending. */
 	.scene {
 		mask-image: linear-gradient(to right, transparent, #000 16%, #000 84%, transparent);
+	}
+	/* A red line draws itself out from the middle of the word. */
+	.link span {
+		padding-block: 0.25rem;
+		background: linear-gradient(var(--color-accent), var(--color-accent)) no-repeat 50% 100% / 0 2px;
+		transition: background-size var(--duration-base) var(--ease-projector);
+	}
+	.link:is(:hover, :focus-visible) span {
+		background-size: 100% 2px;
 	}
 </style>

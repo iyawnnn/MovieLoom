@@ -21,6 +21,7 @@ export type IconName =
 	| 'sliders'
 	| 'shuffle'
 	| 'menu'
+	| 'more'
 	| 'pause'
 	| 'thumb-up'
 	| 'thumb-down'

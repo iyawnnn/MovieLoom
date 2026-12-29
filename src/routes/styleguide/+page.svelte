@@ -200,7 +200,7 @@
 			<Poster film={films[5]} />
 			<FilmCard film={films[3]} />
 			<FilmCard film={films[1]} variant="landscape" />
-			<FilmCard film={films[5]} variant="landscape" />
+			<FilmCard film={films[5]} variant="landscape" actions />
 		</div>
 	</section>
 

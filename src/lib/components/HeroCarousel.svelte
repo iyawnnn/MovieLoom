@@ -5,6 +5,7 @@
 	import { genreLabel } from '#lib/genres.ts';
 	import { runLabel, titleHref } from '#lib/media.ts';
 	import { loginHref, postLibrary } from '../library-client';
+	import { forgetStates } from '../library-state.svelte';
 	import type { HeroFilm } from '../types';
 	import { onImageError } from '../ui/attach.ts';
 	import Icon from '../ui/Icon.svelte';
@@ -59,6 +60,7 @@
 		note = '';
 		try {
 			await postLibrary({ action: 'watchlist', filmId: id, on });
+			forgetStates();
 			added[id] = on;
 			note = on ? `${title} added to your watchlist.` : `${title} removed from your watchlist.`;
 		} catch (e) {

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { genreLabel, mainGenre } from '../genres';
 	import { runLabel, titleHref } from '../media';
+	import { viewer } from '../library-state.svelte';
 	import type { FilmSummary } from '../types';
 	import Icon from '../ui/Icon.svelte';
 	import ArtBackdrop from './ArtBackdrop.svelte';
 	import Button from './Button.svelte';
+	import QuickActions from './QuickActions.svelte';
 
 	// The first title of a list, large: its still with what a viewer needs to decide written on it. The title link covers the
 	// whole card, with the buttons above it.
@@ -65,6 +67,7 @@
 			<Button variant={hasTrailer ? 'secondary' : 'primary'} href={titleHref(film)}>
 				View details
 			</Button>
+			{#if viewer.signedIn}<QuickActions {film} inline />{/if}
 		</div>
 	</div>
 </article>

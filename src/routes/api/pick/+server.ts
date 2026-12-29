@@ -20,7 +20,11 @@ export const GET: RequestHandler = async ({ url, locals, getClientAddress, setHe
 	try {
 		const t = await pickTitle(
 			db,
-			{ ...filtersOf(params), category, hideWatchedBy: locals.user?.id },
+			{
+				...filtersOf(params),
+				category,
+				hideWatchedBy: params.watched ? undefined : locals.user?.id
+			},
 			recent
 		);
 		return json(t ? { id: t.id, href: titleHref(t) } : { id: null, href: null });
