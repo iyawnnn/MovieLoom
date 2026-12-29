@@ -3,9 +3,9 @@
 // advance. Reads only; importing the approved file is `importOne`. Jobs only, like everything else in enrich/.
 import { embedText, estimateNeurons } from '../ai/embed';
 import type { MediaKind } from '../../types';
-import { cell, table, tally } from './batch-report';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { classified } from './tmdb-discover';
+import { THEMES } from './roadmap';
 import { pickArtwork, toRecord } from './tmdb-run';
 import type { ShowParts } from './tmdb-show';
 
@@ -42,12 +42,14 @@ export type Candidate = {
 	cast: number;
 	characters: number;
 	neurons: number;
+	/** The requested themes it fits (roadmap.ts). */
+	themes: string[];
 };
 export type Left = { kind: MediaKind; tmdbId: number; list: string; title: string; reason: string };
 
 const WORKERS = 12;
 /** A list is read this far at most, however few of its titles are missing. */
-const MAX_PAGES = 60;
+const MAX_PAGES = 500;
 
 /** `held` has what the catalog has: `film:<tmdb id>`, `show:<tmdb id>`, and IMDb and Wikidata ids for a film without a TMDB number. */
 export async function pickCandidates(
@@ -143,128 +145,21 @@ function describe(src: Source, d: TmdbDetails, now: Date, show?: ShowParts) {
 		backdrop: !!art.backdrop,
 		cast: rec.extras.cast.length,
 		characters: rec.extras.cast.filter((c) => c.character).length,
-		neurons: estimateNeurons([text])
+		neurons: estimateNeurons([text]),
+		themes: THEMES.filter(([, has]) =>
+			has({
+				genres: (d.genres ?? []).map((g) => g.name),
+				words: (d.keywords?.keywords ?? [])
+					.map((k) => k.name)
+					.join(' | ')
+					.toLowerCase(),
+				score: d.vote_average ?? 0,
+				votes: d.vote_count ?? 0,
+				show: !!show
+			})
+		).map(([name]) => name)
 	};
 	return { tier, pick };
-}
-
-const HEAD = [
-	'media_type',
-	'tmdb_id',
-	'list',
-	'title',
-	'year',
-	'language',
-	'countries',
-	'genres',
-	'tmdb_votes',
-	'certification',
-	'mature',
-	'networks',
-	'collection',
-	'wikidata',
-	'poster',
-	'backdrop',
-	'cast',
-	'characters'
-];
-
-export function candidateReport(
-	r: { picks: Candidate[]; left: Left[] },
-	sources: Pick<Source, 'list' | 'share'>[],
-	notes: string[]
-): { csv: string; leftCsv: string; markdown: string } {
-	const { picks, left } = r;
-	const lines = (rows: (string | number | null)[][]) =>
-		rows
-			.map((x) => x.map(cell).join(','))
-			.join('\r\n')
-			.concat('\r\n');
-	const yes = (b: boolean) => (b ? 'yes' : 'no');
-	const csv = lines([
-		HEAD,
-		...picks.map((c) => [
-			c.kind,
-			c.tmdbId,
-			c.list,
-			c.title,
-			c.year,
-			c.language,
-			c.countries.join('; '),
-			c.genres.join('; '),
-			c.votes,
-			c.certification,
-			yes(c.mature),
-			c.networks.join('; '),
-			c.collection,
-			c.wikidata,
-			yes(c.poster),
-			yes(c.backdrop),
-			c.cast,
-			c.characters
-		])
-	]);
-	const leftCsv = lines([
-		['media_type', 'tmdb_id', 'list', 'title', 'reason'],
-		...left.map((l) => [l.kind, l.tmdbId, l.list, l.title, l.reason])
-	]);
-	const count = (f: (c: Candidate) => boolean) => picks.filter(f).length;
-	const by = (name: string, keys: (c: Candidate) => string[], top = 15) =>
-		table(
-			[name, 'Titles'],
-			tally(picks, keys)
-				.slice(0, top)
-				.map((x) => [...x])
-		);
-	const markdown = `# Import plan: ${picks.length} titles
-
-Nothing has been imported. Every title is in \`candidates.csv\`, and what was looked at and left out is in \`left-out.csv\`. Delete a row from \`candidates.csv\` to leave that title out of the import.
-
-- Films: ${count((c) => c.kind === 'film')}
-- Shows: ${count((c) => c.kind === 'show')}
-
-## Where they come from
-
-${table(
-	['List', 'Share', 'Picked'],
-	sources.map((s) => [s.list, s.share, count((c) => c.list === s.list)])
-)}
-
-A title counts under the first list that found it. A list short of its share had no more missing titles that qualify; the general lists fill the gap.
-
-## What is in them
-
-${by('Language', (c) => [c.language])}
-
-${by('Genre', (c) => c.genres)}
-
-## Completeness
-
-${table(
-	['Has', 'Titles'],
-	[
-		['Poster', count((c) => c.poster)],
-		['Backdrop', count((c) => c.backdrop)],
-		['Cast', count((c) => c.cast > 0)],
-		['Character names', count((c) => c.characters > 0)],
-		['Wikidata id', count((c) => !!c.wikidata)],
-		['A film collection', count((c) => !!c.collection)]
-	]
-)}
-
-## Left out
-
-${table(
-	['Reason', 'Titles'],
-	tally(left, (l) => [l.reason]).map((x) => [...x])
-)}
-
-## Cost
-
-- Embeddings: about ${picks.reduce((n, c) => n + c.neurons, 0)} neurons at most (each title is rounded up)
-${notes.map((n) => `- ${n}`).join('\n')}
-`;
-	return { csv, leftCsv, markdown };
 }
 
 /** The approved rows: only the first two columns are read, so a spreadsheet may reformat the rest. */

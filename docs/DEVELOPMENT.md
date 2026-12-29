@@ -58,12 +58,12 @@ Run by hand from a machine with the provider keys in `.env`. Nothing is schedule
 ### Expanding the catalog
 
 1. **Check the room.** Neon's free plan stops the project, production included, at 5 GB of transfer a month ([PROVIDERS.md](PROVIDERS.md)). Read `data_transfer_bytes` and `quota_reset_at` for the project before a large run.
-2. **Plan.** `pnpm enrich:candidates --total 300 --search "Collection name"` only reads. It takes a share from each list (franchise gaps, each streaming service, Korean, Philippine, anime, animated and international titles), reads every pick in full and writes `candidates.csv`, `left-out.csv` and `summary.md` to `reports/catalog/plan-<start>/`. `--search` puts one film collection first, for a franchise no held film leads to.
+2. **Plan.** `pnpm enrich:candidates --films 170 --shows 130` only reads. It takes a share from each list (franchise gaps, each streaming service, Korean, Philippine, anime and international titles, requested themes, recent releases), reads every pick in full, orders them by the points in [catalog-demand.md](research/catalog-demand.md) and writes to `reports/catalog/plan-<start>/`: `candidates.csv`, the same rows as `batch-NN.csv`, `left-out.csv`, `upcoming.csv` and `summary.md`. The options are at the top of the script: `--search` for a franchise no held film leads to, `--named` for a file of recommended titles, `--after` for an approved plan that is not imported yet. A plan of 3,000 titles takes about six minutes.
 3. **Approve.** The owner deletes the rows they do not want.
 4. **Import exactly that file**, as a batch, so it comes with its import report:
 
 ```sh
-pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/candidates.csv" "ingest:embeddings --max-neurons 500" ingest:franchises
+pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/batch-02.csv" "ingest:embeddings --max-neurons 500" ingest:franchises
 ```
 
 Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.

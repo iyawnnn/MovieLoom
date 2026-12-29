@@ -2,11 +2,11 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import * as s from '../../src/lib/server/db/schema';
 import {
-	candidateReport,
 	pickCandidates,
 	readCandidates,
 	type Source
 } from '../../src/lib/server/enrich/candidates';
+import { rank, roadmapCsv, type Evidence } from '../../src/lib/server/enrich/roadmap';
 import type { TmdbDetails, TmdbListItem } from '../../src/lib/server/enrich/tmdb';
 import { importOne } from '../../src/lib/server/enrich/tmdb-discover';
 import { syncCollections } from '../../src/lib/server/enrich/collections-run';
@@ -163,9 +163,18 @@ it('carries an approved film and show through to credits, characters, artwork, c
 		2,
 		now
 	);
-	const report = candidateReport(plan, [{ list: 'films', share: 1 }], []);
-	expect(report.markdown).toContain('# Import plan: 2 titles');
-	for (const { kind, tmdbId } of readCandidates(report.csv))
+	const e: Evidence = {
+		origins: new Map(),
+		services: new Set(),
+		gaps: new Set(),
+		named: new Map(),
+		mostWatched: new Set(),
+		philippines: new Map(),
+		now
+	};
+	const approved = readCandidates(roadmapCsv(rank(plan.picks, e), [], e, 500, 1).all);
+	expect(approved).toHaveLength(2);
+	for (const { kind, tmdbId } of approved)
 		expect(
 			await importOne(db, { tmdb: { details: (id) => read(kind, id) }, now: () => now }, tmdbId)
 		).toMatchObject({ kind: 'ok', created: true });
