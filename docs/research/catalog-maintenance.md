@@ -1,6 +1,6 @@
 # Catalog maintenance: architecture and plan
 
-**Status: approved 2026-12-29. Steps 1, 2 and 6 are built; nothing is on a schedule, and nothing has run against production.** It decides how the catalog stays current without someone running jobs by hand. What to add, and in what order, stays in [catalog-demand.md](catalog-demand.md).
+**Status: approved 2026-12-29. Steps 1, 2 and 6 are built, and the schedule of step 5 is written but switched off; nothing has run against production.** It decides how the catalog stays current without someone running jobs by hand. What to add, and in what order, stays in [catalog-demand.md](catalog-demand.md).
 
 ## Recommendation
 

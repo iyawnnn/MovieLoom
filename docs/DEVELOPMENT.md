@@ -81,14 +81,17 @@ Put `ingest:franchises` last, or new titles are not linked to their franchises. 
 
 ### The maintenance workflow
 
-`.github/workflows/catalog.yml` runs the jobs as one batch on GitHub, for the **development database only** and only when someone starts it: Actions, `catalog`, Run workflow. It has to be on `main` before GitHub offers it.
+`.github/workflows/catalog.yml` runs the jobs as one batch on GitHub. It has to be on `main` before GitHub offers it. Started by hand (Actions, `catalog`, Run workflow) it works on the **development database**.
 
 | Choice    | Jobs, in order                                                                                                                               |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `daily`   | Completes films viewers looked up (100 at most) and their embeddings; trailers, only where there is a YouTube key                            |
 | `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), refresh of 600 films, embeddings (500 neurons), franchises |
 | `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, the plot-twist list, old counters                                         |
 
-It has no trailer job: YouTube's allowance is counted per database, so a second database searching would spend it twice. The log is public and shows counts only. Read the report with `pnpm ops import-report`. Production and a schedule are later steps of [the plan](research/catalog-maintenance.md) and need the owner. Its keys are described in [DEPLOYMENT.md](DEPLOYMENT.md).
+The same three are on a schedule for **production**, which is switched off: a scheduled run is skipped unless the repository variable `CATALOG_SCHEDULE` is `on`. Do not set it before the owner approves, the `catalog-production` environment exists with its own keys, and two runs by hand against production were clean. GitHub also turns a public repository's schedule off after 60 days without activity.
+
+The log is public and shows counts only. Read a report with `pnpm ops import-report`. The development database has no YouTube key, because the allowance is counted per database and a second one searching would spend it twice. Keys are described in [DEPLOYMENT.md](DEPLOYMENT.md), the reasons in [the plan](research/catalog-maintenance.md).
 
 What goes stale without them:
 
