@@ -86,7 +86,7 @@ Put `ingest:franchises` last, or new titles are not linked to their franchises. 
 | Choice    | Jobs, in order                                                                                                                               |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), refresh of 600 films, embeddings (500 neurons), franchises |
-| `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, old counters                                                              |
+| `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, the plot-twist list, old counters                                         |
 
 It has no trailer job: YouTube's allowance is counted per database, so a second database searching would spend it twice. The log is public and shows counts only. Read the report with `pnpm ops import-report`. Production and a schedule are later steps of [the plan](research/catalog-maintenance.md) and need the owner. Its keys are described in [DEPLOYMENT.md](DEPLOYMENT.md).
 

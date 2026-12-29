@@ -7,6 +7,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { voteFloor } from '../catalog/quality';
 import { whenTmdb } from '../providers';
+import { TWIST_LIST } from '../policy/twists';
 
 /** Age ratings of PG-13 or below, and their equivalents. Korea's 15 is not one: it covers films the US rates R. */
 const GENTLE = sql.raw(
@@ -168,8 +169,10 @@ export const CONCEPTS: Record<string, Concept> = {
 		label: 'plot twists',
 		phrases:
 			/\b(?:plot[- ]?twists?|twist(?:s| endings?)?|surprise endings?|shocking endings?|mind[- ]?blowing endings?|unexpected endings?|story flips|flips? (?:on its head|at the end|in the last)|big reveals?|rug[- ]?pull)\b/,
-		has: () => keyword('\\m(plot twists?|twist ending|twist reveal|surprise ending|twist)\\M'),
-		basis: 'tagged with a plot twist or twist ending on TMDB'
+		// A TMDB tag, or the reviewed list (data/twists.csv): few films carry the tag.
+		has: () =>
+			sql`(${keyword('\\m(plot twists?|twist ending|twist reveal|surprise ending|twist)\\M')} or exists (select 1 from discover_list d where d.list = ${TWIST_LIST} and d.film_id = films.id))`,
+		basis: 'known for a plot twist, by TMDB tags or Wikipedia'
 	},
 	psychological_thriller: {
 		id: 'psychological_thriller',
