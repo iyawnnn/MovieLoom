@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { getFilm } from '../../src/lib/server/catalog';
+import * as s from '../../src/lib/server/db/schema';
 import { testDb } from '../helpers/db';
 import {
 	addCanon,
@@ -56,6 +57,26 @@ describe('getFilm', () => {
 		});
 		expect(f?.credits.directors.map((p) => p.name)).toEqual(['Director One']);
 		expect(f?.credits.cast.map((p) => p.name)).toEqual(['Actor Two']);
+	});
+	it('leaves watched titles out of the related row, before its limit, and only there', async () => {
+		await addFilm(db, 'Q500');
+		for (let i = 501; i <= 520; i++) {
+			await addFilm(db, `Q${i}`);
+			await addRelated(db, 'Q500', `Q${i}`, 1000 - i);
+		}
+		await db.insert(s.user).values({ id: 'seen', name: 'S', email: 's@x.test' });
+		await db.insert(s.watchEvents).values([
+			{ userId: 'seen', filmId: 'Q501' },
+			{ userId: 'seen', filmId: 'Q1' }
+		]);
+		const related = async (hideWatchedBy?: string) =>
+			(await getFilm(db, 'Q500', { hideWatchedBy }))!.related.map((f) => f.id);
+		expect(await related()).toHaveLength(18);
+		expect(await related('seen')).toHaveLength(18);
+		expect((await related('seen'))[0]).toBe('Q502');
+		// The title itself still opens, and a series still lists it.
+		const two = await getFilm(db, 'Q2', { hideWatchedBy: 'seen' });
+		expect(two!.series!.members.map((m) => m.id)).toContain('Q1');
 	});
 	it('returns null for an unknown id and for tier C unless admin', async () => {
 		expect(await getFilm(db, 'nope', opts)).toBeNull();

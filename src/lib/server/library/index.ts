@@ -3,6 +3,7 @@
 import { exportConversations } from '../companion/legacy-chats';
 import { and, asc, count, desc, eq, inArray, like, max, ne, or, sql, type SQL } from 'drizzle-orm';
 import { films, library, usage, user, userInterest, userSignal, watchEvents } from '../db/schema';
+import type { FilmState } from '../../library-client';
 import type { Db } from '../db/types';
 import { summaryCols, toSummary } from '../catalog/common';
 
@@ -132,6 +133,31 @@ export async function getLibrary(db: Db, userId: string) {
 		rated: rated.map((r) => ({ ...toSummary(r), myRating: r.myRating })),
 		watched: watched.map((r) => ({ ...toSummary(r), count: r.count, last: r.last }))
 	};
+}
+
+/** The flags of every title this account has touched: small enough to send once and keep for the tab. */
+export async function libraryStates(db: Db, userId: string): Promise<Record<string, FilmState>> {
+	const [rows, seen] = await Promise.all([
+		db
+			.select({
+				id: library.filmId,
+				watchlist: library.watchlist,
+				watching: library.watching,
+				favorite: library.favorite,
+				rating: library.rating
+			})
+			.from(library)
+			.where(eq(library.userId, userId)),
+		db
+			.selectDistinct({ id: watchEvents.filmId })
+			.from(watchEvents)
+			.where(eq(watchEvents.userId, userId))
+	]);
+	const none = { watchlist: false, watching: false, favorite: false, rating: null };
+	const out: Record<string, FilmState> = {};
+	for (const { id, ...r } of rows) out[id] = { ...r, watched: false };
+	for (const { id } of seen) out[id] = { ...(out[id] ?? none), watched: true };
+	return out;
 }
 
 export async function exportUser(db: Db, userId: string) {

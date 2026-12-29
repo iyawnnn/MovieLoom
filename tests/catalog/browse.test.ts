@@ -118,6 +118,17 @@ describe('filters that read TMDB, and "Pick one for me"', () => {
 		expect(await set({ length: '120-150' })).toEqual(['Q803']);
 		expect(await set({ length: 'over-150' })).toEqual(['Q804']);
 	});
+	it('leaves out what the viewer watched before the limit, the page and the count', async () => {
+		const o = { genre: 'Set', sort: 'title' as const, limit: 2 };
+		const all = await browseFilms(db, o);
+		await db.insert(s.user).values({ id: 'browser', name: 'B', email: 'b@x.test' });
+		await db.insert(s.watchEvents).values({ userId: 'browser', filmId: all.films[0].id });
+		const own = await browseFilms(db, { ...o, hideWatchedBy: 'browser' });
+		expect(own.total).toBe(all.total - 1);
+		expect(own.films).toHaveLength(2);
+		expect(own.films[0].id).toBe(all.films[1].id);
+		expect((await browseFilms(db, { ...o, hideWatchedBy: 'someone else' })).total).toBe(all.total);
+	});
 	it('picks inside the filters, never unreleased or watched, and repeats only when nothing else is left', async () => {
 		const o = { genre: 'Set', limit: 1 };
 		const picks = new Set<string>();

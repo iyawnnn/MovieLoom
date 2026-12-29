@@ -7,6 +7,9 @@
 	import AccountMenu from '#lib/components/AccountMenu.svelte';
 	import { loginHref } from '#lib/library-client.ts';
 	import { syncChatSession } from '#lib/chat-session.ts';
+	import { forAccount, viewer } from '#lib/library-state.svelte.ts';
+	import QuickSheet from '#lib/components/QuickSheet.svelte';
+	import Toaster from '#lib/components/Toaster.svelte';
 	import { loadRecent } from '#lib/recent-searches.ts';
 	import type { LayoutProps } from './$types';
 
@@ -16,8 +19,10 @@
 	const bare = $derived(page.route.id?.startsWith('/(auth)') ?? false);
 
 	// A chat kept for one account (or for nobody) is dropped as soon as the tab belongs to another.
+	$effect.pre(() => forAccount(data.chatOwner));
 	$effect(() => {
 		syncChatSession(data.chatOwner);
+		viewer.signedIn = !!data.user;
 		loadRecent(data.chatOwner); // drops a list that is not theirs
 	});
 </script>
@@ -59,4 +64,6 @@
 		<SiteFooter />
 	</div>
 	<BackToTop />
+	<QuickSheet />
+	<Toaster />
 {/if}

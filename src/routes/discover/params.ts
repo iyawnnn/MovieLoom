@@ -59,6 +59,8 @@ export interface BrowseParams {
 	/** Not offered any more; an older link still works, and the page shows that it is on. */
 	country?: string;
 	sort?: BrowseOptions['sort'];
+	/** `watched=1`: a signed-in viewer wants to see what they have watched as well. */
+	watched?: boolean;
 	page: number;
 }
 
@@ -86,6 +88,7 @@ export function parseBrowse(q: URLSearchParams, fixed?: MediaKind): BrowseParams
 		length: LENGTHS[scope].find(([k]) => k === q.get('length'))?.[0],
 		country: text(q.get('country')),
 		sort: sortsFor(scope).find(([k]) => k === q.get('sort'))?.[0],
+		watched: q.get('watched') === '1' || undefined,
 		page: page >= 1 && page <= 1000 ? page : 1
 	};
 }

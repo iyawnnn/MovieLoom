@@ -18,7 +18,7 @@ export async function loadTitle(
 	let collection: FilmCollection | null = null;
 	let state: FilmState = { watchlist: false, favorite: false, rating: null, watched: false };
 	try {
-		film = await getFilm(db, id.slice(0, 40));
+		film = await getFilm(db, id.slice(0, 40), { hideWatchedBy: locals.user?.id });
 		if (film)
 			[state, collection] = await Promise.all([
 				locals.user ? filmLibraryState(db, locals.user.id, film.id) : state,

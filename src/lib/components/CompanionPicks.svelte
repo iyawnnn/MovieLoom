@@ -13,6 +13,7 @@
 	import { page } from '$app/state';
 	import type { CompanionPick } from '../../routes/api/companion/types';
 	import { loginHref, postLibrary } from '../library-client';
+	import { forgetStates } from '../library-state.svelte';
 	import Icon from '../ui/Icon.svelte';
 	import FilmCard from './FilmCard.svelte';
 	import Rail from './Rail.svelte';
@@ -47,6 +48,7 @@
 		problem = null;
 		try {
 			const res = await postLibrary({ ...body, filmId: id });
+			forgetStates();
 			marks[key(id)] = {
 				...next,
 				eventId: typeof res.eventId === 'number' ? res.eventId : next.eventId
@@ -83,7 +85,13 @@
 <Rail {title} hideTitle>
 	{#each rows as { p, m }, i (p.film.id)}
 		<li id="pick-{p.film.id}" class="{card} flex flex-col">
-			<FilmCard film={p.film} wrap defer={i >= 5} sizes="(min-width: 1024px) 15rem, 42vw" />
+			<FilmCard
+				film={p.film}
+				wrap
+				actions={false}
+				defer={i >= 5}
+				sizes="(min-width: 1024px) 15rem, 42vw"
+			/>
 			{#if p.overview}
 				<p class="mt-2 line-clamp-3 px-0.5 text-sm leading-snug text-ink-soft/85">{p.overview}</p>
 			{/if}

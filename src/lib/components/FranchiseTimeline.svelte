@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { isOut, seasonsLabel, TYPE_LABEL, type TimelineEntry } from '../franchise';
 	import { titleHref } from '../media';
+	import { watchedHere } from '../watched';
 	import Icon from '../ui/Icon.svelte';
 	import FilmCard from './FilmCard.svelte';
 	import Poster from './Poster.svelte';
@@ -25,6 +26,8 @@
 		labels?: Map<number, string>;
 	} = $props();
 
+	/** With what this tab has marked since the page loaded. */
+	const seen = (e: TimelineEntry) => (e.film ? watchedHere.get(e.film.id) : undefined) ?? e.watched;
 	const cards = $derived(layout === 'wall' ? items.filter((e) => e.film) : []);
 	const rows = $derived(layout === 'wall' ? items.filter((e) => !e.film) : items);
 
@@ -95,7 +98,7 @@
 				{@render facts(e)}
 			</span>
 		</span>
-		{#if e.watched}
+		{#if seen(e)}
 			<span class="ml-auto shrink-0 text-ink">
 				<Icon name="check" size={18} filled /><span class="sr-only">Watched</span>
 			</span>
@@ -134,7 +137,7 @@
 								</span>{/if}
 						</span>
 					{/if}
-					{#if e.watched}<WatchedMark />{/if}
+					{#if seen(e)}<WatchedMark />{/if}
 					{#if !isOut(e)}
 						<span
 							class="absolute bottom-2 left-2 rounded-full bg-canvas/85 px-2.5 py-1 text-xs font-semibold text-ink ring-1 ring-ink/20"

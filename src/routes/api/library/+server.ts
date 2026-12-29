@@ -2,7 +2,15 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { db } from '#lib/server/db/index.ts';
 import { assertSameOriginJson } from '../companion/handle';
+import { libraryStates } from '#lib/server/library/index.ts';
 import { BadRequest, parseLibraryAction, runLibraryAction } from '#lib/server/library/api.ts';
+
+/** What the viewer has done with each title, for the buttons on cards. */
+export const GET: RequestHandler = async ({ locals, setHeaders }) => {
+	if (!locals.user) error(401, 'Sign in to keep a library.');
+	setHeaders({ 'cache-control': 'private, no-store' });
+	return json({ states: await libraryStates(db, locals.user.id) });
+};
 
 export const POST: RequestHandler = async ({ locals, request, url }) => {
 	if (!locals.user) error(401, 'Sign in to keep a library.');

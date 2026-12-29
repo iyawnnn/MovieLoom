@@ -66,7 +66,7 @@ A home row and its full list share one definition (`categoryWhere`, `categoryOrd
 
 ### Watched films
 
-For a signed-in viewer For You and the genre and theme rows, with their category pages, leave out films in their watch history (`hideWatchedBy`), in SQL before the limit, so the next eligible films fill the row. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, plain Discover, collections, franchises and the Library keep them. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
+For a signed-in viewer For You, the genre and theme rows with their category pages, Discover, and More like this on a film or show page leave out titles in their watch history (`hideWatchedBy`), in SQL before the order, the limit and the count, so the next eligible titles fill the row and page numbers stay right. The charts (`core`: Trending, which also gives the hero and the Top 10, New Releases, Top Rated and Coming Soon) never do. Search, collections, franchises and the Library keep them. `watched=1` (Include watched, offered to signed-in viewers wherever Discover leaves titles out) brings them back with a check on each. A card marked during a visit stays where it is until the next load, so the page does not move under the pointer. Marking or unmarking a film reruns the loads that depend on `WATCHED`. Signed-in pages are `private, no-store`; every page varies on `Cookie`, so a stored guest page is never served to a signed-in viewer.
 
 ## Discover sorts (`src/lib/server/catalog/browse.ts`)
 
@@ -74,13 +74,13 @@ Popular (default): 60% the quality score above, 40% TMDB popularity on a log sca
 
 ## Discover filters
 
-All live in the address: `type=tv`, `genre`, `year`, `rating`, `language`, `length`, `sort`, `page`. An option is offered only when a visible title has it.
+All live in the address: `type=tv`, `genre`, `year`, `rating`, `language`, `length`, `watched`, `sort`, `page`. An option is offered only when a visible title has it.
 
 - **Year:** `year=2014`, `year=2010s` or `year=before-1970` (every earlier year). Years come from the catalog, at most ten minutes old. `decade=1990` from older links still works.
 - **Language** is TMDB's original language, except that a Philippine film TMDB files under English while our own record says Filipino or Tagalog counts as Filipino.
 - **Length** is running time for films and seasons for shows.
 - **Country** is no longer offered. An older link still filters and shows that it does.
-- **Pick one for me** (`/api/pick`) draws a random released title from the same filters, never one the signed-in viewer has watched or one of this tab's last 20 picks unless nothing else is left. One database query: no AI, no provider.
+- **Pick one for me** (`/api/pick`) draws a random released title from the same filters, never one the signed-in viewer has watched (unless Include watched is on) or one of this tab's last 20 picks unless nothing else is left. One database query: no AI, no provider.
 
 ## English-first display
 

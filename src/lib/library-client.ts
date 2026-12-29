@@ -70,3 +70,13 @@ export async function postLibrary(body: Record<string, unknown>): Promise<Record
 	if (!res.ok) throw new Error('That did not save. Try again.');
 	return (await res.json()) as Record<string, unknown>;
 }
+
+/** What the signed-in viewer has done with each title they have touched. */
+export async function fetchStates(): Promise<Record<string, FilmState>> {
+	const res = await fetch('/api/library').catch(() => null);
+	if (!res) throw new Error('You appear to be offline. Try again.');
+	if (res.status === 401)
+		throw new Error('Your session ended. Sign in again to keep your library.');
+	if (!res.ok) throw new Error('Your library could not be read. Try again.');
+	return ((await res.json()) as { states: Record<string, FilmState> }).states;
+}

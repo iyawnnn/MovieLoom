@@ -26,6 +26,7 @@ import {
 	imageKey,
 	summaryCols,
 	toSummary,
+	unwatched,
 	visible,
 	relatedUsable,
 	type CatalogOptions
@@ -172,7 +173,14 @@ export async function getFilm(
 				.select(summaryCols)
 				.from(related)
 				.innerJoin(films, eq(films.id, related.relatedId))
-				.where(and(eq(related.filmId, id), visible({ kind: row.kind, ...o }), relatedUsable()))
+				.where(
+					and(
+						eq(related.filmId, id),
+						visible({ kind: row.kind, ...o }),
+						relatedUsable(),
+						unwatched(o.hideWatchedBy)
+					)
+				)
 				.groupBy(films.id)
 				.orderBy(desc(sql`max(${related.score})`), asc(films.id))
 				.limit(RELATED_LIMIT),

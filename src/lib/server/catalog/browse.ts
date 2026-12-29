@@ -72,7 +72,7 @@ export interface BrowseOptions extends CatalogOptions {
 	language?: string;
 	length?: LengthKey;
 	country?: string;
-	/** A home category: its own rule, and its own order unless `sort` is given. `hideWatchedBy` applies only here. */
+	/** A home category: its own rule, and its own order unless `sort` is given. Its charts (`core`) ignore `hideWatchedBy`. */
 	category?: Category;
 	sort?: BrowseSort;
 	limit?: number;
@@ -100,7 +100,9 @@ const STEM: Record<string, string> = {
 export const inGenre = (name: string) => hasGenre(name, STEM[name] ?? name.toLowerCase());
 
 function matching(o: BrowseOptions): SQL {
-	const where: (SQL | undefined)[] = [o.category ? categoryWhere(o, o.category) : visible(o)];
+	const where: (SQL | undefined)[] = [
+		o.category ? categoryWhere(o, o.category) : and(visible(o), unwatched(o.hideWatchedBy))
+	];
 	if (o.genre)
 		where.push(
 			MAIN_GENRES.includes(o.genre) ? inGenre(o.genre) : sql`${o.genre} = any(${films.genres})`

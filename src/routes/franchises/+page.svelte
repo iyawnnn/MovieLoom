@@ -49,37 +49,35 @@
 
 <Ambient src={lead?.backdropUrl ?? data.collections[0]?.backdropUrl} />
 
-<div class="page-x grid gap-10 pt-6 pb-8 md:pt-8">
-	<div class="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-		<h1 class="text-3xl">Franchises and collections</h1>
-		<form
-			action="/franchises"
-			role="search"
-			class="relative w-full sm:w-80"
-			onsubmit={(e) => {
-				e.preventDefault();
-				search(true);
-			}}
+<div class="page-x grid gap-8 pt-6 pb-8 md:pt-8">
+	<h1 class="sr-only">Franchises and collections</h1>
+	<form
+		action="/franchises"
+		role="search"
+		class="relative w-full sm:w-80"
+		onsubmit={(e) => {
+			e.preventDefault();
+			search(true);
+		}}
+	>
+		<label for="collection-q" class="sr-only">Search collections</label>
+		<span
+			class="pointer-events-none absolute inset-y-0 left-4 grid place-items-center text-ink-muted"
 		>
-			<label for="collection-q" class="sr-only">Search collections</label>
-			<span
-				class="pointer-events-none absolute inset-y-0 left-4 grid place-items-center text-ink-muted"
-			>
-				<Icon name="search" size={18} />
-			</span>
-			<input
-				id="collection-q"
-				name="q"
-				type="search"
-				bind:value={text}
-				oninput={() => search()}
-				placeholder="Find a collection"
-				autocomplete="off"
-				maxlength="80"
-				class="min-h-12 w-full rounded-full bg-ink/10 pr-4 pl-11 text-base text-ink ring-1 ring-ink/12 ring-inset placeholder:text-ink-muted hover:bg-ink/14"
-			/>
-		</form>
-	</div>
+			<Icon name="search" size={18} />
+		</span>
+		<input
+			id="collection-q"
+			name="q"
+			type="search"
+			bind:value={text}
+			oninput={() => search()}
+			placeholder="Find a collection"
+			autocomplete="off"
+			maxlength="80"
+			class="min-h-12 w-full rounded-full bg-ink/10 pr-4 pl-11 text-base text-ink ring-1 ring-ink/12 ring-inset placeholder:text-ink-muted hover:bg-ink/14"
+		/>
+	</form>
 
 	{#if data.failed}
 		<ErrorState title="Franchises could not be loaded" description="Try again in a moment." />
@@ -128,7 +126,7 @@
 
 		{#if others.length}
 			<section aria-labelledby="featured-h">
-				<h2 id="featured-h" class="mb-4 text-xl">Featured Franchises</h2>
+				<h2 id="featured-h" class="sr-only">Featured franchises</h2>
 				<ul class="featured grid gap-3.5 sm:grid-cols-2 lg:grid-cols-6">
 					{#each others as f (f.slug)}
 						<li class="grid">

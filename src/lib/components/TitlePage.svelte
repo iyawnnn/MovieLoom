@@ -15,6 +15,7 @@
 	import SourcesList from '#lib/components/SourcesList.svelte';
 	import WatchedMark from '#lib/components/WatchedMark.svelte';
 	import TrailerEmbed from '#lib/components/TrailerEmbed.svelte';
+	import { watchedHere } from '#lib/watched.ts';
 	import { genreLabel } from '#lib/genres.ts';
 	import { clip } from '#lib/seo.ts';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -84,7 +85,10 @@
 
 	const collection = $derived(data.collection);
 	const others = $derived(collection?.films.filter((x) => x.id !== f.id) ?? []);
-	const watched = $derived(new Set(collection?.watched ?? []));
+	const before = $derived(new Set(collection?.watched ?? []));
+	/** With what this tab has marked since the page loaded. */
+	const seen = (id: string) => watchedHere.get(id) ?? before.has(id);
+	const watched = $derived(collection?.films.filter((x) => seen(x.id)).length ?? 0);
 	// The collection has its own row: do not repeat it below unless that would leave the row nearly empty.
 	const similar = $derived.by(() => {
 		const inside = new Set(others.map((x) => x.id));
@@ -197,12 +201,7 @@
 			</div>
 		{/if}
 
-		<FilmActions
-			filmId={f.id}
-			show={f.kind === 'show'}
-			signedIn={data.signedIn}
-			initial={data.state}
-		>
+		<FilmActions film={f} signedIn={data.signedIn} initial={data.state}>
 			{#snippet lead()}
 				{#if f.trailers.length}
 					<Button variant="primary" size="lg" onclick={() => play(f.trailers[0].videoId)}>
@@ -276,13 +275,13 @@
 			href={collection.href}
 			hrefLabel="Full viewing order"
 			note={collection.watched
-				? `You have watched ${watched.size} of ${collection.films.length}.`
+				? `You have watched ${watched} of ${collection.films.length}.`
 				: undefined}
 		>
 			{#each others as film, i (film.id)}
 				<li class="relative w-[clamp(8.5rem,14.5vw,16rem)] shrink-0 snap-start">
 					<FilmCard {film} defer={i >= 4} sizes="(min-width: 1024px) 14.5vw, 38vw" />
-					{#if watched.has(film.id)}
+					{#if seen(film.id)}
 						<WatchedMark />
 					{/if}
 				</li>

@@ -5,6 +5,7 @@ import {
 	MAX_WATCH_EVENTS,
 	exportUser,
 	getLibrary,
+	libraryStates,
 	markWatched,
 	setFavorite,
 	setRating,
@@ -32,6 +33,21 @@ beforeEach(async () => {
 });
 
 const rows = (u: string) => db.select().from(s.library).where(eq(s.library.userId, u));
+
+describe('library states', () => {
+	it('gives the flags of every title one account has touched, and nobody else their own', async () => {
+		await setFavorite(db, 'A', 'Q1', true);
+		await setRating(db, 'A', 'Q1', 8);
+		await markWatched(db, 'A', 'Q2');
+		await markWatched(db, 'A', 'Q2');
+		const none = { watchlist: false, watching: false, favorite: false, rating: null };
+		expect(await libraryStates(db, 'A')).toEqual({
+			Q1: { ...none, favorite: true, rating: 8, watched: false },
+			Q2: { ...none, watched: true }
+		});
+		expect(await libraryStates(db, 'B')).toEqual({});
+	});
+});
 
 describe('library flags', () => {
 	it('keeps one row when the same toggle arrives many times at once', async () => {

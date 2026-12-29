@@ -14,6 +14,7 @@
 	import Sheet from '#lib/components/Sheet.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import ScopeTabs from '#lib/components/ScopeTabs.svelte';
+	import { loadStates } from '#lib/library-state.svelte.ts';
 	import { countOf } from '#lib/media.ts';
 	import { genreLabel } from '#lib/genres.ts';
 	import { DEFAULT_SORT, LENGTHS, OLDEST_DECADE, RATINGS, sortsFor } from './params.ts';
@@ -44,7 +45,8 @@
 		rating: null,
 		language: null,
 		length: null,
-		country: null
+		country: null,
+		watched: null
 	};
 	const base = $derived(at(NONE));
 	/** The options, with the one in use added when it came from an older link and is not offered. */
@@ -79,6 +81,7 @@
 	const yearNow = $derived(
 		p.before ? `before-${p.before}` : p.decade ? `${p.decade}s` : String(p.year ?? '')
 	);
+	const withWatched = $derived(data.canHide && !!p.watched);
 	/** The filters in use, each with the address that drops it. */
 	const chips = $derived(
 		(
@@ -92,7 +95,8 @@
 						(data.facets.languages.find((l) => l.value === p.language)?.label ?? p.language)
 				],
 				['length', lengths.find(([k]) => k === p.length)?.[1]],
-				['country', p.country]
+				['country', p.country],
+				['watched', withWatched && 'Including watched']
 			] as const
 		).flatMap(([key, label]) =>
 			label
@@ -101,6 +105,10 @@
 		)
 	);
 	const active = $derived(chips.length > 0);
+	// A list with watched titles in it says which they are.
+	$effect(() => {
+		if (withWatched) void loadStates().catch(() => undefined);
+	});
 	let sheet = $state<HTMLDialogElement>();
 	const busy = $derived(navigating.to?.url.pathname === '/discover');
 
@@ -124,7 +132,7 @@
 			if (!res.ok) throw new Error();
 			const got = (await res.json()) as { id: string | null; href: string | null };
 			if (!got.id || !got.href) {
-				note = `Nothing to pick here: every match is unreleased${data.signedIn ? ' or already watched' : ''}. Try fewer filters.`;
+				note = `Nothing to pick here: every match is unreleased${data.canHide && !withWatched ? ' or already watched' : ''}. Try fewer filters.`;
 				return;
 			}
 			try {
@@ -349,6 +357,28 @@
 		]}
 		href={(v: string) => at({ length: v })}
 	/>
+	{#if data.canHide}
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- no base path is configured -->
+		<a
+			href={at({ watched: withWatched ? null : '1' })}
+			role="switch"
+			aria-checked={withWatched}
+			data-on={withWatched || undefined}
+			data-sveltekit-reset="false"
+			class={look === 'row'
+				? 'flex min-h-12 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold no-underline hover:bg-ink/8'
+				: 'toggle min-h-11 gap-2 px-4 text-sm font-semibold whitespace-nowrap no-underline'}
+		>
+			{#if look === 'row'}
+				Include watched
+				<span class="ml-auto {withWatched ? 'text-ink' : 'font-medium text-ink-muted'}">
+					{withWatched ? 'On' : 'Off'}
+				</span>
+			{:else}
+				<Icon name="eye" size={16} /> Include watched
+			{/if}
+		</a>
+	{/if}
 {/snippet}
 
 <div class="page-x pb-12">
@@ -370,8 +400,8 @@
 				? 'There is nothing more on this page.'
 				: active
 					? 'Remove a filter to see more.'
-					: category?.hidesWatched
-						? 'You may have watched everything in this category.'
+					: data.canHide
+						? 'You may have watched everything here.'
 						: 'The catalog is still being built. Check back soon.'}
 		>
 			{#snippet actions()}{#if active || data.total > 0}<Button
@@ -395,6 +425,7 @@
 					<li class="min-w-0">
 						<FilmCard
 							{film}
+							mark={withWatched}
 							variant="landscape"
 							priority={i < 5}
 							defer={i >= 9}

@@ -20,15 +20,16 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 		title: found.title,
 		reason: found.reason,
 		/** The rule is for one kind only, so there is nothing to switch between. */
-		fixed: !!found.kind,
-		hidesWatched: !found.core && !!locals.user
+		fixed: !!found.kind
 	};
+	/** A chart lists everything; anything else can leave out what this viewer has watched. */
+	const canHide = !!locals.user && !found?.core;
 	try {
 		const [result, options] = await Promise.all([
 			browseFilms(db, {
 				...filtersOf(params),
 				category: found,
-				hideWatchedBy: locals.user?.id,
+				hideWatchedBy: params.watched ? undefined : locals.user?.id,
 				sort: params.sort ?? (found ? undefined : DEFAULT_SORT),
 				limit: PAGE_SIZE,
 				offset: (params.page - 1) * PAGE_SIZE
@@ -43,6 +44,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 			...result,
 			lead: lead ?? null,
 			category,
+			canHide,
 			facets: options,
 			params,
 			pageSize: PAGE_SIZE,
@@ -57,6 +59,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 			total: 0,
 			lead: null,
 			category,
+			canHide,
 			facets: NO_FACETS,
 			params,
 			pageSize: PAGE_SIZE,
