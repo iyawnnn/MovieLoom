@@ -4,7 +4,7 @@ import { films } from '../../src/lib/server/db/schema';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
 import {
 	createResolver,
-	findFilmIds,
+	findTitles,
 	importFilms,
 	type Net
 } from '../../src/lib/server/ingest/ondemand';
@@ -33,6 +33,10 @@ function wikidata(o: {
 	/** What the films-and-shows-only label search finds. */
 	label?: string[];
 	films?: Record<string, number>;
+	/** What each film goes by; a film without names here is called "Some Title". */
+	names?: Record<string, string[]>;
+	/** Genre label per film, for the adult filter. */
+	genres?: Record<string, string>;
 	detail?: object[];
 }) {
 	const calls: string[] = [];
@@ -58,10 +62,15 @@ function wikidata(o: {
 		calls.push('sparql:filter');
 		return json({
 			results: {
-				bindings: Object.entries(o.films ?? {}).map(([id, links]) => ({
-					film: { type: 'uri', value: `http://www.wikidata.org/entity/${id}` },
-					links: { type: 'literal', value: String(links) }
-				}))
+				bindings: Object.entries(o.films ?? {}).flatMap(([id, links]) =>
+					(o.names?.[id] ?? ['Some Title']).map((name) => ({
+						film: { type: 'uri', value: `http://www.wikidata.org/entity/${id}` },
+						links: { type: 'literal', value: String(links) },
+						name: { type: 'literal', value: name },
+						about: { type: 'literal', value: `about ${id}` },
+						...(o.genres?.[id] ? { genre: { type: 'literal', value: o.genres[id] } } : {})
+					}))
+				)
 			}
 		});
 	};
@@ -86,36 +95,66 @@ const row = (id: string, extra: Record<string, string> = {}) => ({
 	...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, { type: 'literal', value: v }]))
 });
 
-describe('findFilmIds', () => {
-	it('keeps films only, most documented first, and never calls the Tagalog search when English found something', async () => {
+describe('findTitles', () => {
+	it('offers films only, most documented first, and is sure of none when two share the name', async () => {
 		const w = wikidata({
 			en: [{ id: 'Q1' }, { id: 'Q2' }, { id: 'Q3' }],
 			films: { Q2: 20, Q3: 90 }
 		});
-		expect(await findFilmIds('Some Title', net(w.fetch))).toEqual(['Q3', 'Q2']);
-		expect(w.calls).toEqual(['api:wbsearchentities:en', 'sparql:filter']);
+		expect(await findTitles('Some Title', net(w.fetch))).toEqual({
+			sure: null,
+			choices: [
+				{ id: 'Q3', title: 'Some Title', about: 'about Q3' },
+				{ id: 'Q2', title: 'Some Title', about: 'about Q2' }
+			]
+		});
+		// Tagalog is not asked when English found something.
+		expect(w.calls.map((c) => c.split(':')[0] + ':' + c.split(':')[1])).toEqual([
+			'api:wbsearchentities',
+			'api:query',
+			'sparql:filter'
+		]);
+	});
+	it('is sure of the one that goes by the typed name, whatever its case and accents', async () => {
+		const w = wikidata({
+			en: [{ id: 'Q1' }, { id: 'Q2' }],
+			films: { Q1: 90, Q2: 5 },
+			names: { Q1: ['Harbor Run Returns'], Q2: ['Hárbor Run!', 'Another Name'] }
+		});
+		expect((await findTitles('harbor run', net(w.fetch))).sure).toBe('Q2');
+	});
+	it('looks among films and shows by name too, so a namesake the plain search left out still counts', async () => {
+		const w = wikidata({ en: [{ id: 'Q1' }], label: ['Q2'], films: { Q1: 9, Q2: 80 } });
+		const r = await findTitles('Some Title', net(w.fetch));
+		expect(r.sure).toBeNull();
+		expect(r.choices.map((c) => c.id)).toEqual(['Q2', 'Q1']);
 	});
 	it('tries Tagalog when English finds nothing', async () => {
 		const w = wikidata({ tl: [{ id: 'Q9' }], films: { Q9: 5 } });
-		expect(await findFilmIds('Isang Pamagat', net(w.fetch))).toEqual(['Q9']);
+		await findTitles('Isang Pamagat', net(w.fetch));
 		expect(w.calls.slice(0, 2)).toEqual(['api:wbsearchentities:en', 'api:wbsearchentities:tl']);
 	});
-	it('falls back to a fuzzy film search for a misspelled title, one word at a time', async () => {
-		const w = wikidata({ fuzzy: ['Q7'], films: { Q7: 50 } });
-		expect(await findFilmIds('shuter island', net(w.fetch))).toEqual(['Q7']);
+	it('falls back to a fuzzy film search for a misspelled title, and only ever offers what it finds', async () => {
+		const w = wikidata({ fuzzy: ['Q7'], films: { Q7: 50 }, names: { Q7: ['Shutter Island'] } });
+		const r = await findTitles('shuter island', net(w.fetch));
+		expect(r).toMatchObject({ sure: null, choices: [{ id: 'Q7', title: 'Shutter Island' }] });
 		const sent = w.fetch.mock.calls.map((c) => new URL(urlOf(c[0])).searchParams.get('srsearch'));
 		expect(sent).toContain(
 			'haswbstatement:P31=Q11424|P31=Q5398426|P31=Q1259759|P31=Q63952888 shuter~ island'
 		);
 	});
+	it('never offers an adult-labelled title', async () => {
+		const w = wikidata({ en: [{ id: 'Q1' }], films: { Q1: 9 }, genres: { Q1: 'erotic film' } });
+		expect(await findTitles('Some Title', net(w.fetch))).toEqual({ sure: null, choices: [] });
+	});
 	it('returns nothing, without a call, for text too short to be a title', async () => {
 		const w = wikidata({});
-		expect(await findFilmIds('a', net(w.fetch))).toEqual([]);
+		expect(await findTitles('a', net(w.fetch))).toEqual({ sure: null, choices: [] });
 		expect(w.fetch).not.toHaveBeenCalled();
 	});
 	it('sends the contact User-Agent on every call', async () => {
 		const w = wikidata({ en: [{ id: 'Q1' }], films: { Q1: 1 } });
-		await findFilmIds('Some Title', net(w.fetch));
+		await findTitles('Some Title', net(w.fetch));
 		for (const [, init] of w.fetch.mock.calls)
 			expect((init?.headers as Record<string, string>)['User-Agent'] ?? '').toContain(
 				'example.test'
@@ -132,7 +171,12 @@ describe('createResolver', () => {
 	const ip = { ipHash: 'h1' };
 
 	it('imports a film through the normal rules: stored with provenance, tiered, never above what the evidence allows', async () => {
-		const w = wikidata({ en: [{ id: 'Q100' }], films: { Q100: 80 }, detail: [row('Q100')] });
+		const w = wikidata({
+			en: [{ id: 'Q100' }],
+			films: { Q100: 80 },
+			names: { Q100: ['Imported Thriller'] },
+			detail: [row('Q100')]
+		});
 		const r = await make(w)('Imported Thriller', ip);
 		expect(r).toEqual({ status: 'imported', ids: ['Q100'] });
 		const [f] = await db.select().from(films).where(eq(films.id, 'Q100'));
@@ -146,6 +190,7 @@ describe('createResolver', () => {
 		expect(f).toMatchObject({ tier: 'A', mature: true });
 		expect(w.calls).toEqual([
 			'api:wbsearchentities:en',
+			expect.stringContaining('api:query:'),
 			'sparql:filter',
 			'sparql:detail',
 			'sparql:evidence'
@@ -153,7 +198,12 @@ describe('createResolver', () => {
 	});
 	it('removes a film it added but could not classify, so nothing unclassified stays searchable', async () => {
 		vi.mocked(assignTiers).mockRejectedValueOnce(new Error('classifier down'));
-		const w = wikidata({ en: [{ id: 'Q120' }], films: { Q120: 80 }, detail: [row('Q120')] });
+		const w = wikidata({
+			en: [{ id: 'Q120' }],
+			films: { Q120: 80 },
+			names: { Q120: ['Imported Thriller'] },
+			detail: [row('Q120')]
+		});
 		expect(await make(w)('Imported Thriller', ip)).toEqual({ status: 'error' });
 		expect(await db.select().from(films).where(eq(films.id, 'Q120'))).toEqual([]);
 	});
@@ -161,6 +211,7 @@ describe('createResolver', () => {
 		const w = wikidata({
 			en: [{ id: 'Q101' }],
 			films: { Q101: 4 },
+			names: { Q101: ['Imported Thriller Two'] },
 			detail: [row('Q101', { sitelinks: '4' })]
 		});
 		await make(w)('Imported Thriller Two', { ipHash: 'h2' });
@@ -171,10 +222,16 @@ describe('createResolver', () => {
 		const adult = wikidata({
 			en: [{ id: 'Q300' }],
 			films: { Q300: 90 },
+			names: { Q300: ['Adult Title'] },
 			detail: [row('Q300', { genreLabel: 'erotic film', labelEn: 'Adult Title' })]
 		});
 		expect(await make(adult)('Adult Title', { ipHash: 'a1' })).toEqual({ status: 'miss' });
-		const late = wikidata({ en: [{ id: 'Q301' }], films: { Q301: 90 }, detail: [row('Q301')] });
+		const late = wikidata({
+			en: [{ id: 'Q301' }],
+			films: { Q301: 90 },
+			names: { Q301: ['Late Title'] },
+			detail: [row('Q301')]
+		});
 		const slow = createResolver({
 			db,
 			store: createDbUsageStore(db),
@@ -188,6 +245,30 @@ describe('createResolver', () => {
 			.from(films)
 			.where(inArray(films.id, ['Q300', 'Q301']));
 		expect(stored).toEqual([]);
+	});
+	it('imports nothing on an ambiguous title until one of the offered ones is picked', async () => {
+		const w = wikidata({
+			en: [{ id: 'Q130' }, { id: 'Q131' }],
+			films: { Q130: 80, Q131: 40 },
+			names: { Q130: ['Twin Title'], Q131: ['Twin Title'] },
+			detail: [row('Q131', { labelEn: 'Twin Title' })]
+		});
+		const lookup = make(w);
+		const who = { ipHash: 'twin' };
+		expect(await lookup('Twin Title', who)).toMatchObject({
+			status: 'choose',
+			choices: [{ id: 'Q130' }, { id: 'Q131' }]
+		});
+		expect(w.calls).not.toContain('sparql:detail');
+		// An id the search did not offer is refused, and the refusal is not remembered as a miss.
+		expect(await lookup('Twin Title', who, 'Q999')).toEqual({ status: 'miss' });
+		expect(w.calls).not.toContain('sparql:detail');
+		expect(await lookup('Twin Title', who, 'Q131')).toEqual({ status: 'imported', ids: ['Q131'] });
+		const stored = await db
+			.select({ id: films.id })
+			.from(films)
+			.where(inArray(films.id, ['Q130', 'Q131']));
+		expect(stored).toEqual([{ id: 'Q131' }]);
 	});
 	it('remembers a miss for the day and makes no call the second time', async () => {
 		const w = wikidata({});
@@ -250,17 +331,9 @@ describe('createResolver', () => {
 });
 
 describe('a title the plain search misses', () => {
-	it('asks again among films and shows only, when everything found was something else', async () => {
-		const w = wikidata({ en: [{ id: 'Q500' }], label: ['Q600'], films: { Q600: 3 } });
-		// The filter knows Q600 only, so the first answer (a book, say) is dropped.
-		const filtered = vi.fn((u: RequestInfo | URL, init?: RequestInit) => {
-			const body =
-				typeof init?.body === 'string' ? new URLSearchParams(init.body).get('query') : '';
-			return body?.includes('wd:Q500')
-				? Promise.resolve(new Response(JSON.stringify({ results: { bindings: [] } })))
-				: w.fetch(u, init);
-		});
-		expect(await findFilmIds('Harbor "Run"', net(filtered))).toEqual(['Q600']);
+	it('searches names among films and shows only, with quotes taken out', async () => {
+		const w = wikidata({ label: ['Q600'], films: { Q600: 3 }, names: { Q600: ['Harbor Run'] } });
+		expect((await findTitles('Harbor "Run"', net(w.fetch))).sure).toBe('Q600');
 		const asked = w.calls.find((c) => c.includes('inlabel:'))!;
 		expect(asked).toContain('haswbstatement:P31=Q11424|P31=Q5398426');
 		expect(asked).toContain('inlabel:"Harbor Run"');

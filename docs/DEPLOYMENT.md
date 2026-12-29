@@ -17,7 +17,7 @@
 | Neon       | Three branches: `production`, its parent `dev`, and `main`, the parent of `dev`. The app does not use `main`, but the other two descend from it: keep it |
 | Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing                                                            |
 | Resend     | One sending-only API key, shared by production and preview                                                                                               |
-| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                                                                                    |
+| Cloudflare | Tokens `movieloom-workers-ai` (app) and `movieloom-catalog-dev` (catalog workflow): Workers AI only, one account, no expiry                              |
 
 ## Variables
 

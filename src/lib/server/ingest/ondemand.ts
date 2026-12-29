@@ -7,6 +7,7 @@ import type { UsageStore } from '../ai/budget';
 import { and, inArray, ne, sql } from 'drizzle-orm';
 import { films as filmsTable } from '../db/schema';
 import type { Db } from '../db/types';
+import type { LookupChoice } from '../../types';
 import { assignTiers } from '../enrich/tiers';
 import { isAdult } from '../policy/tier';
 import { evidenceQuery, parseEvidence, saveEvidence } from './evidence';
@@ -77,7 +78,7 @@ async function bySearch(title: string, o: Net): Promise<string[]> {
 
 async function fullText(srsearch: string, o: Net): Promise<string[]> {
 	const j = (await api(
-		{ action: 'query', list: 'search', srsearch, srlimit: '5', srprop: '' },
+		{ action: 'query', list: 'search', srsearch, srlimit: '10', srprop: '' },
 		o
 	)) as { query?: { search?: Array<{ title?: unknown }> } };
 	return (j.query?.search ?? []).map((r) => r.title).filter(isQid);
@@ -104,37 +105,68 @@ async function byFuzzy(title: string, o: Net): Promise<string[]> {
 	return [];
 }
 
-/** The films and shows among some items, best documented first. A show counts only with a TMDB id to complete it from. */
-async function titlesAmong(ids: string[], o: Net): Promise<string[]> {
+type Found = LookupChoice & { links: number; names: string[] };
+
+/** The films and shows among some items, with what each goes by. A show counts only with a TMDB id to complete it from. */
+async function titlesAmong(ids: string[], o: Net): Promise<Found[]> {
 	if (!ids.length) return [];
 	const rows = await runSparql(
-		`SELECT ?film ?links WHERE { VALUES ?film { ${[...new Set(ids)]
-			.slice(0, 12)
+		`SELECT ?film ?links ?label ?name ?about ?genre WHERE { VALUES ?film { ${[...new Set(ids)]
+			.slice(0, 20)
 			.map((i) => `wd:${i}`)
 			.join(' ')} }
 		  { ?film wdt:P31/wdt:P279* wd:${FILM_CLASS} } UNION { ?film wdt:P31/wdt:P279* wd:${SERIES_CLASS}; wdt:P4983 ?tv }
-		  OPTIONAL { ?film wikibase:sitelinks ?links } }`,
+		  OPTIONAL { ?film wikibase:sitelinks ?links }
+		  OPTIONAL { ?film rdfs:label ?label FILTER(LANG(?label) = "en") }
+		  OPTIONAL { ?film rdfs:label|skos:altLabel ?name FILTER(LANG(?name) IN ("en", "tl", "mul")) }
+		  OPTIONAL { ?film schema:description ?about FILTER(LANG(?about) = "en") }
+		  OPTIONAL { ?film wdt:P136/rdfs:label ?genre FILTER(LANG(?genre) = "en") } }`,
 		o
 	);
-	const links = new Map(
-		rows.map((r) => [r.film.value.split('/').pop() ?? '', Number(r.links?.value ?? 0)])
-	);
-	return [...links]
-		.filter(([id]) => isQid(id))
-		.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
-		.slice(0, 5)
-		.map(([id]) => id);
+	const found = new Map<string, Found & { genres: string[] }>();
+	for (const r of rows) {
+		const id = r.film.value.split('/').pop() ?? '';
+		if (!isQid(id)) continue;
+		const f = found.get(id) ?? {
+			id,
+			title: '',
+			about: r.about?.value ?? null,
+			links: Number(r.links?.value ?? 0),
+			names: [],
+			genres: []
+		};
+		found.set(id, f);
+		f.title ||= r.label?.value ?? '';
+		if (r.name) f.names.push(r.name.value);
+		if (r.genre) f.genres.push(r.genre.value);
+	}
+	return [...found.values()]
+		.filter((f) => !isAdult({ cert: null, genres: f.genres }))
+		.map((f) => ({ ...f, title: f.title || (f.names[0] ?? f.id) }))
+		.sort((a, b) => b.links - a.links || (a.id < b.id ? -1 : 1));
 }
 
-/** Candidate ids for a title, best-known first. At most five, each a Wikidata item that is a film or a show. */
-export async function findFilmIds(rawTitle: string, o: Net): Promise<string[]> {
+/**
+ * The films and shows a typed title may mean, best known first, at most five. `sure` is set only when exactly one of them
+ * goes by that very name; anything else is for a person to pick, so a guess is never imported.
+ */
+export async function findTitles(
+	rawTitle: string,
+	o: Net
+): Promise<{ sure: string | null; choices: LookupChoice[] }> {
 	const title = rawTitle.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
-	if (norm(title).length < 3) return [];
-	for (const search of [bySearch, byLabel, byFuzzy]) {
-		const found = await titlesAmong(await search(title, o), o);
-		if (found.length) return found;
-	}
-	return [];
+	const want = norm(title);
+	if (want.length < 3) return { sure: null, choices: [] };
+	// Both searches: the plain one returns few items, so a second film of the same name can be missing from it.
+	let found = await titlesAmong([...(await bySearch(title, o)), ...(await byLabel(title, o))], o);
+	if (!found.length) found = await titlesAmong(await byFuzzy(title, o), o);
+	const exact = found.filter((f) => f.names.some((n) => norm(n) === want));
+	return {
+		sure: exact.length === 1 ? exact[0].id : null,
+		choices: (exact.length ? exact : found)
+			.slice(0, 5)
+			.map(({ id, title, about }) => ({ id, title, about }))
+	};
 }
 
 /** Import films by id through the normal ingest, evidence and tier rules. Returns the ids now in the catalog. */
@@ -225,6 +257,7 @@ export const DEFAULT_LOOKUP_LIMITS: LookupLimits = {
 
 export type LookupResult =
 	| { status: 'imported'; ids: string[] }
+	| { status: 'choose'; choices: LookupChoice[] }
 	| { status: 'miss' }
 	| {
 			status: 'denied';
@@ -246,12 +279,16 @@ export interface ResolverDeps {
 	enabled?: boolean;
 }
 
-/** `who` is the signed-in user id or the hashed IP; the caps are counted per day, UTC. */
+/**
+ * `who` is the signed-in user id or the hashed IP; the caps are counted per day, UTC. `pick` is the id a person chose
+ * after a `choose` answer, and is honoured only if this search offers it too.
+ */
 export function createResolver(d: ResolverDeps) {
 	const limits = d.limits ?? DEFAULT_LOOKUP_LIMITS;
 	return async function lookup(
 		title: string,
-		who: { userId?: string; ipHash: string }
+		who: { userId?: string; ipHash: string },
+		pick?: string
 	): Promise<LookupResult> {
 		if (d.enabled === false) return { status: 'denied', reason: 'disabled' };
 		const day = d.now().toISOString().slice(0, 10);
@@ -297,10 +334,12 @@ export function createResolver(d: ResolverDeps) {
 			}
 		};
 		try {
-			const ids = await findFilmIds(t, net);
-			const got = ids.length ? await importFilms(d.db, ids, { ...net, deadline }) : [];
+			const { sure, choices } = await findTitles(t, net);
+			const id = pick ? choices.find((c) => c.id === pick)?.id : sure;
+			if (!id && !pick && choices.length) return { status: 'choose', choices };
+			const got = id ? await importFilms(d.db, [id], { ...net, deadline }) : [];
 			if (!got.length) {
-				await d.store.increment(missKey(t), day, 1).catch(() => undefined);
+				if (!pick) await d.store.increment(missKey(t), day, 1).catch(() => undefined);
 				return { status: 'miss' };
 			}
 			return { status: 'imported', ids: got };

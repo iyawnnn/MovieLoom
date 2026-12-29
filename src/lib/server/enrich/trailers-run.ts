@@ -34,23 +34,25 @@ export type TrailerStats = {
 
 /**
  * The shelf titles today's run has work for: stored trailers never checked or due again, and `searches` titles that have none
- * playable and were not looked up lately. Most popular first. Reading only these keeps a daily run small.
+ * playable and were not looked up lately. Most popular first. Reading only these keeps a daily run small. `freshDays` below
+ * the default rechecks earlier than needed.
  */
 export async function trailersDue(
 	db: Db,
-	o: { kind: MediaKind; searches: number; now: Date }
+	o: { kind: MediaKind; searches: number; now: Date; freshDays?: number }
 ): Promise<string[]> {
 	const now = o.now.toISOString();
+	const fresh = o.freshDays ?? FRESH_DAYS;
 	const res = await db.execute(sql`
 		with shelf as (
 			select f.id, t.popularity,
 				exists (select 1 from trailers r where r.film_id = f.id
-					and (r.validated_at is null or r.validated_at <= ${now}::timestamptz - make_interval(days => ${FRESH_DAYS}))) as "check",
+					and (r.validated_at is null or r.validated_at <= ${now}::timestamptz - make_interval(days => ${fresh}))) as "check",
 				coalesce((f.src #>> '{trailerSearch,at}')::timestamptz, 'epoch')
 					<= ${now}::timestamptz - make_interval(days => ${SEARCH_RETRY_DAYS}) as search
 			from films f left join film_tmdb t on t.film_id = f.id
 			where f.tier = 'A' and f.kind = ${o.kind} and not exists (select 1 from trailers r where r.film_id = f.id
-				and r.status <> 'unverified' and r.validated_at > ${now}::timestamptz - make_interval(days => ${FRESH_DAYS}))
+				and r.status <> 'unverified' and r.validated_at > ${now}::timestamptz - make_interval(days => ${fresh}))
 		), ranked as (
 			select *, row_number() over (partition by search order by popularity desc nulls last, id) as n from shelf
 		)
@@ -62,7 +64,7 @@ export async function trailersDue(
 export async function validateTrailers(
 	db: Db,
 	yt: Yt,
-	o: { ids: string[]; now: () => Date; maxSearches?: number; chunk?: number }
+	o: { ids: string[]; now: () => Date; maxSearches?: number; chunk?: number; freshDays?: number }
 ): Promise<TrailerStats> {
 	const st: TrailerStats = {
 		films: 0,
@@ -110,7 +112,7 @@ export async function validateTrailers(
 					t.filmId === id &&
 					(t.status === 'official' || t.status === 'filmmaker') &&
 					t.validatedAt &&
-					now.getTime() - t.validatedAt.getTime() < FRESH_DAYS * DAY
+					now.getTime() - t.validatedAt.getTime() < (o.freshDays ?? FRESH_DAYS) * DAY
 			);
 			if (fresh) st.skippedFresh++;
 			return films.has(id) && !fresh;

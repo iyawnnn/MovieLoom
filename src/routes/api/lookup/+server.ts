@@ -21,11 +21,12 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 	} catch {
 		error(400, 'Invalid request');
 	}
-	const { title, ...extra } = (body ?? {}) as { title?: unknown };
+	const { title, id, ...extra } = (body ?? {}) as { title?: unknown; id?: unknown };
 	if (
 		typeof title !== 'string' ||
 		title.trim().length < 2 ||
 		title.length > 100 ||
+		(id !== undefined && (typeof id !== 'string' || !/^Q\d+$/.test(id))) ||
 		Object.keys(extra).length
 	)
 		error(400, 'Invalid request');
@@ -41,7 +42,7 @@ export const POST: RequestHandler = async ({ request, locals, url, getClientAddr
 			now: () => Date.now()
 		}
 	});
-	const r = await lookup(title, { userId: locals.user?.id, ipHash });
+	const r = await lookup(title, { userId: locals.user?.id, ipHash }, id);
 	const reply: LookupReply =
 		r.status === 'imported' ? { status: 'imported', films: await filmsByIds(db, r.ids) } : r;
 	return json(reply, { headers: { 'cache-control': 'no-store' } });
