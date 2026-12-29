@@ -534,6 +534,9 @@ export async function runIngest(
 		(resume?.cursor as Cursor | null) ??
 		(o.ids ? { offset: 0 } : { since: o.since ?? '1970-01-01T00:00:00Z' });
 	const prev = (resume?.stats as { batches?: number; films?: number } | null) ?? {};
+	/** Films left out on purpose or rejected, for the batch report. Carried over a resumed run. */
+	const skipped: { id: string; title: string; reason: string }[] =
+		(resume?.stats as { skipped?: typeof skipped } | null)?.skipped ?? [];
 	let runId: number;
 	if (resume) {
 		runId = resume.id;
@@ -576,7 +579,11 @@ export async function runIngest(
 				}
 			}
 			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10)).filter(
-				(f) => !o.skipAdultGenres || !isAdult({ cert: null, genres: f.genres })
+				(f) => {
+					if (!o.skipAdultGenres || !isAdult({ cert: null, genres: f.genres })) return true;
+					skipped.push({ id: f.id, title: '', reason: 'adult' });
+					return false;
+				}
 			);
 			let quarantined = 0;
 			try {
@@ -592,6 +599,7 @@ export async function runIngest(
 					} catch (e) {
 						if (!isDataError(e)) throw e;
 						quarantined++;
+						skipped.push({ id: f.id, title: '', reason: 'the database rejected the record' });
 						await db.insert(s.matchReview).values({
 							candidate: { id: f.id }, // id only: the failing content may be the reason it failed
 							signals: { reason: 'ingest write failed', sqlstate: sqlState(e) }
@@ -614,7 +622,7 @@ export async function runIngest(
 			ran++;
 			films += found.length - quarantined;
 			quarantinedTotal += quarantined;
-			await save({ cursor, stats: { batches, films, quarantined: quarantinedTotal } });
+			await save({ cursor, stats: { batches, films, quarantined: quarantinedTotal, skipped } });
 		}
 		if (done) await save({ status: 'succeeded', finishedAt: new Date(o.now()) });
 		return { done, batches, films };
@@ -622,7 +630,7 @@ export async function runIngest(
 		await save({
 			status: 'failed',
 			finishedAt: new Date(o.now()),
-			stats: { batches, films, error: String(e) }
+			stats: { batches, films, skipped, error: String(e) }
 		});
 		throw e;
 	}

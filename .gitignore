@@ -39,5 +39,7 @@ playwright-report
 /docs/screens/
 /docs/eval/benchmark-*.json
 /data/bench/results/*
+# Catalog import reports hold TMDB data: local only
+/reports/
 !/data/bench/results/semantic-judged.json
 !/data/bench/results/semantic-key.json

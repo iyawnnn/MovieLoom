@@ -102,7 +102,11 @@ export type Stats = {
 	errors: number;
 	stoppedBy: 'rate_limited' | 'cap' | null;
 	failures: string[];
+	/** What was listed but not imported, once per title, for the batch report. Errors are in `failures`. */
+	skipped: Skip[];
 };
+
+export type Skip = { list: string; tmdbId: number; title: string; reason: string };
 
 export type Plan = {
 	/** Name stored in discover_list when `keep` is set. */
@@ -154,10 +158,18 @@ export async function discoverTmdb(
 		ranked: {},
 		errors: 0,
 		stoppedBy: null,
-		failures: []
+		failures: [],
+		skipped: []
 	};
 	const number = o.kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId;
 	const newIds: string[] = [];
+	const noted = new Set<number>();
+	const skip = (list: string, tmdbId: number, title: string | undefined, reason: string) => {
+		if (noted.has(tmdbId)) return;
+		noted.add(tmdbId);
+		// An adult title is identified by number only: its name does not belong in a report.
+		st.skipped.push({ list, tmdbId, title: reason === 'adult' ? '' : (title ?? ''), reason });
+	};
 	const known = new Map<number, string>(); // tmdb id -> film id, filled as we go
 	const lookup = async (ids: number[]) => {
 		const todo = ids.filter((i) => !known.has(i));
@@ -193,6 +205,7 @@ export async function discoverTmdb(
 				if (r.adult) {
 					st.skippedAdult++;
 					adultIds.push(r.id);
+					skip(plan.list, r.id, r.title, 'adult');
 					continue;
 				}
 				ordered.push(r.id);
@@ -214,16 +227,25 @@ export async function discoverTmdb(
 				(plan.min.popularity != null && (it.popularity ?? 0) >= plan.min.popularity);
 			if (!it.release_date || !strong) {
 				st.skippedWeak++;
+				skip(
+					plan.list,
+					id,
+					it.title,
+					it.release_date ? 'below the import floor' : 'no release date'
+				);
 				continue;
 			}
 			if (newIds.length >= maxNew) {
 				st.stoppedBy = 'cap';
+				skip(plan.list, id, it.title, `over this run's limit of ${maxNew} new titles`);
 				continue;
 			}
 			try {
 				const r = await importOne(db, deps, id);
-				if (r.kind === 'adult') st.skippedAdult++;
-				else if (r.kind === 'rate_limited') {
+				if (r.kind === 'adult') {
+					st.skippedAdult++;
+					skip(plan.list, id, it.title, 'adult');
+				} else if (r.kind === 'rate_limited') {
 					st.stoppedBy = 'rate_limited';
 					break;
 				} else if (r.kind === 'error') {
@@ -288,6 +310,30 @@ type Imported =
 	| { kind: 'rate_limited' }
 	| { kind: 'error'; why: string };
 
+/**
+ * The row and tier a new title gets. Classified before it is stored, from the TMDB record itself: adult signals first, then
+ * rating, then audience size.
+ */
+export function classified(id: string, d: TmdbDetails, now: Date, show?: ShowParts) {
+	const row = filmRow(id, d, show ? 'show' : 'film');
+	const input: TierInput = {
+		id,
+		cert: usableCert(worstCert([usCertification(d)]), show?.networks ?? []),
+		genres: row.genres,
+		awards: 0,
+		distributors: [],
+		adultSignals: adultKeywords((d.keywords?.keywords ?? []).map((k) => k.name)),
+		tmdb: {
+			votes: d.vote_count ?? 0,
+			popularity: d.popularity ?? 0,
+			unreleased: !!d.release_date && d.release_date > now.toISOString().slice(0, 10)
+		},
+		show: !!show,
+		broadcast: isBroadcast(show?.networks ?? [], row.countries)
+	};
+	return { row, ...classifyFilm(input, { canon: new Map(), distributors: new Set() }) };
+}
+
 export async function importOne(
 	db: Db,
 	deps: { tmdb: Pick<Net, 'details'>; now(): Date },
@@ -340,24 +386,7 @@ export async function importOne(
 	}
 	// A film we do not hold and TMDB flags adult is never imported.
 	if (d.adult || !d.title?.trim()) return { kind: 'adult' };
-	// Classified before it is stored, from the TMDB record itself: adult signals first, then rating, then audience size.
-	const row = filmRow(id, d, kind);
-	const input: TierInput = {
-		id,
-		cert: usableCert(worstCert([usCertification(d)]), det.show?.networks ?? []),
-		genres: row.genres,
-		awards: 0,
-		distributors: [],
-		adultSignals: adultKeywords((d.keywords?.keywords ?? []).map((k) => k.name)),
-		tmdb: {
-			votes: d.vote_count ?? 0,
-			popularity: d.popularity ?? 0,
-			unreleased: !!d.release_date && d.release_date > deps.now().toISOString().slice(0, 10)
-		},
-		show: kind === 'show',
-		broadcast: isBroadcast(det.show?.networks ?? [], row.countries)
-	};
-	const { tier, mature } = classifyFilm(input, { canon: new Map(), distributors: new Set() });
+	const { row, tier, mature } = classified(id, d, deps.now(), det.show);
 	await db
 		.insert(s.films)
 		.values({ ...row, tier, mature })

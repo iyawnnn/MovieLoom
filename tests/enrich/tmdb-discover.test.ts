@@ -152,6 +152,9 @@ it('does not import weak listings, and keeps an upcoming film that is popular bu
 		[{ list: 'upcoming', path: 'movie/upcoming', pages: 1, keep: true, min: { popularity: 15 } }]
 	);
 	expect(r).toMatchObject({ imported: 1, skippedWeak: 1 });
+	expect(r.skipped).toEqual([
+		{ list: 'upcoming', tmdbId: 6, title: 'Film 6', reason: 'below the import floor' }
+	]);
 	const [f] = await db.select().from(s.films).where(eq(s.films.id, 'T5'));
 	expect(f.tier).toBe('A'); // popular enough to be recognisable even with no rating yet
 });

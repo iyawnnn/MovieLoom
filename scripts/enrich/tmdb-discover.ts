@@ -154,6 +154,7 @@ await recordRun(
 console.log(
 	JSON.stringify({
 		...stats,
+		skipped: stats.skipped.length,
 		relatedEdges,
 		collections,
 		failures: stats.failures.slice(0, 20),

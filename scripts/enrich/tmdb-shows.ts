@@ -165,6 +165,7 @@ await recordRun(
 console.log(
 	JSON.stringify({
 		...out,
+		skipped: out.skipped.length,
 		requests: l.stats.requests,
 		byStatus: l.stats.byStatus,
 		peakPerMinute: peakPerMinute(l.stats.stamps)
