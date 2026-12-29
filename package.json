@@ -35,6 +35,7 @@
 		"ingest:text": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-text.ts",
 		"ingest:people": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/people.ts",
 		"ingest:embeddings": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/film-embed.ts",
+		"ingest:twists": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/twists.ts",
 		"ingest:franchises": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/franchise/import.ts",
 		"ingest:series-orders": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/ingest/series-orders.ts",
 		"enrich:tmdb": "node --env-file=.env node_modules/tsx/dist/cli.mjs scripts/enrich/tmdb.ts",

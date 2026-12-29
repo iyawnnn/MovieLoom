@@ -325,3 +325,10 @@ it('judges a re-read title at once, and keeps one its Wikipedia lead let in', as
 	const rows = await db.select().from(s.films).orderBy(s.films.id);
 	expect(rows.map((r) => r.tier)).toEqual(['A', 'C']);
 });
+
+it('completes a title another source described without adding a second set of credits', async () => {
+	await db.insert(s.films).values({ id: 'Q7', titleOriginal: 'Held', tmdbId: 7 });
+	await discoverTmdb(db, rig({}, { 7: det(7) }), []);
+	expect(await db.select().from(s.filmTmdb)).toMatchObject([{ filmId: 'Q7' }]);
+	expect(await db.select().from(s.credits)).toEqual([]);
+});

@@ -902,10 +902,10 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	if (req.similar && !anchor) {
 		const typo = await resolveAnchor(db, req.variants, wanted);
 		let hit = typo;
-		if (!hit && o.lookup && wanted !== 'show') {
+		if (!hit && o.lookup) {
 			const r = await o.lookup(req.query);
 			if (r.status === 'imported') {
-				hit = await resolveAnchor(db, req.variants);
+				hit = await resolveAnchor(db, req.variants, wanted);
 				if (hit) notes.push({ kind: 'imported', title: hit.film.title });
 			} else if (r.status === 'denied' && r.reason !== 'recent_miss' && r.reason !== 'disabled')
 				notes.push({ kind: 'lookup_limited' });

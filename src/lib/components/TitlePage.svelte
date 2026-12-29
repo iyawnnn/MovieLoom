@@ -75,7 +75,7 @@
 				show?.ended ? 'Last aired' : 'Latest episode',
 				show?.lastAirDate && show.lastAirDate !== f.tmdb?.releaseDate ? day(show.lastAirDate) : null
 			],
-			['Status', show ? (show.ended ? 'Ended' : 'Still running') : null],
+			['Status', show && show.ended !== null ? (show.ended ? 'Ended' : 'Still running') : null],
 			['Network', show?.networks.slice(0, 2).join(', ') || null],
 			['Original language', languageName(f.tmdb?.originalLanguage) ?? f.languages[0] ?? null],
 			['Country', f.countries.slice(0, 3).join(', ') || null],

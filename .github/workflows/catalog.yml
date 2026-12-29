@@ -54,6 +54,7 @@ jobs:
               "ingest:evidence --stale-days 30" \
               ingest:text \
               "enrich:tiers --lead" \
+              ingest:twists \
               maintain:prune ;;
             *) exit 1 ;;
           esac

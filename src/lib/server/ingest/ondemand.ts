@@ -4,9 +4,10 @@
 // the contact User-Agent, and a deadline so a slow upstream can never hold a serverless request open.
 import { createHash } from 'node:crypto';
 import type { UsageStore } from '../ai/budget';
-import { and, inArray, sql } from 'drizzle-orm';
+import { and, inArray, ne, sql } from 'drizzle-orm';
 import { films as filmsTable } from '../db/schema';
 import type { Db } from '../db/types';
+import type { LookupChoice } from '../../types';
 import { assignTiers } from '../enrich/tiers';
 import { isAdult } from '../policy/tier';
 import { evidenceQuery, parseEvidence, saveEvidence } from './evidence';
@@ -23,6 +24,11 @@ import {
 export const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const QID = /^Q\d+$/;
 const FILM_CLASS = 'Q11424';
+const SERIES_CLASS = 'Q5398426';
+/** Film, television series, miniseries and anime series: what a title search may be about. */
+const TITLE_CLASSES = [FILM_CLASS, SERIES_CLASS, 'Q1259759', 'Q63952888']
+	.map((c) => `P31=${c}`)
+	.join('|');
 
 export type Net = Omit<SparqlOptions, 'endpoint'>;
 
@@ -70,47 +76,97 @@ async function bySearch(title: string, o: Net): Promise<string[]> {
 	return found;
 }
 
+async function fullText(srsearch: string, o: Net): Promise<string[]> {
+	const j = (await api(
+		{ action: 'query', list: 'search', srsearch, srlimit: '10', srprop: '' },
+		o
+	)) as { query?: { search?: Array<{ title?: unknown }> } };
+	return (j.query?.search ?? []).map((r) => r.title).filter(isQid);
+}
+
+/** Films and shows carrying the words in a name. The plain search puts books, people and places of the same name first. */
+const byLabel = (title: string, o: Net) =>
+	fullText(`haswbstatement:${TITLE_CLASSES} inlabel:"${title.replace(/["\\]/g, '')}"`, o);
+
 /**
  * Misspelled titles: Wikidata's full-text search accepts a fuzzy marker on one word at a time while the others are
- * exact, so each word of three letters or more gets its turn. It only ever returns items that are films.
+ * exact, so each word of three letters or more gets its turn. It only ever returns films and shows.
  */
 async function byFuzzy(title: string, o: Net): Promise<string[]> {
 	const words = title.split(/\s+/).filter(Boolean).slice(0, 5);
 	for (let i = 0; i < words.length; i++) {
 		if (words[i].replace(/\W/g, '').length < 3) continue;
-		const query = `haswbstatement:P31=${FILM_CLASS} ${words.map((w, k) => (k === i ? `${w}~` : w)).join(' ')}`;
-		const j = (await api(
-			{ action: 'query', list: 'search', srsearch: query, srlimit: '5', srprop: '' },
+		const ids = await fullText(
+			`haswbstatement:${TITLE_CLASSES} ${words.map((w, k) => (k === i ? `${w}~` : w)).join(' ')}`,
 			o
-		)) as { query?: { search?: Array<{ title?: unknown }> } };
-		const ids = (j.query?.search ?? []).map((r) => r.title).filter(isQid);
+		);
 		if (ids.length) return ids;
 	}
 	return [];
 }
 
-/** Candidate film ids for a title, best-known first. At most five, each a Wikidata item that is a film. */
-export async function findFilmIds(rawTitle: string, o: Net): Promise<string[]> {
-	const title = rawTitle.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
-	if (norm(title).length < 3) return [];
-	let ids = [...new Set(await bySearch(title, o))];
-	if (!ids.length) ids = [...new Set(await byFuzzy(title, o))];
+type Found = LookupChoice & { links: number; names: string[] };
+
+/** The films and shows among some items, with what each goes by. A show counts only with a TMDB id to complete it from. */
+async function titlesAmong(ids: string[], o: Net): Promise<Found[]> {
 	if (!ids.length) return [];
-	// Search also returns books, people and places with the same name: keep films, most documented first.
 	const rows = await runSparql(
-		`SELECT ?film ?links WHERE { VALUES ?film { ${ids
-			.slice(0, 12)
+		`SELECT ?film ?links ?label ?name ?about ?genre WHERE { VALUES ?film { ${[...new Set(ids)]
+			.slice(0, 20)
 			.map((i) => `wd:${i}`)
 			.join(' ')} }
-		  ?film wdt:P31/wdt:P279* wd:${FILM_CLASS}. OPTIONAL { ?film wikibase:sitelinks ?links } }`,
+		  { ?film wdt:P31/wdt:P279* wd:${FILM_CLASS} } UNION { ?film wdt:P31/wdt:P279* wd:${SERIES_CLASS}; wdt:P4983 ?tv }
+		  OPTIONAL { ?film wikibase:sitelinks ?links }
+		  OPTIONAL { ?film rdfs:label ?label FILTER(LANG(?label) = "en") }
+		  OPTIONAL { ?film rdfs:label|skos:altLabel ?name FILTER(LANG(?name) IN ("en", "tl", "mul")) }
+		  OPTIONAL { ?film schema:description ?about FILTER(LANG(?about) = "en") }
+		  OPTIONAL { ?film wdt:P136/rdfs:label ?genre FILTER(LANG(?genre) = "en") } }`,
 		o
 	);
-	return rows
-		.map((r) => ({ id: r.film.value.split('/').pop() ?? '', links: Number(r.links?.value ?? 0) }))
-		.filter((r) => isQid(r.id))
-		.sort((a, b) => b.links - a.links || (a.id < b.id ? -1 : 1))
-		.slice(0, 5)
-		.map((r) => r.id);
+	const found = new Map<string, Found & { genres: string[] }>();
+	for (const r of rows) {
+		const id = r.film.value.split('/').pop() ?? '';
+		if (!isQid(id)) continue;
+		const f = found.get(id) ?? {
+			id,
+			title: '',
+			about: r.about?.value ?? null,
+			links: Number(r.links?.value ?? 0),
+			names: [],
+			genres: []
+		};
+		found.set(id, f);
+		f.title ||= r.label?.value ?? '';
+		if (r.name) f.names.push(r.name.value);
+		if (r.genre) f.genres.push(r.genre.value);
+	}
+	return [...found.values()]
+		.filter((f) => !isAdult({ cert: null, genres: f.genres }))
+		.map((f) => ({ ...f, title: f.title || (f.names[0] ?? f.id) }))
+		.sort((a, b) => b.links - a.links || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * The films and shows a typed title may mean, best known first, at most five. `sure` is set only when exactly one of them
+ * goes by that very name; anything else is for a person to pick, so a guess is never imported.
+ */
+export async function findTitles(
+	rawTitle: string,
+	o: Net
+): Promise<{ sure: string | null; choices: LookupChoice[] }> {
+	const title = rawTitle.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+	const want = norm(title);
+	if (want.length < 3) return { sure: null, choices: [] };
+	// Both searches: the plain one returns few items, so a second film of the same name can be missing from it.
+	let found = await titlesAmong([...(await bySearch(title, o)), ...(await byLabel(title, o))], o);
+	if (!found.length) found = await titlesAmong(await byFuzzy(title, o), o);
+	const exact = found.filter((f) => f.names.some((n) => norm(n) === want));
+	return {
+		sure: exact.length === 1 ? exact[0].id : null,
+		choices: (exact.length ? exact : found)
+			.slice(0, 5)
+			.map(({ id, title, about }) => ({ id, title, about }))
+	};
 }
 
 /** Import films by id through the normal ingest, evidence and tier rules. Returns the ids now in the catalog. */
@@ -126,8 +182,19 @@ export async function importFilms(
 	const films = normalizeBindings(await runSparql(qidBatchQuery(todo), o)).filter(
 		(f) => !isAdult({ cert: null, genres: f.genres })
 	);
-	const got = films.map((f) => f.id);
-	if (!got.length) return [];
+	// A show can be held under another id (TMDB brought it in): that one is the answer, not a second copy.
+	const tv = films.flatMap((f) => (f.tmdbTv ? [f.tmdbTv] : []));
+	const heldShows = tv.length
+		? await db
+				.select({ id: filmsTable.id, tv: filmsTable.tmdbTvId })
+				.from(filmsTable)
+				.where(and(inArray(filmsTable.tmdbTvId, tv), ne(filmsTable.tier, 'C')))
+		: [];
+	const elsewhere = new Map(heldShows.map((h) => [h.tv, h.id]));
+	const fresh = films.filter((f) => !f.tmdbTv || (elsewhere.get(f.tmdbTv) ?? f.id) === f.id);
+	const others = heldShows.map((h) => h.id).filter((id) => !fresh.some((f) => f.id === id));
+	const got = fresh.map((f) => f.id);
+	if (!got.length) return others;
 	if (o.deadline !== undefined && o.now() >= o.deadline) return [];
 	const evidence = parseEvidence(await runSparql(evidenceQuery(got), o), got);
 	const existing = new Set(
@@ -138,7 +205,7 @@ export async function importFilms(
 	// Known before any write, so a failure at any later step (even the read after the upsert) still cleans up.
 	const added = got.filter((id) => !existing.has(id));
 	try {
-		await upsertFilms(db, films);
+		await upsertFilms(db, fresh);
 		// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
 		// really stored get evidence and a tier, and only those are returned.
 		const stored = new Set(
@@ -147,14 +214,14 @@ export async function importFilms(
 			).map((r) => r.id)
 		);
 		const kept = got.filter((id) => stored.has(id));
-		if (!kept.length) return [];
+		if (!kept.length) return others;
 		await saveEvidence(
 			db,
 			new Map([...evidence].filter(([id]) => stored.has(id))),
 			new Date(o.now())
 		);
 		await assignTiers(db, { now: () => new Date(o.now()), only: kept });
-		return kept;
+		return [...others, ...kept];
 	} catch (e) {
 		// Fail closed: a film this call added but could not classify must not stay reachable (new films default to tier B,
 		// which search shows). Only rows no viewer has saved or watched are removed (library rows cascade). A concurrent import
@@ -190,6 +257,7 @@ export const DEFAULT_LOOKUP_LIMITS: LookupLimits = {
 
 export type LookupResult =
 	| { status: 'imported'; ids: string[] }
+	| { status: 'choose'; choices: LookupChoice[] }
 	| { status: 'miss' }
 	| {
 			status: 'denied';
@@ -211,12 +279,16 @@ export interface ResolverDeps {
 	enabled?: boolean;
 }
 
-/** `who` is the signed-in user id or the hashed IP; the caps are counted per day, UTC. */
+/**
+ * `who` is the signed-in user id or the hashed IP; the caps are counted per day, UTC. `pick` is the id a person chose
+ * after a `choose` answer, and is honoured only if this search offers it too.
+ */
 export function createResolver(d: ResolverDeps) {
 	const limits = d.limits ?? DEFAULT_LOOKUP_LIMITS;
 	return async function lookup(
 		title: string,
-		who: { userId?: string; ipHash: string }
+		who: { userId?: string; ipHash: string },
+		pick?: string
 	): Promise<LookupResult> {
 		if (d.enabled === false) return { status: 'denied', reason: 'disabled' };
 		const day = d.now().toISOString().slice(0, 10);
@@ -262,10 +334,12 @@ export function createResolver(d: ResolverDeps) {
 			}
 		};
 		try {
-			const ids = await findFilmIds(t, net);
-			const got = ids.length ? await importFilms(d.db, ids, { ...net, deadline }) : [];
+			const { sure, choices } = await findTitles(t, net);
+			const id = pick ? choices.find((c) => c.id === pick)?.id : sure;
+			if (!id && !pick && choices.length) return { status: 'choose', choices };
+			const got = id ? await importFilms(d.db, [id], { ...net, deadline }) : [];
 			if (!got.length) {
-				await d.store.increment(missKey(t), day, 1).catch(() => undefined);
+				if (!pick) await d.store.increment(missKey(t), day, 1).catch(() => undefined);
 				return { status: 'miss' };
 			}
 			return { status: 'imported', ids: got };

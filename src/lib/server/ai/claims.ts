@@ -27,7 +27,7 @@ export const verifiedLines = (v: Verified): string[] => [
 	...(v.length ? ['the length asked for'] : []),
 	...(v.names ? [`every title has ${v.names} in its credits`] : []),
 	...(v.ended ? ['every show has ended'] : []),
-	...(v.twist ? ['plot twist: tagged with a plot twist or twist ending on TMDB'] : [])
+	...(v.twist ? ['plot twist: known for one, by TMDB tags or Wikipedia'] : [])
 ];
 
 const CLAIMS: { key: keyof Verified; name: string; re: RegExp }[] = [
