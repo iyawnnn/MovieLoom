@@ -45,7 +45,8 @@ export interface Person {
 export interface ShowDetail {
 	episodes: number;
 	lastAirDate: string | null;
-	ended: boolean;
+	/** Null when no record says: a show known from Wikidata only. */
+	ended: boolean | null;
 	networks: string[];
 	creators: string[];
 	seasons: {
@@ -110,7 +111,7 @@ async function showOf(db: Db, id: string): Promise<ShowDetail> {
 	return {
 		episodes: d?.episodes ?? 0,
 		lastAirDate: d?.lastAirDate ?? null,
-		ended: d?.ended ?? false,
+		ended: d?.ended ?? null,
 		networks: d?.networks ?? [],
 		creators: d?.creators ?? [],
 		seasons: seasons.map((s) => ({

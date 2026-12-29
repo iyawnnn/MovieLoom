@@ -66,3 +66,12 @@ export interface Option<V extends string = string> {
 	/** Choices inside this one. Its row then opens them instead of choosing; put the whole group first among them. */
 	sub?: { value: V; label: string }[];
 }
+
+/** What POST /api/lookup answers. */
+export type LookupReply =
+	| { status: 'imported'; films: FilmSummary[] }
+	| { status: 'miss' | 'error' }
+	| {
+			status: 'denied';
+			reason: 'site_limit' | 'user_limit' | 'ip_limit' | 'recent_miss' | 'disabled';
+	  };

@@ -4,7 +4,7 @@
 // the contact User-Agent, and a deadline so a slow upstream can never hold a serverless request open.
 import { createHash } from 'node:crypto';
 import type { UsageStore } from '../ai/budget';
-import { and, inArray, sql } from 'drizzle-orm';
+import { and, inArray, ne, sql } from 'drizzle-orm';
 import { films as filmsTable } from '../db/schema';
 import type { Db } from '../db/types';
 import { assignTiers } from '../enrich/tiers';
@@ -23,6 +23,11 @@ import {
 export const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const QID = /^Q\d+$/;
 const FILM_CLASS = 'Q11424';
+const SERIES_CLASS = 'Q5398426';
+/** Film, television series, miniseries and anime series: what a title search may be about. */
+const TITLE_CLASSES = [FILM_CLASS, SERIES_CLASS, 'Q1259759', 'Q63952888']
+	.map((c) => `P31=${c}`)
+	.join('|');
 
 export type Net = Omit<SparqlOptions, 'endpoint'>;
 
@@ -70,47 +75,66 @@ async function bySearch(title: string, o: Net): Promise<string[]> {
 	return found;
 }
 
+async function fullText(srsearch: string, o: Net): Promise<string[]> {
+	const j = (await api(
+		{ action: 'query', list: 'search', srsearch, srlimit: '5', srprop: '' },
+		o
+	)) as { query?: { search?: Array<{ title?: unknown }> } };
+	return (j.query?.search ?? []).map((r) => r.title).filter(isQid);
+}
+
+/** Films and shows carrying the words in a name. The plain search puts books, people and places of the same name first. */
+const byLabel = (title: string, o: Net) =>
+	fullText(`haswbstatement:${TITLE_CLASSES} inlabel:"${title.replace(/["\\]/g, '')}"`, o);
+
 /**
  * Misspelled titles: Wikidata's full-text search accepts a fuzzy marker on one word at a time while the others are
- * exact, so each word of three letters or more gets its turn. It only ever returns items that are films.
+ * exact, so each word of three letters or more gets its turn. It only ever returns films and shows.
  */
 async function byFuzzy(title: string, o: Net): Promise<string[]> {
 	const words = title.split(/\s+/).filter(Boolean).slice(0, 5);
 	for (let i = 0; i < words.length; i++) {
 		if (words[i].replace(/\W/g, '').length < 3) continue;
-		const query = `haswbstatement:P31=${FILM_CLASS} ${words.map((w, k) => (k === i ? `${w}~` : w)).join(' ')}`;
-		const j = (await api(
-			{ action: 'query', list: 'search', srsearch: query, srlimit: '5', srprop: '' },
+		const ids = await fullText(
+			`haswbstatement:${TITLE_CLASSES} ${words.map((w, k) => (k === i ? `${w}~` : w)).join(' ')}`,
 			o
-		)) as { query?: { search?: Array<{ title?: unknown }> } };
-		const ids = (j.query?.search ?? []).map((r) => r.title).filter(isQid);
+		);
 		if (ids.length) return ids;
 	}
 	return [];
 }
 
-/** Candidate film ids for a title, best-known first. At most five, each a Wikidata item that is a film. */
-export async function findFilmIds(rawTitle: string, o: Net): Promise<string[]> {
-	const title = rawTitle.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
-	if (norm(title).length < 3) return [];
-	let ids = [...new Set(await bySearch(title, o))];
-	if (!ids.length) ids = [...new Set(await byFuzzy(title, o))];
+/** The films and shows among some items, best documented first. A show counts only with a TMDB id to complete it from. */
+async function titlesAmong(ids: string[], o: Net): Promise<string[]> {
 	if (!ids.length) return [];
-	// Search also returns books, people and places with the same name: keep films, most documented first.
 	const rows = await runSparql(
-		`SELECT ?film ?links WHERE { VALUES ?film { ${ids
+		`SELECT ?film ?links WHERE { VALUES ?film { ${[...new Set(ids)]
 			.slice(0, 12)
 			.map((i) => `wd:${i}`)
 			.join(' ')} }
-		  ?film wdt:P31/wdt:P279* wd:${FILM_CLASS}. OPTIONAL { ?film wikibase:sitelinks ?links } }`,
+		  { ?film wdt:P31/wdt:P279* wd:${FILM_CLASS} } UNION { ?film wdt:P31/wdt:P279* wd:${SERIES_CLASS}; wdt:P4983 ?tv }
+		  OPTIONAL { ?film wikibase:sitelinks ?links } }`,
 		o
 	);
-	return rows
-		.map((r) => ({ id: r.film.value.split('/').pop() ?? '', links: Number(r.links?.value ?? 0) }))
-		.filter((r) => isQid(r.id))
-		.sort((a, b) => b.links - a.links || (a.id < b.id ? -1 : 1))
+	const links = new Map(
+		rows.map((r) => [r.film.value.split('/').pop() ?? '', Number(r.links?.value ?? 0)])
+	);
+	return [...links]
+		.filter(([id]) => isQid(id))
+		.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))
 		.slice(0, 5)
-		.map((r) => r.id);
+		.map(([id]) => id);
+}
+
+/** Candidate ids for a title, best-known first. At most five, each a Wikidata item that is a film or a show. */
+export async function findFilmIds(rawTitle: string, o: Net): Promise<string[]> {
+	const title = rawTitle.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE);
+	if (norm(title).length < 3) return [];
+	for (const search of [bySearch, byLabel, byFuzzy]) {
+		const found = await titlesAmong(await search(title, o), o);
+		if (found.length) return found;
+	}
+	return [];
 }
 
 /** Import films by id through the normal ingest, evidence and tier rules. Returns the ids now in the catalog. */
@@ -126,8 +150,19 @@ export async function importFilms(
 	const films = normalizeBindings(await runSparql(qidBatchQuery(todo), o)).filter(
 		(f) => !isAdult({ cert: null, genres: f.genres })
 	);
-	const got = films.map((f) => f.id);
-	if (!got.length) return [];
+	// A show can be held under another id (TMDB brought it in): that one is the answer, not a second copy.
+	const tv = films.flatMap((f) => (f.tmdbTv ? [f.tmdbTv] : []));
+	const heldShows = tv.length
+		? await db
+				.select({ id: filmsTable.id, tv: filmsTable.tmdbTvId })
+				.from(filmsTable)
+				.where(and(inArray(filmsTable.tmdbTvId, tv), ne(filmsTable.tier, 'C')))
+		: [];
+	const elsewhere = new Map(heldShows.map((h) => [h.tv, h.id]));
+	const fresh = films.filter((f) => !f.tmdbTv || (elsewhere.get(f.tmdbTv) ?? f.id) === f.id);
+	const others = heldShows.map((h) => h.id).filter((id) => !fresh.some((f) => f.id === id));
+	const got = fresh.map((f) => f.id);
+	if (!got.length) return others;
 	if (o.deadline !== undefined && o.now() >= o.deadline) return [];
 	const evidence = parseEvidence(await runSparql(evidenceQuery(got), o), got);
 	const existing = new Set(
@@ -138,7 +173,7 @@ export async function importFilms(
 	// Known before any write, so a failure at any later step (even the read after the upsert) still cleans up.
 	const added = got.filter((id) => !existing.has(id));
 	try {
-		await upsertFilms(db, films);
+		await upsertFilms(db, fresh);
 		// upsertFilms may set a record aside (an id held by another film, a row the database rejects): only films that are
 		// really stored get evidence and a tier, and only those are returned.
 		const stored = new Set(
@@ -147,14 +182,14 @@ export async function importFilms(
 			).map((r) => r.id)
 		);
 		const kept = got.filter((id) => stored.has(id));
-		if (!kept.length) return [];
+		if (!kept.length) return others;
 		await saveEvidence(
 			db,
 			new Map([...evidence].filter(([id]) => stored.has(id))),
 			new Date(o.now())
 		);
 		await assignTiers(db, { now: () => new Date(o.now()), only: kept });
-		return kept;
+		return [...others, ...kept];
 	} catch (e) {
 		// Fail closed: a film this call added but could not classify must not stay reachable (new films default to tier B,
 		// which search shows). Only rows no viewer has saved or watched are removed (library rows cascade). A concurrent import

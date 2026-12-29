@@ -2,9 +2,15 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
 import { films } from '../../src/lib/server/db/schema';
 import { createDbUsageStore } from '../../src/lib/server/ai/store';
-import { createResolver, findFilmIds, type Net } from '../../src/lib/server/ingest/ondemand';
+import {
+	createResolver,
+	findFilmIds,
+	importFilms,
+	type Net
+} from '../../src/lib/server/ingest/ondemand';
 import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { testDb } from '../helpers/db';
+import { getFilm } from '../../src/lib/server/catalog/film';
 
 // Wraps the real classifier so one test can make it fail.
 vi.mock('../../src/lib/server/enrich/tiers', async (orig) => {
@@ -24,6 +30,8 @@ function wikidata(o: {
 	en?: Search;
 	tl?: Search;
 	fuzzy?: string[];
+	/** What the films-and-shows-only label search finds. */
+	label?: string[];
 	films?: Record<string, number>;
 	detail?: object[];
 }) {
@@ -35,7 +43,8 @@ function wikidata(o: {
 			calls.push(`api:${p.get('action')}:${p.get('language') ?? p.get('srsearch')}`);
 			if (p.get('action') === 'wbsearchentities')
 				return json({ search: (p.get('language') === 'tl' ? o.tl : o.en) ?? [] });
-			return json({ query: { search: (o.fuzzy ?? []).map((title) => ({ title })) } });
+			const hits = p.get('srsearch')!.includes('inlabel:') ? o.label : o.fuzzy;
+			return json({ query: { search: (hits ?? []).map((title) => ({ title })) } });
 		}
 		const q = new URLSearchParams(body).get('query') ?? '';
 		if (q.includes('?kind')) {
@@ -95,7 +104,9 @@ describe('findFilmIds', () => {
 		const w = wikidata({ fuzzy: ['Q7'], films: { Q7: 50 } });
 		expect(await findFilmIds('shuter island', net(w.fetch))).toEqual(['Q7']);
 		const sent = w.fetch.mock.calls.map((c) => new URL(urlOf(c[0])).searchParams.get('srsearch'));
-		expect(sent).toContain('haswbstatement:P31=Q11424 shuter~ island');
+		expect(sent).toContain(
+			'haswbstatement:P31=Q11424|P31=Q5398426|P31=Q1259759|P31=Q63952888 shuter~ island'
+		);
 	});
 	it('returns nothing, without a call, for text too short to be a title', async () => {
 		const w = wikidata({});
@@ -235,5 +246,53 @@ describe('createResolver', () => {
 			now
 		});
 		expect(await down('Upstream Down', { ipHash: 'down' })).toEqual({ status: 'error' });
+	});
+});
+
+describe('a title the plain search misses', () => {
+	it('asks again among films and shows only, when everything found was something else', async () => {
+		const w = wikidata({ en: [{ id: 'Q500' }], label: ['Q600'], films: { Q600: 3 } });
+		// The filter knows Q600 only, so the first answer (a book, say) is dropped.
+		const filtered = vi.fn((u: RequestInfo | URL, init?: RequestInit) => {
+			const body =
+				typeof init?.body === 'string' ? new URLSearchParams(init.body).get('query') : '';
+			return body?.includes('wd:Q500')
+				? Promise.resolve(new Response(JSON.stringify({ results: { bindings: [] } })))
+				: w.fetch(u, init);
+		});
+		expect(await findFilmIds('Harbor "Run"', net(filtered))).toEqual(['Q600']);
+		const asked = w.calls.find((c) => c.includes('inlabel:'))!;
+		expect(asked).toContain('haswbstatement:P31=Q11424|P31=Q5398426');
+		expect(asked).toContain('inlabel:"Harbor Run"');
+	});
+
+	it('imports a show with its TMDB id and first air date, so the weekly job can complete it', async () => {
+		const w = wikidata({
+			en: [{ id: 'Q700' }],
+			films: { Q700: 9 },
+			detail: [
+				row('Q700', { labelEn: 'Harbor Lights', tv: '4321', started: '2019-05-01T00:00:00Z' }),
+				row('Q700', { started: '2019-05-01T00:00:00Z' })
+			]
+		});
+		expect(await importFilms(db, ['Q700'], net(w.fetch))).toEqual(['Q700']);
+		const [show] = await db.select().from(films).where(eq(films.id, 'Q700'));
+		expect(show).toMatchObject({
+			kind: 'show',
+			tmdbTvId: 4321,
+			releaseDate: '2019-05-01',
+			year: 2019
+		});
+		// No record says whether it ended, so the page must not claim it is still running.
+		expect((await getFilm(db, 'Q700'))?.show?.ended).toBeNull();
+	});
+
+	it('does not add a second copy of a show held under another id', async () => {
+		await db
+			.insert(films)
+			.values({ id: 'TV99', titleOriginal: 'Held', kind: 'show', tmdbTvId: 99 });
+		const w = wikidata({ detail: [row('Q800', { tv: '99' })] });
+		expect(await importFilms(db, ['Q800'], net(w.fetch))).toEqual(['TV99']);
+		expect(await db.select().from(films).where(eq(films.id, 'Q800'))).toEqual([]);
 	});
 });
