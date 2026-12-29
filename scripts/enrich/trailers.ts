@@ -1,5 +1,6 @@
 // Validate trailer pointers and search within the YouTube ledger (search <= 30/day, units <= 3,000/day).
-//   pnpm enrich:trailers [--limit N] [--max-searches N] [--kind show]
+//   pnpm enrich:trailers [--limit N] [--max-searches N] [--kind show] [--older-than days]
+// --older-than rechecks sooner than the usual 25 days (0 = everything).
 // Shows bring their own trailer ids from TMDB, so a run for them needs no searches (--max-searches 0).
 import { readFileSync } from 'node:fs';
 import { eq } from 'drizzle-orm';
@@ -22,12 +23,15 @@ const yt = createYouTube({
 });
 const kind = arg('kind') === 'show' ? 'show' : 'film';
 const maxSearches = Number(arg('max-searches', '30'));
-const due = await trailersDue(db, { kind, searches: maxSearches, now: new Date() });
+const older = arg('older-than');
+const freshDays = older === undefined ? undefined : Number(older);
+const due = await trailersDue(db, { kind, searches: maxSearches, now: new Date(), freshDays });
 const ids = (await priority(db, due)).slice(0, Number(arg('limit', '0')) || Infinity);
 const stats = await validateTrailers(db, yt, {
 	ids,
 	now: () => new Date(),
-	maxSearches
+	maxSearches,
+	freshDays
 });
 const day = (await db.select().from(s.usage).where(eq(s.usage.scope, 'youtube'))).find(
 	(x) => x.day === pacificDay(new Date())

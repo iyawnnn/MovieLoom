@@ -37,24 +37,24 @@ Never edit a migration that has been applied, and do not use `drizzle-kit push`:
 
 Run by hand from a machine with the provider keys in `.env`, or by the workflow below for the development database. Nothing runs on a schedule. Each job is bounded, can be rerun, and records itself in `job_runs`. They write to the database in `.env`; production has its own data since the cutover, so a refresh must be run against each database that needs it.
 
-| Command                                     | Does                                                                |
-| ------------------------------------------- | ------------------------------------------------------------------- |
-| `pnpm ingest:wikidata --mode intl`          | Films by notability; also `ph`, `refresh`, `benchmark`              |
-| `pnpm ingest:evidence`                      | Awards, ratings and adult classes behind the tiers                  |
-| `pnpm ingest:text`, `ingest:embeddings`     | Wikipedia leads; vectors for similarity (spends Workers AI neurons) |
-| `pnpm ingest:canon`, `ingest:series-orders` | Reviewed files in `data/`                                           |
-| `pnpm ingest:franchises --dry`              | Checks `data/franchise/*.json`; without `--dry` it loads them       |
-| `pnpm enrich:tmdb`                          | TMDB details and artwork references                                 |
-| `pnpm enrich:tmdb --refresh`                | The weekly part: missing, recent and upcoming, then the oldest      |
-| `pnpm enrich:discover`                      | Trending, new and upcoming lists, and films new to the catalog      |
-| `pnpm enrich:shows --max-new 100`           | TV shows: trending, upcoming, franchise shows and well-known ones   |
-| `pnpm enrich:collections`                   | TMDB collections                                                    |
-| `pnpm enrich:candidates`                    | Plans an expansion without writing; `--import` adds the approved    |
-| `pnpm enrich:trailers`                      | Finds and revalidates trailers within the YouTube budget            |
-| `pnpm enrich:tiers --lead --dry-run`        | Shows what the tier rules would change; drop `--dry-run` to apply   |
-| `pnpm enrich:trakt`, `enrich:related`       | Trakt ids and images; related-film edges                            |
-| `pnpm maintain:prune`                       | Deletes old per-visitor counters                                    |
-| `pnpm script scripts/<file>.ts`             | Any other script with `.env` loaded                                 |
+| Command                                     | Does                                                                                      |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `pnpm ingest:wikidata --mode intl`          | Films by notability; also `ph`, `refresh`, `benchmark`                                    |
+| `pnpm ingest:evidence`                      | Awards, ratings and adult classes behind the tiers                                        |
+| `pnpm ingest:text`, `ingest:embeddings`     | Wikipedia leads; vectors for similarity (spends Workers AI neurons)                       |
+| `pnpm ingest:canon`, `ingest:series-orders` | Reviewed files in `data/`                                                                 |
+| `pnpm ingest:franchises --dry`              | Checks `data/franchise/*.json`; without `--dry` it loads them                             |
+| `pnpm enrich:tmdb`                          | TMDB details and artwork references                                                       |
+| `pnpm enrich:tmdb --refresh`                | The weekly part: missing, recent and upcoming, then the oldest                            |
+| `pnpm enrich:discover`                      | Trending, new and upcoming lists, and films new to the catalog                            |
+| `pnpm enrich:shows --max-new 100`           | TV shows: trending, upcoming, franchise shows and well-known ones                         |
+| `pnpm enrich:collections`                   | TMDB collections                                                                          |
+| `pnpm enrich:candidates`                    | Plans an expansion without writing; `--import` adds the approved                          |
+| `pnpm enrich:trailers`                      | Finds and revalidates trailers within the YouTube budget; `--older-than N` rechecks early |
+| `pnpm enrich:tiers --lead --dry-run`        | Shows what the tier rules would change; drop `--dry-run` to apply                         |
+| `pnpm enrich:trakt`, `enrich:related`       | Trakt ids and images; related-film edges                                                  |
+| `pnpm maintain:prune`                       | Deletes old per-visitor counters                                                          |
+| `pnpm script scripts/<file>.ts`             | Any other script with `.env` loaded                                                       |
 
 ### Expanding the catalog
 
