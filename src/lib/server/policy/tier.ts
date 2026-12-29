@@ -65,12 +65,23 @@ export interface TierContext {
 
 // A bare 'R' or 'NR' is deliberately absent: it is not evidence of a non-adult rating.
 const ALLOWED_CERT = new Set(
-	'G PG PG-13 R-13 R-16 SPG TV-Y TV-Y7 TV-Y7-FV TV-G TV-PG TV-14'.split(' ')
+	'G PG PG-13 R-13 R-16 SPG TV-Y TV-Y7 TV-Y7-FV TV-G TV-PG TV-14 KR-ALL KR-7 KR-12 KR-15'.split(' ')
 );
 const ADULT_CERT = new Set(['NC-17', 'R-18', 'X', 'XXX']);
 // Bare ratings and "unrated" spellings: not evidence either way.
-// TV-MA is television's R: for adults, which says nothing about whether it is explicit.
-const BARE_CERT = new Set(['R', 'TV-MA', 'NR', 'NA', 'N/A', 'UNRATED', 'NOT-RATED']);
+// TV-MA is television's R: for adults, which says nothing about whether it is explicit. Korea's 18 (films) and 19 (television)
+// are the same.
+const BARE_CERT = new Set([
+	'R',
+	'TV-MA',
+	'KR-18',
+	'KR-19',
+	'NR',
+	'NA',
+	'N/A',
+	'UNRATED',
+	'NOT-RATED'
+]);
 
 /** True for NC-17, R-18, X and XXX (after spelling is unified). */
 export const isAdultCert = (cert: string | null | undefined): boolean => {
@@ -83,6 +94,17 @@ export const isAllowedCert = (cert: string | null | undefined): boolean => {
 	const c = canonCert(cert);
 	return c !== null && ALLOWED_CERT.has(c);
 };
+
+/** A Korean rating as TMDB gives it ("15", "ALL"), under a name that says whose it is. Null for anything else. */
+export function koreanCert(raw: string | null | undefined): string | null {
+	const c = raw?.trim().toUpperCase() ?? '';
+	if (c === '청소년 관람불가') return 'KR-18';
+	return /^(ALL|7|12|15|18|19)$/.test(c) ? `KR-${c}` : null;
+}
+
+/** True when nobody has rated the title: no value, or "NR" and its spellings. */
+export const isUnrated = (cert: string | null | undefined): boolean =>
+	/^(NR|NA|N\/A|UNRATED|NOT-RATED)?$/.test(canonCert(cert) ?? '');
 
 /** Trim, upper-case and unify spellings: "r18", "R 18" and "R-18" are one rating. */
 export function canonCert(cert: string | null | undefined): string | null {
@@ -107,7 +129,7 @@ export function worstCert(certs: Array<string | null | undefined>): string | nul
 			? 4
 			: ALLOWED_CERT.has(c)
 				? 0
-				: c === 'R' || c === 'TV-MA'
+				: c === 'R' || c === 'TV-MA' || c === 'KR-18' || c === 'KR-19'
 					? 2
 					: BARE_CERT.has(c)
 						? -1

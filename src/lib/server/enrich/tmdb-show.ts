@@ -3,7 +3,7 @@
 import { eq, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
-import { worstCert } from '../policy/tier';
+import { isUnrated, koreanCert, worstCert } from '../policy/tier';
 import type { TmdbDetails, TmdbImages, TmdbListItem } from './tmdb';
 
 export type TmdbSeason = {
@@ -102,11 +102,12 @@ export function showGenres(names: string[], keywords: string[]): string[] {
 	return [...new Set([...out, ...FROM_KEYWORDS.filter(([, re]) => tagged(re)).map(([g]) => g)])];
 }
 
-/** The stricter of the US rating and the Philippine one (MTRCB), so neither hides the other. */
+/** The stricter of the US rating and the Philippine one (MTRCB), so neither hides the other. Without either, the Korean one. */
 export function showCertification(d: TmdbShow): string | null {
 	const of = (c: string) =>
 		(d.content_ratings?.results ?? []).find((r) => r.iso_3166_1 === c && r.rating?.trim())?.rating;
-	return worstCert([of('US') ?? null, of('PH') ?? null]);
+	const cert = worstCert([of('US') ?? null, of('PH') ?? null]);
+	return isUnrated(cert) ? (koreanCert(of('KR')) ?? cert) : cert;
 }
 
 const median = (xs: number[]) => xs.sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? null;

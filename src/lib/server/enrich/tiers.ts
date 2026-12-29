@@ -48,12 +48,12 @@ export const isBroadcast = (networks: string[], countries: string[]) =>
 	countries.includes('Philippines') && networks.some((n) => BROADCAST.has(n));
 
 /**
- * A streaming service known for adult drama. Its shows are often listed on TMDB with a mild rating that was not given for what
+ * A streaming service known for adult drama. Its shows and films are often listed on TMDB with a mild rating that was not given for what
  * they are, so there a mild rating vouches for nothing. A restrictive or unknown one still counts: it can only hold a show back.
  */
 const ADULT_LED = /^(?:vivamax|vmx)\b/i;
-export const usableCert = (cert: string | null, networks: string[]) =>
-	isAllowedCert(cert) && networks.some((n) => ADULT_LED.test(n)) ? null : cert;
+export const usableCert = (cert: string | null, networksAndCompanies: string[]) =>
+	isAllowedCert(cert) && networksAndCompanies.some((n) => ADULT_LED.test(n)) ? null : cert;
 
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
@@ -92,7 +92,8 @@ export async function assignTiers(
 			tmdbVotes: s.filmTmdb.voteCount,
 			tmdbPopularity: s.filmTmdb.popularity,
 			tmdbCert: s.filmTmdb.certification,
-			tmdbKeywords: s.filmTmdb.keywords
+			tmdbKeywords: s.filmTmdb.keywords,
+			tmdbExtras: s.filmTmdb.extras
 		})
 		.from(s.films)
 		.leftJoin(s.filmEvidence, eq(s.filmEvidence.filmId, s.films.id))
@@ -121,7 +122,7 @@ export async function assignTiers(
 				f.tmdbCert,
 				...(ev?.ratings.map((r) => r.label) ?? [])
 			]),
-			f.networks ?? []
+			[...(f.networks ?? []), ...(f.tmdbExtras?.companies ?? [])]
 		);
 		const signals = ev ? adultSignals(ev) : [];
 		// TMDB's own adult flag counts even while TMDB is switched off: it can only make a film more restricted.

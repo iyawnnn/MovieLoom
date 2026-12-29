@@ -1,9 +1,10 @@
-import { afterAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import {
 	buildTmdbRelated,
 	enrichTmdbFilms,
+	filmCertification,
 	toRecord,
 	type Deps
 } from '../../src/lib/server/enrich/tmdb-run';
@@ -232,4 +233,36 @@ it('a refresh updates the title, date and length of a film TMDB brought in, and 
 			titleEn: null,
 			year: 2000
 		});
+});
+
+describe('age ratings', () => {
+	const rated = (by: Record<string, [string, number?][]>) =>
+		filmCertification(
+			details(1, {
+				release_dates: {
+					results: Object.entries(by).map(([iso_3166_1, list]) => ({
+						iso_3166_1,
+						release_dates: list.map(([certification, type = 3]) => ({ certification, type }))
+					}))
+				}
+			})
+		);
+	it('takes the US rating, else the Philippine one, else the Korean one', () => {
+		expect(rated({ US: [['R']], PH: [['PG']], KR: [['12']] })).toBe('R');
+		expect(rated({ PH: [['pg 13']], KR: [['15']] })).toBe('PG-13');
+		expect(rated({ KR: [['15']] })).toBe('KR-15');
+		expect(rated({ KR: [['청소년 관람불가']] })).toBe('KR-18');
+		expect(rated({ US: [['NR']], KR: [['ALL']] })).toBe('KR-ALL');
+		expect(rated({ US: [['NR']] })).toBe('NR');
+		expect(rated({})).toBeNull();
+	});
+	it('reads only ratings those boards give', () => {
+		expect(rated({ PH: [['fgfg'], ['Released', 1], ['R-13', 4]] })).toBe('R-13');
+		expect(rated({ PH: [['AKA']], KR: [['teen']] })).toBeNull();
+	});
+	it('an MTRCB R-18 neither vouches for a film nor hides it, whatever else is listed', () => {
+		expect(rated({ PH: [['R-18']] })).toBeNull();
+		expect(rated({ PH: [['R-18'], ['R-16', 1]], KR: [['15']] })).toBeNull();
+		expect(rated({ US: [['PG-13']], PH: [['R-18']] })).toBe('PG-13');
+	});
 });

@@ -245,6 +245,26 @@ describe('tier of a show', () => {
 		expect(isBroadcast(['TV5'], ['France'])).toBe(false);
 		expect(isBroadcast(['TV5'], ['Philippines'])).toBe(true);
 	});
+	it('reads the Korean rating of a show nobody else rated: 15 vouches for it, 19 does not', () => {
+		const cert = (...results: [string, string][]) =>
+			showCertification(
+				show(1, {
+					content_ratings: {
+						results: results.map(([iso_3166_1, rating]) => ({ iso_3166_1, rating }))
+					}
+				})
+			);
+		expect(cert(['KR', '15'])).toBe('KR-15');
+		expect(cert(['KR', '15'], ['US', 'TV-MA'])).toBe('TV-MA');
+		expect(cert(['KR', '12'], ['US', 'NR'])).toBe('KR-12');
+		expect(cert(['KR', '?'])).toBeNull();
+		expect(classifyFilm({ ...base, cert: 'KR-15' }, ctx)).toEqual({ tier: 'A', mature: false });
+		expect(classifyFilm({ ...base, cert: 'KR-19' }, ctx).tier).toBe('B');
+		expect(classifyFilm({ ...base, cert: 'KR-19', tmdb: tmdb(300) }, ctx)).toEqual({
+			tier: 'A',
+			mature: true
+		});
+	});
 	it('lets no mild rating vouch for an adult service, and keeps every restrictive one', () => {
 		expect(usableCert('SPG', ['Vivamax'])).toBeNull();
 		expect(usableCert('SPG', ['GMA Network'])).toBe('SPG');

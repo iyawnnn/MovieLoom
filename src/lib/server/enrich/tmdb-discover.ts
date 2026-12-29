@@ -9,7 +9,7 @@ import { norm } from '../ingest/match';
 import { filmRow } from './tmdb-row';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { adultKeywords, classifyFilm, worstCert, type TierInput } from '../policy/tier';
-import { saveTmdbRecord, usCertification } from './tmdb-run';
+import { saveTmdbRecord, filmCertification } from './tmdb-run';
 import { assignTiers, isBroadcast, usableCert } from './tiers';
 import { saveShowParts, type ShowParts } from './tmdb-show';
 import type { MediaKind } from '../../types';
@@ -253,7 +253,10 @@ export function classified(id: string, d: TmdbDetails, now: Date, show?: ShowPar
 	const row = filmRow(id, d, show ? 'show' : 'film');
 	const input: TierInput = {
 		id,
-		cert: usableCert(worstCert([usCertification(d)]), show?.networks ?? []),
+		cert: usableCert(worstCert([filmCertification(d)]), [
+			...(show?.networks ?? []),
+			...(d.production_companies ?? []).map((c) => c.name)
+		]),
 		genres: row.genres,
 		awards: 0,
 		distributors: [],

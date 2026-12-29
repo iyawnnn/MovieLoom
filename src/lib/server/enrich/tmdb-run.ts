@@ -7,6 +7,7 @@ import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import type { MediaKind } from '../../types';
 import { parseArtSource } from '../art/source';
+import { canonCert, isAdultCert, isUnrated, koreanCert } from '../policy/tier';
 import { filmRow } from './tmdb-row';
 import {
 	TmdbAuthError,
@@ -50,13 +51,28 @@ const ids = (r: { results?: { id: number }[] } | undefined, n: number) =>
 		.filter((x) => Number.isInteger(x))
 		.slice(0, n);
 
-/** US age rating from TMDB release dates: theatrical (type 3) first, then any other release that carries one. */
-export function usCertification(d: TmdbDetails): string | null {
-	const us = d.release_dates?.results?.find((r) => r.iso_3166_1 === 'US')?.release_dates ?? [];
-	const pick = (f: (x: { certification?: string; type?: number }) => boolean) =>
-		us.find((x) => f(x) && x.certification?.trim())?.certification?.trim();
-	return pick((x) => x.type === 3) ?? pick(() => true) ?? null;
+/** One country's age rating from TMDB release dates: theatrical (type 3) first, then any other release that carries one. */
+function ratingIn(d: TmdbDetails, country: string, ok: (cert: string) => boolean = () => true) {
+	const releases = (d.release_dates?.results ?? [])
+		.filter((r) => r.iso_3166_1 === country)
+		.flatMap((r) => r.release_dates ?? [])
+		.map((x) => ({ type: x.type, cert: x.certification?.trim() ?? '' }))
+		.filter((x) => x.cert && ok(x.cert));
+	return (releases.find((x) => x.type === 3) ?? releases[0])?.cert ?? null;
 }
+
+/**
+ * A film's age rating: the US one, or for a film without one the Philippine (MTRCB) or Korean one. TMDB's users type these, so
+ * only values those boards give are read. An MTRCB R-18 is given for violence as well as sex, so it neither vouches for the film
+ * nor hides it: those are reviewed one by one (data/adult-ratings.json, docs/TIERS.md).
+ */
+export function filmCertification(d: TmdbDetails): string | null {
+	const us = ratingIn(d, 'US');
+	if (!isUnrated(us) || ratingIn(d, 'PH', isAdultCert)) return us;
+	const ph = ratingIn(d, 'PH', (c) => PH_CERT.has(canonCert(c)!));
+	return canonCert(ph) ?? koreanCert(ratingIn(d, 'KR', (c) => koreanCert(c) !== null)) ?? us;
+}
+const PH_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 
 /** The fields kept from a details response. Pure, so the mapping is testable without a database. */
 export function toRecord(d: TmdbDetails) {
@@ -76,7 +92,7 @@ export function toRecord(d: TmdbDetails) {
 		voteAverage: typeof d.vote_average === 'number' ? d.vote_average : null,
 		voteCount: Number.isInteger(d.vote_count) ? d.vote_count! : null,
 		popularity: typeof d.popularity === 'number' ? d.popularity : null,
-		certification: usCertification(d),
+		certification: filmCertification(d),
 		status: d.status?.trim() || null,
 		extras: {
 			releaseDate: /^\d{4}-\d\d-\d\d$/.test(d.release_date ?? '') ? d.release_date! : null,
