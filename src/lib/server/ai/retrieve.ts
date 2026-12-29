@@ -446,8 +446,8 @@ async function exactReference(db: Db, raw: string, wanted?: MediaKind) {
 	return best;
 }
 /** Keywords that would give an ending away are never shown as the reason for a pick. */
-const SPOILER =
-	/twist|surprise|imaginary|split personality|unreliable|secret identity|reveal|dead|death|killer/i;
+export const SPOILER =
+	/twist|surprise|imaginary|(split|multiple|dual) personalit|unreliable|(secret|hidden|double|dual|fake|false|mistaken|stolen) identity|identity (swap|theft)|impost[oe]r|reveal|dead|death|killer|murderer|culprit|traitor|betray|double[- ]cross|false memor|hallucinat|\bclon(e|es|ed|ing)\b|suicid|\bfaked\b|\bendings?\b|villain arrested/i;
 
 async function loadTraits(
 	db: Db,
