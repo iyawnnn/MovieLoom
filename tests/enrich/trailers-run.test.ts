@@ -103,6 +103,21 @@ describe('validateTrailers', () => {
 		expect((await rows())[0].validatedAt).toEqual(now());
 	});
 
+	it('revalidates early when asked to, so trailers do not all lapse at once', async () => {
+		await seedFilm(1);
+		await seedRow(1, 1, {
+			status: 'official',
+			channelId: OFF,
+			validatedAt: new Date('2026-12-20T00:00:00Z')
+		});
+		const early = { kind: 'film' as const, searches: 0, now: now() };
+		expect(await trailersDue(db, early)).toEqual([]);
+		expect(await trailersDue(db, { ...early, freshDays: 3 })).toEqual(['Q1']);
+		const f = fakeYt({ [vid(1)]: V('Film 1 Official Trailer', OFF) });
+		await validateTrailers(db, f.yt, { ids: ['Q1'], now, maxSearches: 0, freshDays: 3 });
+		expect((await rows())[0].validatedAt).toEqual(now());
+	});
+
 	it('searches only for films still lacking an official trailer, and stores an official hit', async () => {
 		await seedFilm(1, 'Himala');
 		const f = fakeYt({ [vid(9)]: V('Himala | Official Trailer', OFF) }, { Himala: [vid(9)] });
