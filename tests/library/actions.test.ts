@@ -102,6 +102,18 @@ describe('quick actions', () => {
 		expect(stateOf('Q1').favorite).toBe(false);
 		expect(toasts.now).toMatchObject({ error: true, message: 'That did not save. Try again.' });
 	});
+	it('keeps no mark, toast or late answer for the next account in the tab', async () => {
+		await markWatched(film);
+		forAccount('b');
+		expect(watchedHere.size).toBe(0);
+		expect(toasts.now).toBeNull();
+		const late = markWatched(film);
+		await Promise.resolve();
+		forAccount('c');
+		await late;
+		expect(watchedHere.size).toBe(0);
+		expect(toasts.now).toBeNull();
+	});
 	it('sends one request for a double press, and forgets everything for another account', async () => {
 		await Promise.all([setFlag(film, 'favorite', true), setFlag(film, 'favorite', true)]);
 		expect(posts()).toHaveLength(1);

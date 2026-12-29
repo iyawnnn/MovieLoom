@@ -54,6 +54,7 @@ export function forAccount(id: string) {
 	if (id !== owner) {
 		forgetStates();
 		added.clear();
+		watchedHere.clear();
 		toasts.now = more.film = null;
 	}
 	owner = id;
@@ -97,14 +98,18 @@ async function save(
 ) {
 	if (saving.has(id)) return null;
 	saving.add(id);
+	const mine = owner;
 	let was: FilmState | undefined;
 	try {
 		if (!states.has(id)) await loadStates();
+		if (mine !== owner) return null;
 		was = stateOf(id);
 		const { change, body } = next(was);
 		states.set(id, applyOptimistic(was, change));
-		return { was, res: await postLibrary({ ...body, filmId: id }) };
+		const res = await postLibrary({ ...body, filmId: id });
+		return mine === owner ? { was, res } : null;
 	} catch (e) {
+		if (mine !== owner) return null; // the answer belongs to an account that has left
 		if (was) states.set(id, was);
 		complain(e);
 		return null;
@@ -186,11 +191,13 @@ export const react = (id: string, reaction: FilmState['reaction'] & string) =>
 
 /** Marks watched, or takes back what this tab marked. Older history is only removed in the Library, where it can be seen. */
 export async function markWatched(film: Titled) {
+	const mine = owner;
 	try {
 		if (!states.has(film.id)) await loadStates();
 	} catch (e) {
-		return complain(e);
+		return mine === owner ? complain(e) : undefined;
 	}
+	if (mine !== owner) return;
 	const now = stateOf(film.id);
 	if (now.watched && !now.watching) {
 		const mine = added.get(film.id);
