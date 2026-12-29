@@ -11,13 +11,13 @@
 
 **Vercel Authentication** is `all_except_custom_domains`: the owner opened the production domain on 2026-12-27, and previews stay protected. Do not change it either way without asking. TMDB and Trakt have not given permission for this; see the launch gate in [LICENSING.md](LICENSING.md).
 
-| Service    | Name                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Vercel     | Project `movieloom`, functions in `sin1`                                                                                      |
-| Neon       | Branches `production`, `dev`, `backup-pre-cutover` (2026-12-27), `backup-pre-tv` (2026-12-28). `main` and `preview` are empty |
-| Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing                                 |
-| Resend     | One sending-only API key, shared by production and preview                                                                    |
-| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                                                         |
+| Service    | Name                                                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vercel     | Project `movieloom`, functions in `sin1`                                                                                                                 |
+| Neon       | Three branches: `production`, its parent `dev`, and `main`, the parent of `dev`. The app does not use `main`, but the other two descend from it: keep it |
+| Google     | OAuth client `MovieLoom` in the Google Cloud project Web Portfolio, consent screen in Testing                                                            |
+| Resend     | One sending-only API key, shared by production and preview                                                                                               |
+| Cloudflare | Token `movieloom-workers-ai`: Workers AI only, one account, no expiry                                                                                    |
 
 ## Variables
 
@@ -48,11 +48,21 @@ Set a secret with `vercel env add NAME production` and type the value at the pro
 
 ## Rollback
 
-| Problem                        | Do                                                                                                                                                  |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                                    |
-| Bad data                       | `backup-pre-tv` holds production as it was before TV shows (2026-12-28); Neon's free plan keeps 6 hours of history. Take a branch before risky work |
-| AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false`                     |
+| Problem                        | Do                                                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A bad release                  | Vercel, project `movieloom`, Instant Rollback to the previous deployment. Then revert the commit                                                                                          |
+| Bad data                       | Neon's free plan keeps 6 hours of history: restore `production` to a time within it. For anything older, only a backup branch helps, and none is kept at the moment (see Backup branches) |
+| AI, artwork or TMDB misbehaves | `pnpm ops stop ai` or `art` until 00:00 UTC without a deployment, or set `AI_ENABLED`, `ART_ENABLED`, `TMDB_ENABLED` to `false`                                                           |
+
+## Backup branches
+
+Before a release that migrates or rewrites production data, or a production import, branch `production` as `backup-pre-<change>`. It is temporary. Remove it once all of these hold:
+
+1. The release has passed step 4 above, and its data has been checked in production.
+2. Nobody would go back to the older data: a rollback would use the previous deployment, not the backup.
+3. The backup is not the only copy of anything still needed.
+
+The owner confirms each removal by branch name. Never remove `production`, `dev` or `main`.
 
 ## Still closed
 
