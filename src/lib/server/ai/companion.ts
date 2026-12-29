@@ -3,7 +3,7 @@
 // No I/O here.
 
 import type { MediaKind } from '../../types';
-import { claimErrors, type Verified } from './claims';
+import { claimErrors, notShown, type Verified } from './claims';
 
 /** What the model sees of a film: Wikidata facts, the Wikipedia lead and, while TMDB is on, its score. Never Trakt or YouTube data. */
 export interface Candidate {
@@ -427,22 +427,28 @@ export function derivePicks(reply: string, cands: Candidate[]): Pick[] {
 
 const sentencesOf = (s: string) => s.match(/[^.!?]+[.!?]+\s*|[^.!?]+$/g) ?? [s];
 /**
- * Takes out the sentences that claim what nobody checked ("with a twist"). The picks stand, so asking the model again would
- * only cost a second call; when no sentence is left the template speaks for the same picks.
+ * Takes out the sentences that claim what nobody checked ("with a twist") or what the picks do not show ("crime and drugs").
+ * The picks stand, so asking the model again would only cost a second call; when no sentence is left the template speaks for
+ * the same picks.
  */
 export function withoutClaims(
 	raw: unknown,
 	cands: Candidate[],
 	userText: string,
 	verified?: Verified,
-	match?: Match
+	match?: Match,
+	/** The assistant's earlier replies: what they said was about other titles. */
+	before: string[] = []
 ): unknown {
 	const a = raw as Partial<Answer> | null;
 	if (!a || typeof a.reply !== 'string' || !Array.isArray(a.picks) || !a.picks.length) return raw;
 	const v = verified ?? { milder: false, noSupernatural: false, twist: false };
-	const kept = sentencesOf(a.reply).filter((s) => !claimErrors(s, v, userText, cands).length);
-	if (kept.length === sentencesOf(a.reply).length) return raw;
 	const picked = a.picks.flatMap((p) => cands.find((c) => c.id === p?.id) ?? []);
+	const asked = `${userText} ${match?.kind === 'anchor' ? match.title : ''}`;
+	const kept = sentencesOf(a.reply).filter(
+		(s) => !claimErrors(s, v, userText, cands).length && !notShown(s, picked, before, asked)
+	);
+	if (kept.length === sentencesOf(a.reply).length) return raw;
 	return { ...a, reply: kept.join('').trim() || fallback(picked, match).reply };
 }
 

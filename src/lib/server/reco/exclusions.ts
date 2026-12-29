@@ -58,6 +58,8 @@ export const CONCEPT_WORDS: Record<string, string[]> = {
 	],
 	wwone: ['wwone', 'wwi', 'world war i', 'first world war', 'great war', '1914', '1918'],
 	parody: ['parod', 'spoof', 'slapstick', 'farce', 'lampoon', 'send-up'],
+	// Real cases, not the crime genre. More evidence for it is in trueCrime() (discover/concepts.ts).
+	'true crime': ['truecrime', 'true crime', 'true-crime'],
 	aliens: ['alien', 'extraterrest', 'ufo', 'martian', 'invader'],
 	robots: ['robot', 'android', 'cyborg', 'artificial intelligence', 'droid', 'autobot', 'mecha'],
 	gore: ['gore', 'gory', 'splatter', 'bloody', 'bloodbath', 'torture', 'graphic', 'mutilat'],
@@ -101,6 +103,7 @@ export const CONCEPT_LABELS: Record<string, string[]> = {
 	wwtwo: ['world war ii'],
 	wwone: ['world war i'],
 	parody: ['parody', 'spoof', 'slapstick', 'farce'],
+	'true crime': ['true crime'],
 	aliens: ['alien invasion', 'alien'],
 	robots: ['robot', 'android', 'cyborg'],
 	gore: ['splatter', 'gore', 'torture', 'body horror', 'extreme'],
@@ -167,7 +170,7 @@ const INTENSITY = new Set([
 const LIMIT =
 	/^\s*(?:longer|shorter|more|less|over|under|older|newer|before|after|earlier|later|above|below|than|at least|at most|up to)\b/;
 const FILLER = new Set(
-	'ones those these stuff a an the of or and nor in to me my it is are be for on at by as from all any kind type sort of element elements stuff things thing scene scenes content movie movies film films watched seen yet already ever before again one more other others'.split(
+	'ones those these story stories show shows series stuff a an the of or and nor in to me my it is are be for on at by as from all any kind type sort of element elements stuff things thing scene scenes content movie movies film films watched seen yet already ever before again one more other others'.split(
 		' '
 	)
 );
@@ -230,7 +233,9 @@ export function extractExclusions(raw: string): Exclusions {
 						' '
 					)
 				: span
-			).match(/[a-z']+/g) ?? [];
+			)
+				.replace(/\btrue[- ]crimes?\b/g, 'truecrime')
+				.match(/[a-z']+/g) ?? [];
 		const lead = list.find((w) => !FILLER.has(w) || INTENSITY.has(w));
 		if (!list.length || (lead && INTENSITY.has(lead))) {
 			// "not too scary": keep the words, remember the wish.

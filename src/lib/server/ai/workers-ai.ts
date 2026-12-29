@@ -89,6 +89,7 @@ export async function askCompanion(a: {
 		json_schema: companionSchema(candidates.map((c) => c.id))
 	};
 	const url = `https://api.cloudflare.com/client/v4/accounts/${a.accountId}/ai/run/${MODEL}`;
+	const before = a.history.flatMap((m) => (m.role === 'assistant' ? [m.content] : []));
 	let spent = 0;
 	let unknownAttempts = 0;
 	const out = (answer: Answer, usedAi: boolean, quotaExhausted = false): CompanionResult => ({
@@ -140,7 +141,7 @@ export async function askCompanion(a: {
 				raw = null;
 			}
 		}
-		raw = withoutClaims(raw, candidates, userText, a.verified, a.match);
+		raw = withoutClaims(raw, candidates, userText, a.verified, a.match, before);
 		const errs =
 			call.status !== 200
 				? [`HTTP ${call.status}`]

@@ -128,7 +128,10 @@ export function readMedium(raw: string, shows = false): ShowLimits & { text: str
 	take(/\b(?:half[- ]hour|short episodes?)\b/, () => (tv = true), 'under 35 minutes');
 	const run = shows || o.medium === 'show' || tv;
 	if (run) {
-		take(/\b(?:finished|completed?|ended|concluded|already over)\b/, () => (o.ended = true));
+		take(
+			/\b(?:finished|completed?|ended|concluded|already over|tapos na)\b/,
+			() => (o.ended = true)
+		);
 		take(/\b(?:still (?:running|airing|on)|ongoing|currently airing)\b/, () => (o.ended = false));
 	}
 	if (tv && o.medium !== 'all') o.medium = 'show';

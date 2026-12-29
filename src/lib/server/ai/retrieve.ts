@@ -68,6 +68,7 @@ import {
 	milder,
 	notSupernatural,
 	tmdbGenreOr,
+	trueCrime,
 	wellRated
 } from '../discover/concepts';
 import { evidenceReason } from '../reco/reason';
@@ -157,6 +158,11 @@ export function titleQuery(text: string): { query: string; similar: boolean } {
 
 /** How many a story or "like X" search hands to the model, which keeps the ones that fit. */
 const NEEDED = 12;
+/**
+ * "Like X" offers only titles among this many closest to X in the whole catalog, whatever limits come on top: with a length and an
+ * exclusion added, the best of what is left can be unrelated (measured: superhero shows start around the 50th for a crime drama).
+ */
+const CLOSEST = 40;
 async function hasWatched(db: Db, userId: string): Promise<boolean> {
 	const r = (await db.execute(
 		sql`select 1 as x from watch_events where user_id = ${userId} limit 1`
@@ -736,6 +742,7 @@ function exclusionWhere(f: Filter): SQL[] {
 			out.push(sql`exists (select 1 from ${aboutFrom()} where film_id = ${films.id})`);
 			out.push(sql`not ${aboutSays(re)}`);
 		}
+		if (g === 'true crime') out.push(sql`not ${trueCrime()}`);
 	}
 	for (const t of f.excludeTerms ?? []) {
 		const pat = '%' + t.replace(/[%_\\]/g, '') + '%';
@@ -760,7 +767,8 @@ function exclusionWhere(f: Filter): SQL[] {
 				);
 	return out;
 }
-const PRONOUN = /^(?:that|this|it|them|those|these|the same|same|ito|iyon|iyan)(?: one)?$/i;
+const PRONOUN =
+	/^(?:that|this|it|them|those|these|the same|same|ito|iyon|iyan|gan(?:un|on|oon|ito|yan))(?: one)?$/i;
 
 /**
  * Candidates for one message. A refinement ("only Filipino movies") may leave too few once what was shown is removed;
@@ -868,7 +876,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	// "Newer ones", "more": still with whoever the last answer was about.
 	if (!cast && !reset && !req.similar && o.intent?.names && (turn.more || turn.unseen || refining))
 		cast = await namedCast(db, o.intent.names, false);
-	const pronoun = req.similar && !exact && PRONOUN.test(req.query.trim());
+	const pronoun = req.similar && !exact && req.variants.some((v) => PRONOUN.test(v));
 	// "Less intense", "something like that but newer", "ones I haven't seen": still about the title the last answer was built around.
 	if (
 		!anchor &&
@@ -970,8 +978,16 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 		(reset || !o.previousText ? undefined : readMedium(o.previousText).medium);
 	// "Like X but shorter" is measured against X; "something shorter" against the titles last shown. A repeat ("more") keeps the
 	// limits already worked out, or each press would tighten them.
-	const compared = turn.more && (kept || !anchor) ? null : readComparison(asked);
-	const measured = compared && anchor && (!kept || !facts.lengths.length) ? anchor.film : null;
+	const comparison = turn.more && (kept || !anchor) ? null : readComparison(asked);
+	const measured = comparison && anchor && (!kept || !facts.lengths.length) ? anchor.film : null;
+	const LENGTHS = [
+		...(['minSeasons', 'maxSeasons', 'minEpisodes', 'maxEpisodes'] as const),
+		...(['minTotal', 'maxTotal'] as const)
+	];
+	const says = (bound: string) => LENGTHS.some((k) => k.startsWith(bound) && said[k] !== undefined);
+	const stated = said.mini || says('m');
+	// "Shorter, two seasons at most" says how short: the titles last shown have nothing to add.
+	const compared = stated && !measured ? null : comparison;
 	let limits: ReturnType<typeof limitsFrom> = null;
 	if (compared) {
 		const than = measured ? (await shownFacts(db, [measured.id])).lengths : facts.lengths;
@@ -985,16 +1001,19 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	}
 	// What was said or compared now wins; a limit it contradicts goes, and every other one stays with the conversation.
 	const lasting = newGenre || (similar && !kept) ? undefined : before;
-	const LENGTHS = [
-		...(['minSeasons', 'maxSeasons', 'minEpisodes', 'maxEpisodes'] as const),
-		...(['minTotal', 'maxTotal'] as const)
-	];
-	const stated = said.mini || LENGTHS.some((k) => said[k] !== undefined);
 	const against = compared && limits ? (compared.dir === 'shorter' ? 'min' : 'max') : null;
-	const keeps = (k: string) => !stated && !(against && k.startsWith(against));
+	// A stated ceiling keeps the other ceilings, a floor the other floors; an exact number or a looser one starts over.
+	const bound = says('min') === says('max') ? null : says('max') ? 'max' : 'min';
+	const looser = LENGTHS.some((k) => {
+		const [now, was] = [said[k], lasting?.[k]];
+		return now !== undefined && was !== undefined && (bound === 'max' ? now > was : now < was);
+	});
+	const keeps = (k: string) =>
+		!(against && k.startsWith(against)) &&
+		(!stated || (!!bound && !looser && k !== 'mini' && k.startsWith(bound)));
 	if (f.medium !== 'film') {
 		for (const k of LENGTHS) {
-			const v = limits?.[k] ?? said[k] ?? (keeps(k) ? lasting?.[k] : undefined);
+			const v = said[k] ?? limits?.[k] ?? (keeps(k) ? lasting?.[k] : undefined);
 			if (v !== undefined) f[k] = v;
 		}
 		if (said.mini ?? (keeps('mini') ? lasting?.mini : undefined)) f.mini = true;
@@ -1021,6 +1040,8 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	const reasons = new Map<string, string>();
 
 	const where: SQL[] = [];
+	/** Those of them that say what kind of title is wanted; the others only narrow it. */
+	const sought: SQL[] = [];
 	if (LENGTHS.some((k) => f[k]) || f.mini || f.ended !== undefined)
 		where.push(
 			sql`exists (select 1 from ${showDetails} d where d.film_id = ${films.id} and ${sql.join(
@@ -1043,19 +1064,21 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 				sql` and `
 			)})`
 		);
-	if (f.origin === 'PH') where.push(sql`'Philippines' = any(${films.countries})`);
-	if (f.origin === 'INTL') where.push(sql`not ('Philippines' = any(${films.countries}))`);
+	if (f.origin === 'PH') sought.push(sql`'Philippines' = any(${films.countries})`);
+	if (f.origin === 'INTL') sought.push(sql`not ('Philippines' = any(${films.countries}))`);
 	if (f.after !== null) where.push(sql`${films.year} > ${f.after}`);
-	if (f.before !== null) where.push(sql`${films.year} < ${f.before}`);
+	// The titles closest to anything are mostly recent, so an older era is judged among its own ("the 90s" need both ends).
+	if (f.before !== null)
+		sought.push(sql`${films.year} < ${f.before} and ${films.year} > ${f.after ?? 0}`);
 	if (f.countries?.length)
-		where.push(
+		sought.push(
 			sql`${films.countries} && array[${sql.join(
 				f.countries.map((c) => sql`${c}`),
 				sql`, `
 			)}]::text[]`
 		);
 	if (f.languages?.length)
-		where.push(
+		sought.push(
 			// Wikidata lists every language in a film's credits, so "Spanish" would also match an English film with a Spanish
 			// scene: the language counts when it is the only one listed or the lead's first sentence names it.
 			anyOf(
@@ -1068,7 +1091,7 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	if (f.maxRuntime) where.push(sql`${films.runtime} <= ${f.maxRuntime}`);
 	if (f.minRuntime) where.push(sql`${films.runtime} >= ${f.minRuntime}`);
 	if (cast)
-		where.push(
+		sought.push(
 			cast.films.size ? sql`${films.id} in (${idList([...cast.films.keys()])})` : sql`false`
 		);
 	where.push(...exclusionWhere(f));
@@ -1091,12 +1114,13 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 	if (f.acclaimed) where.push(wellRated(500, 7));
 	// Hidden gems: people who saw them liked them, but not many saw them.
 	if (f.obscure)
-		where.push(
+		sought.push(
 			sql`${hiddenGemScore} > 0`,
 			sql`(films.release_date is null or films.release_date <= ${new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10)})`
 		);
 	// "Less violent": evidenced by an age rating and the absence of violence tags, or said to be unverified (see below).
 	if (f.milder && !o.looseMilder) where.push(milder());
+	where.push(...sought);
 	/** What the viewer asked for, without the conditions every recommendation gets. */
 	const stipulated = [...where];
 	if (shown.length && !o.allowShown && !f.more)
@@ -1186,15 +1210,21 @@ async function retrieveOnce(db: Db, rawText: string, o: RetrieveOptions): Promis
 			extra: SQL[]
 		): Promise<{ film: FilmSummary; why: string; score: number }[]> => {
 			if (v || ref.keywords.length) {
-				const hits = await semanticSearch(db, v, {
-					...opts,
-					where: [...where, ...extra],
-					like: ref,
-					terms: themeTerms(f.query ?? ''),
-					limit: NEEDED + further
-				});
+				const near = (where: SQL[], limit: number) =>
+					semanticSearch(db, v, {
+						...opts,
+						where: [...where, ...extra],
+						like: ref,
+						terms: themeTerms(f.query ?? ''),
+						limit
+					});
+				const [hits, closest] = await Promise.all([
+					near(where, NEEDED + further),
+					near(sought, CLOSEST)
+				]);
+				const bar = closest.length < CLOSEST ? -Infinity : closest[CLOSEST - 1].score;
 				return hits
-					.filter((h) => v || h.shared.length)
+					.filter((h) => h.score >= bar && (v || h.shared.length))
 					.map((h) => ({
 						film: h.film,
 						score: h.score,

@@ -1,6 +1,7 @@
 // What a model may say about a film that the catalog cannot show. A reply or a reason that says a film is less violent, free of the
 // supernatural, has a twist, or carries a rating the catalog does not hold is rejected here, and the model is asked again.
 import { MILDER_BASIS } from '../discover/concepts';
+import { contentWords, genreStems, parseQuery } from '../reco/parse';
 import type { Candidate } from './companion';
 
 /** Claims the retrieval actually checked for this request. */
@@ -95,4 +96,43 @@ export function claimErrors(
 			errs.push(`rating ${m[1]}/10 is not in CATALOG; quote only the given rating`);
 	}
 	return errs;
+}
+
+/** Genres a sentence can only mean as genres ("a family torn apart" and "a war of words" are not). */
+const PLAIN = new Set(
+	'crime,horror,comedy,romance,thriller,mystery,fantasy,science fiction,superhero,animated,documentary'.split(
+		','
+	)
+);
+/** Words for talking about a list, true of any. */
+const TALK =
+	/^(?:shar|theme|genre|element|focus|explor|featur|offer|follow|tale|intens|tens|dark|grip|compell|close|match|fit|each|here|relat|movieloom|catalog)/;
+/**
+ * Whether a sentence describes the picks by what they do not show: a genre fewer than half of them have, a theme said to be shared
+ * that one of them has, or a word of an earlier
+ * reply that none of them carries (seen live: superhero shows introduced as crime and drugs, the subject of the answer before).
+ */
+export function notShown(
+	sentence: string,
+	picks: Partial<Pick<Candidate, 'title' | 'about' | 'genres' | 'themes'>>[],
+	before: string[],
+	/** What was asked, and the title compared to: a reply may name both. */
+	asked: string
+): boolean {
+	const rows = picks.map((c) =>
+		[c.title, c.about, ...(c.genres ?? []), ...(c.themes ?? [])].join(' ').toLowerCase()
+	);
+	const having = (stems: string[]) =>
+		rows.filter((r) => stems.some((x) => r.includes(x.toLowerCase()))).length;
+	const genres = parseQuery(sentence).genres.filter((g) => PLAIN.has(g));
+	if (genres.some((g) => having(genreStems(g)) * 2 < picks.length)) return true;
+	const line = sentence.toLowerCase();
+	const lone = (tag: string) => line.includes(tag.toLowerCase()) && having([tag]) < 2;
+	if (/\b(?:shar\w+|common)\b/.test(line) && picks.length > 2)
+		if (picks.some((c) => c.themes?.some(lone))) return true;
+	const known = contentWords(asked);
+	const earlier = new Set(before.flatMap(contentWords).filter((w) => !known.includes(w)));
+	return contentWords(sentence).some(
+		(w) => earlier.has(w) && !TALK.test(w) && !having([w.slice(0, 5)])
+	);
 }

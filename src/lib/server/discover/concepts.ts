@@ -134,6 +134,10 @@ const SUPERNATURAL_TEXT =
 const VIOLENCE =
 	'\\m(gore|violen\\w*|slasher|torture|massacre|brutal\\w*|splatter\\w*|serial killer|bloodbath|shootout|war crimes?|mass murder|mass shooting|genocide|execution|body horror)';
 
+/** A crime story about a real case, by its tags and labels. Crime alone is a genre, and a true story alone is not a crime. */
+export const trueCrime = (): SQL =>
+	sql`(${hasGenre('Crime', 'crime')} and (${keyword('true (crime|story)|real (person|event)|biograph|memoir|docudrama')} or exists (select 1 from unnest(films.genres) g where g ~* 'biograph|docudrama')))`;
+
 export interface Concept {
 	id: string;
 	label: string;
