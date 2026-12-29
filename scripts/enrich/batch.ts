@@ -6,7 +6,16 @@
 // Each job is a package.json job with its options, split on spaces. A job that exits with an error stops the rest. The report is
 // written either way, and kept in job_runs: `pnpm ops import-report` downloads the latest. One batch at a time per database.
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	closeSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	openSync,
+	readFileSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -24,6 +33,16 @@ import { arg, connect } from '../ingest/lib';
 const MAX_BYTES = 700 * 1024 * 1024;
 /** A batch marked running for longer than this was killed. */
 const ABANDONED_MS = 2 * 3_600_000;
+
+// On GitHub the log is public, and jobs print titles, ids and queries. There it gets counts only: what the jobs print is kept
+// with the report, and an error is cut to its cause (a database error's own message repeats the query and its values).
+const quiet = !!process.env.CI;
+if (quiet)
+	process.on('uncaughtException', (e) => {
+		const cause = e.cause instanceof Error ? e.cause.message : e.message;
+		console.error(`${e.name}: ${cause.split('\n')[0]}`);
+		process.exitCode = 1;
+	});
 
 const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as {
 	scripts: Record<string, string>;
@@ -85,6 +104,8 @@ const finish = (status: 'succeeded' | 'failed', stats?: unknown) =>
 
 const dir = join('reports', 'catalog', start.toISOString().slice(0, 19).replaceAll(':', '-'));
 const tmp = mkdtempSync(join(tmpdir(), 'batch-'));
+const logFile = join(tmp, 'log.txt');
+const log = quiet ? openSync(logFile, 'a') : 'inherit';
 const meter = pathToFileURL(resolve('scripts/enrich/meter.mjs')).href;
 
 // Ctrl+C or a cancelled workflow ends the running job; this process stays to report what was already written.
@@ -100,7 +121,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const)
 const runJob = (args: string[], out: string) =>
 	new Promise<{ code: number; timedOut: boolean }>((ok) => {
 		const child = spawn(process.execPath, args, {
-			stdio: 'inherit',
+			stdio: ['ignore', log, log],
 			env: { ...process.env, BATCH_METER: out }
 		});
 		stopJob = () => child.kill();
@@ -145,6 +166,8 @@ for (const [i, job] of jobs.entries()) {
 		notes.push(`\`${job.spec}\` was ended after ${minutes} minutes. The next run continues it.`);
 	if (r.code || interrupted) break;
 }
+if (quiet) closeSync(log as number);
+const output = quiet ? readFileSync(logFile, 'utf8').slice(-20_000) : undefined;
 rmSync(tmp, { recursive: true, force: true });
 
 try {
@@ -168,8 +191,7 @@ try {
 	// The byte order mark makes Excel read the file as UTF-8.
 	writeFileSync(join(dir, 'report.csv'), `\ufeff${report.csv}`);
 	writeFileSync(join(dir, 'summary.md'), report.markdown);
-	await finish(ok ? 'succeeded' : 'failed', report);
-	// The only lines a public workflow log gets from here: numbers, no titles.
+	await finish(ok ? 'succeeded' : 'failed', { ...report, output });
 	console.log(`report: ${dir}, run ${run.id}, ${JSON.stringify(report.counts)}`);
 	for (const n of notes) console.log(n);
 	if (!ok) process.exitCode = 1;

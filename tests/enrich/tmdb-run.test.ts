@@ -5,6 +5,7 @@ import {
 	buildTmdbRelated,
 	enrichTmdbFilms,
 	filmCertification,
+	filmsDue,
 	toRecord,
 	type Deps
 } from '../../src/lib/server/enrich/tmdb-run';
@@ -48,8 +49,11 @@ const rig = (by: Record<string, TmdbDetails | 'miss' | 'limited'>): Deps => ({
 			return Promise.resolve({ kind: 'found' as const, movie: { id: v.id } });
 		},
 		details: (id) => {
-			const v = Object.values(by).find((x) => typeof x === 'object' && x.id === id) as TmdbDetails;
-			return Promise.resolve({ kind: 'found' as const, movie: v });
+			const v = Object.values(by).find((x) => typeof x === 'object' && x.id === id) as
+				TmdbDetails | undefined;
+			return Promise.resolve(
+				v ? { kind: 'found' as const, movie: v } : { kind: 'not_found' as const }
+			);
 		}
 	}
 });
@@ -236,9 +240,10 @@ it('a refresh updates the title, date and length of a film TMDB brought in, and 
 });
 
 describe('age ratings', () => {
-	const rated = (by: Record<string, [string, number?][]>) =>
+	const rated = (by: Record<string, [string, number?][]>, companies: string[] = []) =>
 		filmCertification(
 			details(1, {
+				production_companies: companies.map((name) => ({ name })),
 				release_dates: {
 					results: Object.entries(by).map(([iso_3166_1, list]) => ({
 						iso_3166_1,
@@ -260,9 +265,56 @@ describe('age ratings', () => {
 		expect(rated({ PH: [['fgfg'], ['Released', 1], ['R-13', 4]] })).toBe('R-13');
 		expect(rated({ PH: [['AKA']], KR: [['teen']] })).toBeNull();
 	});
+	it('takes the strictest rating of the two boards, and none for a film an adult service made', () => {
+		expect(rated({ PH: [['R-13']], KR: [['15'], ['18', 4]] })).toBe('KR-18');
+		expect(rated({ KR: [['15'], ['청소년관람불가', 1]] })).toBe('KR-18');
+		const many = ['One', 'Two', 'Three', 'Four', 'Vivamax'];
+		expect(rated({ PH: [['R-16']] }, many)).toBeNull();
+		expect(rated({ PH: [['R-16']] }, many.slice(0, 4))).toBe('R-16');
+	});
 	it('an MTRCB R-18 neither vouches for a film nor hides it, whatever else is listed', () => {
 		expect(rated({ PH: [['R-18']] })).toBeNull();
 		expect(rated({ PH: [['R-18'], ['R-16', 1]], KR: [['15']] })).toBeNull();
 		expect(rated({ US: [['PG-13']], PH: [['R-18']] })).toBe('PG-13');
 	});
+});
+
+it('a weekly refresh reads what is missing or due, then recent and upcoming films, then the oldest', async () => {
+	const at = new Date('2027-01-10T00:00:00Z');
+	const add = async (n: number, days: number | null, releaseDate = '2001-01-01') => {
+		await seed(n);
+		await db
+			.update(s.films)
+			.set({ releaseDate, tmdbId: n })
+			.where(eq(s.films.id, `Q${n}`));
+		if (days !== null)
+			await db.insert(s.filmTmdb).values({
+				filmId: `Q${n}`,
+				tmdbId: n,
+				fetchedAt: new Date(at.getTime() - days * 86_400_000)
+			});
+	};
+	await add(1, 30);
+	await add(2, 60);
+	await add(3, 7, '2027-03-01'); // upcoming
+	await add(4, 3, '2027-03-01'); // read this week already
+	await add(5, 130); // due
+	await add(6, null); // never read
+	await add(7, 90);
+	await db.update(s.films).set({ tier: 'C' }).where(eq(s.films.id, 'Q7'));
+	const due = (limit: number) => filmsDue(db, { now: at, days: 120, limit });
+	expect((await due(9)).map((r) => r.id)).toEqual(['Q5', 'Q6', 'Q3', 'Q2', 'Q1']);
+	expect(await due(1)).toEqual([{ id: 'Q5', imdb: imdb(5), tmdbId: 5 }]);
+});
+
+it('refreshes a film without an IMDb id, and remembers one TMDB has removed', async () => {
+	await seed(1);
+	await seed(2);
+	const st = await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1) }), [
+		{ id: 'Q1', imdb: null, tmdbId: details(1).id },
+		{ id: 'Q2', imdb: null, tmdbId: 987_654 }
+	]);
+	expect(st).toMatchObject({ attached: 1, notFound: 1, errors: 0 });
+	const [gone] = await db.select().from(s.films).where(eq(s.films.id, 'Q2'));
+	expect(gone.src).toHaveProperty('tmdbMiss');
 });

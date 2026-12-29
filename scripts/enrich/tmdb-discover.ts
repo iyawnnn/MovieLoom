@@ -88,6 +88,17 @@ const plans: Plan[] = [
 		min: { popularity: 5 }
 	},
 	{ list: 'popular', path: 'movie/popular', pages: 3, keep: true, min: { votes: 300 } },
+	// Released to a streaming service, so never in cinemas' lists. The same services as candidates.ts, by TMDB company id.
+	discover(
+		'recent_streaming',
+		{
+			with_companies: '178464|145174|185004|198834|20580|210099|7429|158691|194232|148042',
+			'primary_release_date.gte': yearsAgo(1),
+			sort_by: 'popularity.desc'
+		},
+		100,
+		2
+	),
 	// Recognisable films for the evidence categories (what the shelves and the assistant filter on later).
 	discover('top_rated', { sort_by: 'vote_average.desc' }, 8000, 5),
 	...(twist ? [discover('twist', { with_keywords: twist }, 2000, 3)] : []),

@@ -9,10 +9,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { inArray } from 'drizzle-orm';
 import { createTmdb } from '../../src/lib/server/enrich/tmdb';
-import { discoverTmdb, importOne, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
-import { buildTmdbRelated, saveTmdbRecord } from '../../src/lib/server/enrich/tmdb-run';
-import { assignTiers } from '../../src/lib/server/enrich/tiers';
-import { saveShowParts, showsDue } from '../../src/lib/server/enrich/tmdb-show';
+import {
+	attach,
+	discoverTmdb,
+	importOne,
+	type Plan
+} from '../../src/lib/server/enrich/tmdb-discover';
+import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
+import { showsDue } from '../../src/lib/server/enrich/tmdb-show';
 import * as s from '../../src/lib/server/db/schema';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
 import { recordRun } from './lib';
@@ -75,6 +79,27 @@ const plans: Plan[] = [
 	discover('tv_mini', { with_type: '2' }, 700, 3),
 	discover('tv_top_rated', { sort_by: 'vote_average.desc' }, 1500, 3),
 	discover('tv_recent', { 'first_air_date.gte': months(-12), sort_by: 'popularity.desc' }, 150, 2),
+	// The same streaming services as candidates.ts, by TMDB network id.
+	discover(
+		'tv_recent_streaming',
+		{
+			with_networks: '213|1024|2739|2552|49|3186|6783|453|4330|1330|5972|7237|2980|3547|4597',
+			'first_air_date.gte': months(-12),
+			sort_by: 'popularity.desc'
+		},
+		50,
+		2
+	),
+	discover(
+		'tv_recent_korean',
+		{
+			with_original_language: 'ko',
+			'first_air_date.gte': months(-12),
+			sort_by: 'popularity.desc'
+		},
+		20,
+		2
+	),
 	// Most wanted first, since a run stops at --max-new.
 	...(process.argv.includes('--wide')
 		? [
@@ -128,25 +153,21 @@ const stats = await discoverTmdb(db, { tmdb: net, now }, plans, {
 });
 
 const aged = await showsDue(db, now(), Number(arg('max-refresh', '200')));
-const reread: string[] = [];
+let reread = 0;
 if (stats.stoppedBy !== 'rate_limited')
 	for (const f of aged) {
 		const r = await tmdb.show(f.tv);
 		if (r.kind === 'rate_limited') break;
 		if (r.kind !== 'found') continue;
-		// The record last: it carries the date, so a show whose run was interrupted is due again.
-		await saveShowParts(db, f.id, r.show);
-		await saveTmdbRecord(db, now(), { id: f.id, kind: 'show' }, r.movie);
-		reread.push(f.id);
+		await attach(db, now, { id: f.id, kind: 'show' }, r.movie, r.show);
+		reread++;
 	}
-// A rating or keyword can have changed: a re-read show is judged again.
-if (reread.length) await assignTiers(db, { now, only: reread });
 
 const relatedEdges = stats.stoppedBy === 'rate_limited' ? null : await buildTmdbRelated(db);
 const out = {
 	franchise,
 	...stats,
-	reread: reread.length,
+	reread,
 	relatedEdges,
 	failures: stats.failures.slice(0, 50)
 };

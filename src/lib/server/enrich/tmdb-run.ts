@@ -7,7 +7,8 @@ import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import type { MediaKind } from '../../types';
 import { parseArtSource } from '../art/source';
-import { canonCert, isAdultCert, isUnrated, koreanCert } from '../policy/tier';
+import { canonCert, isAdultCert, isUnrated, koreanCert, worstCert } from '../policy/tier';
+import { usableCert } from './tiers';
 import { filmRow } from './tmdb-row';
 import {
 	TmdbAuthError,
@@ -18,7 +19,8 @@ import {
 } from './tmdb';
 
 /** `tmdbId` set means the TMDB id is already known (a refresh): the IMDb lookup is skipped. */
-export type Target = { id: string; imdb: string; tmdbId?: number };
+/** One of the two ids has to be known. With a TMDB id the IMDb lookup is skipped. */
+export type Target = { id: string; imdb: string | null; tmdbId?: number | null };
 export type Deps = {
 	tmdb: {
 		byImdb(imdb: string): Promise<TmdbLookup>;
@@ -51,28 +53,31 @@ const ids = (r: { results?: { id: number }[] } | undefined, n: number) =>
 		.filter((x) => Number.isInteger(x))
 		.slice(0, n);
 
-/** One country's age rating from TMDB release dates: theatrical (type 3) first, then any other release that carries one. */
-function ratingIn(d: TmdbDetails, country: string, ok: (cert: string) => boolean = () => true) {
-	const releases = (d.release_dates?.results ?? [])
+/** One country's age ratings in TMDB release dates, theatrical ones (type 3) first. */
+const ratingsIn = (d: TmdbDetails, country: string) =>
+	(d.release_dates?.results ?? [])
 		.filter((r) => r.iso_3166_1 === country)
 		.flatMap((r) => r.release_dates ?? [])
-		.map((x) => ({ type: x.type, cert: x.certification?.trim() ?? '' }))
-		.filter((x) => x.cert && ok(x.cert));
-	return (releases.find((x) => x.type === 3) ?? releases[0])?.cert ?? null;
-}
+		.sort((a, b) => Number(b.type === 3) - Number(a.type === 3))
+		.flatMap((x) => x.certification?.trim() || []);
 
+const PH_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 /**
- * A film's age rating: the US one, or for a film without one the Philippine (MTRCB) or Korean one. TMDB's users type these, so
- * only values those boards give are read. An MTRCB R-18 is given for violence as well as sex, so it neither vouches for the film
- * nor hides it: those are reviewed one by one (data/adult-ratings.json, docs/TIERS.md).
+ * A film's age rating: the US one, or for a film without one the strictest the Philippine (MTRCB) and Korean boards gave. TMDB's
+ * users type these in, so only values those boards give are read, and none vouches for a film an adult service made. An MTRCB R-18
+ * is given for violence as well as sex, so it neither vouches for a film nor hides it: a person reviews those (docs/TIERS.md).
  */
 export function filmCertification(d: TmdbDetails): string | null {
-	const us = ratingIn(d, 'US');
-	if (!isUnrated(us) || ratingIn(d, 'PH', isAdultCert)) return us;
-	const ph = ratingIn(d, 'PH', (c) => PH_CERT.has(canonCert(c)!));
-	return canonCert(ph) ?? koreanCert(ratingIn(d, 'KR', (c) => koreanCert(c) !== null)) ?? us;
+	const us = ratingsIn(d, 'US')[0] ?? null;
+	const ph = ratingsIn(d, 'PH').map(canonCert);
+	if (!isUnrated(us) || ph.some(isAdultCert)) return us;
+	const boards = [
+		...ph.filter((c) => c !== null && PH_CERT.has(c)),
+		...ratingsIn(d, 'KR').map(koreanCert)
+	];
+	const companies = (d.production_companies ?? []).map((c) => c.name);
+	return usableCert(worstCert(boards), companies) ?? us;
 }
-const PH_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
 
 /** The fields kept from a details response. Pure, so the mapping is testable without a database. */
 export function toRecord(d: TmdbDetails) {
@@ -130,6 +135,28 @@ async function queueReview(db: Db, t: Target, why: string, extra: Record<string,
 	});
 }
 
+/**
+ * The films a weekly refresh reads: those without a record or with one past `days`, then recent and upcoming ones, whose dates,
+ * ratings and artwork still move, then the oldest records. TMDB's change feed would not help: in a week it lists nearly every
+ * recent film and over half of the rest, mostly for edits we do not store.
+ */
+export async function filmsDue(
+	db: Db,
+	o: { now: Date; days: number; limit: number }
+): Promise<Target[]> {
+	const at = sql`${o.now.toISOString()}::timestamptz`;
+	const res = await db.execute(sql`
+		select f.id, f.imdb_id as imdb, coalesce(t.tmdb_id, f.tmdb_id) as "tmdbId"
+		from films f left join film_tmdb t on t.film_id = f.id
+		where f.kind = 'film' and f.tier <> 'C' and (f.imdb_id is not null or f.tmdb_id is not null)
+			and (t.film_id is null or t.fetched_at < ${at} - interval '6 days')
+			and coalesce((f.src->'tmdbMiss'->>'at')::timestamptz, 'epoch') < ${at} - interval '30 days'
+		order by (t.film_id is null or t.fetched_at < ${at} - make_interval(days => ${o.days})) desc,
+			coalesce(f.release_date > (${at} - interval '550 days')::date, false) desc, t.fetched_at, f.id
+		limit ${o.limit}`);
+	return (res as { rows: Target[] }).rows;
+}
+
 export async function enrichTmdbFilms(
 	db: Db,
 	deps: Deps,
@@ -170,10 +197,21 @@ export async function enrichTmdbFilms(
 	}
 	return st;
 
+	/** Remembered so the next run does not ask again for a month. */
+	async function missing(t: Target) {
+		st.notFound++;
+		streak = 0;
+		const src = { tmdbMiss: { source: 'tmdb', at: deps.now().toISOString() } };
+		await db
+			.update(s.films)
+			.set({ src: sql`${s.films.src} || ${JSON.stringify(src)}::jsonb` })
+			.where(eq(s.films.id, t.id));
+	}
+
 	async function one(t: Target) {
 		const found: TmdbLookup = t.tmdbId
 			? { kind: 'found', movie: { id: t.tmdbId } }
-			: await deps.tmdb.byImdb(t.imdb);
+			: await deps.tmdb.byImdb(t.imdb ?? '');
 		if (found.kind === 'rate_limited') {
 			st.stoppedBy = 'rate_limited';
 			return;
@@ -182,32 +220,22 @@ export async function enrichTmdbFilms(
 			fail(t, found.why);
 			return;
 		}
-		const at = deps.now().toISOString();
-		if (found.kind === 'not_found') {
-			st.notFound++;
-			streak = 0;
-			// Remembered so the next run does not ask again for a month.
-			await db
-				.update(s.films)
-				.set({
-					src: sql`${s.films.src} || ${JSON.stringify({ tmdbMiss: { source: 'tmdb', at } })}::jsonb`
-				})
-				.where(eq(s.films.id, t.id));
-			return;
-		}
+		if (found.kind === 'not_found') return missing(t);
 		const det = await deps.tmdb.details(found.movie.id);
 		if (det.kind === 'rate_limited') {
 			st.stoppedBy = 'rate_limited';
 			return;
 		}
-		if (det.kind !== 'found') {
-			fail(t, det.kind === 'error' ? det.why : det.kind);
+		if (det.kind === 'not_found') return missing(t);
+		if (det.kind === 'error') {
+			fail(t, det.why);
 			return;
 		}
+		if (det.kind !== 'found') return;
 		streak = 0;
 		const d = det.movie;
 		// Our IMDb id is the key we asked with, so TMDB's record must name the same one.
-		if (d.imdb_id !== t.imdb) {
+		if (t.imdb && d.imdb_id !== t.imdb) {
 			st.review++;
 			await queueReview(db, t, 'tmdb record names a different IMDb id', {
 				tmdbId: d.id,

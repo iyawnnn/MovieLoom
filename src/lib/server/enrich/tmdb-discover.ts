@@ -253,10 +253,7 @@ export function classified(id: string, d: TmdbDetails, now: Date, show?: ShowPar
 	const row = filmRow(id, d, show ? 'show' : 'film');
 	const input: TierInput = {
 		id,
-		cert: usableCert(worstCert([filmCertification(d)]), [
-			...(show?.networks ?? []),
-			...(d.production_companies ?? []).map((c) => c.name)
-		]),
+		cert: usableCert(worstCert([filmCertification(d)]), show?.networks ?? []),
 		genres: row.genres,
 		awards: 0,
 		distributors: [],
@@ -398,8 +395,10 @@ async function finishImports(
 			st.stoppedBy = 'rate_limited';
 			return;
 		}
-		if (r.kind === 'found') await saveImported(db, deps.now(), { id: f.id, kind }, r.movie, r.show);
-		else {
+		if (r.kind === 'found') {
+			await saveImported(db, deps.now(), { id: f.id, kind }, r.movie, r.show);
+			await assignTiers(db, { now: () => deps.now(), only: [f.id], useLead: true });
+		} else {
 			st.errors++;
 			st.failures.push(`${f.id}: unfinished import: ${r.kind === 'error' ? r.why : r.kind}`);
 		}
@@ -410,7 +409,11 @@ async function finishImports(
  * TMDB's record for a film we already hold. An adult flag hides it (saveTmdbRecord), and the tier is recomputed from all the
  * stored evidence right away (NC-17, explicit keywords, audience size), so an interrupted run cannot leave it misclassified.
  */
-async function attach(
+/**
+ * Stores what TMDB says about a title we hold, and judges the title again at once: a rating or an adult flag may be new, and a run
+ * can stop before the next title. The Wikipedia lead counts here as it does in `enrich:tiers --lead`, which let some titles in.
+ */
+export async function attach(
 	db: Db,
 	now: () => Date,
 	film: { id: string; kind: MediaKind },
@@ -419,5 +422,5 @@ async function attach(
 ) {
 	if (show) await saveShowParts(db, film.id, show);
 	await saveTmdbRecord(db, now(), film, d);
-	await assignTiers(db, { now, only: [film.id] });
+	await assignTiers(db, { now, only: [film.id], useLead: true });
 }

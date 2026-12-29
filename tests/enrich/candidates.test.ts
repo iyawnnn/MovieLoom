@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import * as s from '../../src/lib/server/db/schema';
 import {
+	checkImported,
 	pickCandidates,
 	readCandidates,
 	type Source
@@ -227,4 +228,47 @@ it('carries an approved film and show through to credits, characters, artwork, c
 		]
 	});
 	expect(await loadFranchise(db, file!)).toMatchObject({ matchedFilms: 1, matchedShows: 1 });
+});
+
+it('names what an import left incomplete, and nothing for a complete title', async () => {
+	const add = (id: string, tmdbId: number, over: Partial<typeof s.films.$inferInsert> = {}) =>
+		db.insert(s.films).values({
+			id,
+			titleOriginal: id,
+			searchText: id.toLowerCase(),
+			year: 2020,
+			tier: 'A',
+			tmdbId,
+			...over
+		});
+	await add('Q901', 901);
+	await add('Q902', 902, { tier: 'B' });
+	await add('Q903', 903, { searchText: 'q902' });
+	await db.insert(s.images).values({
+		filmId: 'Q901',
+		kind: 'poster',
+		provider: 'tmdb',
+		sourceUrl: 'https://image.tmdb.org/t/p/w500/x.jpg'
+	});
+	await db.insert(s.people).values({ id: 'P901', name: 'Ana', searchText: 'ana' });
+	await db.insert(s.credits).values({ filmId: 'Q901', personId: 'P901', role: 'cast', billing: 0 });
+	await db
+		.insert(s.filmTmdb)
+		.values({ filmId: 'Q902', tmdbId: 902, extras: { collectionId: 77 } as never });
+	const r = await checkImported(db, [
+		{ kind: 'film', tmdbId: 901 },
+		{ kind: 'film', tmdbId: 902 },
+		{ kind: 'show', tmdbId: 901 }
+	]);
+	expect(r).toEqual({
+		approved: 3,
+		held: 2,
+		missing: ['show 901'],
+		notOnShelves: ['film 902 Q902'],
+		noPoster: ['film 902 Q902'],
+		noCast: ['film 902 Q902'],
+		noEmbedding: ['film 901 Q901', 'film 902 Q902'],
+		noCollection: ['film 902 Q902'],
+		possibleDuplicate: ['film 902 Q902']
+	});
 });

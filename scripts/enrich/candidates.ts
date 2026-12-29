@@ -6,11 +6,14 @@
 //       --after <file.csv>     an approved plan that is not imported yet: its titles are not offered again
 //       --batch 500 --first 1  size of each batch file, and the number of the first
 //   pnpm enrich:candidates --import <file.csv>           imports those rows. Run it through catalog:batch, for its report
+//   pnpm enrich:candidates --check <file.csv>            after an import: which of those titles lack a tier, poster, cast, embedding
+//                                                        or collection, or look like a duplicate. Reads only
 // Lists are evidence queries (a network, a studio, a language, a genre, a vote floor), never title lists.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import {
+	checkImported,
 	pickCandidates,
 	readCandidates,
 	type Source
@@ -46,6 +49,14 @@ const details = (kind: MediaKind, id: number) =>
 	kind === 'show' ? tmdb.show(id) : tmdb.details(id);
 
 if (process.argv.includes('--import')) await run(arg('import') ?? '');
+else if (process.argv.includes('--check'))
+	console.log(
+		JSON.stringify(
+			await checkImported(db, readCandidates(readFileSync(arg('check') ?? '', 'utf8'))),
+			null,
+			2
+		)
+	);
 else await plan();
 
 async function run(file: string) {

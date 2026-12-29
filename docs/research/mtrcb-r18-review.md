@@ -26,6 +26,6 @@ TMDB gives an MTRCB `R-18` for 17 films that are in tier A. The MTRCB uses R-18 
 | Death of a Girlfriend                        | 2021 | Vivamax murder mystery                                    | no               | Owner decides  |
 | Scorpio Nights                               | 1985 | Erotic thriller by Peque Gallaga, a canon classic         | yes              | Owner decides  |
 
-The last three are the only ones with a sign of being sold as adult drama: two were made for Vivamax, a service the catalog already treats as adult-led, and Wikipedia calls the third an erotic thriller. Leaving all three as they are is safe for two of them, because they stay out of lists. Scorpio Nights could keep its page but leave the lists by marking its canon entry `mature` and dropping what makes it mainstream, or be hidden with an entry in `data/adult-ratings.json`.
+The last three are the only ones with a sign of being sold as adult drama: two were made for Vivamax, a service the catalog already treats as adult-led, and Wikipedia calls the third an erotic thriller. Leaving all three as they are is safe for two of them, because they stay out of lists. Scorpio Nights is already marked mature, but its canon entry is what lets it into lists: removing that entry from `data/canon.csv` would take it off the shelves, and an entry in `data/adult-ratings.json` would hide it.
 
 To hide a film, add its id, rating and source link to `data/adult-ratings.json`, then run `pnpm enrich:tiers --lead`.

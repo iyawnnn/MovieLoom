@@ -1,6 +1,6 @@
 # Catalog maintenance: architecture and plan
 
-**Status: proposal, 2026-12-29. Nothing here is built or switched on.** It decides how the catalog stays current without someone running jobs by hand. What to add, and in what order, stays in [catalog-demand.md](catalog-demand.md).
+**Status: approved 2026-12-29. Steps 1, 2 and the ratings of step 6 are built; nothing is on a schedule, and nothing has run against production.** It decides how the catalog stays current without someone running jobs by hand. What to add, and in what order, stays in [catalog-demand.md](catalog-demand.md).
 
 ## Recommendation
 
@@ -32,7 +32,7 @@ Catalog counts are from the development database, read on 2026-12-29.
 
 **The trailer queue is about eight months, not four.** 3,778 held titles still need a search, and the approved roadmap would add 3,440. At 30 a day that is about 240 days. The earlier estimate left out the first group.
 
-**TMDB's change feed is too broad to follow.** In one week it listed 3,400 of our 5,918 films as changed, mostly through edits we do not store. 202 of those are recent or upcoming. So the feed should decide which films go first, not how many are read.
+**TMDB's change feed is too broad to follow.** In one week it listed 3,400 of our 5,918 films as changed, mostly through edits we do not store. 202 of those are recent or upcoming. So a refresh that reads every recent and upcoming film, then the oldest records, reads the same films without it. The feed is not used, which saves about 550 requests a week.
 
 **Neon transfer needs watching.** Production used 359 MB in its first 51 hours. Copying and checking the catalog is part of that, but at that rate production alone would use the whole 5 GB in a month. Development used 1.86 GB in six days.
 
@@ -50,7 +50,7 @@ Catalog counts are from the development database, read on 2026-12-29.
 
 ## The jobs
 
-All of these exist except the `--changed` option.
+All of these exist.
 
 | When                   | Job, with its limit                                                                                    | Covers                                                                                                      |
 | ---------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -59,7 +59,7 @@ All of these exist except the `--changed` option.
 | Weekly                 | `enrich:discover --max-new 100`                                                                        | Theatrical, trending, upcoming, plus a new list for recent streaming films                                  |
 | Weekly                 | `enrich:shows --max-new 50`                                                                            | Trending and upcoming shows, new seasons and episodes, plus new lists for recent streaming and Korean shows |
 | Weekly                 | `enrich:collections --max-new 50`                                                                      | Franchise parts                                                                                             |
-| Weekly                 | `enrich:tmdb --changed --limit 600`                                                                    | Changed films: recent and upcoming first, then the oldest records                                           |
+| Weekly                 | `enrich:tmdb --refresh`, 600 films                                                                     | Recent and upcoming films, then the oldest records                                                          |
 | Weekly                 | `ingest:embeddings --max-neurons 500`                                                                  | Missing or outdated embeddings                                                                              |
 | Weekly, last           | `ingest:franchises`                                                                                    | Links new titles to their franchises                                                                        |
 | Monthly                | `ingest:wikidata --mode ph`, `ingest:evidence`, `ingest:text`, `enrich:tiers --lead`, `maintain:prune` | Filipino films, tier evidence, old counters                                                                 |
@@ -99,15 +99,15 @@ GitHub turns a public repository's schedule off after 60 days without activity. 
 
 Estimates for production, except where marked. Development runs by hand, about 30 MB each time.
 
-| Resource       | Use                                                                     | Limit              |
-| -------------- | ----------------------------------------------------------------------- | ------------------ |
-| Neon transfer  | About 160 MB: 30 MB a week, and 1 MB a day once trailers are fixed      | 5 GB, all branches |
-| Neon compute   | Under 5 hours                                                           | 100 hours          |
-| Neon storage   | At most 12 MB, if every run reaches its limits                          | 1 GB; now 154 MB   |
-| TMDB           | About 1,500 requests a week, 550 of them for the change feed (measured) | About 50 a second  |
-| Workers AI     | Under 1,000 neurons                                                     | 5,000 a day        |
-| YouTube        | 30 searches a day                                                       | 30 a day           |
-| GitHub Actions | About 4 hours                                                           | Free when public   |
+| Resource       | Use                                                                | Limit              |
+| -------------- | ------------------------------------------------------------------ | ------------------ |
+| Neon transfer  | About 160 MB: 30 MB a week, and 1 MB a day once trailers are fixed | 5 GB, all branches |
+| Neon compute   | Under 5 hours                                                      | 100 hours          |
+| Neon storage   | At most 12 MB, if every run reaches its limits                     | 1 GB; now 154 MB   |
+| TMDB           | About 950 requests a week                                          | About 50 a second  |
+| Workers AI     | Under 1,000 neurons                                                | 5,000 a day        |
+| YouTube        | 30 searches a day                                                  | 30 a day           |
+| GitHub Actions | About 4 hours                                                      | Free when public   |
 
 ## Coverage
 
@@ -133,11 +133,11 @@ Each step is its own pull request and changes nothing live until the owner appro
 5. **Switch on the schedule, on approval,** after two clean production runs.
 6. **Coverage:** the ratings, the lookup and the twist file, each on its own.
 
-## Decisions for the owner
+## Decided by the owner, 2026-12-29
 
-1. May the job keys, the TMDB token included, be stored in GitHub? [DEPLOYMENT.md](../DEPLOYMENT.md) now keeps the TMDB token on the machine that runs the jobs.
-2. May Korean ratings, and Philippine ratings for films, count as evidence for the shelves?
-3. Should the 17 shelf films rated R-18 be hidden, or reviewed one by one?
+1. The job keys may be stored in GitHub for authorized jobs, with separate credentials per environment, the least permissions and safeguards against leaks.
+2. Verified Korean and Philippine age ratings count as evidence for the shelves ([TIERS.md](../TIERS.md)).
+3. The shelf films rated R-18 are reviewed one by one, not removed ([the review](mtrcb-r18-review.md)).
 
 ## Not measured
 

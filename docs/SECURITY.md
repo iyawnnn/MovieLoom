@@ -34,7 +34,7 @@ Code: `src/lib/server/security.ts`, `src/hooks.server.ts`, `vite.config.ts` (`cs
 
 ## Secrets
 
-Server-only env vars (`src/env.ts`, none public). Never committed: `.env*` ignored, `pnpm scan:secrets` in CI and a git hook, `pnpm check:bundle` fails if a secret reaches client code. The TMDB token and the YouTube and Trakt keys are for the catalog jobs only; the running app reads none of them, and the TMDB token is never set on Vercel.
+Server-only env vars (`src/env.ts`, none public). Never committed: `.env*` ignored, `pnpm scan:secrets` in CI and a git hook, `pnpm check:bundle` fails if a secret reaches client code. The TMDB token and the YouTube and Trakt keys are for the catalog jobs only; the running app reads none of them, and the TMDB token is never set on Vercel. The catalog workflow has its own keys and a database role that cannot read accounts ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Rate limits and budgets
 

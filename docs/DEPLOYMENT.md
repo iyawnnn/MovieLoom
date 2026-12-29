@@ -34,10 +34,28 @@
 | `UA_CONTACT`                               | app, jobs | yes                  | A public URL for Wikimedia's User-Agent rule, never a personal email |
 | `TMDB_ENABLED`                             | app, jobs | yes                  | Only `true` shows TMDB data                                          |
 | `AI_ENABLED`, `AI_*`, `ART_ENABLED`        | app       | optional             | Limits and switches; the defaults are the intended values            |
-| `TMDB_READ_TOKEN`                          | jobs      | **never**            | The TMDB token stays on the machine that runs the jobs               |
+| `TMDB_READ_TOKEN`                          | jobs      | **never**            | For the jobs only: `.env` and the GitHub environment below           |
 | `TRAKT_CLIENT_ID`, `YOUTUBE_API_KEY`       | jobs      | not needed           | Still set there from an earlier design; nothing reads them           |
 
 Set a secret with `vercel env add NAME production` and type the value at the prompt, so it never lands in a file or shell history. A new value applies from the next deployment.
+
+### Keys for the catalog workflow
+
+`.github/workflows/catalog.yml` reads its keys from the GitHub environment `catalog-dev`, which only runs from `main` can use. Pull requests and forks cannot read them, only the step that runs the batch gets them, and the actions it uses are pinned to a commit.
+
+| Secret                          | Reaches                                                                                                           |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | Neon branch `dev`, as the role `catalog_jobs`                                                                     |
+| `TMDB_READ_TOKEN`               | TMDB, reading only                                                                                                |
+| `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Workers AI, for embeddings. Use a token made for this workflow with only the Workers AI permission, not the app's |
+
+`catalog_jobs` can work on the catalog and cannot read accounts, sessions, libraries, history or conversations (`scripts/enrich/job-role.sql`). It also reads the `usage` counters, which hold account ids. To create it, replace its password, or open a table a migration added, run this with the owner's `DATABASE_URL`; it prints no secret:
+
+```sh
+node --env-file=.env --import tsx scripts/enrich/job-role.ts --host <host of DATABASE_URL> --environment catalog-dev
+```
+
+To stop the workflow from reaching the database, delete the environment's `DATABASE_URL`, or run `alter role catalog_jobs nologin`.
 
 ## Release
 

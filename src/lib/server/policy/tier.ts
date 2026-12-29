@@ -98,7 +98,8 @@ export const isAllowedCert = (cert: string | null | undefined): boolean => {
 /** A Korean rating as TMDB gives it ("15", "ALL"), under a name that says whose it is. Null for anything else. */
 export function koreanCert(raw: string | null | undefined): string | null {
 	const c = raw?.trim().toUpperCase() ?? '';
-	if (c === '청소년 관람불가') return 'KR-18';
+	// "Not for under-18s" and "restricted screening", with or without the space.
+	if (/^(청소년\s*관람불가|제한\s*상영가)$/.test(c)) return 'KR-18';
 	return /^(ALL|7|12|15|18|19)$/.test(c) ? `KR-${c}` : null;
 }
 

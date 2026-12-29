@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
-import { discoverTmdb } from '../../src/lib/server/enrich/tmdb-discover';
+import { attach, discoverTmdb } from '../../src/lib/server/enrich/tmdb-discover';
 import { filmRow, genreLabels } from '../../src/lib/server/enrich/tmdb-row';
 import type { TmdbDetails, TmdbListItem } from '../../src/lib/server/enrich/tmdb';
 import { testDb } from '../helpers/db';
@@ -302,4 +302,26 @@ it('completes a title that an interrupted import left without a record', async (
 	await discoverTmdb(db, rig({}, { 7: det(7) }), []);
 	expect(await db.select().from(s.filmTmdb)).toMatchObject([{ filmId: 'T7', tmdbId: 7 }]);
 	expect(await db.select().from(s.credits).where(eq(s.credits.filmId, 'T7'))).toHaveLength(3);
+});
+
+it('judges a re-read title at once, and keeps one its Wikipedia lead let in', async () => {
+	const lead =
+		'Harbor Run is a 2001 Philippine action film directed by Ana Cruz. The film stars Leo Santos as a dock worker who finds a stolen shipment.';
+	for (const id of ['Q1', 'Q2']) {
+		await db
+			.insert(s.films)
+			.values({ id, titleOriginal: 'Harbor Run', tier: 'A', mature: true, tmdbId: Number(id[1]) });
+		await db.insert(s.filmText).values({
+			filmId: id,
+			lead,
+			pageTitle: 'Harbor Run',
+			pageUrl: 'https://en.wikipedia.org/wiki/X'
+		});
+	}
+	const now = () => new Date('2027-01-10T00:00:00Z');
+	const small = { vote_count: 3, popularity: 0.2, release_dates: undefined };
+	await attach(db, now, { id: 'Q1', kind: 'film' }, det(1, small));
+	await attach(db, now, { id: 'Q2', kind: 'film' }, det(2, { ...small, adult: true }));
+	const rows = await db.select().from(s.films).orderBy(s.films.id);
+	expect(rows.map((r) => r.tier)).toEqual(['A', 'C']);
 });

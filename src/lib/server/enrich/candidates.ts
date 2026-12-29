@@ -1,7 +1,9 @@
 // Picks the next titles to add, for the owner to approve before anything is written (docs/DEVELOPMENT.md): each list takes its
 // share of the most-rated titles we do not hold, and every pick is read in full, so its tier, artwork and cast are known in
 // advance. Reads only; importing the approved file is `importOne`. Jobs only, like everything else in enrich/.
+import { sql } from 'drizzle-orm';
 import { embedText, estimateNeurons } from '../ai/embed';
+import type { Db } from '../db/types';
 import type { MediaKind } from '../../types';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { classified } from './tmdb-discover';
@@ -177,4 +179,44 @@ export function readCandidates(csv: string): { kind: MediaKind; tmdbId: number }
 		seen.add(m[0]);
 		return [{ kind: m[1] as MediaKind, tmdbId: Number(m[2]) }];
 	});
+}
+
+/** After an import: the approved titles each check fails for, by name. An empty list everywhere is a clean import. */
+export async function checkImported(db: Db, rows: { kind: MediaKind; tmdbId: number }[]) {
+	const res = await db.execute(sql`
+		with want as (select kind, "tmdbId" as num from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) as x(kind text, "tmdbId" int)),
+		held as (
+			select w.kind, w.num, f.id, f.tier, f.year, f.search_text, coalesce(f.title_en, f.title_original) as title
+			from want w left join films f on f.kind::text = w.kind and f.tier <> 'C'
+				and w.num = case w.kind when 'show' then f.tmdb_tv_id else f.tmdb_id end
+		)
+		select kind || ' ' || num || coalesce(' ' || title, '') as label,
+			id is null as missing,
+			tier <> 'A' as "notOnShelves",
+			not exists (select 1 from images i where i.film_id = h.id and i.kind = 'poster') as "noPoster",
+			not exists (select 1 from credits c where c.film_id = h.id and c.role = 'cast') as "noCast",
+			not exists (select 1 from film_embeddings e where e.film_id = h.id) as "noEmbedding",
+			kind = 'film' and exists (select 1 from film_tmdb t where t.film_id = h.id
+				and (t.extras->>'collectionId')::int not in (select m.collection_id from collection_members m where m.tmdb_id = h.num)) as "noCollection",
+			exists (select 1 from films o where o.id <> h.id and o.kind::text = h.kind and o.year = h.year
+				and o.search_text = h.search_text) as "possibleDuplicate"
+		from held h order by 1`);
+	const found = (res as { rows: ({ label: string } & Record<string, boolean>)[] }).rows;
+	const failing = (check: string) => found.filter((r) => r[check]).map((r) => r.label);
+	const missing = failing('missing');
+	return {
+		approved: rows.length,
+		held: found.length - missing.length,
+		missing,
+		...Object.fromEntries(
+			[
+				'notOnShelves',
+				'noPoster',
+				'noCast',
+				'noEmbedding',
+				'noCollection',
+				'possibleDuplicate'
+			].map((c) => [c, failing(c).filter((l) => !missing.includes(l))])
+		)
+	};
 }

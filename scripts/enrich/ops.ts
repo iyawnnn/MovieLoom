@@ -35,11 +35,12 @@ if (cmd === 'report') {
 		.orderBy(desc(jobRuns.id))
 		.limit(1);
 	if (!run) throw new Error('no such batch report');
-	const { csv, markdown } = run.stats as { csv: string; markdown: string };
+	const { csv, markdown, output } = run.stats as { csv: string; markdown: string; output?: string };
 	const dir = join('reports', 'catalog', `run-${run.id}`);
 	mkdirSync(dir, { recursive: true });
 	writeFileSync(join(dir, 'report.csv'), `\ufeff${csv}`);
 	writeFileSync(join(dir, 'summary.md'), markdown);
+	if (output) writeFileSync(join(dir, 'output.txt'), output);
 	console.log(`${dir} (${run.status}, ${run.startedAt.toISOString()})`);
 } else {
 	console.error(

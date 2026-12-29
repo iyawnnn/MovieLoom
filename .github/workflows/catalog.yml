@@ -1,0 +1,61 @@
+# Catalog maintenance (docs/DEVELOPMENT.md, "Jobs"). Started by hand, for the development database only.
+# This repository is public, so everything printed here is too: the batch prints counts, and its report stays in the database.
+name: catalog
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: Which jobs to run
+        type: choice
+        options: [weekly, monthly]
+permissions:
+  contents: read
+# One run per database. A second one waits: a run is never cut off by another.
+concurrency:
+  group: catalog-dev
+  cancel-in-progress: false
+jobs:
+  maintain:
+    runs-on: ubuntu-latest
+    # Past the batch's own 40 minutes, which end it with a report.
+    timeout-minutes: 55
+    environment: catalog-dev
+    steps:
+      # Pinned to a commit: a moved tag must not reach the secrets below.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: Run the batch
+        env:
+          JOBS: ${{ inputs.jobs }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          UA_CONTACT: https://github.com/${{ github.repository }}
+          # The embeddings include TMDB text while this is on. Turn this workflow off before switching TMDB off.
+          TMDB_ENABLED: 'true'
+        run: |
+          case "$JOBS" in
+            weekly) set -- \
+              "enrich:discover --max-new 100" \
+              "enrich:shows --max-new 50" \
+              "enrich:collections --max-new 50" \
+              "enrich:tmdb --refresh" \
+              "ingest:embeddings --max-neurons 500" \
+              ingest:franchises ;;
+            monthly) set -- \
+              "ingest:wikidata --mode ph" \
+              "ingest:evidence --stale-days 30" \
+              ingest:text \
+              "enrich:tiers --lead" \
+              maintain:prune ;;
+            *) exit 1 ;;
+          esac
+          # exec: a cancelled run signals only this process, and the batch then still writes its report.
+          exec node --import tsx scripts/enrich/batch.ts "$@"

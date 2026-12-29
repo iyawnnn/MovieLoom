@@ -1,6 +1,6 @@
 # Architecture
 
-One SvelteKit app on Vercel, one Postgres database on Neon, and a set of scripts that fill the catalog by hand. There is no queue, cron, cache server or separate API.
+One SvelteKit app on Vercel, one Postgres database on Neon, and a set of scripts that fill the catalog, started by hand. There is no queue, cron, cache server or separate API.
 
 ```
 browser ── Vercel CDN ── SvelteKit (src/routes) ── src/lib/server ── Neon Postgres

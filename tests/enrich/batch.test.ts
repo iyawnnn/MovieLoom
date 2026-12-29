@@ -1,4 +1,5 @@
-// The batch runner itself, as the scheduled workflow starts it: a process of its own against a database it reaches over HTTP.
+// The batch runner itself, as the scheduled workflow starts it: a process of its own, reaching the database over HTTP with the
+// jobs' own role (scripts/enrich/job-role.sql).
 import { execFile } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,8 +10,11 @@ import { testDb } from '../helpers/db';
 import { neonHttp } from '../helpers/neon-http';
 
 const { db, client, close } = await testDb();
+await client.exec(readFileSync('scripts/enrich/job-role.sql', 'utf8'));
+await client.exec('set role catalog_jobs');
 const neon = await neonHttp(client);
 const made: string[] = [];
+const ci = process.env.CI;
 afterAll(async () => {
 	for (const d of made) rmSync(d, { recursive: true, force: true });
 	await neon.close();
@@ -84,4 +88,53 @@ it('rejects a name that is not an import job before it touches anything', async 
 	for (const bad of ['db:migrate', 'enrich:nothing', '--minute'])
 		expect((await script('batch.ts', 'maintain:prune', bad)).code).toBe(1);
 	expect(await batches()).toEqual([]);
+}, 60_000);
+
+it('the role reaches every catalog table and none that is about a viewer', async () => {
+	const { rows } = await client.query<{ name: string; open: boolean }>(
+		`select relname as name, has_table_privilege('catalog_jobs', oid, 'select, insert, update, delete') as open
+		from pg_class where relkind = 'r' and relnamespace = 'public'::regnamespace order by relname`
+	);
+	// A new table fails here until someone decides which side it is on.
+	expect(rows.filter((r) => !r.open).map((r) => r.name)).toEqual([
+		'account',
+		'conversation_messages',
+		'conversations',
+		'library',
+		'rate_limit',
+		'session',
+		'user',
+		'user_interest',
+		'user_signal',
+		'user_taste',
+		'verification',
+		'watch_events'
+	]);
+	await expect(client.query('select 1 from session')).rejects.toThrow('permission denied');
+});
+
+it('prints counts only where the log is public, and keeps the output with the report', async () => {
+	process.env.CI = 'true';
+	try {
+		await db.insert(s.films).values({ id: 'Q1', titleOriginal: 'Harbor Run', tier: 'A' });
+		const r = await script('batch.ts', 'enrich:tiers --lead');
+		expect(r).toMatchObject({ code: 0 });
+		expect(r.out).toContain('"updated":1');
+		expect(r.out).not.toMatch(/Q1|Harbor/);
+		const [run] = await batches();
+		expect(run.stats).toMatchObject({ output: expect.stringContaining('Q1') as string });
+		// A database error names its cause, not the query or its values.
+		await client.exec(
+			'reset role; revoke insert on job_runs from catalog_jobs; set role catalog_jobs'
+		);
+		const refused = await script('batch.ts', 'maintain:prune');
+		expect(refused.code).toBe(1);
+		expect(refused.out.trim()).toMatch(/^\w+: permission denied for table job_runs$/);
+	} finally {
+		await client.exec(
+			'reset role; grant insert on job_runs to catalog_jobs; set role catalog_jobs'
+		);
+		if (ci === undefined) delete process.env.CI;
+		else process.env.CI = ci;
+	}
 }, 60_000);
