@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
-import { discoverTmdb, filmRow, genreLabels } from '../../src/lib/server/enrich/tmdb-discover';
+import { discoverTmdb } from '../../src/lib/server/enrich/tmdb-discover';
+import { filmRow, genreLabels } from '../../src/lib/server/enrich/tmdb-row';
 import type { TmdbDetails, TmdbListItem } from '../../src/lib/server/enrich/tmdb';
 import { testDb } from '../helpers/db';
 
@@ -264,4 +265,41 @@ it('reclassifies a held film when TMDB evidence says adult, by IMDb id or by Wik
 		(a, b) => a.id.localeCompare(b.id)
 	);
 	expect(tiers.map((t) => t.tier)).toEqual(['C', 'C', 'C']);
+});
+
+it('keeps a stored list when TMDB fails, on any page, and says so', async () => {
+	await db.insert(s.films).values([
+		{ id: 'Q1', titleOriginal: 'Held', tmdbId: 1 },
+		{ id: 'Q2', titleOriginal: 'Also held', tmdbId: 2 }
+	]);
+	await db.insert(s.discoverList).values({ list: 'trending', filmId: 'Q1', rank: 1 });
+	const base = rig({}, {});
+	const failsFrom = (bad: number) => ({
+		...base,
+		tmdb: {
+			...base.tmdb,
+			list: (_p: string, _q?: Record<string, string | number>, page = 1) =>
+				Promise.resolve(
+					page >= bad
+						? { kind: 'error' as const, why: 'HTTP 503' }
+						: { kind: 'found' as const, results: [item(2)], totalPages: 2 }
+				)
+		}
+	});
+	const plan = [{ list: 'trending', path: 'x', pages: 2, keep: true, min: { votes: 1 } }];
+	for (const bad of [1, 2]) {
+		const st = await discoverTmdb(db, failsFrom(bad), plan);
+		expect(st.failedLists).toEqual(['trending']);
+		expect(await db.select().from(s.discoverList)).toMatchObject([{ filmId: 'Q1', rank: 1 }]);
+	}
+	const st = await discoverTmdb(db, failsFrom(3), plan);
+	expect(st.failedLists).toEqual([]);
+	expect(await db.select().from(s.discoverList)).toMatchObject([{ filmId: 'Q2', rank: 1 }]);
+});
+
+it('completes a title that an interrupted import left without a record', async () => {
+	await db.insert(s.films).values(filmRow('T7', det(7)));
+	await discoverTmdb(db, rig({}, { 7: det(7) }), []);
+	expect(await db.select().from(s.filmTmdb)).toMatchObject([{ filmId: 'T7', tmdbId: 7 }]);
+	expect(await db.select().from(s.credits).where(eq(s.credits.filmId, 'T7'))).toHaveLength(3);
 });

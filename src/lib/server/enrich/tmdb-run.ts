@@ -7,6 +7,7 @@ import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import type { MediaKind } from '../../types';
 import { parseArtSource } from '../art/source';
+import { filmRow } from './tmdb-row';
 import {
 	TmdbAuthError,
 	type TmdbDetails,
@@ -246,6 +247,23 @@ export async function saveTmdbRecord(
 			src: sql`(${s.films.src} - 'tmdbMiss') || ${JSON.stringify({ tmdb: { source: 'tmdb', at } })}::jsonb`
 		})
 		.where(eq(s.films.id, t.id));
+	if (d.title?.trim()) {
+		const { titleOriginal, titleEn, altTitles, searchText, year, releaseDate, ...rest } = filmRow(
+			t.id,
+			d,
+			t.kind
+		);
+		const { runtime, countries, languages, genres } = rest;
+		const row = { titleOriginal, titleEn, altTitles, searchText, year, releaseDate };
+		// A title TMDB brought in has no other source for these. Once Wikidata has described it, Wikidata's stay.
+		await db
+			.update(s.films)
+			.set({ ...row, runtime, countries, languages, genres })
+			.where(
+				sql`${s.films.id} = ${t.id} and ${s.films.src} #>> '{created,source}' = 'tmdb'
+					and not exists (select 1 from jsonb_each(${s.films.src}) e where e.value->>'source' = 'wikidata')`
+			);
+	}
 	if (rec.adult) {
 		await db.delete(s.images).where(and(eq(s.images.filmId, t.id), eq(s.images.provider, 'tmdb')));
 		await db.update(s.films).set({ tier: 'C', mature: false }).where(eq(s.films.id, t.id));
@@ -332,23 +350,32 @@ export async function saveTmdbImages(
  * the better rank wins when a pair appears in both. Replaces the previous tmdb edges.
  */
 export async function buildTmdbRelated(db: Db): Promise<number> {
-	await db.delete(s.related).where(eq(s.related.source, 'tmdb'));
+	// One statement, so readers and an interrupted run see the old edges or the new ones, never none.
 	const res = await db.execute(sql`
-		insert into related (film_id, related_id, source, score)
-		select a.film_id, b.id, 'tmdb', max(a.score)
-		from (
-			select ft.film_id, r.id as tmdb_id, 1.0 - (r.n - 1) * 0.02 as score
-			from film_tmdb ft, unnest(ft.recommendations) with ordinality as r(id, n)
-			union all
-			select ft.film_id, r.id, 0.5 - (r.n - 1) * 0.01
-			from film_tmdb ft, unnest(ft.similar) with ordinality as r(id, n)
-		) a
-		join films f on f.id = a.film_id and f.tier <> 'C'
-		-- TMDB numbers films and shows separately: a number means nothing without the kind.
-		join (select id, kind, tier, coalesce(tmdb_tv_id, tmdb_id) as num from films) b
-			on b.num = a.tmdb_id and b.kind = f.kind and b.tier <> 'C'
-		where b.id <> a.film_id
-		group by a.film_id, b.id
-		returning 1`);
-	return (res as { rows?: unknown[] }).rows?.length ?? (res as unknown[]).length;
+		with fresh as (
+			select a.film_id, b.id as related_id, max(a.score)::real as score
+			from (
+				select ft.film_id, r.id as tmdb_id, 1.0 - (r.n - 1) * 0.02 as score
+				from film_tmdb ft, unnest(ft.recommendations) with ordinality as r(id, n)
+				union all
+				select ft.film_id, r.id, 0.5 - (r.n - 1) * 0.01
+				from film_tmdb ft, unnest(ft.similar) with ordinality as r(id, n)
+			) a
+			join films f on f.id = a.film_id and f.tier <> 'C'
+			-- TMDB numbers films and shows separately: a number means nothing without the kind.
+			join (select id, kind, tier, coalesce(tmdb_tv_id, tmdb_id) as num from films) b
+				on b.num = a.tmdb_id and b.kind = f.kind and b.tier <> 'C'
+			where b.id <> a.film_id
+			group by a.film_id, b.id
+		), gone as (
+			delete from related r where r.source = 'tmdb' and not exists (
+				select 1 from fresh f where f.film_id = r.film_id and f.related_id = r.related_id)
+		), saved as (
+			insert into related (film_id, related_id, source, score)
+			select film_id, related_id, 'tmdb', score from fresh
+			on conflict (film_id, related_id, source) do update set score = excluded.score
+			where related.score is distinct from excluded.score
+		)
+		select count(*)::int as n from fresh`);
+	return (res as { rows: { n: number }[] }).rows[0].n;
 }

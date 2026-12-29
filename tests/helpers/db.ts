@@ -8,9 +8,9 @@ import { migrate } from 'drizzle-orm/pglite/migrator';
 import type { Db } from '../../src/lib/server/db/types';
 import * as schema from '../../src/lib/server/db/schema';
 
-export async function testDb(): Promise<{ db: Db; close: () => Promise<void> }> {
+export async function testDb(): Promise<{ db: Db; client: PGlite; close: () => Promise<void> }> {
 	const client = new PGlite({ extensions: { pg_trgm, unaccent, fuzzystrmatch } });
 	const db = drizzle(client, { schema });
 	await migrate(db, { migrationsFolder: 'drizzle' });
-	return { db, close: () => client.close() };
+	return { db, client, close: () => client.close() };
 }

@@ -2,11 +2,11 @@
 //   pnpm enrich:trailers [--limit N] [--max-searches N] [--kind show]
 // Shows bring their own trailer ids from TMDB, so a run for them needs no searches (--max-searches 0).
 import { readFileSync } from 'node:fs';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
 import { importChannels, parseChannelsCsv } from '../../src/lib/server/enrich/channels';
 import { createYtLedger, pacificDay } from '../../src/lib/server/enrich/ledger';
-import { validateTrailers } from '../../src/lib/server/enrich/trailers-run';
+import { trailersDue, validateTrailers } from '../../src/lib/server/enrich/trailers-run';
 import { createYouTube } from '../../src/lib/server/enrich/youtube';
 import { arg, connect, live, need } from '../ingest/lib';
 import { priority, recordRun } from './lib';
@@ -20,22 +20,14 @@ const yt = createYouTube({
 	fetch: l.fetch,
 	ledger: createYtLedger(db, () => new Date())
 });
-// Tier A films only: that is what shelves, AI and similar can show.
 const kind = arg('kind') === 'show' ? 'show' : 'film';
-const tierA = await db
-	.select({ id: s.films.id })
-	.from(s.films)
-	.where(and(eq(s.films.tier, 'A'), eq(s.films.kind, kind)));
-const ids = (
-	await priority(
-		db,
-		tierA.map((f) => f.id)
-	)
-).slice(0, Number(arg('limit', '0')) || Infinity);
+const maxSearches = Number(arg('max-searches', '30'));
+const due = await trailersDue(db, { kind, searches: maxSearches, now: new Date() });
+const ids = (await priority(db, due)).slice(0, Number(arg('limit', '0')) || Infinity);
 const stats = await validateTrailers(db, yt, {
 	ids,
 	now: () => new Date(),
-	maxSearches: Number(arg('max-searches', '30'))
+	maxSearches
 });
 const day = (await db.select().from(s.usage).where(eq(s.usage.scope, 'youtube'))).find(
 	(x) => x.day === pacificDay(new Date())

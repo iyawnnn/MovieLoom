@@ -12,6 +12,7 @@ import {
 	showCertification,
 	showGenres,
 	showParts,
+	showsDue,
 	type TmdbShow
 } from '../../src/lib/server/enrich/tmdb-show';
 import { browseFilms, searchFilms } from '../../src/lib/server/catalog';
@@ -181,6 +182,29 @@ describe('identity', () => {
 			.from(s.related)
 			.where(eq(s.related.filmId, 'TV601'));
 		expect(edges).toEqual([{ b: 'TV600' }]);
+	});
+});
+
+describe('which shows are read again', () => {
+	it('takes running shows after a week and ended ones after 90 days, the oldest records first', async () => {
+		const now = new Date('2027-06-01T00:00:00Z');
+		const add = async (id: string, ended: boolean, days: number, popularity: number) => {
+			const n = Number(id.slice(2));
+			await addFilm(db, id, { kind: 'show', tmdbTvId: n });
+			await db.insert(s.showDetails).values({ filmId: id, seasons: 1, episodes: 1, ended });
+			await db.insert(s.filmTmdb).values({
+				filmId: id,
+				tmdbId: n,
+				popularity,
+				fetchedAt: new Date(now.getTime() - days * 86_400_000)
+			});
+		};
+		await add('TV1', false, 8, 90);
+		await add('TV2', false, 3, 99);
+		await add('TV3', true, 40, 80);
+		await add('TV4', true, 95, 1);
+		expect((await showsDue(db, now, 9)).map((r) => r.id)).toEqual(['TV4', 'TV1']);
+		expect(await showsDue(db, now, 1)).toEqual([{ id: 'TV4', tv: 4 }]);
 	});
 });
 

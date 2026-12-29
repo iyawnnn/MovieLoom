@@ -143,7 +143,7 @@ const collections =
 await recordRun(
 	db,
 	'enrich:discover',
-	stats.stoppedBy === 'rate_limited' ? 'failed' : 'succeeded',
+	stats.stoppedBy === 'rate_limited' || stats.failedLists.length ? 'failed' : 'succeeded',
 	{
 		...stats,
 		relatedEdges,

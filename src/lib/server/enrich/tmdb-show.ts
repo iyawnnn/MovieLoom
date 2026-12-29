@@ -1,6 +1,6 @@
 // TMDB's record of a television show, turned into the film-shaped record the rest of the import code stores (tmdb-discover.ts,
 // tmdb-run.ts), plus what only a show has. Pure: the request itself is in tmdb.ts.
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { worstCert } from '../policy/tier';
@@ -235,4 +235,18 @@ export async function saveShowParts(db: Db, filmId: string, p: ShowParts) {
 			.insert(s.trailers)
 			.values(p.videos.map((videoId) => ({ filmId, videoId, origin: 'tmdb' as const })))
 			.onConflictDoNothing();
+}
+
+/**
+ * Shows to read again: a running one gains episodes every week, a finished one hardly changes. Records past 90 days come before
+ * popular ones, because TMDB's terms cap any copy at six months.
+ */
+export async function showsDue(db: Db, now: Date, limit: number) {
+	const at = now.toISOString();
+	const res = await db.execute(sql`
+		select f.id, f.tmdb_tv_id as tv from films f join film_tmdb t on t.film_id = f.id join show_details d on d.film_id = f.id
+		where f.kind = 'show' and f.tier <> 'C'
+			and t.fetched_at < ${at}::timestamptz - (case when d.ended then interval '90 days' else interval '7 days' end)
+		order by t.fetched_at < ${at}::timestamptz - interval '90 days' desc, t.popularity desc nulls last limit ${limit}`);
+	return (res as { rows: { id: string; tv: number }[] }).rows;
 }

@@ -7,12 +7,12 @@
 // Plans are evidence queries (a TMDB list, a genre, a country, a type, a vote floor), never title lists. The shows a franchise
 // file names are read by their Wikidata id.
 import { readdirSync, readFileSync } from 'node:fs';
-import { inArray, sql } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { createTmdb } from '../../src/lib/server/enrich/tmdb';
 import { discoverTmdb, importOne, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
 import { buildTmdbRelated, saveTmdbRecord } from '../../src/lib/server/enrich/tmdb-run';
 import { assignTiers } from '../../src/lib/server/enrich/tiers';
-import { saveShowParts } from '../../src/lib/server/enrich/tmdb-show';
+import { saveShowParts, showsDue } from '../../src/lib/server/enrich/tmdb-show';
 import * as s from '../../src/lib/server/db/schema';
 import { arg, connect, live, need, peakPerMinute } from '../ingest/lib';
 import { recordRun } from './lib';
@@ -127,22 +127,16 @@ const stats = await discoverTmdb(db, { tmdb: net, now }, plans, {
 	kind: 'show'
 });
 
-// A running show gains episodes every week; a finished one hardly changes. TMDB's terms cap any copy at six months.
-const aged = (await db.execute(sql`
-	select f.id, f.tmdb_tv_id as tv from films f join film_tmdb t on t.film_id = f.id join show_details d on d.film_id = f.id
-	where f.kind = 'show' and f.tier <> 'C'
-		and t.fetched_at < now() - (case when d.ended then interval '90 days' else interval '7 days' end)
-	order by t.popularity desc nulls last limit ${Number(arg('max-refresh', '200'))}`)) as {
-	rows: { id: string; tv: number }[];
-};
+const aged = await showsDue(db, now(), Number(arg('max-refresh', '200')));
 const reread: string[] = [];
 if (stats.stoppedBy !== 'rate_limited')
-	for (const f of aged.rows) {
+	for (const f of aged) {
 		const r = await tmdb.show(f.tv);
 		if (r.kind === 'rate_limited') break;
 		if (r.kind !== 'found') continue;
-		await saveTmdbRecord(db, now(), { id: f.id, kind: 'show' }, r.movie);
+		// The record last: it carries the date, so a show whose run was interrupted is due again.
 		await saveShowParts(db, f.id, r.show);
+		await saveTmdbRecord(db, now(), { id: f.id, kind: 'show' }, r.movie);
 		reread.push(f.id);
 	}
 // A rating or keyword can have changed: a re-read show is judged again.
@@ -156,12 +150,8 @@ const out = {
 	relatedEdges,
 	failures: stats.failures.slice(0, 50)
 };
-await recordRun(
-	db,
-	'enrich:shows',
-	stats.stoppedBy === 'rate_limited' ? 'failed' : 'succeeded',
-	out
-);
+const failed = stats.stoppedBy === 'rate_limited' || stats.failedLists.length > 0;
+await recordRun(db, 'enrich:shows', failed ? 'failed' : 'succeeded', out);
 console.log(
 	JSON.stringify({
 		...out,

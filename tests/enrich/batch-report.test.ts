@@ -8,7 +8,12 @@ import { promisify } from 'node:util';
 import { eq } from 'drizzle-orm';
 import { afterAll, expect, it } from 'vitest';
 import * as s from '../../src/lib/server/db/schema';
-import { buildReport, snapshot } from '../../src/lib/server/enrich/batch-report';
+import {
+	buildReport,
+	databaseBytes,
+	snapshot,
+	type Meter
+} from '../../src/lib/server/enrich/batch-report';
 import { testDb } from '../helpers/db';
 
 const { db, close } = await testDb();
@@ -114,4 +119,27 @@ it('counts a job’s requests and bytes by host, without URLs', async () => {
 		'127.0.0.1': { requests: 1, failed: 0, sent: 3, received: 1000 }
 	});
 	expect(text).not.toContain('hidden');
+});
+
+it('adds up what was read from the database, and reports notes and totals', async () => {
+	const h = (received: number) => ({ requests: 1, failed: 0, sent: 0, received });
+	const meters: Meter[] = [
+		{ 'ep-a.neon.tech': h(100), 'api.themoviedb.org': h(9999) },
+		{ 'ep-a.neon.tech': h(50) }
+	];
+	expect(databaseBytes(meters)).toBe(150);
+	const snap = await snapshot(db, '2026-12-29');
+	const runs = [
+		{
+			job: 'enrich:discover',
+			status: 'failed',
+			stats: {
+				failures: ['trending p1: HTTP 503'],
+				skipped: [{ tmdbId: 50, title: 'X', reason: 'weak' }]
+			}
+		}
+	];
+	const r = buildReport(snap, snap, { jobs: [], runs, meters, notes: ['Not run: time.'] });
+	expect(r.counts).toEqual({ added: 0, updated: 0, removed: 0, skipped: 1, failed: 1 });
+	expect(r.markdown).toContain('- Not run: time.');
 });

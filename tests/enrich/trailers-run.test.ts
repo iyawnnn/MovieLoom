@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import * as s from '../../src/lib/server/db/schema';
-import { validateTrailers } from '../../src/lib/server/enrich/trailers-run';
+import { trailersDue, validateTrailers } from '../../src/lib/server/enrich/trailers-run';
 import { QuotaStop, YouTubeError } from '../../src/lib/server/enrich/youtube';
 import type { Video } from '../../src/lib/server/ingest/trailers';
 import { testDb } from '../helpers/db';
@@ -212,4 +212,24 @@ describe('validateTrailers', () => {
 		await validateTrailers(db, yt, { ids: ['Q1'], now, maxSearches: 0 });
 		expect((await rows())[0].status).toBe('unverified');
 	});
+});
+
+it('picks only what is due: old checks, new trailers, and as many searches as are left', async () => {
+	const days = (n: number) => new Date(now().getTime() - n * 86_400_000);
+	for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+		await seedFilm(n);
+		await db.insert(s.filmTmdb).values({ filmId: `Q${n}`, tmdbId: n, popularity: n });
+	}
+	const searched = { trailerSearch: { at: days(3).toISOString() } };
+	await seedRow(1, 1, { status: 'official', validatedAt: days(3) }); // fine for now
+	await seedRow(2, 2, { status: 'official', validatedAt: days(26) }); // due again
+	await seedRow(3, 3); // never checked
+	await seedRow(4, 4, { validatedAt: days(3) }); // checked, not usable, looked up lately
+	for (const id of ['Q2', 'Q3', 'Q4'])
+		await db.update(s.films).set({ src: searched }).where(eq(s.films.id, id));
+	await db.update(s.films).set({ tier: 'B' }).where(eq(s.films.id, 'Q7'));
+	const due = (searches: number) => trailersDue(db, { kind: 'film', searches, now: now() });
+	expect(await due(0)).toEqual(['Q3', 'Q2']);
+	expect(await due(1)).toEqual(['Q6', 'Q3', 'Q2']);
+	expect(await due(30)).toEqual(['Q6', 'Q5', 'Q3', 'Q2']);
 });

@@ -2,93 +2,17 @@
 // and keeps ratings current from the same list data. Identity: a film TMDB links to Wikidata keeps its Q-id, any other gets
 // `T<tmdb id>`. A film we already hold (same TMDB id, or same IMDb id) is never duplicated. Adult films are never imported.
 // Owner-accepted licensing risk, TMDB has not granted permission: docs/PROVIDERS.md. Ingest jobs only (a test enforces it).
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
 import { norm } from '../ingest/match';
+import { filmRow } from './tmdb-row';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
 import { adultKeywords, classifyFilm, worstCert, type TierInput } from '../policy/tier';
 import { saveTmdbRecord, usCertification } from './tmdb-run';
 import { assignTiers, isBroadcast, usableCert } from './tiers';
 import { saveShowParts, type ShowParts } from './tmdb-show';
 import type { MediaKind } from '../../types';
-
-/** TMDB genre -> the Wikidata-style label the rest of the catalog filters on. */
-const GENRE_LABEL: Record<string, string> = {
-	Action: 'action film',
-	Adventure: 'adventure film',
-	Animation: 'animated film',
-	Comedy: 'comedy film',
-	Crime: 'crime film',
-	Documentary: 'documentary film',
-	Drama: 'drama film',
-	Family: 'family film',
-	Fantasy: 'fantasy film',
-	History: 'historical film',
-	Horror: 'horror film',
-	Music: 'musical film',
-	Mystery: 'mystery film',
-	Romance: 'romance film',
-	'Science Fiction': 'science fiction film',
-	Thriller: 'thriller film',
-	War: 'war film',
-	Western: 'Western film',
-	// Television only.
-	Reality: 'reality',
-	Soap: 'soap opera',
-	Talk: 'talk show',
-	News: 'news'
-};
-
-export function genreLabels(names: string[]): string[] {
-	const out = names.map((n) => GENRE_LABEL[n]).filter((x): x is string => !!x);
-	if (names.includes('Comedy') && names.includes('Romance')) out.push('romantic comedy film');
-	return out;
-}
-
-const regions = new Intl.DisplayNames(['en'], { type: 'region' });
-const country = (code: string) => {
-	try {
-		return regions.of(code) ?? code;
-	} catch {
-		return code;
-	}
-};
-
-/** The `films` row for a TMDB record. Pure. */
-export function filmRow(id: string, d: TmdbDetails, kind: MediaKind = 'film') {
-	const year = Number(d.release_date?.slice(0, 4));
-	const titles = [d.title, d.original_title].filter((x): x is string => !!x?.trim());
-	const original = d.original_title?.trim() || d.title!.trim();
-	const imdb = d.external_ids?.imdb_id ?? d.imdb_id ?? null;
-	return {
-		id,
-		kind,
-		imdbId: imdb && /^tt\d{5,10}$/.test(imdb) ? imdb : null,
-		...(kind === 'show' ? { tmdbTvId: d.id } : { tmdbId: d.id }),
-		titleOriginal: original,
-		titleEn: d.title?.trim() || null,
-		altTitles: [...new Set(titles)].filter((t) => t !== original),
-		searchText: norm(titles.join(' ')),
-		year: Number.isFinite(year) ? year : null,
-		releaseDate: d.release_date || null,
-		runtime: d.runtime && d.runtime > 0 ? d.runtime : null,
-		countries: (d.production_countries ?? []).map((c) => country(c.iso_3166_1)),
-		languages: (d.spoken_languages ?? []).map((l) => l.english_name).filter(Boolean),
-		genres: [
-			...new Set([
-				...genreLabels((d.genres ?? []).map((g) => g.name)),
-				...(kind === 'show' &&
-				d.original_language === 'ja' &&
-				d.genres?.some((g) => g.name === 'Animation')
-					? ['anime']
-					: [])
-			])
-		],
-		matchStatus: 'verified' as const,
-		src: { created: { source: 'tmdb' }, tmdb: { source: 'tmdb' } }
-	};
-}
 
 export type Stats = {
 	listed: number;
@@ -100,6 +24,8 @@ export type Stats = {
 	refreshed: number;
 	ranked: Record<string, number>;
 	errors: number;
+	/** Lists TMDB could not serve in full. What was stored for them stays. */
+	failedLists: string[];
 	stoppedBy: 'rate_limited' | 'cap' | null;
 	failures: string[];
 	/** What was listed but not imported, once per title, for the batch report. Errors are in `failures`. */
@@ -157,6 +83,7 @@ export async function discoverTmdb(
 		refreshed: 0,
 		ranked: {},
 		errors: 0,
+		failedLists: [],
 		stoppedBy: null,
 		failures: [],
 		skipped: []
@@ -171,6 +98,7 @@ export async function discoverTmdb(
 		st.skipped.push({ list, tmdbId, title: reason === 'adult' ? '' : (title ?? ''), reason });
 	};
 	const known = new Map<number, string>(); // tmdb id -> film id, filled as we go
+	await finishImports(db, deps, o.kind ?? 'film', st);
 	const lookup = async (ids: number[]) => {
 		const todo = ids.filter((i) => !known.has(i));
 		if (!todo.length) return;
@@ -195,6 +123,7 @@ export async function discoverTmdb(
 			}
 			if (res.kind === 'error') {
 				st.errors++;
+				st.failedLists.push(plan.list);
 				st.failures.push(`${plan.list} p${page}: ${res.why}`);
 				break;
 			}
@@ -277,13 +206,19 @@ export async function discoverTmdb(
 				.where(eq(s.filmTmdb.filmId, fid));
 			st.refreshed++;
 		}
-		if (plan.keep && !st.stoppedBy?.startsWith('rate')) {
-			const rows = ordered
-				.map((id, i) => ({ list: plan.list, filmId: known.get(id), rank: i + 1 }))
-				.filter((r): r is { list: string; filmId: string; rank: number } => !!r.filmId);
-			await db.delete(s.discoverList).where(eq(s.discoverList.list, plan.list));
-			if (rows.length) await db.insert(s.discoverList).values(rows);
-			st.ranked[plan.list] = rows.length;
+		if (plan.keep && st.stoppedBy !== 'rate_limited' && !st.failedLists.includes(plan.list)) {
+			const ids = [...new Set(ordered.map((id) => known.get(id)).filter((x) => x !== undefined))];
+			// One statement: a shelf is never seen empty, and an interrupted run leaves the old list.
+			if (ids.length)
+				await db.execute(sql`
+					with ranked as (
+						select x.id, x.n::int as n from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb) with ordinality as x(id, n)
+					), gone as (
+						delete from discover_list where list = ${plan.list} and film_id not in (select id from ranked)
+					)
+					insert into discover_list (list, film_id, rank) select ${plan.list}, id, n from ranked
+					on conflict (list, film_id) do update set rank = excluded.rank, fetched_at = now()`);
+			st.ranked[plan.list] = ids.length;
 		}
 	}
 	return st;
@@ -392,6 +327,18 @@ export async function importOne(
 		.values({ ...row, tier, mature })
 		.onConflictDoNothing();
 
+	await saveImported(db, deps.now(), { id, kind }, d, det.show);
+	return { kind: 'ok', filmId: id, created: true };
+}
+
+/** Everything of a new title but its `films` row. The TMDB record comes last: a title without one was interrupted. */
+async function saveImported(
+	db: Db,
+	now: Date,
+	{ id, kind }: { id: string; kind: MediaKind },
+	d: TmdbDetails,
+	show?: ShowParts
+) {
 	const people = new Map<string, string>();
 	const credits: (typeof s.credits.$inferInsert)[] = [];
 	const crew = (d.credits?.crew ?? []).filter((c) => c.job === 'Director' && c.id && c.name);
@@ -400,7 +347,7 @@ export async function importOne(
 		['director', crew],
 		['cast', cast],
 		// A show has no one director. Its creators are the names people search for, kept as its writers.
-		['writer', det.show?.creators ?? []]
+		['writer', show?.creators ?? []]
 	] as const)
 		list.forEach((p, i) => {
 			const pid = `T${p.id}`;
@@ -422,9 +369,38 @@ export async function importOne(
 			.onConflictDoNothing();
 		await db.insert(s.credits).values(credits).onConflictDoNothing();
 	}
-	await saveTmdbRecord(db, deps.now(), { id, kind }, d);
-	if (det.show) await saveShowParts(db, id, det.show);
-	return { kind: 'ok', filmId: id, created: true };
+	if (show) await saveShowParts(db, id, show);
+	await saveTmdbRecord(db, now, { id, kind }, d);
+}
+
+/** Titles an interrupted import left without a TMDB record. Nothing else would come back to them. */
+async function finishImports(
+	db: Db,
+	deps: { tmdb: Pick<Net, 'details'>; now(): Date },
+	kind: MediaKind,
+	st: Stats
+) {
+	const number = kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId;
+	const open = await db
+		.select({ id: s.films.id, number })
+		.from(s.films)
+		.where(
+			sql`${number} is not null and ${s.films.kind} = ${kind} and ${s.films.tier} <> 'C'
+				and not exists (select 1 from film_tmdb t where t.film_id = ${s.films.id})`
+		)
+		.limit(50);
+	for (const f of open) {
+		const r = await deps.tmdb.details(f.number!);
+		if (r.kind === 'rate_limited') {
+			st.stoppedBy = 'rate_limited';
+			return;
+		}
+		if (r.kind === 'found') await saveImported(db, deps.now(), { id: f.id, kind }, r.movie, r.show);
+		else {
+			st.errors++;
+			st.failures.push(`${f.id}: unfinished import: ${r.kind === 'error' ? r.why : r.kind}`);
+		}
+	}
 }
 
 /**

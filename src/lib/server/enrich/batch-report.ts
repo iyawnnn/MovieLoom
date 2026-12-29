@@ -55,7 +55,16 @@ export type BatchInfo = {
 	/** The job_runs rows the batch wrote. */
 	runs: { job: string; status: string; stats: unknown }[];
 	meters: Meter[];
+	/** What the batch itself has to say, such as a job it did not start. */
+	notes?: string[];
 };
+
+const isDatabase = (host: string) => host.endsWith('.neon.tech');
+/** Bytes the jobs read from the database so far. */
+export const databaseBytes = (meters: Meter[]) =>
+	meters
+		.flatMap((m) => Object.entries(m))
+		.reduce((n, [host, h]) => n + (isDatabase(host) ? h.received : 0), 0);
 
 /** `since` is the UTC day the batch started: usage counters are read from there on. */
 export async function snapshot(db: Db, since: string): Promise<Snapshot> {
@@ -296,7 +305,7 @@ export function buildReport(
 	before: Snapshot,
 	after: Snapshot,
 	info: BatchInfo
-): { csv: string; markdown: string } {
+): { csv: string; markdown: string; counts: Record<string, number> } {
 	const was = new Map(before.titles.map((t) => [t.id, t]));
 	const added = after.titles.filter((t) => !was.has(t.id));
 	const updated = after.titles.flatMap((t) => {
@@ -374,7 +383,7 @@ export function buildReport(
 	for (const m of info.meters)
 		for (const [host, h] of Object.entries(m)) {
 			// The database host name identifies the project, so it is not repeated in a report.
-			const t = (hosts[host.endsWith('.neon.tech') ? 'database (Neon)' : host] ??= {
+			const t = (hosts[isDatabase(host) ? 'database (Neon)' : host] ??= {
 				requests: 0,
 				failed: 0,
 				sent: 0,
@@ -405,6 +414,7 @@ export function buildReport(
 		.concat('\r\n');
 
 	const notes = [
+		...(info.notes ?? []),
 		...skipped.notes,
 		...info.jobs.filter((j) => j.code).map((j) => `\`${j.spec}\` exited with code ${j.code}.`),
 		...(info.jobs.some((j) => j.spec.startsWith('ingest:franchises'))
@@ -485,5 +495,16 @@ ${table(
 
 ${notes.map((n) => `- ${n}`).join('\n')}
 `;
-	return { csv, markdown };
+	const failed = skipped.rows.filter((x) => String(x.reason).startsWith('failed:')).length;
+	return {
+		csv,
+		markdown,
+		counts: {
+			added: added.length,
+			updated: updated.length,
+			removed: removed.length,
+			skipped: skipped.rows.length - failed,
+			failed
+		}
+	};
 }

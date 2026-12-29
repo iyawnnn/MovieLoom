@@ -187,3 +187,49 @@ it('builds related edges between held films only, recommendations above similar,
 	expect(await buildTmdbRelated(db)).toBe(2);
 	expect(await db.select().from(s.related)).toHaveLength(2);
 });
+
+it('drops an edge that is gone and leaves other sources alone', async () => {
+	for (const n of [1, 2, 3]) await seed(n);
+	await db.insert(s.related).values([
+		{ filmId: 'Q3', relatedId: 'Q1', source: 'tmdb', score: 1 },
+		{ filmId: 'Q3', relatedId: 'Q1', source: 'wikidata', score: 1 }
+	]);
+	await enrichTmdbFilms(db, rig({ [imdb(1)]: details(1), [imdb(2)]: details(2) }), [t(1), t(2)]);
+	await buildTmdbRelated(db);
+	const rows = await db.select().from(s.related);
+	expect(rows.map((r) => `${r.filmId}-${r.relatedId} ${r.source}`).sort()).toEqual([
+		'Q1-Q2 tmdb',
+		'Q3-Q1 wikidata'
+	]);
+});
+
+it('a refresh updates the title, date and length of a film TMDB brought in, and of no other', async () => {
+	const created = { created: { source: 'tmdb' }, tmdb: { source: 'tmdb' } };
+	await seed(1);
+	await seed(2);
+	await seed(3);
+	const set = (id: string, src: object) =>
+		db.update(s.films).set({ src }).where(eq(s.films.id, id));
+	await set('Q1', created);
+	await set('Q3', { ...created, year: { source: 'wikidata' } });
+	const now = { title: 'Real Title', release_date: '2027-05-01', runtime: 99 };
+	await enrichTmdbFilms(
+		db,
+		rig(Object.fromEntries([1, 2, 3].map((n) => [imdb(n), details(n, now)]))),
+		[t(1), t(2), t(3)]
+	);
+	const rows = await db.select().from(s.films).orderBy(s.films.id);
+	expect(rows[0]).toMatchObject({
+		titleEn: 'Real Title',
+		searchText: 'real title',
+		year: 2027,
+		releaseDate: '2027-05-01',
+		runtime: 99
+	});
+	for (const other of rows.slice(1))
+		expect(other).toMatchObject({
+			titleOriginal: `Film ${other.id[1]}`,
+			titleEn: null,
+			year: 2000
+		});
+});

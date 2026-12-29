@@ -68,7 +68,11 @@ pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/batc
 
 Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.
 
-`catalog:batch` runs any import jobs in order, stops at the first that fails, and writes `report.csv` (every new, updated and removed title, franchises, missing and skipped entries, counts and consumption) and `summary.md` to `reports/catalog/<start>/`. The folder is ignored by Git because it holds TMDB data. Put `ingest:franchises` last, or new titles are not linked to their franchises. A job run on its own writes no report. The report covers the database in `.env`, including anything the app wrote there meanwhile. `ingest:wikidata` names the films it leaves out by id only.
+`catalog:batch` runs any import jobs in order, stops at the first that fails, and writes `report.csv` (every new, updated and removed title, franchises, missing and skipped entries, counts and consumption) and `summary.md` to `reports/catalog/<start>/`. It also stores both in `job_runs`, and `pnpm ops import-report [run]` downloads them again. The folder is ignored by Git because it holds TMDB data.
+
+Its limits: it ends the running job after `--minutes` (40) and starts no other, starts no job once `--db-mb` (150) were read from the database, does not start on a database above 700 MB, and refuses to run beside another batch on the same database. Every job can be interrupted: the next run continues it. A batch exits with an error when a job failed, a provider was down, or a limit cut it short, and still reports what was written.
+
+Put `ingest:franchises` last, or new titles are not linked to their franchises. A job run on its own writes no report. The report covers the database in `.env`, including anything the app wrote there meanwhile. `ingest:wikidata` names the films it leaves out by id only.
 
 **Keep `--lead`** when applying tiers: a run without it moves lead-reviewed films back out of the catalog ([TIERS.md](TIERS.md)).
 
@@ -77,7 +81,7 @@ What goes stale without them:
 | Job                                 | How often      | Otherwise                                                              |
 | ----------------------------------- | -------------- | ---------------------------------------------------------------------- |
 | `enrich:discover`, `enrich:shows`   | weekly         | Trending, New Releases and Coming Soon age                             |
-| `enrich:trailers`                   | every 30 days  | Trailers disappear: only those validated in the last 30 days are shown |
+| `enrich:trailers`                   | daily          | Trailers disappear: only those validated in the last 30 days are shown |
 | `enrich:tmdb`, `enrich:collections` | every 4 months | TMDB data must not be kept past 6 months                               |
 | `maintain:prune`                    | monthly        | The `usage` table grows                                                |
 
