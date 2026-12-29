@@ -1,6 +1,8 @@
 // Brings recognisable films into the catalog from TMDB (src/lib/server/enrich/tmdb-discover.ts) and stores the ordered
 // lists the home shelves read (trending, now playing, upcoming, popular). Needs DATABASE_URL and TMDB_READ_TOKEN in .env.
 //   pnpm enrich:discover [--max-new N]   new films this run (default 400). Rerun any day: it only adds what is missing.
+//   pnpm enrich:discover --wide          also every film past a vote floor, for growing the catalog on purpose (about 330 list
+//                                        requests more). Not for the weekly run. Follow it with enrich:collections.
 // Categories are evidence queries (a TMDB list, a keyword NAME, genres, a date range, a vote floor), never title lists.
 import { discoverTmdb, type Plan } from '../../src/lib/server/enrich/tmdb-discover';
 import { buildTmdbRelated } from '../../src/lib/server/enrich/tmdb-run';
@@ -118,7 +120,17 @@ const plans: Plan[] = [
 		{ 'primary_release_date.gte': yearsAgo(1), sort_by: 'popularity.desc' },
 		500,
 		3
-	)
+	),
+	// Most wanted first, since a run stops at --max-new. A smaller audience is enough where TMDB has few voters.
+	...(process.argv.includes('--wide')
+		? [
+				discover('wide_animation', { with_genres: '16' }, 1000, 30),
+				discover('wide_korean', { with_original_language: 'ko' }, 200, 15),
+				discover('wide_filipino', { with_original_language: 'tl' }, 10, 20),
+				discover('wide_japanese', { with_original_language: 'ja' }, 500, 15),
+				discover('wide_known', {}, 1000, 300)
+			]
+		: [])
 ];
 
 const stats = await discoverTmdb(db, { tmdb, now: () => new Date() }, plans, { maxNew });

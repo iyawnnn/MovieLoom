@@ -2,6 +2,8 @@
 // TV shelves read. Needs DATABASE_URL and TMDB_READ_TOKEN in .env. docs/TV-SERIES.md has the evidence behind the vote floors.
 //   pnpm enrich:shows [--max-new N]   new shows this run (default 100, at most 600). Rerun any day: it only adds what is missing,
 //                                     and re-reads shows whose record has aged.
+//   pnpm enrich:shows --wide          also every show past a lower vote floor, for growing the catalog on purpose (about 100 list
+//                                     requests more). Not for the weekly run.
 // Plans are evidence queries (a TMDB list, a genre, a country, a type, a vote floor), never title lists. The shows a franchise
 // file names are read by their Wikidata id.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -72,7 +74,16 @@ const plans: Plan[] = [
 	discover('tv_korean', { with_original_language: 'ko' }, 300, 3),
 	discover('tv_mini', { with_type: '2' }, 700, 3),
 	discover('tv_top_rated', { sort_by: 'vote_average.desc' }, 1500, 3),
-	discover('tv_recent', { 'first_air_date.gte': months(-12), sort_by: 'popularity.desc' }, 150, 2)
+	discover('tv_recent', { 'first_air_date.gte': months(-12), sort_by: 'popularity.desc' }, 150, 2),
+	// Most wanted first, since a run stops at --max-new.
+	...(process.argv.includes('--wide')
+		? [
+				discover('tv_wide_korean', { with_original_language: 'ko' }, 100, 20),
+				discover('tv_wide_filipino', { with_origin_country: 'PH' }, 3, 10),
+				discover('tv_wide_anime', { with_genres: '16', with_original_language: 'ja' }, 300, 20),
+				discover('tv_wide_known', {}, 500, 80)
+			]
+		: [])
 ];
 
 // Shows the franchise files place, first: a timeline with a missing show is worse than one fewer popular title.

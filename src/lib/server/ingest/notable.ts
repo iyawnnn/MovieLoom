@@ -6,11 +6,13 @@ import { runSparql, type SparqlOptions } from './wikidata';
 
 const QID = /^Q\d+$/;
 
+/** Film, and animated film: Wikidata files many cartoons under the second alone, so asking for "film" misses them. */
 export function notableFilmsQuery(minLinks: number): string {
 	if (!Number.isInteger(minLinks) || minLinks < 1 || minLinks > 400)
 		throw new Error('notableFilmsQuery: minLinks must be an integer from 1 to 400');
-	return `SELECT ?film ?links WHERE {
-  ?film wdt:P31 wd:Q11424; wikibase:sitelinks ?links.
+	return `SELECT DISTINCT ?film ?links WHERE {
+  VALUES ?class { wd:Q11424 wd:Q202866 }
+  ?film wdt:P31 ?class; wikibase:sitelinks ?links.
   FILTER(?links >= ${minLinks})
 } ORDER BY DESC(?links) ?film`;
 }
