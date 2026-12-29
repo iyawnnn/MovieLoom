@@ -12,8 +12,11 @@ revoke all on all tables in schema public from catalog_jobs;
 
 grant usage on schema public to catalog_jobs;
 
+-- Never delete: a deleted film takes its rows in viewers' libraries and history with it.
+grant select, insert, update on films to catalog_jobs;
+
 grant select, insert, update, delete on
-	films, show_details, show_seasons, people, credits, series, series_members,
+	show_details, show_seasons, people, credits, series, series_members,
 	franchises, franchise_sources, franchise_groups, franchise_continuities, franchise_entries, franchise_links,
 	images, channels, trailers, canon, film_evidence, film_text, film_embeddings, film_tmdb,
 	discover_list, collections, collection_members, related, match_review, job_runs, usage

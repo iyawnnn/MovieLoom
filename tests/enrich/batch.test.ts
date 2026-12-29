@@ -110,7 +110,9 @@ it('the role reaches every catalog table and none that is about a viewer', async
 		'verification',
 		'watch_events'
 	]);
-	await expect(client.query('select 1 from session')).rejects.toThrow('permission denied');
+	// Nor through the catalog: deleting a film would delete it from every library.
+	for (const q of ['select 1 from session', 'delete from films'])
+		await expect(client.query(q)).rejects.toThrow('permission denied');
 });
 
 it('prints counts only where the log is public, and keeps the output with the report', async () => {

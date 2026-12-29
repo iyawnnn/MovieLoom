@@ -10,6 +10,7 @@ import {
 	type Deps
 } from '../../src/lib/server/enrich/tmdb-run';
 import type { TmdbDetails } from '../../src/lib/server/enrich/tmdb';
+import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { testDb } from '../helpers/db';
 
 const { db, close } = await testDb();
@@ -270,6 +271,8 @@ describe('age ratings', () => {
 		expect(rated({ KR: [['15'], ['청소년관람불가', 1]] })).toBe('KR-18');
 		const many = ['One', 'Two', 'Three', 'Four', 'Vivamax'];
 		expect(rated({ PH: [['R-16']] }, many)).toBeNull();
+		expect(rated({ US: [['PG-13']] }, many)).toBeNull();
+		expect(rated({ US: [['NC-17']] }, many)).toBe('NC-17');
 		expect(rated({ PH: [['R-16']] }, many.slice(0, 4))).toBe('R-16');
 	});
 	it('an MTRCB R-18 neither vouches for a film nor hides it, whatever else is listed', () => {
@@ -317,4 +320,26 @@ it('refreshes a film without an IMDb id, and remembers one TMDB has removed', as
 	expect(st).toMatchObject({ attached: 1, notFound: 1, errors: 0 });
 	const [gone] = await db.select().from(s.films).where(eq(s.films.id, 'Q2'));
 	expect(gone.src).toHaveProperty('tmdbMiss');
+});
+
+it('no mild rating from any source puts a film an adult service made on the shelves', async () => {
+	const companies = ['One', 'Two', 'Three', 'Four', 'Five', 'Vivamax'];
+	for (const n of [1, 2]) {
+		await seed(n);
+		await db
+			.update(s.films)
+			.set({ src: { cert: { source: 'trakt', value: 'PG-13' } } })
+			.where(eq(s.films.id, `Q${n}`));
+	}
+	const small = { vote_count: 1, popularity: 0.1, release_dates: undefined };
+	const by = (n: number, list: string[]) =>
+		details(n, { ...small, production_companies: list.map((name) => ({ name })) });
+	await enrichTmdbFilms(
+		db,
+		rig({ [imdb(1)]: by(1, companies), [imdb(2)]: by(2, companies.slice(0, 5)) }),
+		[t(1), t(2)]
+	);
+	await assignTiers(db, { now: () => new Date('2027-01-10T00:00:00Z') });
+	const rows = await db.select().from(s.films).orderBy(s.films.id);
+	expect(rows.map((r) => r.tier)).toEqual(['B', 'A']);
 });

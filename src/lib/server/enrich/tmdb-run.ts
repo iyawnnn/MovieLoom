@@ -8,7 +8,7 @@ import type { Db } from '../db/types';
 import type { MediaKind } from '../../types';
 import { parseArtSource } from '../art/source';
 import { canonCert, isAdultCert, isUnrated, koreanCert, worstCert } from '../policy/tier';
-import { usableCert } from './tiers';
+import { isAdultLed, usableCert } from './tiers';
 import { filmRow } from './tmdb-row';
 import {
 	TmdbAuthError,
@@ -68,14 +68,14 @@ const PH_CERT = new Set(['G', 'PG', 'PG-13', 'R-13', 'R-16', 'SPG']);
  * is given for violence as well as sex, so it neither vouches for a film nor hides it: a person reviews those (docs/TIERS.md).
  */
 export function filmCertification(d: TmdbDetails): string | null {
-	const us = ratingsIn(d, 'US')[0] ?? null;
+	const companies = (d.production_companies ?? []).map((c) => c.name);
+	const us = usableCert(ratingsIn(d, 'US')[0] ?? null, companies);
 	const ph = ratingsIn(d, 'PH').map(canonCert);
 	if (!isUnrated(us) || ph.some(isAdultCert)) return us;
 	const boards = [
 		...ph.filter((c) => c !== null && PH_CERT.has(c)),
 		...ratingsIn(d, 'KR').map(koreanCert)
 	];
-	const companies = (d.production_companies ?? []).map((c) => c.name);
 	return usableCert(worstCert(boards), companies) ?? us;
 }
 
@@ -101,7 +101,8 @@ export function toRecord(d: TmdbDetails) {
 		status: d.status?.trim() || null,
 		extras: {
 			releaseDate: /^\d{4}-\d\d-\d\d$/.test(d.release_date ?? '') ? d.release_date! : null,
-			companies: names(d.production_companies, 4),
+			// The first four, and an adult service wherever it is listed: the tier rules look for one here.
+			companies: names(d.production_companies, 50).filter((c, i) => i < 4 || isAdultLed(c)),
 			collectionId: d.belongs_to_collection?.id ?? null,
 			cast: (d.credits?.cast ?? [])
 				.filter((c) => c.name?.trim())
