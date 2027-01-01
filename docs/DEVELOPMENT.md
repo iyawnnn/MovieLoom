@@ -81,7 +81,7 @@ Put `ingest:franchises` last, or new titles are not linked to their franchises. 
 
 ### The maintenance workflow
 
-`.github/workflows/catalog.yml` runs the jobs as one batch on GitHub. It has to be on `main` before GitHub offers it. Started by hand (Actions, `catalog`, Run workflow) it works on the **development database**.
+`.github/workflows/catalog.yml` runs the jobs as one batch on GitHub. It has to be on `main` before GitHub offers it. Started by hand (Actions, `catalog`, Run workflow) it works on the **development database**, unless `production` is chosen.
 
 | Choice    | Jobs, in order                                                                                                                                                                          |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
