@@ -160,6 +160,19 @@ describe('identity', () => {
 		expect(await importOne(db, net(byQid), 502)).toMatchObject({ kind: 'error' });
 		expect(await db.$count(s.films)).toBe(1);
 	});
+	it('a held title with no IMDb id is neither new nor a conflict when imported again', async () => {
+		const reviews = await db.$count(s.matchReview); // rows outlive the cleared films
+		for (const [n, qid] of [
+			[503, null],
+			[504, 'Q8504']
+		] as const) {
+			const title = net(show(n, { external_ids: { imdb_id: null, wikidata_id: qid } }));
+			const first = await importOne(db, title, n);
+			expect(await importOne(db, title, n)).toEqual({ ...first, created: false });
+		}
+		expect(await db.$count(s.films)).toBe(2);
+		expect(await db.$count(s.matchReview)).toBe(reviews);
+	});
 	it('the database refuses a film number on a show', async () => {
 		await expect(addFilm(db, 'TV1', { kind: 'show', tmdbId: 1 })).rejects.toThrow();
 	});
