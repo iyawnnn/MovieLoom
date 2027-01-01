@@ -89,7 +89,23 @@ Put `ingest:franchises` last, or new titles are not linked to their franchises. 
 | `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), adult evidence and tiers for what came in, refresh of 600 films, embeddings (500 neurons), franchises |
 | `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, the plot-twist list, old counters                                                                                    |
 
-The same three are on a schedule for **production**, switched on with the owner's approval on 2027-01-01 UTC: a scheduled run is skipped unless the repository variable `CATALOG_SCHEDULE` is `on`, so `gh variable delete CATALOG_SCHEDULE` stops it. All three ran clean by hand on production as `catalog_jobs` on 2027-01-01. GitHub also turns a public repository's schedule off after 60 days without activity.
+The same three are on a schedule for **production**, switched on with the owner's approval on 2027-01-01 UTC: a scheduled run is skipped unless the repository variable `CATALOG_SCHEDULE` is `on`, so `gh variable delete CATALOG_SCHEDULE` stops it. GitHub also turns a public repository's schedule off after 60 days without activity.
+
+| Job     | Starts (UTC)   | Philippine time    |
+| ------- | -------------- | ------------------ |
+| Daily   | 19:23          | 03:23 the next day |
+| Weekly  | Sunday, 17:23  | Monday, 01:23      |
+| Monthly | the 1st, 15:23 | the 1st, 23:23     |
+
+GitHub may start them late. The weekly run adds up to about 200 titles without asking. Batches from a plan file are still imported by hand and need the owner's approval.
+
+Looking after it:
+
+- **A failed run** is red under Actions, `catalog`. Read its report with `pnpm ops import-report` and the `DATABASE_URL` of `production`, fix the cause and run the same choice by hand with `production`. Finished work is skipped.
+- **Once a month**, run `pnpm ops report` on production, and look at the month's Neon transfer and the Vercel usage in their consoles: the jobs cannot see those totals. If one is close to its limit, switch the schedule off.
+- **Trailers** are removed when YouTube says a video is gone, private, not embeddable or not available in the Philippines. A batch of newly imported shows can lose many at its first check.
+
+Checked by 2027-01-01 UTC: all three ran clean on production as `catalog_jobs` from the owner's computer, and daily also from GitHub. Not yet seen: weekly and monthly from GitHub on production, and a GitHub run that had anything to embed with the production Cloudflare token.
 
 The log is public and shows counts only. Read a report with `pnpm ops import-report`. The development database has no YouTube key, because the allowance is counted per database and a second one searching would spend it twice. Keys are described in [DEPLOYMENT.md](DEPLOYMENT.md), the reasons in [the plan](research/catalog-maintenance.md).
 
