@@ -57,6 +57,8 @@ node --env-file=.env --import tsx scripts/enrich/job-role.ts --host <host of DAT
 
 To stop the workflow from reaching the database, delete the environment's `DATABASE_URL`, or run `alter role catalog_jobs nologin`.
 
+The schedule needs a second environment, `catalog-production`, which does not exist yet: the same secrets for the `production` branch, its own database role password and Workers AI token, plus `YOUTUBE_API_KEY`. A required reviewer on it would make every scheduled run wait for a click; without one, runs need nobody. Creating it, and setting the repository variable `CATALOG_SCHEDULE` to `on`, both need the owner.
+
 ## Release
 
 1. The pull request is green in CI and its preview looks right.
