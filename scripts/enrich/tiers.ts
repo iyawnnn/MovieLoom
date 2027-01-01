@@ -1,9 +1,9 @@
 // Apply classifyFilm to every film from stored evidence, then check the benchmark.
-//   pnpm enrich:tiers
+//   pnpm enrich:tiers [--lead] [--dry-run] [--release Q1,Q2]   (--release: hidden films a person has reviewed)
 import { readFileSync } from 'node:fs';
 import { assignTiers } from '../../src/lib/server/enrich/tiers';
 import { isAdultCert } from '../../src/lib/server/policy/tier';
-import { connect } from '../ingest/lib';
+import { arg, connect } from '../ingest/lib';
 import { recordRun } from './lib';
 
 const db = connect();
@@ -17,7 +17,13 @@ for (const { filmId, rating, sourceUrl } of JSON.parse(
 	reviewedAdultRatings.set(filmId, `${rating}: ${sourceUrl}`);
 }
 const useLead = process.argv.includes('--lead');
-const r = await assignTiers(db, { now: () => new Date(), dryRun, reviewedAdultRatings, useLead });
+const r = await assignTiers(db, {
+	now: () => new Date(),
+	dryRun,
+	reviewedAdultRatings,
+	useLead,
+	release: new Set(arg('release')?.split(','))
+});
 const brief = {
 	...r,
 	aToC: r.aToC.slice(0, 50),

@@ -59,6 +59,8 @@ jobs:
               "enrich:discover --max-new 100" \
               "enrich:shows --max-new 50" \
               "enrich:collections --max-new 50" \
+              "ingest:evidence --stale-days 30" \
+              "enrich:tiers --lead" \
               "enrich:tmdb --refresh" \
               "ingest:embeddings --max-neurons 500" \
               ingest:franchises ;;

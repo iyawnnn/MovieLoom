@@ -141,7 +141,7 @@ async function titlesAmong(ids: string[], o: Net): Promise<Found[]> {
 		if (r.genre) f.genres.push(r.genre.value);
 	}
 	return [...found.values()]
-		.filter((f) => !isAdult({ cert: null, genres: f.genres }))
+		.filter((f) => !isAdult({ cert: null, genres: f.genres, sitelinks: f.links }))
 		.map((f) => ({ ...f, title: f.title || (f.names[0] ?? f.id) }))
 		.sort((a, b) => b.links - a.links || (a.id < b.id ? -1 : 1));
 }
@@ -180,7 +180,7 @@ export async function importFilms(
 	// Adult-labelled films are never stored, and nothing is stored before its evidence is in hand: a lookup that cannot
 	// finish inside the time box imports nothing, so no film ever sits in the catalog unclassified.
 	const films = normalizeBindings(await runSparql(qidBatchQuery(todo), o)).filter(
-		(f) => !isAdult({ cert: null, genres: f.genres })
+		(f) => !isAdult({ cert: null, genres: f.genres, sitelinks: f.sitelinks })
 	);
 	// A show can be held under another id (TMDB brought it in): that one is the answer, not a second copy.
 	const tv = films.flatMap((f) => (f.tmdbTv ? [f.tmdbTv] : []));

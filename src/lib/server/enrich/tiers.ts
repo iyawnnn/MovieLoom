@@ -4,12 +4,22 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import * as s from '../db/schema';
 import type { Db } from '../db/types';
-import { adultSignals, awardCount, deriveMainstream, readEvidence } from '../ingest/evidence';
+import {
+	adultHints,
+	adultSignals,
+	awardCount,
+	deriveMainstream,
+	readEvidence,
+	type Evidence
+} from '../ingest/evidence';
 import {
 	adultKeywords,
 	canonCert,
 	classifyFilm,
+	hintGenres,
+	hintKeywords,
 	isAdult,
+	isAdultCert,
 	isAllowedCert,
 	worstCert,
 	type Tier,
@@ -56,6 +66,31 @@ export const isAdultLed = (networkOrCompany: string) => ADULT_LED.test(networkOr
 export const usableCert = (cert: string | null, networksAndCompanies: string[]) =>
 	isAllowedCert(cert) && networksAndCompanies.some(isAdultLed) ? null : cert;
 
+/** Ratings from both ends and at least four in all: a list of what ratings exist, not a rating. */
+const isWholeScale = (ratings: string[]) =>
+	new Set(ratings).size >= 4 && ratings.some(isAdultCert) && ratings.some(isAllowedCert);
+
+/** What says explicit, and what only hints at it. From a service known for adult drama, every hint means what it says. */
+export function adultEvidence(f: {
+	services: string[];
+	cert: string | null;
+	genres: string[];
+	keywords: string[];
+	ev?: Evidence | null;
+}): { adultSignals: string[]; adultHints: string[] } {
+	const signals = [...(f.ev ? adultSignals(f.ev) : []), ...adultKeywords(f.keywords)];
+	const hints = [
+		...(f.ev ? adultHints(f.ev) : []),
+		...hintKeywords(f.keywords),
+		...hintGenres(f.genres)
+	];
+	if (!f.services.some(isAdultLed)) return { adultSignals: signals, adultHints: hints };
+	return {
+		adultSignals: [...signals, ...hints, ...(isAdultCert(f.cert) ? [`rating: ${f.cert}`] : [])],
+		adultHints: []
+	};
+}
+
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
 	db: Db,
@@ -68,6 +103,8 @@ export async function assignTiers(
 		only?: string[];
 		/** Let a neutral unrated film into the opt-in Mature pool when its Wikipedia lead clears it (docs/TIERS.md section 4). */
 		useLead?: boolean;
+		/** Tier C films a person has reviewed: they may leave C now if the rules clear them. */
+		release?: ReadonlySet<string>;
 	}
 ): Promise<TierReport> {
 	const canon = new Map(
@@ -117,20 +154,28 @@ export async function assignTiers(
 	for (const f of rows) {
 		const value = (f.src as Src).cert?.value;
 		const ev = f.evidence ? readEvidence(f.evidence) : null; // garbage evidence is treated as none
+		// Some films carry a whole rating scale on Wikidata, from G to X: that says nothing about the film.
+		if (ev && isWholeScale(ev.ratings.map((r) => r.label))) ev.ratings = [];
+		const services = [...(f.networks ?? []), ...(f.tmdbExtras?.companies ?? [])];
 		const cert = usableCert(
 			worstCert([
 				typeof value === 'string' ? value : null,
 				f.tmdbCert,
 				...(ev?.ratings.map((r) => r.label) ?? [])
 			]),
-			[...(f.networks ?? []), ...(f.tmdbExtras?.companies ?? [])]
+			services
 		);
-		const signals = ev ? adultSignals(ev) : [];
+		const adult = adultEvidence({
+			services,
+			cert,
+			genres: f.genres,
+			keywords: f.tmdbKeywords ?? [],
+			ev
+		});
 		// TMDB's own adult flag counts even while TMDB is switched off: it can only make a film more restricted.
-		if (f.tmdbAdult) signals.push('tmdb: flagged adult');
-		signals.push(...adultKeywords(f.tmdbKeywords ?? []));
+		if (f.tmdbAdult) adult.adultSignals.push('tmdb: flagged adult');
 		const reviewed = o.reviewedAdultRatings?.get(f.id);
-		if (reviewed) signals.push(reviewed);
+		if (reviewed) adult.adultSignals.push(reviewed);
 		const input: TierInput = {
 			id: f.id,
 			cert,
@@ -141,7 +186,7 @@ export async function assignTiers(
 					? ((f.src as Src).sitelinks!.value as number)
 					: undefined,
 			distributors: [],
-			adultSignals: signals,
+			...adult,
 			show: f.kind === 'show',
 			broadcast: isBroadcast(f.networks ?? [], f.countries),
 			...(f.tmdbVotes != null || f.tmdbPopularity != null
@@ -179,7 +224,7 @@ export async function assignTiers(
 			{ canon, distributors: mainstream }
 		);
 		// Fail closed: leaving C is never automatic (the evidence that put a film there may be missing from a later refresh).
-		if (f.tier === 'C' && next.tier !== 'C') {
+		if (f.tier === 'C' && next.tier !== 'C' && !o.release?.has(f.id)) {
 			report.heldC.push(f.id);
 			next = { tier: 'C', mature: false };
 		}

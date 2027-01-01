@@ -594,7 +594,8 @@ export async function runIngest(
 			}
 			const found = normalizeBindings(rows, new Date(o.now()).toISOString().slice(0, 10)).filter(
 				(f) => {
-					if (!o.skipAdultGenres || !isAdult({ cert: null, genres: f.genres })) return true;
+					const { genres, sitelinks } = f;
+					if (!o.skipAdultGenres || !isAdult({ cert: null, genres, sitelinks })) return true;
 					skipped.push({ id: f.id, title: '', reason: 'adult' });
 					return false;
 				}

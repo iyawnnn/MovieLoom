@@ -223,6 +223,66 @@ describe('Wikidata evidence (film_evidence)', () => {
 		expect(r.distribution).toMatchObject({ C: 1, A: 0 });
 	});
 
+	const erotic = { adultClasses: [{ id: 'Q599558', label: 'erotic film' }] };
+	const known = (filmId: string, tmdbId: number, over = {}) =>
+		db
+			.insert(s.filmTmdb)
+			.values({ filmId, tmdbId, voteCount: 30_000, certification: 'R', ...over });
+
+	it('repeated runs never hide a well-known film for a loose label, and still hide an obscure one', async () => {
+		await film('Q1', { tier: 'A', mature: true });
+		await known('Q1', 1);
+		await evidence('Q1', erotic);
+		await film('Q2', { tier: 'A', mature: true });
+		await known('Q2', 2, { voteCount: 28 });
+		await evidence('Q2', erotic);
+		for (let run = 0; run < 2; run++) await assignTiers(db, { now, useLead: true });
+		expect(await get('Q1')).toMatchObject({ tier: 'A', mature: true });
+		expect((await get('Q2')).tier).toBe('C');
+	});
+
+	it('an adult-led service gets no benefit from a large audience', async () => {
+		await film('Q1');
+		await known('Q1', 1, { extras: { companies: ['Vivamax'] } });
+		await evidence('Q1', erotic);
+		await film('Q2');
+		await known('Q2', 2, { certification: 'R-18', extras: { companies: ['Vivamax'] } });
+		await film('Q3', { genres: ['erotic drama'] });
+		await known('Q3', 3, { extras: { companies: ['Vivamax'] } });
+		const r = await assignTiers(db, { now });
+		expect(r.distribution).toEqual({ A: 0, B: 0, C: 3 });
+	});
+
+	it('ignores a whole rating scale on Wikidata, not one contradicting rating', async () => {
+		await film('Q1');
+		await known('Q1', 1, { voteCount: 50, certification: 'PG' });
+		await evidence('Q1', {
+			ratings: ['X', 'M', 'G', 'PG', 'NC-17'].map((label, i) => ({ id: `Q${20 + i}`, label }))
+		});
+		await film('Q2');
+		await evidence('Q2', {
+			ratings: ['X', 'PG'].map((label, i) => ({ id: `Q${20 + i}`, label }))
+		});
+		await assignTiers(db, { now });
+		expect(await get('Q1')).toMatchObject({ tier: 'A', mature: false });
+		expect((await get('Q2')).tier).toBe('C');
+	});
+
+	it('releases only the reviewed films it is given, and only when the rules clear them', async () => {
+		for (const [i, id] of ['Q1', 'Q2', 'Q3'].entries()) {
+			await film(id, { tier: 'C' });
+			await known(id, i + 1, id === 'Q3' ? { adult: true } : {});
+			await evidence(id, erotic);
+		}
+		const r = await assignTiers(db, { now, release: new Set(['Q1', 'Q3']) });
+		expect([(await get('Q1')).tier, (await get('Q2')).tier, (await get('Q3')).tier]).toEqual([
+			'A',
+			'C',
+			'C'
+		]);
+		expect(r.heldC).toEqual(['Q2']);
+	});
+
 	it('deleting a film deletes its evidence', async () => {
 		await film('Q1');
 		await evidence('Q1', { awards: award });

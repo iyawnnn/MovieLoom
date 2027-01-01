@@ -223,7 +223,7 @@ describe('createResolver', () => {
 			en: [{ id: 'Q300' }],
 			films: { Q300: 90 },
 			names: { Q300: ['Adult Title'] },
-			detail: [row('Q300', { genreLabel: 'erotic film', labelEn: 'Adult Title' })]
+			detail: [row('Q300', { genreLabel: 'pornographic film', labelEn: 'Adult Title' })]
 		});
 		expect(await make(adult)('Adult Title', { ipHash: 'a1' })).toEqual({ status: 'miss' });
 		const late = wikidata({

@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
 	adultKeywords,
 	classifyFilm,
+	hintKeywords,
 	isAdult,
 	worstCert,
 	type TierContext,
@@ -153,7 +154,7 @@ describe('certification canonicalization (security review)', () => {
 });
 
 describe('adult evidence from Wikidata (docs/TIERS.md)', () => {
-	const adult = ['class:Q599558 erotic film'];
+	const adult = ['class:Q185529 pornographic film'];
 	it('an adult signal beats canon, awards, a clean rating and a distributor', () => {
 		expect(tier({ adultSignals: adult, awards: 9 })).toBe('C');
 		expect(tier({ adultSignals: adult, cert: 'PG', distributors: ['Studio One'] })).toBe('C');
@@ -209,29 +210,61 @@ describe('classifyFilm: notability', () => {
 		expect(tier({ sitelinks: 12 })).toBe('B');
 		expect(tier({ sitelinks: undefined })).toBe('B');
 	});
-	it('never outweighs an adult signal, an adult rating or an unrecognised rating', () => {
-		expect(tier({ sitelinks: 90, cert: 'NC-17' })).toBe('C');
-		expect(tier({ sitelinks: 90, genres: ['erotic film'] })).toBe('C');
-		expect(tier({ sitelinks: 90, adultSignals: ['sexploitation film'] })).toBe('C');
+	it('never outweighs an explicit signal or an unrecognised rating', () => {
+		expect(tier({ sitelinks: 90, genres: ['pornographic film'] })).toBe('C');
+		expect(tier({ sitelinks: 90, adultSignals: ['softcore pornography'] })).toBe('C');
 		expect(tier({ sitelinks: 90, cert: 'M18' })).toBe('B');
+	});
+});
+
+// Wikidata calls Deadpool an "erotic film", Rebecca an "erotic thriller" and Superbad a "sex comedy"; Midnight Cowboy was rated X.
+describe('a loose label or an X rating is a hint, not proof', () => {
+	const erotic = { adultHints: ['class:Q599558 erotic film'] };
+	const big = { votes: 30_000, popularity: 20 };
+	it('a well-known film keeps its shelf, flagged mature unless a board cleared it for younger viewers', () => {
+		const as = (over: Partial<TierInput>) => classifyFilm(film(over), ctx);
+		expect(as({ ...erotic, cert: 'R', tmdb: big })).toEqual({ tier: 'A', mature: true });
+		expect(as({ ...erotic, tmdb: big })).toEqual({ tier: 'A', mature: true });
+		expect(as({ ...erotic, cert: 'KR-15', tmdb: big })).toEqual({ tier: 'A', mature: false });
+		expect(as({ genres: ['sex comedy', 'erotic film'], sitelinks: 47 })).toEqual({
+			tier: 'A',
+			mature: true
+		});
+		for (const cert of ['X', 'NC-17'])
+			expect(as({ cert, sitelinks: 59 })).toEqual({ tier: 'A', mature: true });
+		expect(as({ id: 'canon-ok', cert: 'NC-17', sitelinks: 59 })).toEqual({
+			tier: 'A',
+			mature: true
+		});
+	});
+	it('a known film without enough for the shelves is found by search only', () => {
+		expect(tier({ ...erotic, cert: 'R', tmdb: { votes: 280, popularity: 3 } })).toBe('B');
+		expect(tier({ cert: 'NC-17', sitelinks: 30 })).toBe('B');
+	});
+	it('hides an obscure film, whatever its rating, awards or passing popularity', () => {
+		for (const over of [
+			{ cert: 'PG' },
+			{ cert: 'TV-MA', show: true, tmdb: { votes: 28, popularity: 14 } },
+			{ awards: 9 },
+			{ sitelinks: 3, tmdb: { votes: 30, popularity: 60 } }
+		])
+			expect(tier({ ...erotic, ...over }), JSON.stringify(over)).toBe('C');
+	});
+	it('an explicit signal wins over any audience', () => {
+		expect(tier({ adultSignals: ['tmdb: flagged adult'], tmdb: big, sitelinks: 90 })).toBe('C');
 	});
 });
 
 describe('adultKeywords', () => {
 	it('flags tags that name an explicit film category and their spellings', () => {
-		for (const k of [
-			'soft-core',
-			'softcore',
-			'hardcore porn',
-			'erotica',
-			'erotic movie',
-			'Sexploitation',
-			'pinku eiga',
-			'hentai',
-			'adult film',
-			'pornographic film'
-		])
+		for (const k of ['soft-core', 'softcore', 'hardcore porn', 'pinku eiga', 'hentai'])
 			expect(adultKeywords([k]), k).toHaveLength(1);
+	});
+	it('treats tags that viewers also give mainstream films about sex as hints', () => {
+		for (const k of ['erotica', 'erotic movie', 'Sexploitation', 'adult film', 'porn films']) {
+			expect(hintKeywords([k]), k).toHaveLength(1);
+			expect(adultKeywords([k]), k).toHaveLength(0);
+		}
 	});
 	it('leaves music scenes and the themes of mainstream mature cinema alone', () => {
 		for (const k of [
@@ -249,6 +282,6 @@ describe('adultKeywords', () => {
 			'psychosexual',
 			'child pornography'
 		])
-			expect(adultKeywords([k]), k).toHaveLength(0);
+			expect([...adultKeywords([k]), ...hintKeywords([k])], k).toHaveLength(0);
 	});
 });
