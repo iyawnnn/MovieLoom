@@ -1,5 +1,5 @@
 # Catalog maintenance (docs/DEVELOPMENT.md, "Jobs"). By hand it runs on the development database unless
-# production is chosen. The schedule runs on production, and does nothing until the repository variable CATALOG_SCHEDULE is `on`: that needs the owner's approval.
+# production is chosen. The schedule runs on production, only while the repository variable CATALOG_SCHEDULE is `on`.
 # This repository is public, so everything printed here is too: the batch prints counts, and its report stays in the database.
 name: catalog
 on:

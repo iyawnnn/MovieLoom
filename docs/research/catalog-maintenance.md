@@ -1,6 +1,6 @@
 # Catalog maintenance: architecture and plan
 
-**Status: approved 2026-12-29. Steps 1, 2 and 6 are built, and the schedule of step 5 is written but switched off; nothing has run against production.** It decides how the catalog stays current without someone running jobs by hand. What to add, and in what order, stays in [catalog-demand.md](catalog-demand.md).
+**Status: approved 2026-12-29 and running on production since 2027-01-01 UTC. How it works now is in [DEVELOPMENT.md](../DEVELOPMENT.md#the-maintenance-workflow); this is the reasoning behind it.** It decides how the catalog stays current without someone running jobs by hand. What to add, and in what order, stays in [catalog-demand.md](catalog-demand.md).
 
 ## Recommendation
 
@@ -73,7 +73,7 @@ GitHub Actions, in one workflow. It is free for a public repository, and this us
 Because the repository is **public**, so are its logs and run files. So:
 
 - Keys are stored in two GitHub environments, `catalog-dev` and `catalog-production`, each with its own `DATABASE_URL`. Pull requests cannot read them.
-- `catalog-production` accepts only the `main` branch, and a run waits until the owner approves it.
+- `catalog-production` accepts only the `main` branch. It has no required reviewer, because every scheduled run would then wait for a click.
 - Reports hold TMDB data, so they are not uploaded. Each is stored in that database's `job_runs`, and `pnpm ops` downloads it. The public log shows counts only.
 
 GitHub turns a public repository's schedule off after 60 days without activity. The monthly check below would catch that.
