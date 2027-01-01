@@ -64,10 +64,10 @@ Run by hand from a machine with the provider keys in `.env`, or by the workflow 
 4. **Import exactly that file**, as a batch, so it comes with its import report:
 
 ```sh
-pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/batch-02.csv" "ingest:embeddings --max-neurons 500" ingest:franchises
+pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/batch-02.csv" "ingest:embeddings --max-neurons 500" ingest:franchises ingest:evidence "enrich:tiers --lead"
 ```
 
-Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.
+The last two jobs matter: TMDB does not say which films are adult as well as Wikidata does, so a new title is only checked once its evidence is read. Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.
 
 `catalog:batch` runs any import jobs in order, stops at the first that fails, and writes `report.csv` (every new, updated and removed title, franchises, missing and skipped entries, counts and consumption) and `summary.md` to `reports/catalog/<start>/`. It also stores both in `job_runs`, and `pnpm ops import-report [run]` downloads them again. The folder is ignored by Git because it holds TMDB data.
 
@@ -83,11 +83,11 @@ Put `ingest:franchises` last, or new titles are not linked to their franchises. 
 
 `.github/workflows/catalog.yml` runs the jobs as one batch on GitHub. It has to be on `main` before GitHub offers it. Started by hand (Actions, `catalog`, Run workflow) it works on the **development database**.
 
-| Choice    | Jobs, in order                                                                                                                               |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `daily`   | Completes films viewers looked up (100 at most) and their embeddings; trailers, only where there is a YouTube key                            |
-| `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), refresh of 600 films, embeddings (500 neurons), franchises |
-| `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, the plot-twist list, old counters                                         |
+| Choice    | Jobs, in order                                                                                                                                                                          |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `daily`   | Completes films viewers looked up (100 at most) and their embeddings; trailers, only where there is a YouTube key                                                                       |
+| `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), adult evidence and tiers for what came in, refresh of 600 films, embeddings (500 neurons), franchises |
+| `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, the plot-twist list, old counters                                                                                    |
 
 The same three are on a schedule for **production**, which is switched off: a scheduled run is skipped unless the repository variable `CATALOG_SCHEDULE` is `on`. Do not set it before the owner approves, the `catalog-production` environment exists with its own keys, and two runs by hand against production were clean. GitHub also turns a public repository's schedule off after 60 days without activity.
 
