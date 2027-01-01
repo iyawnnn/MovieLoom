@@ -191,7 +191,7 @@ it('hides a held film that TMDB lists as adult: flagged, artwork removed, tier C
 	expect(await db.select().from(s.images)).toHaveLength(0);
 });
 
-it('classifies an import from its own evidence: explicit keywords and NC-17 go to tier C', async () => {
+it('classifies an import from its own evidence: an explicit keyword goes to tier C, a known NC-17 film is mature', async () => {
 	const r = await discoverTmdb(
 		db,
 		rig(
@@ -208,8 +208,14 @@ it('classifies an import from its own evidence: explicit keywords and NC-17 go t
 		[{ list: 'popular', path: 'movie/popular', pages: 1, min: { votes: 100 } }]
 	);
 	expect(r.imported).toBe(2);
-	const rows = await db.select({ id: s.films.id, tier: s.films.tier }).from(s.films);
-	expect(rows.map((x) => x.tier)).toEqual(['C', 'C']);
+	const rows = await db
+		.select({ id: s.films.id, tier: s.films.tier, mature: s.films.mature })
+		.from(s.films)
+		.orderBy(s.films.id);
+	expect(rows.map((x) => [x.tier, x.mature])).toEqual([
+		['C', false],
+		['A', true]
+	]);
 });
 
 it('attaches to a held Wikidata id instead of creating a T row, and queues a conflicting identity', async () => {
@@ -245,12 +251,12 @@ it('reclassifies a held film when TMDB evidence says adult, by IMDb id or by Wik
 			{
 				// held by IMDb id, explicit keyword
 				14: det(14, {
-					keywords: { keywords: [{ id: 5, name: 'erotica' }] },
+					keywords: { keywords: [{ id: 5, name: 'softcore' }] },
 					external_ids: { imdb_id: 'tt900014', wikidata_id: null }
 				}),
 				// held by Wikidata id, TMDB adult flag
 				15: det(15, { adult: true, external_ids: { imdb_id: 'tt900015', wikidata_id: 'Q701' } }),
-				// held by Wikidata id, NC-17
+				// held by Wikidata id, NC-17 but widely known: kept
 				16: det(16, {
 					external_ids: { imdb_id: 'tt900016', wikidata_id: 'Q702' },
 					release_dates: {
@@ -264,7 +270,7 @@ it('reclassifies a held film when TMDB evidence says adult, by IMDb id or by Wik
 	const tiers = (await db.select({ id: s.films.id, tier: s.films.tier }).from(s.films)).sort(
 		(a, b) => a.id.localeCompare(b.id)
 	);
-	expect(tiers.map((t) => t.tier)).toEqual(['C', 'C', 'C']);
+	expect(tiers.map((t) => t.tier)).toEqual(['C', 'C', 'A']);
 });
 
 it('keeps a stored list when TMDB fails, on any page, and says so', async () => {

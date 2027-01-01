@@ -283,7 +283,7 @@ describe('tier of a show', () => {
 		expect(usableCert('SPG', ['GMA Network'])).toBe('SPG');
 		for (const c of ['R-18', 'NC-17', 'TV-MA', 'ZZ']) expect(usableCert(c, ['Vivamax'])).toBe(c);
 		expect(
-			classifyFilm({ ...base, cert: usableCert('R-18', ['Vivamax']), tmdb: tmdb(9000) }, ctx).tier
+			classifyFilm({ ...base, cert: usableCert('R-18', ['Vivamax']), tmdb: tmdb(90) }, ctx).tier
 		).toBe('C');
 	});
 	const ctx = { canon: new Map(), distributors: new Set<string>() };

@@ -18,6 +18,11 @@ export interface TierInput {
 	 */
 	adultSignals?: string[];
 	/**
+	 * Loose labels that explicit films share with mainstream ones ("erotic thriller", "sex comedy", an X rating). They hide a film
+	 * only while nothing shows it is widely known (isWidelyKnown).
+	 */
+	adultHints?: string[];
+	/**
 	 * Wikipedia language editions that cover the film (Wikidata sitelinks). Many editions mean a widely documented work.
 	 * Like an award this says "not adult", never "for everyone": it cannot make a film visible by default.
 	 */
@@ -42,19 +47,28 @@ export const NOTABLE_VOTES = 1000;
 /** The same bar for a show: about the 2,700 best-known on TMDB (2026-12, docs/TV-SERIES.md). */
 export const NOTABLE_SHOW_VOTES = 200;
 export const NOTABLE_POPULARITY = 25;
+/** Enough to outweigh a loose adult label. Explicit releases in the catalog reach 3 editions and 28 votes (2027-01). */
+export const KNOWN_SITELINKS = 25;
+export const KNOWN_VOTES = 200;
 /** TMDB's popularity runs low before release (the whole upcoming slate peaks near 30), so an unreleased film needs less. */
 export const NOTABLE_UNRELEASED_POPULARITY = 8;
 
 // What the film IS, not what it is about. TMDB tags mainstream R-rated cinema with themes ("eroticism", "pornography", "porn
 // industry", "torture porn": Taxi Driver, Boogie Nights, Hostel, Cruel Intentions), and those films are legitimate; a
-// theme tag never makes a film adult. Only a tag that names the film's own explicit category does ("softcore", "adult
-// film", "erotic movie", "sexploitation"). TMDB's own adult flag and the Wikidata adult classes are checked separately.
+// theme tag never makes a film adult. A tag that names an explicit category does ("softcore"). One that is also given to
+// mainstream films about sex ("porn films" on a slasher set on a film shoot, "erotic movie" on Antichrist) is only a hint.
+// TMDB's own adult flag and the Wikidata adult classes are checked separately.
 // "hardcore punk" is a music scene, so hardcore counts only next to porn or sex.
 const ADULT_KEYWORD =
-	/\b(soft-?\s?core|hard-?\s?core\s+(?:porn\w*|sex)|sexploitation|hentai|pink film|pinku\w*|bomba|erotica|erotic\s+(?:movie|film)s?|adult\s+(?:film|movie)s?|porn(?:ographic)?\s+(?:film|movie)s?|x-rated|xxx)\b/i;
+	/\b(soft-?\s?core|hard-?\s?core\s+(?:porn\w*|sex)|hentai|pink film|pinku\w*|bomba|xxx)\b/i;
+const HINT_KEYWORD =
+	/\b(sexploitation|erotica|erotic\s+(?:movie|film)s?|adult\s+(?:film|movie)s?|porn(?:ographic)?\s+(?:film|movie)s?|x-rated)\b/i;
 /** TMDB keywords that name an explicit adult film category (not a mature theme and not an R rating). */
 export const adultKeywords = (keywords: readonly string[]): string[] =>
 	keywords.filter((k) => ADULT_KEYWORD.test(k)).map((k) => `tmdb keyword: ${k}`);
+/** TMDB keywords that are a hint only (TierInput.adultHints). */
+export const hintKeywords = (keywords: readonly string[]): string[] =>
+	keywords.filter((k) => HINT_KEYWORD.test(k)).map((k) => `tmdb keyword: ${k}`);
 
 export interface TierContext {
 	/** Curated canon keyed by film id; `mature` canon is A but hidden from default shelves. */
@@ -118,7 +132,8 @@ export function canonCert(cert: string | null | undefined): string | null {
 	return c || null;
 }
 
-const ADULT_GENRE = /erotic|pornograph|sexploitation|softcore|hardcore|bomba|pink film/i;
+const ADULT_GENRE = /pornograph|softcore|hardcore|bomba|pink film/i;
+const HINT_GENRE = /erotic|sexploitation/i;
 
 /**
  * The most restrictive of several ratings (Trakt, Wikidata): adult, unrecognised, a bare R, allowed. "NR" and its
@@ -139,14 +154,23 @@ export function worstCert(certs: Array<string | null | undefined>): string | nul
 	return list.sort((a, b) => rank(b) - rank(a))[0] ?? null;
 }
 
-/** True when anything we know says adult: rating, genre label, or an evidence signal. Used by classifyFilm and by the distributor derivation. */
-export function isAdult(film: Pick<TierInput, 'cert' | 'genres' | 'adultSignals'>): boolean {
-	const cert = canonCert(film.cert);
-	return (
-		(cert !== null && ADULT_CERT.has(cert)) ||
-		film.genres.some((g) => ADULT_GENRE.test(g)) ||
-		(film.adultSignals?.length ?? 0) > 0
-	);
+type AdultInput = Pick<TierInput, 'cert' | 'genres'> & Partial<TierInput>;
+
+/** Many people have seen or written about it. Popularity and awards are left out: an explicit release can have either. */
+const isWidelyKnown = (film: AdultInput) =>
+	(film.sitelinks ?? 0) >= KNOWN_SITELINKS || (film.tmdb?.votes ?? 0) >= KNOWN_VOTES;
+
+/**
+ * True when what we know says explicit adult content. An explicit signal is enough by itself. A loose label or an adult rating
+ * is not: Midnight Cowboy was rated X and Wikidata calls Rebecca an erotic thriller, so those hide only a little-known film.
+ */
+export function isAdult(film: AdultInput): boolean {
+	if (film.adultSignals?.length || film.genres.some((g) => ADULT_GENRE.test(g))) return true;
+	const hinted =
+		isAdultCert(film.cert) ||
+		film.genres.some((g) => HINT_GENRE.test(g)) ||
+		(film.adultHints?.length ?? 0) > 0;
+	return hinted && !isWidelyKnown(film);
 }
 
 /**
@@ -157,10 +181,10 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 	const cert = canonCert(film.cert);
 	if (isAdult(film)) return { tier: 'C', mature: false };
 	const canon = ctx.canon.get(film.id);
-	const mature = canon?.mature ?? false;
+	const mature = (canon?.mature ?? false) || isAdultCert(cert);
 	if (canon) return { tier: 'A', mature };
 	// Fail closed: a rating we do not recognise cannot be promoted by an award or a distributor.
-	if (cert !== null && !ALLOWED_CERT.has(cert) && !BARE_CERT.has(cert))
+	if (cert !== null && !ALLOWED_CERT.has(cert) && !BARE_CERT.has(cert) && !isAdultCert(cert))
 		return { tier: 'B', mature: false };
 	if (
 		film.awards > 0 ||
@@ -171,7 +195,7 @@ export function classifyFilm(film: TierInput, ctx: TierContext): { tier: Tier; m
 			(film.tmdb?.unreleased ? NOTABLE_UNRELEASED_POPULARITY : NOTABLE_POPULARITY) ||
 		(cert !== null && ALLOWED_CERT.has(cert)) ||
 		// A company alone never promotes a film the rating calls mature (bare R/NR).
-		(!(cert !== null && BARE_CERT.has(cert)) &&
+		(!(cert !== null && (BARE_CERT.has(cert) || isAdultCert(cert))) &&
 			film.distributors.some((d) => ctx.distributors.has(d)))
 	) {
 		// Evidence says "not adult", not "for everyone": unless a recognised all-ages rating vouches for it, a film that

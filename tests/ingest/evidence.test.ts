@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { testDb } from '../helpers/db';
 import * as s from '../../src/lib/server/db/schema';
 import {
+	adultHints,
 	adultSignals,
 	awardCount,
 	deriveMainstream,
@@ -114,10 +115,22 @@ describe('adult signals and award counting', () => {
 			)
 		).toEqual([]);
 	});
-	it('flags adult classes', () => {
-		expect(adultSignals(ev({ adultClasses: [{ id: 'Q599558', label: 'erotic film' }] }))).toEqual([
-			'class:Q599558 erotic film'
-		]);
+	it('flags explicit classes, and a class without a label, as signals', () => {
+		for (const label of ['pornographic film', 'softcore pornography', 'pink film', ''])
+			expect(adultSignals(ev({ adultClasses: [{ id: 'Q5', label }] })), label).toHaveLength(1);
+	});
+	it('treats loose genre labels and ratings as hints only', () => {
+		for (const label of [
+			'erotic film',
+			'erotic thriller film',
+			'sex comedy',
+			'sexploitation film'
+		]) {
+			const e = ev({ adultClasses: [{ id: 'Q5', label }] });
+			expect([adultSignals(e), adultHints(e)], label).toEqual([[], [`class:Q5 ${label}`]]);
+		}
+		const rated = ev({ ratings: [{ id: 'Q5', label: 'NC-17' }] });
+		expect([adultSignals(rated).length, adultHints(rated).length]).toEqual([0, 1]);
 	});
 	it.each([
 		['awards', 'AVN Award for Best Film'],
@@ -126,9 +139,7 @@ describe('adult signals and award counting', () => {
 		['awards', 'Hot d’Or'],
 		['distributors', 'Vivamax'],
 		['producers', 'Sexy Dreams Productions'],
-		['producers', 'Adult Film Productions'],
-		['ratings', 'NC-17'],
-		['ratings', 'R-18']
+		['producers', 'Adult Film Productions']
 	] as const)('flags an adult-industry label in %s: %s', (kind, label) => {
 		expect(adultSignals(ev({ [kind]: [{ id: 'Q5', label }] })).length).toBe(1);
 	});
@@ -193,7 +204,7 @@ describe('adult signals survive the size cap and later refreshes', () => {
 		rows.push(b('Q1', 'adult', 'Q599558', 'erotic film'));
 		const e = parseEvidence(rows, ['Q1']).get('Q1')!;
 		expect(e.awards).toHaveLength(41);
-		expect(adultSignals(e).length).toBe(2);
+		expect([adultSignals(e).length, adultHints(e).length]).toEqual([1, 1]);
 	});
 
 	it('keepAdult: a refresh can add adult signals but never drop them', () => {
@@ -220,9 +231,9 @@ describe('adult signals survive the size cap and later refreshes', () => {
 		const out = keepAdult(prev, next);
 		expect(out.awards).toEqual([{ id: 'Q1', label: 'AVN Award' }]);
 		expect(out.ratings).toEqual([{ id: 'Q7', label: 'X' }]);
-		expect(adultSignals(ev({ ratings: [{ id: 'Q7', label: 'NC-17' }] })).length).toBe(1);
-		expect(adultSignals(ev({ ratings: [{ id: 'Q7', label: 'X' }] })).length).toBe(1);
-		expect(adultSignals(ev({ ratings: [{ id: 'Q8', label: 'PG' }] }))).toEqual([]);
+		expect(adultHints(ev({ ratings: [{ id: 'Q7', label: 'NC-17' }] })).length).toBe(1);
+		expect(adultHints(ev({ ratings: [{ id: 'Q7', label: 'X' }] })).length).toBe(1);
+		expect(adultHints(ev({ ratings: [{ id: 'Q8', label: 'PG' }] }))).toEqual([]);
 	});
 
 	it('fetchEvidence: an empty re-fetch leaves the stored adult signal in place', async () => {
@@ -359,7 +370,7 @@ describe('fetchEvidence', () => {
 
 	it('reports films that have an adult signal', async () => {
 		await seed(['Q1']);
-		const fetch = async () => json([b('Q1', 'adult', 'Q599558', 'erotic film')]);
+		const fetch = async () => json([b('Q1', 'adult', 'Q185529', 'pornographic film')]);
 		const r = await fetchEvidence({
 			db,
 			fetch,

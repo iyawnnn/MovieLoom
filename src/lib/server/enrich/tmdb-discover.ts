@@ -8,7 +8,13 @@ import type { Db } from '../db/types';
 import { norm } from '../ingest/match';
 import { filmRow } from './tmdb-row';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
-import { adultKeywords, classifyFilm, worstCert, type TierInput } from '../policy/tier';
+import {
+	adultKeywords,
+	classifyFilm,
+	hintKeywords,
+	worstCert,
+	type TierInput
+} from '../policy/tier';
 import { saveTmdbRecord, filmCertification } from './tmdb-run';
 import { assignTiers, isBroadcast, usableCert } from './tiers';
 import { saveShowParts, type ShowParts } from './tmdb-show';
@@ -251,13 +257,15 @@ type Imported =
  */
 export function classified(id: string, d: TmdbDetails, now: Date, show?: ShowParts) {
 	const row = filmRow(id, d, show ? 'show' : 'film');
+	const keywords = (d.keywords?.keywords ?? []).map((k) => k.name);
 	const input: TierInput = {
 		id,
 		cert: usableCert(worstCert([filmCertification(d)]), show?.networks ?? []),
 		genres: row.genres,
 		awards: 0,
 		distributors: [],
-		adultSignals: adultKeywords((d.keywords?.keywords ?? []).map((k) => k.name)),
+		adultSignals: adultKeywords(keywords),
+		adultHints: hintKeywords(keywords),
 		tmdb: {
 			votes: d.vote_count ?? 0,
 			popularity: d.popularity ?? 0,

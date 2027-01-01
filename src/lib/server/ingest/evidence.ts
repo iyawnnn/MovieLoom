@@ -133,10 +133,26 @@ export function isAdultEntry(kind: keyof Evidence, label: string): boolean {
 	);
 }
 
+/** Genre labels Wikidata also gives mainstream films. Any other adult class, or one without a label, is explicit. */
+const isHintClass = (label: string) =>
+	/erotic|sex comedy|sexploitation|bdsm/i.test(label) && !/porn|softcore|hardcore/i.test(label);
+const classes = (ev: Evidence, hint: boolean) =>
+	ev.adultClasses
+		.filter((c) => isHintClass(c.label) === hint)
+		.map((c) => `class:${c.id} ${c.label}`.trim());
+
+/** Loose labels and adult ratings: they hide a film only while it is little known (policy/tier.ts, isAdult). */
+export const adultHints = (ev: Evidence): string[] => [
+	...classes(ev, true),
+	...ev.ratings
+		.filter((r) => isAdultEntry('ratings', r.label))
+		.map((r) => `ratings:${r.id} ${r.label}`)
+];
+
 /** Reasons a film must never be tier A. Empty means no adult signal was seen, not that the film is safe. */
 export function adultSignals(ev: Evidence): string[] {
-	const out = ev.adultClasses.map((c) => `class:${c.id} ${c.label}`.trim());
-	for (const k of ['awards', 'nominations', 'distributors', 'producers', 'ratings'] as const)
+	const out = classes(ev, false);
+	for (const k of ['awards', 'nominations', 'distributors', 'producers'] as const)
 		for (const r of ev[k]) if (isAdultEntry(k, r.label)) out.push(`${k}:${r.id} ${r.label}`.trim());
 	return out;
 }

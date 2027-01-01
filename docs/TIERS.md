@@ -4,11 +4,11 @@ Every film has a tier, decided by rules from stored evidence and never by hand i
 
 ## 1. The tiers
 
-| Tier | Meaning                                              | Where it shows                               |
-| ---- | ---------------------------------------------------- | -------------------------------------------- |
-| A    | Positive evidence that the film is not adult content | Everywhere, subject to the mature rule below |
-| B    | No evidence either way                               | Search, its own page, and franchise pages    |
-| C    | An adult signal from any source                      | Never, search included                       |
+| Tier | Meaning                                                        | Where it shows                               |
+| ---- | -------------------------------------------------------------- | -------------------------------------------- |
+| A    | Positive evidence that the film is not adult content           | Everywhere, subject to the mature rule below |
+| B    | No evidence either way                                         | Search, its own page, and franchise pages    |
+| C    | Explicit adult content, or a hint of it on a little-known film | Never, search included                       |
 
 **Mature** is a flag on a film: "not adult" is not "for everyone". It is set when nothing vouches for the film's audience, such as a bare `R`, `NR` or no rating. A mature film appears in lists only when something shows it is mainstream (`MAINSTREAM` in `catalog/common.ts`): 25 or more Wikipedia editions, a canon entry, or a TMDB audience of 300 votes or popularity of 15. Otherwise it stays out of lists. There is no viewer setting and no badge.
 
@@ -16,7 +16,8 @@ The system fails closed. No evidence means B, never A, and adult signals are che
 
 ## 2. Rules, in order (`classifyFilm`)
 
-1. **An adult signal gives C**: an adult rating (NC-17, R-18, X, XXX), an adult genre label or any stored adult signal. It beats canon.
+1. **Explicit adult content gives C**, and nothing outweighs it, canon included: a pornographic, softcore, hardcore or pink film label, an adult-industry award or company, an explicit TMDB keyword ("softcore"), TMDB's adult flag, or a reviewed adult rating.
+   **A hint gives C only to a little-known film.** Hints are labels that mainstream films carry too: erotic film or thriller, sex comedy, sexploitation, an adult rating (NC-17, R-18, X, XXX), a TMDB keyword such as "erotic movie". Wikidata calls Deadpool an erotic film and Rebecca an erotic thriller, and Midnight Cowboy was rated X. A film with 25 Wikipedia editions or 200 TMDB votes is known well enough for the next rules to decide (`isWidelyKnown`); awards and popularity do not count here. On a service known for adult drama, a hint is explicit.
 2. A canon entry gives A, with that entry's own `mature` flag.
 3. A rating we do not recognise gives B, whatever else is true.
 4. A when one of these holds: a usable award or nomination, coverage by at least 40 Wikipedia editions, or an allowed rating (G, PG, PG-13, R-13, R-16, SPG, for television TV-Y to TV-14, and Korea's ALL, 7, 12 and 15, stored as `KR-15`).
@@ -27,7 +28,7 @@ The system fails closed. No evidence means B, never A, and adult signals are che
 
 For shows: `TV-MA` is read like a bare `R` (A when something else vouches for the show, and mature); 200 TMDB votes count as a known show where a film needs 1,000; and a Philippine show on a national free-to-air network is A, because its programmes are classified for broadcast (`isBroadcast`). A service known for adult drama (Vivamax, VMX) lends nothing: a mild rating on its shows and films is ignored, a restrictive one still counts (`usableCert`).
 
-The most restrictive of the known ratings is used, so a conflict can only lower a film.
+The most restrictive of the known ratings is used, so a conflict can only lower a film. A Wikidata rating list that holds both an adult and a mild rating (some films carry the whole scale) is ignored.
 
 ## 3. Evidence (`film_evidence`)
 
@@ -44,9 +45,9 @@ One row per film that was looked up. A film without a row has not been checked, 
 
 A film with no row has not been checked: it counts as having no evidence (not as safe). A row whose jsonb is malformed is rejected whole (`readEvidence` returns null): it promotes nothing.
 
-**Adult labels.** An award, company or rating whose English label matches the adult-word pattern in `evidence.ts` (`ADULT_LABEL`: sex-, porn, erotic, xxx, AVN, XRCO, XBIZ, hardcore, softcore, adult film/video, Hot d'Or, FANY, pink film, bomba, NC-17, R-18, the brand Vivamax) is an adult signal and is not counted as an award. The pattern is deliberately broad: a false positive only keeps a film in B or C. It is a fixed word list, not a list of films. An award without an English label cannot be checked and does not count.
+**Adult labels.** An award, company or rating whose English label matches the adult-word pattern in `evidence.ts` (`ADULT_LABEL`: sex-, porn, erotic, xxx, AVN, XRCO, XBIZ, hardcore, softcore, adult film/video, Hot d'Or, FANY, pink film, bomba, NC-17, R-18, the brand Vivamax) is an adult signal (for a rating, a hint) and is not counted as an award. It is a fixed word list, not a list of films. An award without an English label cannot be checked and does not count.
 
-Refresh with `pnpm ingest:evidence --stale-days 30`, then `pnpm enrich:tiers --lead`. A new adult signal moves a film to C and is reported as an alert. `data/adult-ratings.json` holds reviewed adult ratings that Wikidata lacks.
+Refresh with `pnpm ingest:evidence --stale-days 30`, then `pnpm enrich:tiers --lead`. A new adult signal moves a film to C and is reported as an alert. Leaving C is never automatic: the run lists the films the rules would now clear, a person reviews them, and `pnpm enrich:tiers --lead --release Q1,Q2` lets those out. `data/adult-ratings.json` holds reviewed adult ratings that Wikidata lacks.
 
 ## 4. The lead rule (`--lead`)
 
@@ -72,6 +73,7 @@ The browser walkthrough surfaced Kinatay, which had a canon entry and no stored 
 
 ## 7. Known limits
 
+- Measured on 2027-01-01: of 68 hidden titles in development, the hint rule cleared 48 mainstream ones and kept 20. The explicit ones had at most 3 Wikipedia editions and 28 TMDB votes. Pink Flamingos is cleared by the rule but stays in C after review, because it shows unsimulated sex.
 - An adult film with an award and none of the signals above would be A. None has been seen.
 - "International Submission to the Academy Awards" counts as an award, although it is a national selection.
 - The sexual word list has not been measured on adult films, because their leads are never fetched.
