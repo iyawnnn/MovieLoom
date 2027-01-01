@@ -281,6 +281,9 @@ export async function importOne(
 	const d = det.movie;
 	const kind: MediaKind = det.show ? 'show' : 'film';
 	const number = kind === 'show' ? s.films.tmdbTvId : s.films.tmdbId;
+	// This very record is already held: importing it again changes nothing.
+	const [mine] = await db.select({ id: s.films.id }).from(s.films).where(eq(number, d.id)).limit(1);
+	if (mine) return { kind: 'ok', filmId: mine.id, created: false };
 	const imdb = d.external_ids?.imdb_id ?? d.imdb_id ?? null;
 	if (imdb) {
 		const owner = await db
