@@ -247,18 +247,25 @@ describe('Wikidata evidence (film_evidence)', () => {
 		await evidence('Q1', erotic);
 		await film('Q2');
 		await known('Q2', 2, { certification: 'R-18', extras: { companies: ['Vivamax'] } });
-		await assignTiers(db, { now });
-		expect([(await get('Q1')).tier, (await get('Q2')).tier]).toEqual(['C', 'C']);
+		await film('Q3', { genres: ['erotic drama'] });
+		await known('Q3', 3, { extras: { companies: ['Vivamax'] } });
+		const r = await assignTiers(db, { now });
+		expect(r.distribution).toEqual({ A: 0, B: 0, C: 3 });
 	});
 
-	it('ignores a Wikidata rating list that contradicts itself', async () => {
+	it('ignores a whole rating scale on Wikidata, not one contradicting rating', async () => {
 		await film('Q1');
 		await known('Q1', 1, { voteCount: 50, certification: 'PG' });
 		await evidence('Q1', {
 			ratings: ['X', 'M', 'G', 'PG', 'NC-17'].map((label, i) => ({ id: `Q${20 + i}`, label }))
 		});
+		await film('Q2');
+		await evidence('Q2', {
+			ratings: ['X', 'PG'].map((label, i) => ({ id: `Q${20 + i}`, label }))
+		});
 		await assignTiers(db, { now });
 		expect(await get('Q1')).toMatchObject({ tier: 'A', mature: false });
+		expect((await get('Q2')).tier).toBe('C');
 	});
 
 	it('releases only the reviewed films it is given, and only when the rules clear them', async () => {

@@ -170,6 +170,12 @@ if (quiet) closeSync(log as number);
 const output = quiet ? readFileSync(logFile, 'utf8').slice(-20_000) : undefined;
 rmSync(tmp, { recursive: true, force: true });
 
+// A bulk import leaves the search indexes with a long unsorted list, and Postgres then reads whole tables instead: looking a name up
+// took 138 ms, 2 ms after this. A failure costs speed only.
+await db
+	.execute(sql`vacuum (analyze) people, films`)
+	.catch(() => notes.push('The search indexes were not tidied after the import (vacuum failed).'));
+
 try {
 	const after = await snapshot(db, since);
 	const runs = await db

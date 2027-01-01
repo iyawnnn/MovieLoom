@@ -28,7 +28,7 @@ The system fails closed. No evidence means B, never A, and adult signals are che
 
 For shows: `TV-MA` is read like a bare `R` (A when something else vouches for the show, and mature); 200 TMDB votes count as a known show where a film needs 1,000; and a Philippine show on a national free-to-air network is A, because its programmes are classified for broadcast (`isBroadcast`). A service known for adult drama (Vivamax, VMX) lends nothing: a mild rating on its shows and films is ignored, a restrictive one still counts (`usableCert`).
 
-The most restrictive of the known ratings is used, so a conflict can only lower a film. A Wikidata rating list that holds both an adult and a mild rating (some films carry the whole scale) is ignored.
+The most restrictive of the known ratings is used, so a conflict can only lower a film. A Wikidata list that carries the whole rating scale (four or more ratings, adult and mild) is ignored.
 
 ## 3. Evidence (`film_evidence`)
 

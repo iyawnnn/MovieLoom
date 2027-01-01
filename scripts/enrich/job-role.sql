@@ -15,6 +15,9 @@ grant usage on schema public to catalog_jobs;
 -- Never delete: a deleted film takes its rows in viewers' libraries and history with it.
 grant select, insert, update on films to catalog_jobs;
 
+-- Vacuum after an import, which keeps search fast.
+grant maintain on people, films to catalog_jobs;
+
 grant select, insert, update, delete on
 	show_details, show_seasons, people, credits, series, series_members,
 	franchises, franchise_sources, franchise_groups, franchise_continuities, franchise_entries, franchise_links,

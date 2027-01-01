@@ -9,12 +9,14 @@ import {
 	adultSignals,
 	awardCount,
 	deriveMainstream,
-	readEvidence
+	readEvidence,
+	type Evidence
 } from '../ingest/evidence';
 import {
 	adultKeywords,
 	canonCert,
 	classifyFilm,
+	hintGenres,
 	hintKeywords,
 	isAdult,
 	isAdultCert,
@@ -63,6 +65,31 @@ const ADULT_LED = /^(?:vivamax|vmx)\b/i;
 export const isAdultLed = (networkOrCompany: string) => ADULT_LED.test(networkOrCompany);
 export const usableCert = (cert: string | null, networksAndCompanies: string[]) =>
 	isAllowedCert(cert) && networksAndCompanies.some(isAdultLed) ? null : cert;
+
+/** Ratings from both ends and at least four in all: a list of what ratings exist, not a rating. */
+const isWholeScale = (ratings: string[]) =>
+	new Set(ratings).size >= 4 && ratings.some(isAdultCert) && ratings.some(isAllowedCert);
+
+/** What says explicit, and what only hints at it. From a service known for adult drama, every hint means what it says. */
+export function adultEvidence(f: {
+	services: string[];
+	cert: string | null;
+	genres: string[];
+	keywords: string[];
+	ev?: Evidence | null;
+}): { adultSignals: string[]; adultHints: string[] } {
+	const signals = [...(f.ev ? adultSignals(f.ev) : []), ...adultKeywords(f.keywords)];
+	const hints = [
+		...(f.ev ? adultHints(f.ev) : []),
+		...hintKeywords(f.keywords),
+		...hintGenres(f.genres)
+	];
+	if (!f.services.some(isAdultLed)) return { adultSignals: signals, adultHints: hints };
+	return {
+		adultSignals: [...signals, ...hints, ...(isAdultCert(f.cert) ? [`rating: ${f.cert}`] : [])],
+		adultHints: []
+	};
+}
 
 /** `dryRun` computes and reports every move without writing any. */
 export async function assignTiers(
@@ -127,12 +154,8 @@ export async function assignTiers(
 	for (const f of rows) {
 		const value = (f.src as Src).cert?.value;
 		const ev = f.evidence ? readEvidence(f.evidence) : null; // garbage evidence is treated as none
-		// Some films carry a whole rating scale on Wikidata, X and PG alike: that says nothing about the film.
-		if (
-			ev?.ratings.some((r) => isAdultCert(r.label)) &&
-			ev.ratings.some((r) => isAllowedCert(r.label))
-		)
-			ev.ratings = [];
+		// Some films carry a whole rating scale on Wikidata, from G to X: that says nothing about the film.
+		if (ev && isWholeScale(ev.ratings.map((r) => r.label))) ev.ratings = [];
 		const services = [...(f.networks ?? []), ...(f.tmdbExtras?.companies ?? [])];
 		const cert = usableCert(
 			worstCert([
@@ -142,16 +165,17 @@ export async function assignTiers(
 			]),
 			services
 		);
-		const signals = ev ? adultSignals(ev) : [];
+		const adult = adultEvidence({
+			services,
+			cert,
+			genres: f.genres,
+			keywords: f.tmdbKeywords ?? [],
+			ev
+		});
 		// TMDB's own adult flag counts even while TMDB is switched off: it can only make a film more restricted.
-		if (f.tmdbAdult) signals.push('tmdb: flagged adult');
-		signals.push(...adultKeywords(f.tmdbKeywords ?? []));
-		const hints = [...(ev ? adultHints(ev) : []), ...hintKeywords(f.tmdbKeywords ?? [])];
-		// From a service known for adult drama, a loose label or an adult rating means what it says.
-		if (services.some(isAdultLed))
-			signals.push(...hints, ...(isAdultCert(cert) ? [`rating: ${cert}`] : []));
+		if (f.tmdbAdult) adult.adultSignals.push('tmdb: flagged adult');
 		const reviewed = o.reviewedAdultRatings?.get(f.id);
-		if (reviewed) signals.push(reviewed);
+		if (reviewed) adult.adultSignals.push(reviewed);
 		const input: TierInput = {
 			id: f.id,
 			cert,
@@ -162,8 +186,7 @@ export async function assignTiers(
 					? ((f.src as Src).sitelinks!.value as number)
 					: undefined,
 			distributors: [],
-			adultSignals: signals,
-			adultHints: hints,
+			...adult,
 			show: f.kind === 'show',
 			broadcast: isBroadcast(f.networks ?? [], f.countries),
 			...(f.tmdbVotes != null || f.tmdbPopularity != null

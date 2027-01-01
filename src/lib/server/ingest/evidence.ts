@@ -44,6 +44,9 @@ export const ADULT_ROOTS = [
 	'Q116456830' // erotic drama film
 ];
 
+/** The roots that are explicit whatever label an editor gives them. */
+const EXPLICIT_ROOTS = new Set(['Q291', 'Q185529', 'Q1194365', 'Q1777448', 'Q2000136', 'Q2275499']);
+
 const KIND_KEY = {
 	award: 'awards',
 	nomination: 'nominations',
@@ -134,11 +137,13 @@ export function isAdultEntry(kind: keyof Evidence, label: string): boolean {
 }
 
 /** Genre labels Wikidata also gives mainstream films. Any other adult class, or one without a label, is explicit. */
-const isHintClass = (label: string) =>
-	/erotic|sex comedy|sexploitation|bdsm/i.test(label) && !/porn|softcore|hardcore/i.test(label);
+const isHintClass = ({ id, label }: Ref) =>
+	!EXPLICIT_ROOTS.has(id) &&
+	/erotic|sex comedy|sexploitation|bdsm/i.test(label) &&
+	!/porn|softcore|hardcore/i.test(label);
 const classes = (ev: Evidence, hint: boolean) =>
 	ev.adultClasses
-		.filter((c) => isHintClass(c.label) === hint)
+		.filter((c) => isHintClass(c) === hint)
 		.map((c) => `class:${c.id} ${c.label}`.trim());
 
 /** Loose labels and adult ratings: they hide a film only while it is little known (policy/tier.ts, isAdult). */
@@ -214,7 +219,12 @@ export function keepAdult(prev: Evidence | null, next: Evidence): Evidence {
 		for (const r of prev[k].filter((x) => isAdultEntry(k, x.label))) {
 			const at = list.findIndex((x) => x.id === r.id);
 			if (at < 0) list.push(r);
-			else if (!isAdultEntry(k, list[at].label)) list[at] = r; // same id relabelled benign: the adult label stays
+			// Same id under a milder label: the adult one stays.
+			else if (
+				!isAdultEntry(k, list[at].label) ||
+				(k === 'adultClasses' && isHintClass(list[at]) && !isHintClass(r))
+			)
+				list[at] = r;
 		}
 		out[k] = list;
 	}

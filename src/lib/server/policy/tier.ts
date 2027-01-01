@@ -134,6 +134,9 @@ export function canonCert(cert: string | null | undefined): string | null {
 
 const ADULT_GENRE = /pornograph|softcore|hardcore|bomba|pink film/i;
 const HINT_GENRE = /erotic|sexploitation/i;
+/** Genre labels that are a hint only (TierInput.adultHints). */
+export const hintGenres = (genres: readonly string[]): string[] =>
+	genres.filter((g) => HINT_GENRE.test(g)).map((g) => `genre: ${g}`);
 
 /**
  * The most restrictive of several ratings (Trakt, Wikidata): adult, unrecognised, a bare R, allowed. "NR" and its
@@ -168,7 +171,7 @@ export function isAdult(film: AdultInput): boolean {
 	if (film.adultSignals?.length || film.genres.some((g) => ADULT_GENRE.test(g))) return true;
 	const hinted =
 		isAdultCert(film.cert) ||
-		film.genres.some((g) => HINT_GENRE.test(g)) ||
+		hintGenres(film.genres).length > 0 ||
 		(film.adultHints?.length ?? 0) > 0;
 	return hinted && !isWidelyKnown(film);
 }

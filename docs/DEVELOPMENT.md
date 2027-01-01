@@ -67,7 +67,7 @@ Run by hand from a machine with the provider keys in `.env`, or by the workflow 
 pnpm catalog:batch "enrich:candidates --import reports/catalog/plan-<start>/batch-02.csv" "ingest:embeddings --max-neurons 500" ingest:franchises ingest:evidence "enrich:tiers --lead"
 ```
 
-The last two jobs matter: TMDB does not say which films are adult as well as Wikidata does, so a new title is only checked once its evidence is read. Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.
+The batch ends with a vacuum of `films` and `people`: without it, name search slows down after a large import. The last two jobs matter: TMDB does not say which films are adult as well as Wikidata does, so a new title is only checked once its evidence is read. Planning again afterwards gives the next titles. A film without enough evidence for the shelves is listed in `left-out.csv`, not imported ([TIERS.md](TIERS.md)). That is most Philippine films: bring those in with `ingest:wikidata --mode ph`, `ingest:evidence` and `enrich:tiers --lead`, which look up the evidence TMDB does not have.
 
 `catalog:batch` runs any import jobs in order, stops at the first that fails, and writes `report.csv` (every new, updated and removed title, franchises, missing and skipped entries, counts and consumption) and `summary.md` to `reports/catalog/<start>/`. It also stores both in `job_runs`, and `pnpm ops import-report [run]` downloads them again. The folder is ignored by Git because it holds TMDB data.
 

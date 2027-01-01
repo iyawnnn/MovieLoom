@@ -8,15 +8,9 @@ import type { Db } from '../db/types';
 import { norm } from '../ingest/match';
 import { filmRow } from './tmdb-row';
 import type { TmdbDetails, TmdbListItem } from './tmdb';
-import {
-	adultKeywords,
-	classifyFilm,
-	hintKeywords,
-	worstCert,
-	type TierInput
-} from '../policy/tier';
+import { classifyFilm, worstCert, type TierInput } from '../policy/tier';
 import { saveTmdbRecord, filmCertification } from './tmdb-run';
-import { assignTiers, isBroadcast, usableCert } from './tiers';
+import { adultEvidence, assignTiers, isBroadcast, usableCert } from './tiers';
 import { saveShowParts, type ShowParts } from './tmdb-show';
 import type { MediaKind } from '../../types';
 
@@ -257,15 +251,19 @@ type Imported =
  */
 export function classified(id: string, d: TmdbDetails, now: Date, show?: ShowParts) {
 	const row = filmRow(id, d, show ? 'show' : 'film');
+	const services = [
+		...(show?.networks ?? []),
+		...(d.production_companies ?? []).map((c) => c.name)
+	];
+	const cert = usableCert(worstCert([filmCertification(d)]), services);
 	const keywords = (d.keywords?.keywords ?? []).map((k) => k.name);
 	const input: TierInput = {
 		id,
-		cert: usableCert(worstCert([filmCertification(d)]), show?.networks ?? []),
+		cert,
 		genres: row.genres,
 		awards: 0,
 		distributors: [],
-		adultSignals: adultKeywords(keywords),
-		adultHints: hintKeywords(keywords),
+		...adultEvidence({ services, cert, genres: row.genres, keywords }),
 		tmdb: {
 			votes: d.vote_count ?? 0,
 			popularity: d.popularity ?? 0,

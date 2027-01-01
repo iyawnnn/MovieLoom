@@ -129,6 +129,13 @@ describe('adult signals and award counting', () => {
 			const e = ev({ adultClasses: [{ id: 'Q5', label }] });
 			expect([adultSignals(e), adultHints(e)], label).toEqual([[], [`class:Q5 ${label}`]]);
 		}
+		// Labels can be edited by anyone: a class known to be explicit stays so, and a stored label is not replaced by a milder one.
+		expect(
+			adultSignals(ev({ adultClasses: [{ id: 'Q185529', label: 'erotic film' }] }))
+		).toHaveLength(1);
+		const before = ev({ adultClasses: [{ id: 'Q9', label: 'gay pornographic film' }] });
+		const after = ev({ adultClasses: [{ id: 'Q9', label: 'erotic film' }] });
+		expect(keepAdult(before, after).adultClasses).toEqual(before.adultClasses);
 		const rated = ev({ ratings: [{ id: 'Q5', label: 'NC-17' }] });
 		expect([adultSignals(rated).length, adultHints(rated).length]).toEqual([0, 1]);
 	});
