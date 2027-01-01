@@ -57,7 +57,7 @@ node --env-file=.env --import tsx scripts/enrich/job-role.ts --host <host of DAT
 
 To stop the workflow from reaching the database, delete the environment's `DATABASE_URL`, or run `alter role catalog_jobs nologin`.
 
-The schedule uses a second environment, `catalog-production`, also for `main` only: the same secrets for the `production` branch, with its own database role password and Workers AI token, plus `YOUTUBE_API_KEY`. It has every secret except `CF_API_TOKEN` (2027-01-02), which the owner creates in Cloudflare with only the Workers AI permission. It has no required reviewer, which would make every scheduled run wait for a click. Setting the repository variable `CATALOG_SCHEDULE` to `on` starts the schedule and needs the owner; deleting the variable stops it.
+The schedule uses a second environment, `catalog-production`, also for `main` only: the same secrets for the `production` branch, with its own database role password and Workers AI token, plus `YOUTUBE_API_KEY`. Its `CF_API_TOKEN` is the Cloudflare token `movieloom-catalog-production`, limited to Workers AI on the one account. It has no required reviewer, which would make every scheduled run wait for a click. Setting the repository variable `CATALOG_SCHEDULE` to `on` starts the schedule and needs the owner; deleting the variable stops it.
 
 ## Release
 

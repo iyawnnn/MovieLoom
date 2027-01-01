@@ -89,7 +89,7 @@ Put `ingest:franchises` last, or new titles are not linked to their franchises. 
 | `weekly`  | New films (100 at most) and shows (50), collections and their missing parts (50), adult evidence and tiers for what came in, refresh of 600 films, embeddings (500 neurons), franchises |
 | `monthly` | Notable Filipino films and their evidence, Wikipedia leads, tiers, the plot-twist list, old counters                                                                                    |
 
-The same three are on a schedule for **production**, which is switched off: a scheduled run is skipped unless the repository variable `CATALOG_SCHEDULE` is `on`. Do not set it before the owner approves and the `catalog-production` environment has all its keys. All three ran clean by hand on production as `catalog_jobs` on 2027-01-01. GitHub also turns a public repository's schedule off after 60 days without activity.
+The same three are on a schedule for **production**, switched on with the owner's approval on 2027-01-01 UTC: a scheduled run is skipped unless the repository variable `CATALOG_SCHEDULE` is `on`, so `gh variable delete CATALOG_SCHEDULE` stops it. All three ran clean by hand on production as `catalog_jobs` on 2027-01-01. GitHub also turns a public repository's schedule off after 60 days without activity.
 
 The log is public and shows counts only. Read a report with `pnpm ops import-report`. The development database has no YouTube key, because the allowance is counted per database and a second one searching would spend it twice. Keys are described in [DEPLOYMENT.md](DEPLOYMENT.md), the reasons in [the plan](research/catalog-maintenance.md).
 
